@@ -80,8 +80,16 @@ export function validateDefinition(data: unknown): string[] {
 
   if (d['filter'] !== undefined) p.push(...validateCondition(d['filter'], 'filter'));
 
-  if (!Array.isArray(d['columns']) || d['columns'].length === 0) p.push('columns: at least one column is required');
-  else
+  const grouped = d['group'] !== undefined;
+  if (grouped) {
+    const g = d['group'] as Record<string, unknown> | null;
+    if (!g || !Array.isArray(g['by']) || g['by'].length === 0 || g['by'].some((x) => typeof x !== 'string' || x === '')) {
+      p.push('group.by: a list of one or more field paths');
+    }
+  }
+  if (d['columns'] !== undefined && !Array.isArray(d['columns'])) p.push('columns: must be a list');
+  else if (!grouped && (!Array.isArray(d['columns']) || d['columns'].length === 0)) p.push('columns: at least one column is required');
+  else if (Array.isArray(d['columns']))
     d['columns'].forEach((c: Record<string, unknown>, i: number) => {
       if (typeof c !== 'object' || c === null || typeof c['field'] !== 'string' || c['field'] === '') {
         p.push(`columns[${i}].field: required`);

@@ -142,6 +142,7 @@ describe('HttpTransport', () => {
       assert.equal(r.rows.length, 4);
       assert.ok(lines.some((l) => /^Accounts: 0 of 304 read$/.test(l)), lines.join('\n'));
       assert.ok(lines.some((l) => /^Accounts: 304 of 304 read$/.test(l)), lines.join('\n'));
+      assert.equal(new Set(lines).size, lines.length, 'no line is printed twice');
     } finally {
       await mock.close();
     }

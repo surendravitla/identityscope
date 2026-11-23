@@ -218,3 +218,45 @@ describe('engine features', () => {
     assert.equal(mock.log.length, before);
   });
 });
+
+describe('summaries', () => {
+  it('counts accounts per source from ISC totals, without reading the accounts', async () => {
+    const before = mock.log.length;
+    const r = await run('accounts-by-source');
+    assert.deepEqual(col(r, 'Source'), ['Active Directory', 'Salesforce', 'HR Extract', 'Workday']);
+    assert.deepEqual(col(r, 'Accounts'), [303, 1, 0, 0]);
+    assert.deepEqual(col(r, 'Uncorrelated'), [3, 1, 0, 0]);
+    assert.deepEqual(col(r, 'Uncorrelated %'), [1, 100, 0, 0]);
+    const calls = mock.log.slice(before).filter((l) => l.path === '/accounts/v1');
+    assert.equal(calls.length, 8, 'two counts per source');
+    assert.ok(calls.every((c) => c.query['limit'] === '1' && c.query['count'] === 'true'));
+  });
+
+  it('groups any report by a field, largest first', async () => {
+    const def = findBuiltin('uncorrelated-accounts')!;
+    const r = await runReport(def, { transport, now: NOW, groupBy: ['account.sourceName'] });
+    assert.deepEqual(r.columns.map((c) => c.label), ['Source', 'Count']);
+    assert.deepEqual(r.rows, [
+      ['Active Directory', 3],
+      ['Salesforce', 1],
+    ]);
+  });
+
+  it('supports grouping in a definition, with several fields and empty values', async () => {
+    const r = await runReport(
+      {
+        id: 'by-dept',
+        name: 'By department and manager',
+        from: { dataset: 'identities', query: 'attributes.department:Sales' },
+        group: { by: ['identity.attributes.department', 'identity.manager.displayName'], countLabel: 'People' },
+        columns: [{ field: 'identity.manager.displayName', label: 'Manager' }],
+      },
+      { transport, now: NOW },
+    );
+    assert.deepEqual(r.columns.map((c) => c.label), ['Identity department', 'Manager', 'People']);
+    assert.deepEqual(r.rows, [
+      ['Sales', '(empty)', 1],
+      ['Sales', 'Bob Stone', 1],
+    ]);
+  });
+});

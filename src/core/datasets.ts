@@ -348,6 +348,28 @@ export const DATASETS: Record<DatasetName, DatasetInfo> = {
       f('campaign.deadline', 'Campaign deadline', 'date'),
     ],
   },
+  sourceAccountCounts: {
+    name: 'sourceAccountCounts',
+    label: 'Account counts by source',
+    description:
+      'For every source: how many accounts it has and how many are uncorrelated. Uses ISC\'s totals, ' +
+      'so it takes seconds even with millions of accounts.',
+    alias: 'source',
+    kind: 'composite',
+    scopes: ['idn:sources:read', 'idn:accounts:read'],
+    hint: 'API filter on sources, e.g. name sw "AD"',
+    fields: [
+      f('id', 'Source ID'),
+      f('name', 'Source'),
+      f('connectorName', 'Connector'),
+      f('authoritative', 'Authoritative', 'boolean'),
+      f('status', 'Status'),
+      f('owner.name', 'Owner'),
+      f('accountCount', 'Accounts', 'number'),
+      f('uncorrelatedCount', 'Uncorrelated accounts', 'number'),
+      f('uncorrelatedPercent', 'Uncorrelated %', 'number'),
+    ],
+  },
   accessRequests: {
     name: 'accessRequests',
     label: 'Access requests',
@@ -404,15 +426,18 @@ export async function* fetchDataset(spec: SourceSpec, ctx: FetchContext): AsyncG
   const name = spec.dataset;
   let count = 0;
   let total: number | undefined;
-  let lastReport = 0;
-  // Progress after the first page, then every 10,000 records, then at the end.
-  const tick = () => {
-    if (count === 1 || count - lastReport >= 10_000) {
-      lastReport = count;
-      if (count > 1) ctx.onProgress?.(name, count, total);
-    }
+  let printed: number | undefined;
+  const report = () => {
+    printed = count;
+    ctx.onProgress?.(name, count, total);
   };
-  const done = () => ctx.onProgress?.(name, count, total);
+  // Progress every 10,000 records and once at the end, never the same line twice.
+  const tick = () => {
+    if (count % 10_000 === 0) report();
+  };
+  const done = () => {
+    if (printed !== count) report();
+  };
   const index = SEARCH_INDEX[name];
   if (index) {
     const q = Array.isArray(spec.query) ? spec.query.map((x) => `(${x})`).join(' AND ') : spec.query;
@@ -433,10 +458,19 @@ export async function* fetchDataset(spec: SourceSpec, ctx: FetchContext): AsyncG
       withCount: COUNTED.has(name),
       onTotal: (t: number) => {
         total = t;
-        ctx.onProgress?.(name, 0, t);
+        report();
       },
     };
     for await (const doc of pageList(ctx.transport, path, query, options)) {
+      count++;
+      tick();
+      yield doc;
+    }
+    done();
+    return;
+  }
+  if (name === 'sourceAccountCounts') {
+    for await (const doc of fetchSourceAccountCounts(spec, ctx)) {
       count++;
       tick();
       yield doc;
@@ -454,6 +488,34 @@ export async function* fetchDataset(spec: SourceSpec, ctx: FetchContext): AsyncG
     return;
   }
   throw new Error(`Unknown dataset ${name}`);
+}
+
+/** Asks ISC for a total only (limit 1, count=true): one fast call per number. */
+async function countAccounts(t: Transport, filters: string): Promise<number | null> {
+  const res = await t.request({ method: 'GET', path: '/accounts/v1', query: { limit: 1, offset: 0, count: true, filters } });
+  const n = Number(res.headers['x-total-count']);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Every source with its account and uncorrelated-account totals, four sources at a time. */
+async function* fetchSourceAccountCounts(spec: SourceSpec, ctx: FetchContext): AsyncGenerator<Record<string, unknown>> {
+  const sources: Record<string, unknown>[] = [];
+  for await (const s of pageList(ctx.transport, '/sources/v1', { filters: asText(spec.filter) || undefined }, { max: ctx.max })) sources.push(s);
+  const batch = 4;
+  for (let i = 0; i < sources.length; i += batch) {
+    const rows = await Promise.all(
+      sources.slice(i, i + batch).map(async (s) => {
+        const id = JSON.stringify(String(s['id']));
+        const [all, uncorrelated] = await Promise.all([
+          countAccounts(ctx.transport, `sourceId eq ${id}`),
+          countAccounts(ctx.transport, `uncorrelated eq true and sourceId eq ${id}`),
+        ]);
+        const percent = all && uncorrelated !== null ? Math.round((uncorrelated / all) * 1000) / 10 : all === 0 ? 0 : null;
+        return { ...s, accountCount: all, uncorrelatedCount: uncorrelated, uncorrelatedPercent: percent };
+      }),
+    );
+    for (const r of rows) yield r;
+  }
 }
 
 /** Campaigns -> certifications -> review items, flattened with their campaign and certification. */

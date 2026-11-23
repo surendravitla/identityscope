@@ -3,7 +3,7 @@ import { applyParams, combineParts, pruneUnsetParams, resolveParams, validateDef
 import { DATASETS, fetchDataset } from './datasets.js';
 import { formatCell, getPath, labelFor, toDate } from './fields.js';
 import type { Transport } from './transport.js';
-import type { Cell, Condition, DatasetName, ReportDefinition, ReportResult, SourceSpec } from './types.js';
+import type { Cell, ColumnFormat, Condition, DatasetName, ReportDefinition, ReportResult, SourceSpec } from './types.js';
 
 export interface RunOptions {
   transport: Transport;
@@ -15,6 +15,8 @@ export interface RunOptions {
   scope?: Condition;
   /** Stop after this many base documents (fast previews). */
   previewLimit?: number;
+  /** Summarize by these fields instead of listing rows (overrides the report's own grouping). */
+  groupBy?: string[];
   now?: Date;
   onProgress?: (message: string) => void;
 }
@@ -47,7 +49,7 @@ export async function runReport(input: ReportDefinition, opts: RunOptions): Prom
     expand: input.expand ? { ...input.expand, where: pruneUnsetParams(input.expand.where, params) } : undefined,
     columns: [],
   };
-  const def: ReportDefinition = { ...applyParams(pruned, params, now), columns: input.columns };
+  const def: ReportDefinition = { ...applyParams(pruned, params, now), columns: input.columns ?? [] };
   const warnings: string[] = [];
   const fetched: Record<string, number> = {};
   const progress = (dataset: DatasetName, count: number, total?: number) => {
@@ -56,6 +58,15 @@ export async function runReport(input: ReportDefinition, opts: RunOptions): Prom
     opts.onProgress?.(`${DATASETS[dataset].label}: ${count.toLocaleString('en-US')}${of} read`);
   };
 
+  if (opts.groupBy && opts.groupBy.length > 0) def.group = { ...(def.group ?? {}), by: opts.groupBy };
+  const group = def.group;
+  const groupColumns = group
+    ? group.by.map((field) => {
+        const c = def.columns.find((x) => x.field === field);
+        return { field, label: c?.label ?? labelFor(field), format: c?.format ?? 'text', default: c?.default ?? '(empty)' };
+      })
+    : [];
+  const groups = new Map<string, { cells: Cell[]; count: number }>();
   const rootAlias = def.from.as ?? DATASETS[def.from.dataset].alias;
   const where = def.where ? compileCondition(def.where, now) : undefined;
   const expandWhere = def.expand?.where ? compileCondition(def.expand.where, now) : undefined;
@@ -71,7 +82,7 @@ export async function runReport(input: ReportDefinition, opts: RunOptions): Prom
 
   // Rows are reduced to their cells and sort keys straight away, so large
   // tenants do not keep every source document in memory.
-  const sortKeys = (def.sort ?? []).map((s) => (s.startsWith('-') ? { path: s.slice(1), dir: -1 } : { path: s.replace(/^\+/, ''), dir: 1 }));
+  const sortKeys = (group ? [] : def.sort ?? []).map((s) => (s.startsWith('-') ? { path: s.slice(1), dir: -1 } : { path: s.replace(/^\+/, ''), dir: 1 }));
   const rows: { cells: Cell[]; keys: unknown[] }[] = [];
   const max = def.limit ?? Infinity;
   let truncated = false;
@@ -105,6 +116,14 @@ export async function runReport(input: ReportDefinition, opts: RunOptions): Prom
       }
       if (!keep) continue;
       if (finalFilter && !finalFilter(r)) continue;
+      if (group) {
+        const cells = groupColumns.map((c) => formatCell(getPath(r, c.field), c.format as ColumnFormat, c.default));
+        const key = JSON.stringify(cells);
+        const g = groups.get(key);
+        if (g) g.count++;
+        else groups.set(key, { cells, count: 1 });
+        continue;
+      }
       rows.push({
         cells: def.columns.map((c) => formatCell(getPath(r, c.field), c.format, c.default)),
         keys: sortKeys.map((k) => getPath(r, k.path)),
@@ -116,6 +135,27 @@ export async function runReport(input: ReportDefinition, opts: RunOptions): Prom
     }
   }
   fetched[def.from.dataset] = Math.max(fetched[def.from.dataset] ?? 0, baseCount);
+  if (group) {
+    // Largest groups first unless the report sorts by its group fields ("count" sorts by the count).
+    const order = (def.sort ?? ['-count']).map((x) => {
+      const dir = x.startsWith('-') ? -1 : 1;
+      const path = x.replace(/^[-+]/, '');
+      return { index: path === 'count' ? -1 : group.by.indexOf(path), dir };
+    });
+    const list = [...groups.values()];
+    list.sort((a, b) => {
+      for (const o of order) {
+        const r = o.index === -1 ? a.count - b.count : compareValues(a.cells[o.index], b.cells[o.index]);
+        if (r !== 0) return r * o.dir;
+      }
+      for (let i = 0; i < a.cells.length; i++) {
+        const r = compareValues(a.cells[i], b.cells[i]);
+        if (r !== 0) return r;
+      }
+      return 0;
+    });
+    for (const g of list) rows.push({ cells: [...g.cells, g.count], keys: [] });
+  }
   if (opts.previewLimit !== undefined && baseCount >= opts.previewLimit) {
     warnings.push(`Preview: only the first ${opts.previewLimit.toLocaleString('en-US')} ${DATASETS[def.from.dataset].label.toLowerCase()} were read.`);
   }
@@ -135,11 +175,16 @@ export async function runReport(input: ReportDefinition, opts: RunOptions): Prom
   }
   if (truncated) warnings.push(`Limited to the first ${max.toLocaleString('en-US')} rows.`);
 
-  const columns = def.columns.map((c) => ({
-    field: c.field,
-    label: c.label ?? labelFor(c.field),
-    format: c.format ?? 'text',
-  }));
+  const columns = group
+    ? [
+        ...groupColumns.map((c) => ({ field: c.field, label: c.label, format: c.format as ColumnFormat })),
+        { field: 'count', label: group.countLabel ?? 'Count', format: 'number' as ColumnFormat },
+      ]
+    : def.columns.map((c) => ({
+        field: c.field,
+        label: c.label ?? labelFor(c.field),
+        format: c.format ?? 'text',
+      }));
   const out: Cell[][] = rows.map((r) => r.cells);
 
   return {

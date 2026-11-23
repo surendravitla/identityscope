@@ -12,7 +12,7 @@ It has three parts that share one engine:
 
 | Part | For | What it does |
 | --- | --- | --- |
-| Report library | Everyone | 13 ready-made audit reports |
+| Report library | Everyone | 14 ready-made audit reports |
 | `isc-reports` command line and scheduler | Admins, ops | Run reports, save files, email them or post to Teams or Slack on a schedule (Docker, cron, GitHub Actions) |
 | Report Builder in the SailPoint UI Development Kit | Admins, auditors | Pick or design a report on screen, preview it, export it |
 
@@ -32,6 +32,7 @@ It has three parts that share one engine:
 | `active-identities-without-manager` | Active people whom manager approvals and reviews cannot reach |
 | `sources-needing-attention` | Sources without an owner, or whose status is an error |
 | `all-sources` | Every source with its ID, owner and status |
+| `accounts-by-source` | Accounts and uncorrelated accounts per source, in seconds (uses ISC's totals) |
 | `stuck-access-requests` | Requests still running after N days, and who they wait on |
 
 `isc-reports show <id>` prints any of them as YAML to copy and adapt.
@@ -49,6 +50,7 @@ isc-reports list
 isc-reports run terminated-users-with-active-accounts --format xlsx,csv --out ./reports
 isc-reports run application-accounts --param sourceName="Active Directory"
 isc-reports run uncorrelated-accounts --preview 200     # quick check on the first 200 records
+isc-reports run privileged-access --group-by access.source.name   # count per source instead of listing
 ```
 
 The SailPoint CLI variables (`SAIL_BASE_URL`, `SAIL_CLIENT_ID`, `SAIL_CLIENT_SECRET`) work too.
@@ -96,6 +98,8 @@ sort: [identity.displayName]
 - **Parameters**: `${name}` takes a parameter's value (a whole `"${list}"` stays a list), `${name|q}`
   quotes it for API filters, and `${daysAgo:7}` is the date seven days before the run. A filter whose
   value is an unset optional parameter is skipped.
+- **Summaries**: `group: { by: [account.sourceName], countLabel: Accounts }` returns one row per value
+  with a count, largest first (or `--group-by <field>` on the command line for any report).
 - **Columns**: `format` is `text`, `date`, `datetime`, `number`, `boolean`, `list`, `count` or `json`;
   `default` fills empty cells.
 
@@ -200,7 +204,7 @@ use another HTTP client.
 
 ```bash
 npm ci
-npm test      # 78 tests against a simulated tenant, including real XLSX parsing
+npm test      # 81 tests against a simulated tenant, including real XLSX parsing
 ```
 
 Not affiliated with or supported by SailPoint Technologies. MIT licensed.

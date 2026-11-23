@@ -1,6 +1,6 @@
 {
   "name": "isc-reports",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Custom reports for SailPoint Identity Security Cloud: build, run, export to Excel/CSV/HTML and deliver on a schedule. Read-only.",
   "type": "module",
   "license": "MIT",

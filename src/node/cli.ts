@@ -26,6 +26,7 @@ Usage:
       --format xlsx,csv      Output formats: ${FORMATS.join(', ')} (default xlsx)
       --out <path>           Folder, or a file name when there is one format (default .)
       --preview <n>          Read only the first n records (quick test)
+      --group-by <field>     Count rows per value instead of listing them (repeatable)
       --dir <folder>         Folder with custom report definitions
       --tenant <url|name>    Overrides ISC_BASE_URL
   isc-reports schedule <config.yaml>           Run the scheduler (keeps running)
@@ -47,6 +48,7 @@ async function main(argv: string[]): Promise<number> {
       format: { type: 'string' },
       out: { type: 'string' },
       preview: { type: 'string' },
+      'group-by': { type: 'string', multiple: true },
       dir: { type: 'string', multiple: true },
       tenant: { type: 'string' },
       once: { type: 'boolean' },
@@ -139,6 +141,7 @@ async function main(argv: string[]): Promise<number> {
         transport,
         params,
         previewLimit: preview,
+        groupBy: values['group-by'],
         onProgress: (m) => process.stderr.write(`  ${m}\n`),
       });
       for (const w of result.warnings) process.stderr.write(`  note: ${w}\n`);

@@ -18,6 +18,7 @@ export type DatasetName =
   | 'accountActivities'
   | 'campaigns'
   | 'certificationItems'
+  | 'sourceAccountCounts'
   | 'accessRequests';
 
 export type Operator =
@@ -96,6 +97,13 @@ export interface JoinSpec extends SourceSpec {
   required?: boolean;
 }
 
+export interface GroupSpec {
+  /** Field paths to group by, e.g. `account.sourceName`. */
+  by: string[];
+  /** Heading of the count column. Default "Count". */
+  countLabel?: string;
+}
+
 export type ColumnFormat = 'text' | 'date' | 'datetime' | 'boolean' | 'list' | 'count' | 'number' | 'json';
 
 export interface ColumnSpec {
@@ -128,6 +136,11 @@ export interface ReportDefinition {
   joins?: JoinSpec[];
   /** Filter applied to final rows, after expand and joins. */
   filter?: Condition;
+  /**
+   * Summarize instead of listing: one row per distinct combination of the
+   * `by` fields, with a count. Columns then only label and format those fields.
+   */
+  group?: GroupSpec;
   columns: ColumnSpec[];
   /** Field paths; prefix with "-" for descending. */
   sort?: string[];

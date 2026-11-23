@@ -1,0 +1,19 @@
+id: accounts-by-source
+name: Accounts and uncorrelated accounts by source
+description: >-
+  For every source, how many accounts it has and how many are not linked to any person. Uses ISC's
+  own totals, so it takes seconds even on tenants with millions of accounts.
+category: Hygiene
+tags: [orphan, inventory, data-quality]
+from:
+  dataset: sourceAccountCounts
+columns:
+  - { field: source.name, label: Source }
+  - { field: source.id, label: Source ID }
+  - { field: source.connectorName, label: Connector }
+  - { field: source.authoritative, label: Authoritative, format: boolean }
+  - { field: source.accountCount, label: Accounts, format: number }
+  - { field: source.uncorrelatedCount, label: Uncorrelated, format: number }
+  - { field: source.uncorrelatedPercent, label: Uncorrelated %, format: number }
+  - { field: source.owner.name, label: Owner, default: None }
+sort: [-source.uncorrelatedCount, source.name]
