@@ -13,6 +13,7 @@ const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000).toISOStr
 export const SOURCES = [
   { id: 'src-wd', name: 'Workday', type: 'Workday', connectorName: 'Workday', authoritative: true, healthy: true, status: 'SOURCE_STATE_HEALTHY', owner: { type: 'IDENTITY', id: 'id-bob', name: 'Bob Stone' }, modified: daysAgo(40) },
   { id: 'src-ad', name: 'Active Directory', type: 'Active Directory - Direct', connectorName: 'Active Directory', authoritative: false, healthy: true, status: 'SOURCE_STATE_HEALTHY', owner: { type: 'IDENTITY', id: 'id-frank', name: 'Frank Ito' }, modified: daysAgo(10) },
+  { id: 'src-csv', name: 'HR Extract', type: 'DelimitedFile', connectorName: 'Delimited File', authoritative: false, healthy: false, status: 'SOURCE_STATE_UNCHECKED_SOURCE', owner: { type: 'IDENTITY', id: 'id-bob', name: 'Bob Stone' }, modified: daysAgo(90) },
   { id: 'src-sf', name: 'Salesforce', type: 'Salesforce', connectorName: 'Salesforce', authoritative: false, healthy: false, status: 'SOURCE_STATE_ERROR_ACCOUNT_FILE_IMPORT', owner: null, modified: daysAgo(2) },
 ];
 
@@ -216,6 +217,10 @@ export interface MockOptions {
   rateLimitFirst?: number;
   /** Respond 401 once to the first authenticated call (token expired). */
   expireTokenOnce?: boolean;
+  /** Ignore offset on /accounts/v1 (a broken server that repeats pages). */
+  repeatPages?: boolean;
+  /** Ignore the filters on /accounts/v1 (a server that does not apply them). */
+  ignoreAccountFilters?: boolean;
 }
 
 export interface LoggedRequest {
@@ -236,7 +241,8 @@ export interface MockIsc {
 function matchFilter(doc: Record<string, unknown>, filters: string | undefined): boolean {
   if (!filters) return true;
   // Supports the "field eq value" filters isc-reports and the tests send.
-  for (const part of filters.split(/\s+and\s+/i)) {
+  for (const raw0 of filters.split(/\s+and\s+/i)) {
+    const part = raw0.trim().replace(/^\((.*)\)$/, '$1');
     const m = /^([\w.]+)\s+eq\s+(.+)$/.exec(part.trim());
     if (!m) throw Object.assign(new Error(`unsupported filter ${part}`), { status: 400 });
     const [, field, raw] = m;
@@ -305,9 +311,12 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
       const limit = Number(url.searchParams.get('limit') ?? 250);
       const offset = Number(url.searchParams.get('offset') ?? 0);
       const filters = url.searchParams.get('filters') ?? undefined;
-      const list = (all: Record<string, unknown>[]) => {
+      const list = (all: Record<string, unknown>[], o: { ignoreOffset?: boolean; ignoreFilters?: boolean } = {}) => {
         if (limit > 250) return reply(400, { messages: [{ text: 'limit must be at most 250' }] });
-        return reply(200, all.filter((d) => matchFilter(d, filters)).slice(offset, offset + limit));
+        const matched = o.ignoreFilters ? all : all.filter((d) => matchFilter(d, filters));
+        const start = o.ignoreOffset ? 0 : offset;
+        const headers: Record<string, string> = url.searchParams.get('count') === 'true' ? { 'x-total-count': String(matched.length) } : {};
+        return reply(200, matched.slice(start, start + limit), headers);
       };
 
       if (url.pathname === '/search/v1' && req.method === 'POST') {
@@ -328,7 +337,10 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
         case '/sources/v1':
           return list(SOURCES as Record<string, unknown>[]);
         case '/accounts/v1':
-          return list([...UNCORRELATED, ...CORRELATED_ACCOUNTS] as Record<string, unknown>[]);
+          return list([...UNCORRELATED, ...CORRELATED_ACCOUNTS] as Record<string, unknown>[], {
+            ignoreOffset: opts.repeatPages,
+            ignoreFilters: opts.ignoreAccountFilters,
+          });
         case '/entitlements/v1':
           return list(ENTITLEMENTS as Record<string, unknown>[]);
         case '/campaigns/v1':

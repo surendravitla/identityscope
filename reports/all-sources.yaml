@@ -1,0 +1,16 @@
+id: all-sources
+name: All sources
+description: Every source with its ID, connector, owner and health status. Use the IDs to narrow other reports.
+category: Hygiene
+tags: [inventory]
+from:
+  dataset: sources
+columns:
+  - { field: source.name, label: Source }
+  - { field: source.id, label: Source ID }
+  - { field: source.connectorName, label: Connector }
+  - { field: source.owner.name, label: Owner, default: None }
+  - { field: source.status, label: Status }
+  - { field: source.authoritative, label: Authoritative, format: boolean }
+  - { field: source.modified, label: Last changed, format: date }
+sort: [source.name]

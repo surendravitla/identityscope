@@ -59,10 +59,16 @@ export interface SourceSpec {
   dataset: DatasetName;
   /** Alias used in field paths. Defaults to the dataset's singular name, e.g. "identity". */
   as?: string;
-  /** Search query (search-based datasets only), e.g. `attributes.cloudLifecycleState:inactive`. */
-  query?: string;
-  /** API filter expression (list-based datasets only), e.g. `uncorrelated eq true`. */
-  filter?: string;
+  /**
+   * Search query (search-based datasets only), e.g. `attributes.cloudLifecycleState:inactive`.
+   * A list is joined with AND; parts that use an unset optional parameter are left out.
+   */
+  query?: string | string[];
+  /**
+   * API filter (list-based datasets only), e.g. `uncorrelated eq true`.
+   * A list is joined with "and"; parts that use an unset optional parameter are left out.
+   */
+  filter?: string | string[];
   /** Dataset specific options, e.g. `campaignFilter` for certificationItems. */
   options?: Record<string, unknown>;
 }

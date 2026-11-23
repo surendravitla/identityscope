@@ -12,7 +12,7 @@ It has three parts that share one engine:
 
 | Part | For | What it does |
 | --- | --- | --- |
-| Report library | Everyone | 12 ready-made audit reports |
+| Report library | Everyone | 13 ready-made audit reports |
 | `isc-reports` command line and scheduler | Admins, ops | Run reports, save files, email them or post to Teams or Slack on a schedule (Docker, cron, GitHub Actions) |
 | Report Builder in the SailPoint UI Development Kit | Admins, auditors | Pick or design a report on screen, preview it, export it |
 
@@ -22,7 +22,7 @@ It has three parts that share one engine:
 | --- | --- |
 | `terminated-users-with-active-accounts` | Who has left but still has enabled accounts on non-authoritative sources? |
 | `entitlements-held-by-inactive-identities` | Which entitlements do people who left still hold, and how were they granted? |
-| `uncorrelated-accounts` | Which accounts are not linked to any person? |
+| `uncorrelated-accounts` | Which accounts are not linked to any person? (`--param sourceId=...` reads one source only) |
 | `entitlements-without-owner` | Which entitlements have nobody to route approvals and reviews to? |
 | `privileged-access` | Who holds privileged access, item by item? |
 | `application-accounts` | Everyone with an account on one application (for its owner) |
@@ -30,7 +30,8 @@ It has three parts that share one engine:
 | `certification-decisions` | Every decision in a campaign: reviewer, decision, comment, sign-off |
 | `campaign-progress` | How far open campaigns are, against their deadlines |
 | `active-identities-without-manager` | Active people whom manager approvals and reviews cannot reach |
-| `sources-needing-attention` | Sources without an owner, or unhealthy |
+| `sources-needing-attention` | Sources without an owner, or whose status is an error |
+| `all-sources` | Every source with its ID, owner and status |
 | `stuck-access-requests` | Requests still running after N days, and who they wait on |
 
 `isc-reports show <id>` prints any of them as YAML to copy and adapt.
@@ -176,6 +177,10 @@ See [SECURITY.md](SECURITY.md).
 - ISC search returns at most 10,000 results per window; isc-reports pages past that with `searchAfter`,
   so there is no row limit, but very large tenants take a few minutes per report.
 - Rate limits (HTTP 429) are handled by waiting as long as ISC's `Retry-After` says.
+- List APIs are read 250 records per call. Where ISC reports a total (accounts, access requests),
+  progress shows "N of total". Paging stops at the total, and stops with an error if ISC ever sends
+  the same page twice, so a run can never loop forever. Press Ctrl+C to stop a run.
+- Filters can be given as a list; parts that use an optional parameter without a value are left out.
 - Data is as current as ISC's search index, which can trail changes by a few minutes.
 
 ## Using the engine in your own code
@@ -195,7 +200,7 @@ use another HTTP client.
 
 ```bash
 npm ci
-npm test      # 75 tests against a simulated tenant, including real XLSX parsing
+npm test      # 78 tests against a simulated tenant, including real XLSX parsing
 ```
 
 Not affiliated with or supported by SailPoint Technologies. MIT licensed.

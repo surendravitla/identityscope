@@ -1,5 +1,5 @@
 import { compileCondition } from './conditions.js';
-import { applyParams, pruneUnsetParams, resolveParams, validateDefinition, DefinitionError } from './definition.js';
+import { applyParams, combineParts, pruneUnsetParams, resolveParams, validateDefinition, DefinitionError } from './definition.js';
 import { DATASETS, fetchDataset } from './datasets.js';
 import { formatCell, getPath, labelFor, toDate } from './fields.js';
 import type { Transport } from './transport.js';
@@ -28,8 +28,20 @@ export async function runReport(input: ReportDefinition, opts: RunOptions): Prom
   const now = opts.now ?? new Date();
   const params = resolveParams(input, opts.params ?? {});
   // Columns keep their placeholders; everything that reads data gets the values.
+  const combine = (src: SourceSpec): SourceSpec => {
+    const out: SourceSpec = { ...src };
+    const q = combineParts(src.query, ' AND ', params);
+    const f = combineParts(src.filter, ' and ', params);
+    if (q === undefined) delete out.query;
+    else out.query = q;
+    if (f === undefined) delete out.filter;
+    else out.filter = f;
+    return out;
+  };
   const pruned: ReportDefinition = {
     ...input,
+    from: combine(input.from),
+    joins: input.joins?.map((j) => ({ ...j, ...combine(j) })),
     where: pruneUnsetParams(input.where, params),
     filter: pruneUnsetParams(input.filter, params),
     expand: input.expand ? { ...input.expand, where: pruneUnsetParams(input.expand.where, params) } : undefined,
@@ -38,9 +50,10 @@ export async function runReport(input: ReportDefinition, opts: RunOptions): Prom
   const def: ReportDefinition = { ...applyParams(pruned, params, now), columns: input.columns };
   const warnings: string[] = [];
   const fetched: Record<string, number> = {};
-  const progress = (dataset: DatasetName, count: number) => {
+  const progress = (dataset: DatasetName, count: number, total?: number) => {
     fetched[dataset] = count;
-    opts.onProgress?.(`${DATASETS[dataset].label}: ${count.toLocaleString('en-US')} read`);
+    const of = total !== undefined ? ` of ${total.toLocaleString('en-US')}` : '';
+    opts.onProgress?.(`${DATASETS[dataset].label}: ${count.toLocaleString('en-US')}${of} read`);
   };
 
   const rootAlias = def.from.as ?? DATASETS[def.from.dataset].alias;
@@ -146,7 +159,7 @@ async function loadIndex(
   spec: SourceSpec,
   keyPath: string,
   opts: RunOptions,
-  progress: (d: DatasetName, n: number) => void,
+  progress: (d: DatasetName, n: number, total?: number) => void,
   warnings: string[],
 ): Promise<Map<string, Row>> {
   const index = new Map<string, Row>();

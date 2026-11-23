@@ -42,24 +42,69 @@ export function assertReadOnly(req: Request): void {
 
 export const PAGE_SIZE = 250;
 
-/** Offset paging for list APIs (limit at most 250). */
+export class PagingError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'PagingError';
+  }
+}
+
+export interface PageListOptions {
+  /** Stop after this many items. */
+  max?: number;
+  /**
+   * Ask ISC for the total (count=true, X-Total-Count header) on the first
+   * page. Only for endpoints that document it. The total is used for progress
+   * and to stop exactly when everything has been read.
+   */
+  withCount?: boolean;
+  onTotal?: (total: number) => void;
+}
+
+/**
+ * Offset paging for list APIs (limit at most 250). Stops when a page is short,
+ * when the reported total is reached, or when ISC sends a page it already
+ * sent, which would otherwise loop forever.
+ */
 export async function* pageList(
   t: Transport,
   path: string,
   query: Record<string, string | number | boolean | undefined> = {},
-  max = Infinity,
+  maxOrOptions: number | PageListOptions = {},
 ): AsyncGenerator<Record<string, unknown>> {
+  const opts: PageListOptions = typeof maxOrOptions === 'number' ? { max: maxOrOptions } : maxOrOptions;
+  const max = opts.max ?? Infinity;
   let offset = 0;
   let seen = 0;
+  let total: number | undefined;
+  let previousIds = new Set<string>();
   for (;;) {
-    const res = await t.request({ method: 'GET', path, query: { ...query, limit: PAGE_SIZE, offset } });
+    const first = offset === 0;
+    const res = await t.request({
+      method: 'GET',
+      path,
+      query: { ...query, limit: PAGE_SIZE, offset, ...(first && opts.withCount ? { count: true } : {}) },
+    });
+    if (first && opts.withCount) {
+      const header = Number(res.headers['x-total-count']);
+      if (Number.isFinite(header) && header >= 0) {
+        total = header;
+        opts.onTotal?.(total);
+      }
+    }
     const page = Array.isArray(res.data) ? (res.data as Record<string, unknown>[]) : [];
+    const ids = new Set(page.map((d) => d['id']).filter((id): id is string => typeof id === 'string'));
+    if (!first && ids.size > 0 && [...ids].every((id) => previousIds.has(id))) {
+      throw new PagingError(`ISC returned the same page twice for ${path} at offset ${offset}; stopped to avoid reading forever.`);
+    }
+    previousIds = ids;
     for (const item of page) {
       yield item;
       if (++seen >= max) return;
     }
     if (page.length < PAGE_SIZE) return;
     offset += page.length;
+    if (total !== undefined && offset >= total) return;
   }
 }
 

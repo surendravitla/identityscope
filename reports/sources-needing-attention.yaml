@@ -1,6 +1,8 @@
 id: sources-needing-attention
-name: Sources without an owner or not healthy
-description: Sources that have no owner, or that ISC reports as unhealthy.
+name: Sources without an owner or in error
+description: >-
+  Sources that have no owner, or whose health status is an error or failure. Sources ISC has not
+  checked yet are not counted as errors.
 category: Hygiene
 tags: [governance, operations]
 from:
@@ -8,13 +10,14 @@ from:
 where:
   any:
     - { field: source.owner, op: missing }
-    - { field: source.healthy, op: isFalse }
+    - { field: source.status, op: startsWith, value: SOURCE_STATE_ERROR }
+    - { field: source.status, op: startsWith, value: SOURCE_STATE_FAILURE }
 columns:
   - { field: source.name, label: Source }
   - { field: source.connectorName, label: Connector }
   - { field: source.owner.name, label: Owner, default: None }
-  - { field: source.healthy, label: Healthy, format: boolean }
   - { field: source.status, label: Status }
+  - { field: source.healthy, label: Healthy flag, format: boolean }
   - { field: source.authoritative, label: Authoritative, format: boolean }
   - { field: source.modified, label: Last changed, format: date }
 sort: [source.name]

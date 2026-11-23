@@ -48,8 +48,14 @@ describe('built-in reports against a simulated tenant', () => {
     assert.deepEqual(col(r, 'Source owner'), ['Frank Ito', 'Frank Ito', 'Frank Ito', null]);
     const filtered = mock.log.filter((l) => l.path === '/accounts/v1');
     assert.ok(filtered.every((l) => l.query['filters'] === 'uncorrelated eq true'), 'the filter is sent to ISC');
+    assert.equal(filtered[0]!.query['count'], 'true', 'asks for the total on the first page');
     const sf = await run('uncorrelated-accounts', { sourceName: 'salesforce' });
     assert.deepEqual(col(sf, 'Account'), ['old.admin@sf']);
+    const before = mock.log.length;
+    const ad = await run('uncorrelated-accounts', { sourceId: 'src-ad' });
+    assert.deepEqual(col(ad, 'Account'), ['svc_backup', 'svc_sql', 'test01']);
+    const sent = mock.log.slice(before).find((l) => l.path === '/accounts/v1')!;
+    assert.equal(sent.query['filters'], '(uncorrelated eq true) and (sourceId eq "src-ad")', 'the source ID is filtered in ISC');
   });
 
   it('entitlements without owner, across pages of 250', async () => {
@@ -116,10 +122,12 @@ describe('built-in reports against a simulated tenant', () => {
     assert.deepEqual(col(r, 'Person'), ['Eve Ward']);
   });
 
-  it('sources needing attention', async () => {
+  it('sources needing attention go by status, not the healthy flag alone', async () => {
     const r = await run('sources-needing-attention');
     assert.deepEqual(col(r, 'Source'), ['Salesforce']);
     assert.deepEqual(col(r, 'Owner'), ['None']);
+    const all = await run('all-sources');
+    assert.deepEqual(col(all, 'Source ID'), ['src-ad', 'src-csv', 'src-sf', 'src-wd']);
   });
 
   it('stuck access requests', async () => {

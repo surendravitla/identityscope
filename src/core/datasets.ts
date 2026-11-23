@@ -31,7 +31,7 @@ export interface FetchContext {
   transport: Transport;
   /** Stops after this many documents (used for previews). */
   max?: number;
-  onProgress?: (dataset: DatasetName, count: number) => void;
+  onProgress?: (dataset: DatasetName, count: number, total?: number) => void;
 }
 
 const f = (path: string, label: string, type: FieldInfo['type'] = 'string', extra: Partial<FieldInfo> = {}): FieldInfo => ({
@@ -393,40 +393,64 @@ const LIST_PATH: Partial<Record<DatasetName, string>> = {
   accessRequests: '/access-request-status/v1',
 };
 
+/** List endpoints that document count=true / X-Total-Count. */
+const COUNTED = new Set<DatasetName>(['accounts', 'accessRequests']);
+
+const asText = (v: string | string[] | undefined): string | undefined =>
+  v === undefined ? undefined : Array.isArray(v) ? v.map((x) => `(${x})`).join(' and ') : v;
+
 /** Streams the documents of one dataset. */
 export async function* fetchDataset(spec: SourceSpec, ctx: FetchContext): AsyncGenerator<Record<string, unknown>> {
   const name = spec.dataset;
   let count = 0;
-  const report = () => ctx.onProgress?.(name, count);
+  let total: number | undefined;
+  let lastReport = 0;
+  // Progress after the first page, then every 10,000 records, then at the end.
+  const tick = () => {
+    if (count === 1 || count - lastReport >= 10_000) {
+      lastReport = count;
+      if (count > 1) ctx.onProgress?.(name, count, total);
+    }
+  };
+  const done = () => ctx.onProgress?.(name, count, total);
   const index = SEARCH_INDEX[name];
   if (index) {
-    for await (const doc of pageSearch(ctx.transport, [index], spec.query ?? '*', { max: ctx.max })) {
+    const q = Array.isArray(spec.query) ? spec.query.map((x) => `(${x})`).join(' AND ') : spec.query;
+    for await (const doc of pageSearch(ctx.transport, [index], q ?? '*', { max: ctx.max })) {
       count++;
-      if (count % 1000 === 0) report();
+      tick();
       yield doc;
     }
-    report();
+    done();
     return;
   }
   const path = LIST_PATH[name];
   if (path) {
-    const query: Record<string, string | undefined> = { filters: spec.filter || undefined };
+    const query: Record<string, string | undefined> = { filters: asText(spec.filter) || undefined };
     if (name === 'campaigns') query['detail'] = 'FULL';
-    for await (const doc of pageList(ctx.transport, path, query, ctx.max)) {
+    const options = {
+      max: ctx.max,
+      withCount: COUNTED.has(name),
+      onTotal: (t: number) => {
+        total = t;
+        ctx.onProgress?.(name, 0, t);
+      },
+    };
+    for await (const doc of pageList(ctx.transport, path, query, options)) {
       count++;
-      if (count % 1000 === 0) report();
+      tick();
       yield doc;
     }
-    report();
+    done();
     return;
   }
   if (name === 'certificationItems') {
     for await (const doc of fetchCertificationItems(spec, ctx)) {
       count++;
-      if (count % 1000 === 0) report();
+      tick();
       yield doc;
     }
-    report();
+    done();
     return;
   }
   throw new Error(`Unknown dataset ${name}`);
@@ -437,7 +461,7 @@ async function* fetchCertificationItems(spec: SourceSpec, ctx: FetchContext): As
   const t = ctx.transport;
   const max = ctx.max ?? Infinity;
   let seen = 0;
-  const campaignFilter = spec.filter ?? (spec.options?.['campaignFilter'] as string | undefined);
+  const campaignFilter = asText(spec.filter) ?? (spec.options?.['campaignFilter'] as string | undefined);
   for await (const campaign of pageList(t, '/campaigns/v1', { filters: campaignFilter || undefined })) {
     const campaignRef = pick(campaign, ['id', 'name', 'status', 'deadline', 'type']);
     for await (const cert of pageList(t, '/certifications/v1', { filters: `campaign.id eq ${JSON.stringify(String(campaign['id']))}` })) {

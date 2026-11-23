@@ -2,18 +2,27 @@ id: uncorrelated-accounts
 name: Accounts not linked to any person
 description: >-
   Accounts that ISC could not correlate to an identity. They are not covered by certifications
-  or leaver processing until someone links or removes them.
+  or leaver processing until someone links or removes them. Large tenants can have many; give a
+  sourceId (see the all-sources report) to read only one source.
 category: Hygiene
 tags: [audit, orphan]
 params:
+  sourceId:
+    type: string
+    description: Only this source ID, filtered in ISC (fast)
   sourceName:
     type: string
-    description: Only this source (leave empty for all)
+    description: Only this source name (filtered after reading)
 from:
   dataset: accounts
-  filter: uncorrelated eq true
+  filter:
+    - uncorrelated eq true
+    - sourceId eq ${sourceId|q}
 where:
-  { field: account.sourceName, op: eq, value: "${sourceName}" }
+  all:
+    # Checked again here, so the report never depends on ISC applying the filter.
+    - { field: account.uncorrelated, op: isTrue }
+    - { field: account.sourceName, op: eq, value: "${sourceName}" }
 joins:
   - dataset: sources
     as: source
@@ -22,6 +31,7 @@ columns:
   - { field: account.sourceName, label: Source }
   - { field: account.name, label: Account }
   - { field: account.nativeIdentity, label: Native identity }
+  - { field: account.uncorrelated, label: Uncorrelated, format: boolean }
   - { field: account.disabled, label: Disabled, format: boolean }
   - { field: account.hasEntitlements, label: Has entitlements, format: boolean }
   - { field: account.isMachine, label: Machine account, format: boolean }

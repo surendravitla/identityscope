@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { HttpTransport, normalizeBaseUrl } from '../core/http-transport.js';
-import { assertReadOnly } from '../core/transport.js';
+import { assertReadOnly, pageList } from '../core/transport.js';
+import { runReport } from '../core/engine.js';
+import { findBuiltin } from '../reports/library.js';
 import { startMockIsc } from './mock-isc.js';
 
 describe('HttpTransport', () => {
@@ -30,7 +32,7 @@ describe('HttpTransport', () => {
     try {
       const t = new HttpTransport({ baseUrl: mock.url, clientId: 'test-client', clientSecret: 'test-secret' });
       const res = await t.request({ method: 'GET', path: '/sources/v1' });
-      assert.equal((res.data as unknown[]).length, 3);
+      assert.equal((res.data as unknown[]).length, 4);
       assert.equal(mock.tokensIssued, 2);
     } finally {
       await mock.close();
@@ -50,7 +52,7 @@ describe('HttpTransport', () => {
         },
       });
       const res = await t.request({ method: 'GET', path: '/sources/v1' });
-      assert.equal((res.data as unknown[]).length, 3);
+      assert.equal((res.data as unknown[]).length, 4);
       assert.deepEqual(waits, [2000, 2000]);
     } finally {
       await mock.close();
@@ -96,5 +98,52 @@ describe('HttpTransport', () => {
     };
     const t = new HttpTransport({ baseUrl: 'acme', clientId: 'a', clientSecret: 'b', fetch: fake });
     await assert.rejects(t.request({ method: 'GET', path: '/sources/v1' }), /HTTP 403: The server understood.*permissions table/);
+  });
+
+  it('stops instead of looping when ISC repeats a page', async () => {
+    const mock = await startMockIsc({ repeatPages: true });
+    try {
+      const t = new HttpTransport({ baseUrl: mock.url, clientId: 'test-client', clientSecret: 'test-secret' });
+      const read = async () => {
+        let n = 0;
+        for await (const _ of pageList(t, '/accounts/v1')) n++;
+        return n;
+      };
+      await assert.rejects(read(), /returned the same page twice for \/accounts\/v1 at offset 250/);
+      assert.equal(mock.log.filter((l) => l.path === '/accounts/v1').length, 2);
+    } finally {
+      await mock.close();
+    }
+  });
+
+  it('reports the total and stops when it is reached', async () => {
+    const mock = await startMockIsc();
+    try {
+      const t = new HttpTransport({ baseUrl: mock.url, clientId: 'test-client', clientSecret: 'test-secret' });
+      let total: number | undefined;
+      let n = 0;
+      for await (const _ of pageList(t, '/accounts/v1', {}, { withCount: true, onTotal: (x) => (total = x) })) n++;
+      assert.equal(total, 304);
+      assert.equal(n, 304);
+      const calls = mock.log.filter((l) => l.path === '/accounts/v1');
+      assert.equal(calls[0]!.query['count'], 'true');
+      assert.equal(calls[1]!.query['count'], undefined, 'only the first page asks for the count');
+    } finally {
+      await mock.close();
+    }
+  });
+
+  it('the uncorrelated report stays correct when ISC ignores the filter', async () => {
+    const mock = await startMockIsc({ ignoreAccountFilters: true });
+    try {
+      const t = new HttpTransport({ baseUrl: mock.url, clientId: 'test-client', clientSecret: 'test-secret' });
+      const lines: string[] = [];
+      const r = await runReport(findBuiltin('uncorrelated-accounts')!, { transport: t, onProgress: (m) => lines.push(m) });
+      assert.equal(r.rows.length, 4);
+      assert.ok(lines.some((l) => /^Accounts: 0 of 304 read$/.test(l)), lines.join('\n'));
+      assert.ok(lines.some((l) => /^Accounts: 304 of 304 read$/.test(l)), lines.join('\n'));
+    } finally {
+      await mock.close();
+    }
   });
 });

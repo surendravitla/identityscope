@@ -118,6 +118,12 @@ function validateSource(s: Record<string, unknown>, at: string, isFrom: boolean)
     p.push(`${at}.dataset: must be one of ${Object.keys(DATASETS).join(', ')}`);
     return p;
   }
+  for (const key of ['query', 'filter']) {
+    const v = s[key];
+    if (v !== undefined && typeof v !== 'string' && !(Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === 'string'))) {
+      p.push(`${at}.${key}: must be text or a list of texts`);
+    }
+  }
   if (s['query'] !== undefined && ds.kind !== 'search') p.push(`${at}.query: only search-based datasets accept a search query; use "filter"`);
   if (s['filter'] !== undefined && ds.kind === 'search') p.push(`${at}.filter: search-based datasets take a "query", not an API filter`);
   if (isFrom && s['as'] !== undefined && (typeof s['as'] !== 'string' || s['as'] === '')) p.push(`${at}.as: must be a name`);
@@ -218,4 +224,18 @@ export function pruneUnsetParams(c: Condition | undefined, params: Record<string
     if (m && !(m[1]! in params)) return undefined;
   }
   return c;
+}
+
+const PARAM_REF = /\$\{([A-Za-z_][A-Za-z0-9_]*)(?:\|q)?\}/g;
+
+/**
+ * Turns a query or filter given as a list into one string. Parts that refer to
+ * an optional parameter without a value are left out, so `sourceName` can
+ * narrow the request when it is given and be ignored when it is not.
+ */
+export function combineParts(v: string | string[] | undefined, joiner: ' and ' | ' AND ', params: Record<string, unknown>): string | undefined {
+  if (v === undefined) return undefined;
+  const parts = (Array.isArray(v) ? v : [v]).filter((part) => [...part.matchAll(PARAM_REF)].every((m) => m[1]! in params));
+  if (parts.length === 0) return undefined;
+  return parts.length === 1 ? parts[0] : parts.map((x) => `(${x})`).join(joiner);
 }
