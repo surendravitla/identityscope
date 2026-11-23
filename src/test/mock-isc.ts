@@ -204,11 +204,14 @@ export const ACCESS_REQUESTS = [
 
 export const SEARCH_INDEXES: Record<string, Record<string, unknown>[]> = {
   identities: IDENTITIES,
+  entitlements: [],
   roles: [{ id: 'r-fin', name: 'Finance', enabled: true, requestable: true, owner: { name: 'Bob Stone' }, accessProfileCount: 1, entitlementCount: 2 }],
   accessprofiles: [],
   events: [],
   accountactivities: [],
 };
+
+SEARCH_INDEXES['entitlements'] = ENTITLEMENTS as Record<string, unknown>[];
 
 export interface MockOptions {
   clientId?: string;
@@ -330,7 +333,11 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
         if (body.searchAfter?.[0] !== undefined) start = sorted.findIndex((d) => String(d['id']) > body.searchAfter![0]!);
         if (start < 0) start = sorted.length;
         if (!body.searchAfter && offset + limit > 10_000) return reply(400, { messages: [{ text: 'result window is too large' }] });
-        return reply(200, sorted.slice(start + (body.searchAfter ? 0 : offset), start + (body.searchAfter ? 0 : offset) + limit));
+        const countHeader: Record<string, string> = url.searchParams.get('count') === 'true' ? { 'x-total-count': String(docs.length) } : {};
+        entry.status = 200;
+        res.writeHead(200, { 'content-type': 'application/json', ...countHeader });
+        res.end(JSON.stringify(sorted.slice(start + (body.searchAfter ? 0 : offset), start + (body.searchAfter ? 0 : offset) + limit)));
+        return;
       }
       if (req.method !== 'GET') return reply(405, { error: 'method not allowed' });
       switch (url.pathname) {

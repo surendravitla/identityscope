@@ -46,6 +46,7 @@ export ISC_BASE_URL=https://acme.api.identitynow.com   # or just: acme
 export ISC_CLIENT_ID=...       # personal access token of a read-only reporting identity
 export ISC_CLIENT_SECRET=...
 
+isc-reports doctor           # checks sign-in, permissions and your tenant's data in one go
 isc-reports list
 isc-reports run terminated-users-with-active-accounts --format xlsx,csv --out ./reports
 isc-reports run application-accounts --param sourceName="Active Directory"
@@ -204,7 +205,7 @@ use another HTTP client.
 
 ```bash
 npm ci
-npm test      # 81 tests against a simulated tenant, including real XLSX parsing
+npm test      # 83 tests against a simulated tenant, including real XLSX parsing
 ```
 
 Not affiliated with or supported by SailPoint Technologies. MIT licensed.

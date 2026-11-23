@@ -305,3 +305,33 @@ describe('examples', () => {
     assert.equal(custom.name, 'Contractors ending in the next 30 days');
   });
 });
+
+describe('doctor', () => {
+  it('checks access, totals, source health and record shapes without names', async () => {
+    const { runDoctor } = await import('../node/doctor.js');
+    const text = await runDoctor(transport, '9.9.9');
+    for (const s of [
+      'OK   Access: Sources',
+      'OK   Access: Accounts',
+      'Identities: 2,604',
+      'Inactive identities: 1',
+      'Uncorrelated accounts: 4',
+      'Privileged entitlements: 2',
+      'Sources: 4, without owner: 1',
+      'Source status: SOURCE_STATE_HEALTHY 2, SOURCE_STATE_ERROR_ACCOUNT_FILE_IMPORT 1, SOURCE_STATE_UNCHECKED_SOURCE 1',
+      'Access item types: ENTITLEMENT',
+      'privileged = true:',
+    ]) {
+      assert.ok(text.includes(s), `missing "${s}" in:\n${text}`);
+    }
+    for (const secret of ['Alice', 'alice@example.com', 'Carl', 'id-alice', 'test-secret']) assert.ok(!text.includes(secret), `leaked ${secret}`);
+  });
+
+  it('reports a failed sign-in clearly', async () => {
+    const { runDoctor } = await import('../node/doctor.js');
+    const bad = new HttpTransport({ baseUrl: mock.url, clientId: 'test-client', clientSecret: 'nope' });
+    const text = await runDoctor(bad, '9.9.9');
+    assert.match(text, /FAIL Sign-in failed: check ISC_BASE_URL/);
+    assert.ok(!text.includes('Identities:'), 'stops after a failed sign-in');
+  });
+});

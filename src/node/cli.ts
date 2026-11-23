@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { parseDefinition, toYaml } from '../core/definition.js';
 import { DATASETS } from '../core/datasets.js';
@@ -7,6 +8,7 @@ import { runReport } from '../core/engine.js';
 import type { DatasetName } from '../core/types.js';
 import { builtinReports, builtinSource } from '../reports/library.js';
 import { loadConfig } from './config.js';
+import { runDoctor } from './doctor.js';
 import { credentialsFromEnv, transportFor } from './credentials.js';
 import { listCustom, loadReport } from './loader.js';
 import { runOnce, startScheduler } from './runner.js';
@@ -17,6 +19,7 @@ const VERSION = (JSON.parse(readFileSync(new URL('../../package.json', import.me
 const HELP = `isc-reports ${VERSION} - custom reports for SailPoint Identity Security Cloud (read-only)
 
 Usage:
+  isc-reports doctor [--out <folder>]          Check the connection, permissions and data; prints a summary safe to share
   isc-reports list [--dir <folder>]            Built-in and custom reports
   isc-reports show <report>                    Print a report definition (YAML), to copy and customize
   isc-reports fields [dataset]                 Datasets and the fields you can use
@@ -69,6 +72,20 @@ async function main(argv: string[]): Promise<number> {
   const dirs = values.dir ?? [];
 
   switch (cmd) {
+    case 'doctor': {
+      const transport = transportFor(credentialsFromEnv(process.env, values.tenant), (ms, reason) =>
+        process.stderr.write(`  waiting ${Math.round(ms / 1000)}s (${reason})\n`),
+      );
+      process.stderr.write(`Checking ${transport.label}...\n`);
+      const text = await runDoctor(transport, VERSION);
+      console.log(text);
+      const dir = values.out ?? '.';
+      mkdirSync(dir, { recursive: true });
+      const file = join(dir, `doctor-${new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)}.txt`);
+      writeFileSync(file, text);
+      process.stderr.write(`Saved to ${file}\n`);
+      return text.includes('\nFAIL ') ? 1 : 0;
+    }
     case 'list': {
       const rows = [
         ...dirs.flatMap((d) => listCustom(d).map((r) => ({ ...r.definition, origin: r.file }))),
