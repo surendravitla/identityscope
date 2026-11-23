@@ -1,5 +1,5 @@
-import { readdirSync, statSync, unlinkSync } from 'node:fs';
-import { join } from 'node:path';
+import { appendFileSync, mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { Cron } from 'croner';
 import { runReport } from '../core/engine.js';
 import type { Transport } from '../core/transport.js';
@@ -8,6 +8,7 @@ import type { Job, RunnerConfig } from './config.js';
 import { transportFor } from './credentials.js';
 import { createMailer, sendEmail, sendWebhook, type Mailer } from './delivery.js';
 import { loadReport } from './loader.js';
+import { checkRecipients } from './recipients.js';
 import { writeOutputs } from './write.js';
 
 export interface JobOutcome {
@@ -60,8 +61,21 @@ export async function runJob(config: RunnerConfig, job: Job, deps: RunnerDeps = 
     const failures: string[] = [];
     if (job.email && config.email) {
       try {
-        const mailer = deps.mailer ?? createMailer(config.email);
-        outcome.delivered.push(await sendEmail(mailer, config.email, job.email, result, job.formats, job.name));
+        let email = job.email;
+        if (email.verifyRecipients !== false) {
+          const all = [...email.to, ...(email.cc ?? [])];
+          const checks = await checkRecipients(transport, all, email.allowUnverified);
+          const refused = checks.filter((c) => !c.ok);
+          for (const r of refused) log(`[${job.name}] not sending to ${r.email}: ${r.reason}`);
+          if (refused.length) failures.push(`not sent to ${refused.map((r) => `${r.email} (${r.reason})`).join(', ')}`);
+          const okSet = new Set(checks.filter((c) => c.ok).map((c) => c.email.toLowerCase()));
+          email = { ...email, to: email.to.filter((a) => okSet.has(a.toLowerCase())), cc: (email.cc ?? []).filter((a) => okSet.has(a.toLowerCase())) };
+        }
+        if (email.to.length + (email.cc?.length ?? 0) > 0) {
+          const mailer = deps.mailer ?? createMailer(config.email);
+          outcome.delivered.push(await sendEmail(mailer, config.email, { ...email, to: email.to.length ? email.to : email.cc!, cc: email.to.length ? email.cc : [] }, result, job.formats, job.name));
+          audit(config, { job: job.name, report: def.id, rows: result.stats.rows, to: [...email.to, ...(email.cc ?? [])], formats: job.formats });
+        }
       } catch (e) {
         failures.push(`email failed: ${(e as Error).message}`);
       }
@@ -88,6 +102,17 @@ export async function runJob(config: RunnerConfig, job: Job, deps: RunnerDeps = 
     outcome.durationMs = Date.now() - started;
   }
   return outcome;
+}
+
+/** Append-only record of every email delivery: when, which report, how many rows, to whom. */
+function audit(config: RunnerConfig, entry: Record<string, unknown>): void {
+  try {
+    const dir = join(dirname(config.file), 'logs');
+    mkdirSync(dir, { recursive: true });
+    appendFileSync(join(dir, 'deliveries.log'), JSON.stringify({ time: new Date().toISOString(), ...entry }) + '\n');
+  } catch {
+    /* the delivery itself succeeded; the log is best effort */
+  }
 }
 
 /** Deletes this job's own output files older than the retention period. */

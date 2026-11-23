@@ -258,10 +258,11 @@ function matchFilter(doc: Record<string, unknown>, filters: string | undefined):
 
 function matchQuery(doc: Record<string, unknown>, q: string): boolean {
   if (q === '*' || q.trim() === '') return true;
-  const m = /^([\w.]+):(\S+)$/.exec(q.trim());
+  const m = /^([\w.]+):(?:"((?:[^"\\]|\\.)*)"|(\S+))$/.exec(q.trim());
   if (!m) return true; // free text: accept everything in the mock
+  const wanted = m[2] !== undefined ? m[2].replace(/\\(.)/g, '$1') : m[3]!;
   const actual = m[1]!.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], doc);
-  return String(actual).toLowerCase() === m[2]!.toLowerCase();
+  return String(actual).toLowerCase() === wanted.toLowerCase();
 }
 
 export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {

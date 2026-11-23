@@ -90,7 +90,7 @@ describe('scheduled jobs', () => {
         name: 'orphans',
         report: 'uncorrelated-accounts',
         formats: ['xlsx', 'csv'],
-        email: { to: 'audit@example.com, iam@example.com', subject: '{report} - {rows}' },
+        email: { to: 'alice@example.com, iam-team@example.com', subject: '{report} - {rows}', allowUnverified: ['iam-team@example.com'] },
         webhook: { url: 'env:HOOK', kind: 'teams' },
       },
     ]);
@@ -111,7 +111,7 @@ describe('scheduled jobs', () => {
     assert.match(o!.files[0]!, /orphans\/orphans-20261120-120000\.xlsx$/);
     assert.equal(sent.length, 1);
     const mail = sent[0]!;
-    assert.deepEqual(mail['to'], ['audit@example.com', 'iam@example.com']);
+    assert.deepEqual(mail['to'], ['alice@example.com', 'iam-team@example.com']);
     assert.equal(mail['subject'], 'Accounts not linked to any person - 4');
     const attachments = mail['attachments'] as { filename: string }[];
     assert.deepEqual(
@@ -172,7 +172,7 @@ describe('scheduled jobs', () => {
   });
 
   it('keeps email failures visible', async () => {
-    const c = config([{ name: 'mailfail', report: 'sources-needing-attention', email: { to: ['a@example.com'] } }]);
+    const c = config([{ name: 'mailfail', report: 'sources-needing-attention', email: { to: ['alice@example.com'] } }]);
     const [o] = await runOnce(c, [], {
       transport,
       now: () => NOW,
@@ -186,6 +186,35 @@ describe('scheduled jobs', () => {
     assert.equal(o!.ok, false);
     assert.match(o!.error!, /email failed: 535/);
     assert.equal(o!.files.length, 1, 'the file is still saved');
+  });
+
+  it('only emails active ISC identities, and records each delivery', async () => {
+    const sent: Record<string, unknown>[] = [];
+    const dir = mkdtempSync(join(tmpdir(), 'iscr-rcpt-'));
+    const c = config(
+      [{ name: 'guarded', report: 'sources-needing-attention', formats: ['csv'], email: { to: ['alice@example.com', 'carl@example.com', 'nobody@example.com', 'Alice@Example.com'] } }],
+      {},
+      dir,
+    );
+    const lines: string[] = [];
+    const [o] = await runOnce(c, [], { transport, now: () => NOW, log: (l) => lines.push(l), mailer: { sendMail: async (m) => void sent.push(m) } });
+    assert.equal(sent.length, 1);
+    assert.deepEqual(sent[0]!['to'], ['alice@example.com', 'Alice@Example.com']);
+    assert.equal(o!.ok, false, 'refused recipients are reported');
+    assert.match(o!.error!, /carl@example\.com \(the identity with this email is inactive or has left\)/);
+    assert.match(o!.error!, /nobody@example\.com \(no identity in ISC has this email\)/);
+    const log = readFileSync(join(dir, 'logs', 'deliveries.log'), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>);
+    assert.equal(log.length, 1);
+    assert.deepEqual(log[0]!['to'], ['alice@example.com', 'Alice@Example.com']);
+    assert.equal(log[0]!['report'], 'sources-needing-attention');
+  });
+
+  it('sends nothing when no recipient passes the check', async () => {
+    let sent = 0;
+    const c = config([{ name: 'none', report: 'sources-needing-attention', email: { to: ['dana@example.com'] } }]);
+    const [o] = await runOnce(c, [], { transport, now: () => NOW, log: () => {}, mailer: { sendMail: async () => void sent++ } });
+    assert.equal(sent, 0, 'Dana is in lifecycle state "inactive"');
+    assert.equal(o!.ok, false);
   });
 
   it('deletes only its own old files', async () => {

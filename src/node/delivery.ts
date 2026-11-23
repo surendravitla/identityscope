@@ -17,7 +17,8 @@ export function createMailer(server: EmailServer): Mailer {
     port: server.port,
     secure: server.secure,
     auth: server.user ? { user: server.user, pass: server.password ?? '' } : undefined,
-    requireTLS: !server.secure && server.port === 587,
+    // Never send report data in clear text: STARTTLS is required when the connection does not start encrypted.
+    requireTLS: !server.secure,
   });
 }
 

@@ -33,7 +33,11 @@ and a time, recipients, and file types; set the mail server once (with a test em
 it. **Turn on** creates a Windows Task Scheduler entry that runs the report while the computer is on,
 even with the screen closed. Automatic runs need the tenant saved on the computer ("Remember my
 tenant"); it and the mail password are kept in `~/.isc-reports/secrets.json`, readable only by you.
-Schedules are stored in `~/.isc-reports/schedules.yaml`, the same format `isc-reports schedule` reads,
+Email recipients must be **active identities in ISC** whose email matches exactly; people who have
+left are refused, and shared mailboxes or distribution lists must be allowed one by one (an allowed
+address can never belong to a person who has left). The check runs when a schedule is saved and again
+before every send. Mail is only sent over TLS, and every delivery is recorded in
+`~/.isc-reports/logs/deliveries.log`. Schedules are stored in `~/.isc-reports/schedules.yaml`, the same format `isc-reports schedule` reads,
 so they can move to a server later.
 
 ## Ready-made reports
@@ -225,7 +229,7 @@ use another HTTP client.
 
 ```bash
 npm ci
-npm test      # 105 tests against a simulated tenant, including real XLSX parsing
+npm test      # 107 tests against a simulated tenant, including real XLSX parsing
 ```
 
 Not affiliated with or supported by SailPoint Technologies. MIT licensed.

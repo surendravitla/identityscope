@@ -35,6 +35,7 @@ import {
   type When,
 } from './schedules.js';
 import { appHome, mergedEnv, readSecrets, writeSecrets } from './secrets.js';
+import { checkRecipients } from './recipients.js';
 import { listCustom } from './loader.js';
 import { UI_PAGE } from './ui-page.js';
 import { fileName, MIME, render, type Format } from './write.js';
@@ -380,6 +381,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       when,
       whenText: describeWhen(when, j.schedule),
       emailTo: j.email?.to ?? [],
+      allowUnverified: j.email?.allowUnverified ?? [],
       webhookKind: j.webhook?.kind ?? null,
       webhookSaved: Boolean(j.webhook && readSecrets(home)[secretName]),
       automatic: await queryTask(j.name, exec, home).catch(() => null),
@@ -412,11 +414,21 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       if (typeof b['password'] === 'string' && b['password'] !== '') writeSecrets({ [SMTP_SECRET]: b['password'] }, home);
       return send(res, 200, { saved: true });
     }
+    if (route === 'POST /api/schedules/recipients') {
+      const b = await readJson(req);
+      if (!transport) throw new HttpProblem(409, 'Connect to a tenant first, so recipients can be checked against ISC.');
+      const emails = (Array.isArray(b['emails']) ? b['emails'] : String(b['emails'] ?? '').split(/[,;\s]+/)).map((x) => String(x).trim()).filter(Boolean);
+      const allow = Array.isArray(b['allowUnverified']) ? b['allowUnverified'].map(String) : [];
+      return send(res, 200, { recipients: await checkRecipients(transport, emails, allow) });
+    }
     if (route === 'POST /api/schedules/email/test') {
       const b = await readJson(req);
       const to = String(b['to'] ?? '').trim();
       if (!/^[^\s@]+@[^\s@]+$/.test(to)) throw new HttpProblem(400, 'Enter an email address to send the test to.');
       if (!cfg.email) throw new HttpProblem(400, 'Save the email settings first.');
+      if (!transport) throw new HttpProblem(409, 'Connect to a tenant first, so the address can be checked against ISC.');
+      const [check] = await checkRecipients(transport, [to]);
+      if (!check!.ok) throw new HttpProblem(400, `${to}: ${check!.reason}. Test emails only go to active identities in ISC.`);
       const pw = readSecrets(home)[SMTP_SECRET] ?? env()[SMTP_SECRET];
       const server = { host: cfg.email.host, port: cfg.email.port, secure: cfg.email.port === 465, user: cfg.email.user, password: pw, from: cfg.email.from };
       try {
@@ -445,6 +457,20 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       const to = (Array.isArray(b['emailTo']) ? b['emailTo'] : String(b['emailTo'] ?? '').split(/[,;\s]+/)).map((x) => String(x).trim()).filter(Boolean);
       for (const a of to) if (!/^[^\s@]+@[^\s@]+$/.test(a)) throw new HttpProblem(400, `"${a}" is not an email address.`);
       if (to.length && !cfg.email) throw new HttpProblem(400, 'Save the email settings first, or leave the recipients empty.');
+      const lowerTo = to.map((a) => a.toLowerCase());
+      const allowUnverified = (Array.isArray(b['allowUnverified']) ? b['allowUnverified'].map(String) : []).filter((a) => lowerTo.includes(a.toLowerCase()));
+      if (to.length) {
+        if (!transport) throw new HttpProblem(409, 'Connect to a tenant first, so the recipients can be checked against ISC.');
+        const checks = await checkRecipients(transport, to, allowUnverified);
+        const refused = checks.filter((c) => !c.ok);
+        if (refused.length) {
+          return send(res, 400, {
+            error: 'Report files only go to active identities in ISC. Fix these addresses, or mark a shared mailbox or distribution list as allowed.',
+            problems: refused.map((r) => `${r.email}: ${r.reason}`),
+            recipients: checks,
+          });
+        }
+      }
       const kind = b['webhookKind'] ? String(b['webhookKind']) : '';
       const hookUrl = typeof b['webhookUrl'] === 'string' ? b['webhookUrl'].trim() : '';
       if (kind && !['teams', 'slack', 'json'].includes(kind)) throw new HttpProblem(400, 'Unknown chat type.');
@@ -461,7 +487,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         ...(Object.keys(params).length ? { params } : {}),
         formats,
         ...(b['skipWhenEmpty'] === true ? { skipWhenEmpty: true } : {}),
-        ...(to.length ? { email: { to } } : {}),
+        ...(to.length ? { email: { to, ...(allowUnverified.length ? { allowUnverified } : {}) } } : {}),
         ...(kind ? { webhook: { url: `env:${webhookSecret(name)}`, kind: kind as 'teams' | 'slack' | 'json' } } : {}),
       };
       const secrets = readSecrets(home);

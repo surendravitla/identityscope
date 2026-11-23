@@ -114,8 +114,13 @@ describe('Schedules page API', () => {
     const s = await call('/api/schedules');
     assert.equal(s.data['email'].passwordSaved, true);
     assert.equal(JSON.stringify(s.data).includes('pw123'), false, 'the password is never sent to the page');
-    assert.equal((await call('/api/schedules/email/test', 'POST', { to: 'me@example.com' })).status, 200);
-    assert.equal(mails.at(-1)!['to'], 'me@example.com');
+    assert.equal((await call('/api/schedules/email/test', 'POST', { to: 'alice@example.com' })).status, 409, 'needs a connection to check the address');
+    await call('/api/connect', 'POST', { baseUrl: mock.url, clientId: 'test-client', clientSecret: 'test-secret' });
+    const refused = await call('/api/schedules/email/test', 'POST', { to: 'nobody@example.com' });
+    assert.equal(refused.status, 400);
+    assert.match(refused.data['error'], /no identity in ISC has this email/);
+    assert.equal((await call('/api/schedules/email/test', 'POST', { to: 'alice@example.com' })).status, 200);
+    assert.equal(mails.at(-1)!['to'], 'alice@example.com');
   });
 
   it('validates and saves a schedule, keeping the webhook address secret', async () => {
@@ -123,29 +128,41 @@ describe('Schedules page API', () => {
     assert.equal(bad.status, 400);
     const nowhere = await call('/api/schedules/jobs', 'POST', { name: 'x', report: 'all-sources', when: { every: 'day', time: '08:00' }, formats: ['xlsx'] });
     assert.match(nowhere.data['error'], /goes somewhere/);
-    const ok = await call('/api/schedules/jobs', 'POST', {
+    const job = {
       name: 'weekly-orphans',
       report: 'uncorrelated-accounts',
       params: { sourceName: 'Salesforce', sourceId: '' },
       when: { every: 'week', time: '08:00', weekday: 1 },
       formats: ['xlsx', 'csv'],
-      emailTo: 'audit@example.com; iam@example.com',
+      emailTo: 'alice@example.com; audit@example.com; carl@example.com',
       webhookKind: 'teams',
       webhookUrl: 'https://hooks.example.com/secret-path',
-    });
+    };
+    const refused = await call('/api/schedules/jobs', 'POST', job);
+    assert.equal(refused.status, 400);
+    assert.deepEqual(refused.data['problems'], [
+      'audit@example.com: no identity in ISC has this email',
+      'carl@example.com: the identity with this email is inactive or has left',
+    ]);
+    assert.equal(refused.data['recipients'][0].identity, 'Alice Ng');
+    const leaverAllowed = await call('/api/schedules/jobs', 'POST', { ...job, allowUnverified: ['audit@example.com', 'carl@example.com'] });
+    assert.equal(leaverAllowed.status, 400, 'a leaver is not a shared mailbox');
+    const ok = await call('/api/schedules/jobs', 'POST', { ...job, emailTo: 'alice@example.com; audit@example.com', allowUnverified: ['audit@example.com'] });
     assert.equal(ok.status, 200, JSON.stringify(ok.data));
     const file = readFileSync(join(home, 'schedules.yaml'), 'utf8');
     assert.ok(!file.includes('secret-path'));
     assert.match(file, /schedule: 0 8 \* \* 1/);
     const list = (await call('/api/schedules')).data['jobs'] as any[];
     assert.equal(list[0].whenText, 'Every Monday at 08:00');
-    assert.deepEqual(list[0].emailTo, ['audit@example.com', 'iam@example.com']);
+    assert.deepEqual(list[0].emailTo, ['alice@example.com', 'audit@example.com']);
+    assert.deepEqual(list[0].allowUnverified, ['audit@example.com']);
     assert.deepEqual(list[0].params, { sourceName: 'Salesforce' });
     assert.equal(list[0].webhookSaved, true);
     assert.equal(list[0].automatic, null);
   });
 
   it('runs a schedule now through the signed-in session', async () => {
+    await call('/api/disconnect', 'POST', {});
     assert.equal((await call('/api/schedules/jobs/weekly-orphans/run', 'POST', {})).status, 409, 'needs a connection');
     await call('/api/connect', 'POST', { baseUrl: mock.url, clientId: 'test-client', clientSecret: 'test-secret' });
     const started = await call('/api/schedules/jobs/weekly-orphans/run', 'POST', {});

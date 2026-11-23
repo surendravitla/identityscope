@@ -175,6 +175,7 @@ nav{display:flex;gap:4px;margin-left:18px}
         if (!res.ok) {
           var err = new Error(data.error || ('Request failed (' + res.status + ')'));
           err.problems = data.problems || [];
+          err.data = data;
           throw err;
         }
         return data;
@@ -838,6 +839,34 @@ nav{display:flex;gap:4px;margin-left:18px}
       return { f: f, c: c };
     });
     var emailTo = el('input', { value: (j.emailTo || []).join(', '), placeholder: 'audit@company.com, you@company.com' });
+    var allow = {};
+    (j.allowUnverified || []).forEach(function (a) { allow[a.toLowerCase()] = true; });
+    var recipientsBox = el('div');
+    function showRecipients(list) {
+      recipientsBox.textContent = '';
+      list.forEach(function (r) {
+        var line = el('div', { style: 'font-size:13px;margin:3px 0' });
+        if (r.ok) {
+          line.appendChild(el('span', { className: 'ok', text: '\u2713 ' + r.email }));
+          line.appendChild(el('span', { className: 'muted', text: r.identity ? '  (' + r.identity + ')' : r.reason ? '  (' + r.reason + ')' : '' }));
+        } else {
+          line.appendChild(el('span', { style: 'color:var(--danger)', text: '\u2717 ' + r.email + ': ' + r.reason }));
+          if (r.reason === 'no identity in ISC has this email') {
+            var c = el('input', { type: 'checkbox' });
+            c.checked = !!allow[r.email.toLowerCase()];
+            c.addEventListener('change', function () { if (c.checked) allow[r.email.toLowerCase()] = true; else delete allow[r.email.toLowerCase()]; });
+            line.appendChild(el('label', { className: 'check', style: 'margin-left:12px' }, c, 'It is a shared mailbox or distribution list of our company: allow it'));
+          }
+        }
+        recipientsBox.appendChild(line);
+      });
+    }
+    var checkBtn = el('button', { className: 'btn small', text: 'Check recipients in ISC', onclick: function () {
+      recipientsBox.textContent = 'Checking...';
+      api('/api/schedules/recipients', 'POST', { emails: emailTo.value, allowUnverified: Object.keys(allow) })
+        .then(function (r) { showRecipients(r.recipients); })
+        .catch(function (e) { recipientsBox.textContent = ''; recipientsBox.appendChild(el('div', { className: 'error', text: errorText(e) })); });
+    } });
     var kind = el('select', {}, el('option', { value: '', text: 'No chat message' }), el('option', { value: 'teams', text: 'Microsoft Teams' }), el('option', { value: 'slack', text: 'Slack' }));
     kind.value = j.webhookKind || '';
     var hook = el('input', { placeholder: j.webhookSaved ? 'saved (leave empty to keep)' : 'https://...' });
@@ -852,7 +881,8 @@ nav{display:flex;gap:4px;margin-left:18px}
       el('div', { className: 'line-item' }, el('span', { className: 'muted', text: 'Runs' }), every, weekday, day, el('span', { className: 'muted', text: 'at' }), time),
       el('div', { className: 'bar' }, el('span', { className: 'muted', text: 'Files:' }), checks.map(function (x) { return el('label', { className: 'check' }, x.c, x.f === 'xlsx' ? 'Excel' : x.f.toUpperCase()); }),
         el('label', { className: 'check' }, skip, 'Send nothing when there are no rows')),
-      el('div', { className: 'row' }, el('label', { className: 'field grow' }, 'Email to (comma separated)', emailTo)),
+      el('div', { className: 'row' }, el('label', { className: 'field grow' }, 'Email to (comma separated). Each address must belong to an active identity in ISC.', emailTo), checkBtn),
+      recipientsBox,
       el('div', { className: 'row' }, el('label', { className: 'field w260' }, 'Also post a summary to', kind), hookLabel),
       el('p', { className: 'muted', text: 'Chat messages only say the report name and row count; the data goes by email or stays in the saved files.' }),
       msg,
@@ -864,12 +894,15 @@ nav{display:flex;gap:4px;margin-left:18px}
             name: name.value.trim(), report: reportSel.value, params: paramValues,
             when: { every: every.value, time: time.value, weekday: Number(weekday.value), day: Number(day.value) },
             formats: checks.filter(function (x) { return x.c.checked; }).map(function (x) { return x.f; }),
-            emailTo: emailTo.value, webhookKind: kind.value || undefined, webhookUrl: hook.value, skipWhenEmpty: skip.checked
+            emailTo: emailTo.value, allowUnverified: Object.keys(allow), webhookKind: kind.value || undefined, webhookUrl: hook.value, skipWhenEmpty: skip.checked
           };
           api('/api/schedules/jobs', 'POST', body).then(function (r) {
             state.editing = null;
             loadSchedules('Schedule "' + r.saved + '" saved. Click "Run now" to try it, and "Turn on" to run it automatically.');
-          }).catch(function (e) { msg.appendChild(el('div', { className: 'error', text: errorText(e) })); });
+          }).catch(function (e) {
+            if (e.data && e.data.recipients) { msg.appendChild(el('div', { className: 'error', text: e.message })); showRecipients(e.data.recipients); }
+            else msg.appendChild(el('div', { className: 'error', text: errorText(e) }));
+          });
         } }),
         el('button', { className: 'btn', text: 'Cancel', onclick: function () { state.editing = null; renderSchedules(); } })));
     kind.addEventListener('change', syncHook);

@@ -20,6 +20,10 @@ export interface JobEmail {
   subject?: string;
   /** Rows shown in the email body. Default 0: the body has only counts, data stays in the attachment. */
   previewRows?: number;
+  /** Shared mailboxes or lists that are not ISC identities but may receive this report. */
+  allowUnverified?: string[];
+  /** Check recipients against active ISC identities before sending. Default true. */
+  verifyRecipients?: boolean;
 }
 
 export interface JobWebhook {
@@ -177,6 +181,8 @@ export function parseConfig(raw: unknown, path: string, env: NodeJS.ProcessEnv =
           cc: list(e['cc']).filter(Boolean),
           subject: typeof e['subject'] === 'string' ? e['subject'] : undefined,
           previewRows: typeof e['previewRows'] === 'number' ? e['previewRows'] : 0,
+          allowUnverified: list(e['allowUnverified']).filter(Boolean),
+          verifyRecipients: e['verifyRecipients'] !== false,
         };
         if (jobEmail.to.length === 0) p.push(`${at}.email.to: at least one address`);
         for (const a of [...jobEmail.to, ...(jobEmail.cc ?? [])]) if (!/^[^\s@]+@[^\s@]+$/.test(a)) p.push(`${at}.email: "${a}" is not an email address`);
