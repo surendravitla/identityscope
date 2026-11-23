@@ -28,6 +28,14 @@ in the address so other web sites cannot use it. Your client secret stays in tha
 is never sent to the page. Reports you design are saved in `~/.isc-reports/reports`. Close the window
 that runs it to stop.
 
+The **Schedules** page sends reports by email and/or Teams/Slack: pick a report, daily/weekly/monthly
+and a time, recipients, and file types; set the mail server once (with a test email); **Run now** to try
+it. **Turn on** creates a Windows Task Scheduler entry that runs the report while the computer is on,
+even with the screen closed. Automatic runs need the tenant saved on the computer ("Remember my
+tenant"); it and the mail password are kept in `~/.isc-reports/secrets.json`, readable only by you.
+Schedules are stored in `~/.isc-reports/schedules.yaml`, the same format `isc-reports schedule` reads,
+so they can move to a server later.
+
 ## Ready-made reports
 
 | Report | Answers |
@@ -217,7 +225,7 @@ use another HTTP client.
 
 ```bash
 npm ci
-npm test      # 96 tests against a simulated tenant, including real XLSX parsing
+npm test      # 105 tests against a simulated tenant, including real XLSX parsing
 ```
 
 Not affiliated with or supported by SailPoint Technologies. MIT licensed.

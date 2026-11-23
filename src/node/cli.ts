@@ -8,6 +8,7 @@ import { runReport } from '../core/engine.js';
 import type { DatasetName } from '../core/types.js';
 import { builtinReports, builtinSource } from '../reports/library.js';
 import { loadConfig } from './config.js';
+import { mergedEnv } from './secrets.js';
 import { runDoctor } from './doctor.js';
 import { startUiServer } from './ui-server.js';
 import { spawn } from 'node:child_process';
@@ -107,7 +108,7 @@ async function main(argv: string[]): Promise<number> {
       });
     }
     case 'doctor': {
-      const transport = transportFor(credentialsFromEnv(process.env, values.tenant), (ms, reason) =>
+      const transport = transportFor(credentialsFromEnv(mergedEnv(process.env), values.tenant), (ms, reason) =>
         process.stderr.write(`  waiting ${Math.round(ms / 1000)}s (${reason})\n`),
       );
       process.stderr.write(`Checking ${transport.label}...\n`);
@@ -184,7 +185,7 @@ async function main(argv: string[]): Promise<number> {
       for (const f of formats) if (!FORMATS.includes(f)) throw new Error(`Unknown format "${f}". Use ${FORMATS.join(', ')}.`);
       const preview = values.preview !== undefined ? Number(values.preview) : undefined;
       if (preview !== undefined && (!Number.isInteger(preview) || preview < 1)) throw new Error('--preview needs a positive whole number');
-      const transport = transportFor(credentialsFromEnv(process.env, values.tenant), (ms, reason) =>
+      const transport = transportFor(credentialsFromEnv(mergedEnv(process.env), values.tenant), (ms, reason) =>
         process.stderr.write(`  waiting ${Math.round(ms / 1000)}s (${reason})\n`),
       );
       process.stderr.write(`Running "${def.name}" on ${transport.label}\n`);
@@ -203,7 +204,7 @@ async function main(argv: string[]): Promise<number> {
     }
     case 'check': {
       if (!rest[0]) throw new Error('Give the configuration file.');
-      const config = loadConfig(rest[0]);
+      const config = loadConfig(rest[0], mergedEnv(process.env));
       for (const w of config.warnings) console.log(`warning: ${w}`);
       for (const j of config.jobs) {
         loadReport(j.report, config.reportsDir ? [config.reportsDir] : []);
@@ -214,7 +215,7 @@ async function main(argv: string[]): Promise<number> {
     }
     case 'schedule': {
       if (!rest[0]) throw new Error('Give the configuration file.');
-      const config = loadConfig(rest[0]);
+      const config = loadConfig(rest[0], mergedEnv(process.env));
       for (const w of config.warnings) console.log(`warning: ${w}`);
       if (values.once) {
         const outcomes = await runOnce(config, values.job ?? []);

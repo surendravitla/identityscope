@@ -2,7 +2,6 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { OPERATORS } from '../core/conditions.js';
 import { DATASETS } from '../core/datasets.js';
@@ -12,7 +11,30 @@ import { HttpError, HttpTransport } from '../core/http-transport.js';
 import type { Transport } from '../core/transport.js';
 import type { ReportDefinition, ReportResult } from '../core/types.js';
 import { builtinReports, builtinSource } from '../reports/library.js';
+import { parseConfig } from './config.js';
+import { createMailer, type Mailer } from './delivery.js';
 import { runDoctor } from './doctor.js';
+import { runJob, type JobOutcome } from './runner.js';
+import {
+  cronToWhen,
+  describeWhen,
+  disableTask,
+  enableTask,
+  queryTask,
+  readLogTail,
+  readSchedules,
+  realExec,
+  schedulesPath,
+  SMTP_SECRET,
+  validateWhen,
+  webhookSecret,
+  whenToCron,
+  writeSchedules,
+  type Exec,
+  type RawJob,
+  type When,
+} from './schedules.js';
+import { appHome, mergedEnv, readSecrets, writeSecrets } from './secrets.js';
 import { listCustom } from './loader.js';
 import { UI_PAGE } from './ui-page.js';
 import { fileName, MIME, render, type Format } from './write.js';
@@ -23,6 +45,14 @@ export interface UiServerOptions {
   reportsDir?: string;
   env?: NodeJS.ProcessEnv;
   version?: string;
+  /** Folder for schedules, saved secrets, output and logs. Default ~/.isc-reports */
+  home?: string;
+  /** For tests: replaces schtasks. */
+  exec?: Exec;
+  /** For tests: replaces the mail server. */
+  mailer?: Mailer;
+  /** For tests: replaces webhook calls. */
+  fetch?: typeof fetch;
   /** For tests: build the transport differently. */
   transportFactory?: (c: { baseUrl: string; clientId: string; clientSecret: string }) => Transport;
   log?: (line: string) => void;
@@ -64,10 +94,15 @@ class HttpProblem extends Error {
  * never sent back to the page.
  */
 export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServer> {
-  const env = opts.env ?? process.env;
+  const home = opts.home ?? appHome();
+  const baseEnv = opts.env ?? process.env;
+  const env = () => mergedEnv(baseEnv, home);
+  const exec = opts.exec ?? realExec;
   const log = opts.log ?? (() => {});
   const token = randomBytes(24).toString('base64url');
-  const reportsDir = opts.reportsDir ?? join(homedir(), '.isc-reports', 'reports');
+  const reportsDir = opts.reportsDir ?? join(home, 'reports');
+  let creds: { baseUrl: string; clientId: string; clientSecret: string } | undefined;
+  const scheduleRuns = new Map<string, { state: 'running' | 'done'; outcome?: JobOutcome }>();
   const jobs = new Map<string, Job>();
   let transport: Transport | undefined;
   let tenant: string | undefined;
@@ -78,9 +113,10 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     ((c: { baseUrl: string; clientId: string; clientSecret: string }) => new HttpTransport({ ...c }));
 
   const envCreds = () => {
-    const baseUrl = env['ISC_BASE_URL'] ?? env['ISC_TENANT'] ?? env['SAIL_BASE_URL'];
-    const clientId = env['ISC_CLIENT_ID'] ?? env['SAIL_CLIENT_ID'];
-    const clientSecret = env['ISC_CLIENT_SECRET'] ?? env['SAIL_CLIENT_SECRET'];
+    const e = env();
+    const baseUrl = e['ISC_BASE_URL'] ?? e['ISC_TENANT'] ?? e['SAIL_BASE_URL'];
+    const clientId = e['ISC_CLIENT_ID'] ?? e['SAIL_CLIENT_ID'];
+    const clientSecret = e['ISC_CLIENT_SECRET'] ?? e['SAIL_CLIENT_SECRET'];
     return { baseUrl, clientId, clientSecret };
   };
 
@@ -164,6 +200,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     }
     transport = t;
     tenant = t.label;
+    creds = { baseUrl: c.baseUrl, clientId: c.clientId, clientSecret: c.clientSecret };
     log(`connected to ${tenant}`);
   };
 
@@ -181,6 +218,8 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         connected: Boolean(transport),
         tenant,
         reportsDir,
+        remembered: Boolean(readSecrets(home)['ISC_CLIENT_SECRET']),
+        windows: process.platform === 'win32' || opts.exec !== undefined,
         saved: { baseUrl: e.baseUrl ?? '', hasCredentials: Boolean(e.baseUrl && e.clientId && e.clientSecret) },
       });
     }
@@ -195,9 +234,23 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         });
       return send(res, 200, { connected: true, tenant });
     }
+    if (route === 'POST /api/remember') {
+      const b = await readJson(req);
+      if (b['remember'] === false) {
+        writeSecrets({ ISC_BASE_URL: undefined, ISC_CLIENT_ID: undefined, ISC_CLIENT_SECRET: undefined }, home);
+        return send(res, 200, { remembered: false });
+      }
+      if (!creds) throw new HttpProblem(409, 'Connect first.');
+      writeSecrets({ ISC_BASE_URL: creds.baseUrl, ISC_CLIENT_ID: creds.clientId, ISC_CLIENT_SECRET: creds.clientSecret }, home);
+      return send(res, 200, { remembered: true });
+    }
+    if (route.startsWith('GET /api/schedules') || route.startsWith('PUT /api/schedules') || route.startsWith('POST /api/schedules') || route.startsWith('DELETE /api/schedules')) {
+      return schedulesApi(req, res, route);
+    }
     if (route === 'POST /api/disconnect') {
       transport = undefined;
       tenant = undefined;
+      creds = undefined;
       jobs.clear();
       return send(res, 200, { connected: false });
     }
@@ -309,6 +362,170 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     if (route === 'POST /api/doctor') {
       const t = need();
       return send(res, 200, { text: await runDoctor(t, opts.version ?? '') });
+    }
+    throw new HttpProblem(404, 'Not found');
+  };
+
+  // ---------- schedules ----------
+  const jobView = async (j: RawJob) => {
+    const when = cronToWhen(j.schedule);
+    const secretName = webhookSecret(j.name);
+    return {
+      name: j.name,
+      report: j.report,
+      reportName: findReport(j.report)?.definition.name ?? j.report,
+      params: j.params ?? {},
+      formats: j.formats ?? ['xlsx'],
+      skipWhenEmpty: j.skipWhenEmpty === true,
+      when,
+      whenText: describeWhen(when, j.schedule),
+      emailTo: j.email?.to ?? [],
+      webhookKind: j.webhook?.kind ?? null,
+      webhookSaved: Boolean(j.webhook && readSecrets(home)[secretName]),
+      automatic: await queryTask(j.name, exec, home).catch(() => null),
+      lastLog: readLogTail(j.name, home, 12),
+    };
+  };
+
+  const schedulesApi = async (req: IncomingMessage, res: ServerResponse, route: string): Promise<void> => {
+    const cfg = readSchedules(home);
+    if (route === 'GET /api/schedules') {
+      const secrets = readSecrets(home);
+      return send(res, 200, {
+        file: schedulesPath(home),
+        outputDir: join(home, 'output'),
+        email: cfg.email ? { host: cfg.email.host, port: cfg.email.port, user: cfg.email.user ?? '', from: cfg.email.from, passwordSaved: Boolean(secrets[SMTP_SECRET]) } : null,
+        jobs: await Promise.all(cfg.jobs.map(jobView)),
+        remembered: Boolean(secrets['ISC_CLIENT_SECRET']),
+      });
+    }
+    if (route === 'PUT /api/schedules/email') {
+      const b = await readJson(req);
+      const host = String(b['host'] ?? '').trim();
+      const from = String(b['from'] ?? '').trim();
+      const port = Number(b['port'] ?? 587);
+      if (!host || !from) throw new HttpProblem(400, 'Enter the mail server and the "from" address.');
+      if (!Number.isInteger(port) || port < 1 || port > 65535) throw new HttpProblem(400, 'The port must be a number such as 587.');
+      const user = String(b['user'] ?? '').trim();
+      cfg.email = { host, port, from, ...(user ? { user } : {}), password: `env:${SMTP_SECRET}` };
+      writeSchedules(cfg, home);
+      if (typeof b['password'] === 'string' && b['password'] !== '') writeSecrets({ [SMTP_SECRET]: b['password'] }, home);
+      return send(res, 200, { saved: true });
+    }
+    if (route === 'POST /api/schedules/email/test') {
+      const b = await readJson(req);
+      const to = String(b['to'] ?? '').trim();
+      if (!/^[^\s@]+@[^\s@]+$/.test(to)) throw new HttpProblem(400, 'Enter an email address to send the test to.');
+      if (!cfg.email) throw new HttpProblem(400, 'Save the email settings first.');
+      const pw = readSecrets(home)[SMTP_SECRET] ?? env()[SMTP_SECRET];
+      const server = { host: cfg.email.host, port: cfg.email.port, secure: cfg.email.port === 465, user: cfg.email.user, password: pw, from: cfg.email.from };
+      try {
+        await (opts.mailer ?? createMailer(server)).sendMail({
+          from: server.from,
+          to,
+          subject: 'isc-reports test email',
+          text: 'Email delivery from isc-reports works.',
+        });
+      } catch (e) {
+        throw new HttpProblem(502, `The mail server refused: ${(e as Error).message}`);
+      }
+      return send(res, 200, { sent: true });
+    }
+    if (route === 'POST /api/schedules/jobs') {
+      const b = await readJson(req);
+      const name = String(b['name'] ?? '').trim();
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,60}$/.test(name)) throw new HttpProblem(400, 'Name: letters, digits, dot, dash or underscore, no spaces.');
+      const report = String(b['report'] ?? '');
+      if (!findReport(report)) throw new HttpProblem(400, 'Choose a report.');
+      const when = b['when'] as When;
+      const problems = when ? validateWhen(when) : ['Choose when it runs.'];
+      if (problems.length) throw new HttpProblem(400, problems.join(' '));
+      const formats = (Array.isArray(b['formats']) ? b['formats'] : ['xlsx']).map(String).filter((f) => ['xlsx', 'csv', 'html', 'json'].includes(f));
+      if (!formats.length) throw new HttpProblem(400, 'Choose at least one file type.');
+      const to = (Array.isArray(b['emailTo']) ? b['emailTo'] : String(b['emailTo'] ?? '').split(/[,;\s]+/)).map((x) => String(x).trim()).filter(Boolean);
+      for (const a of to) if (!/^[^\s@]+@[^\s@]+$/.test(a)) throw new HttpProblem(400, `"${a}" is not an email address.`);
+      if (to.length && !cfg.email) throw new HttpProblem(400, 'Save the email settings first, or leave the recipients empty.');
+      const kind = b['webhookKind'] ? String(b['webhookKind']) : '';
+      const hookUrl = typeof b['webhookUrl'] === 'string' ? b['webhookUrl'].trim() : '';
+      if (kind && !['teams', 'slack', 'json'].includes(kind)) throw new HttpProblem(400, 'Unknown chat type.');
+      if (hookUrl && !/^https:\/\//i.test(hookUrl)) throw new HttpProblem(400, 'The webhook address must start with https://');
+      const previous = typeof b['previousName'] === 'string' ? b['previousName'] : undefined;
+      const others = cfg.jobs.filter((j) => j.name !== (previous ?? name));
+      if (others.some((j) => j.name === name)) throw new HttpProblem(400, `A schedule named "${name}" already exists.`);
+      const params = (b['params'] && typeof b['params'] === 'object' ? b['params'] : {}) as Record<string, unknown>;
+      for (const k of Object.keys(params)) if (params[k] === '' || params[k] === null) delete params[k];
+      const job: RawJob = {
+        name,
+        report,
+        schedule: whenToCron(when),
+        ...(Object.keys(params).length ? { params } : {}),
+        formats,
+        ...(b['skipWhenEmpty'] === true ? { skipWhenEmpty: true } : {}),
+        ...(to.length ? { email: { to } } : {}),
+        ...(kind ? { webhook: { url: `env:${webhookSecret(name)}`, kind: kind as 'teams' | 'slack' | 'json' } } : {}),
+      };
+      const secrets = readSecrets(home);
+      if (kind && !hookUrl && !secrets[webhookSecret(previous ?? name)]) throw new HttpProblem(400, 'Paste the Teams or Slack webhook address.');
+      if (!to.length && !kind) throw new HttpProblem(400, 'Add at least one email recipient or a Teams/Slack webhook, so the report goes somewhere.');
+      // Move or set the webhook secret.
+      const changes: Record<string, string | undefined> = {};
+      if (previous && previous !== name) changes[webhookSecret(previous)] = undefined;
+      if (kind) changes[webhookSecret(name)] = hookUrl || secrets[webhookSecret(previous ?? name)];
+      else changes[webhookSecret(name)] = undefined;
+      writeSecrets(changes, home);
+      cfg.jobs = previous ? cfg.jobs.map((j) => (j.name === previous ? job : j)) : [...cfg.jobs, job];
+      writeSchedules(cfg, home);
+      // Keep an existing automatic run in step with the new time or name.
+      if (previous && (await queryTask(previous, exec, home).catch(() => null))) {
+        await disableTask(previous, exec, home);
+        await enableTask(name, when, exec, home);
+      }
+      return send(res, 200, { saved: name });
+    }
+    const named = /^(DELETE|POST) \/api\/schedules\/jobs\/([A-Za-z0-9._-]+)(\/run|\/automatic|\/run-status)?$/.exec(route);
+    if (named) {
+      const [, method, name, action] = named;
+      const job = cfg.jobs.find((j) => j.name === name);
+      if (!job) throw new HttpProblem(404, 'Unknown schedule');
+      if (method === 'DELETE' && !action) {
+        await disableTask(name!, exec, home).catch(() => undefined);
+        cfg.jobs = cfg.jobs.filter((j) => j.name !== name);
+        writeSchedules(cfg, home);
+        writeSecrets({ [webhookSecret(name!)]: undefined }, home);
+        return send(res, 200, { deleted: name });
+      }
+      if (method === 'POST' && action === '/automatic') {
+        const b = await readJson(req);
+        if (b['on'] === false) {
+          await disableTask(name!, exec, home);
+          return send(res, 200, { automatic: null });
+        }
+        if (!readSecrets(home)['ISC_CLIENT_SECRET'] && !baseEnv['ISC_CLIENT_SECRET']) {
+          throw new HttpProblem(400, 'Automatic runs need your tenant details saved on this computer. Click "Remember my tenant" first.');
+        }
+        const when = cronToWhen(job.schedule);
+        if (!when) throw new HttpProblem(400, 'Edit the schedule and choose daily, weekly or monthly first.');
+        await enableTask(name!, when, exec, home);
+        return send(res, 200, { automatic: await queryTask(name!, exec, home) });
+      }
+      if (method === 'POST' && action === '/run') {
+        const t = transport;
+        if (!t) throw new HttpProblem(409, 'Connect to a tenant first.');
+        const runId = randomBytes(6).toString('hex');
+        scheduleRuns.set(runId, { state: 'running' });
+        const e = { ...env(), ISC_BASE_URL: 'screen', ISC_CLIENT_ID: 'screen', ISC_CLIENT_SECRET: 'screen' };
+        const config = parseConfig({ ...cfg, jobs: [job], tenant: undefined }, schedulesPath(home), e);
+        runJob(config, config.jobs[0]!, { transport: t, mailer: opts.mailer, fetch: opts.fetch, log: (l) => log(l) }).then((outcome) => {
+          scheduleRuns.set(runId, { state: 'done', outcome });
+        });
+        return send(res, 202, { run: runId });
+      }
+    }
+    const status = /^GET \/api\/schedules\/runs\/([a-f0-9]+)$/.exec(route);
+    if (status) {
+      const r = scheduleRuns.get(status[1]!);
+      if (!r) throw new HttpProblem(404, 'Unknown run');
+      return send(res, 200, r);
     }
     throw new HttpProblem(404, 'Not found');
   };
