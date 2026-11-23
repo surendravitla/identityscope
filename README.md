@@ -17,6 +17,20 @@ It has four parts that share one engine:
 | `isc-reports` command line and scheduler | Admins, ops | Run reports, save files, email them or post to Teams or Slack on a schedule (Docker, cron, GitHub Actions) |
 | Report Builder in the SailPoint UI Development Kit | Admins, auditors | Pick or design a report on screen, preview it, export it |
 
+## Windows: one file, nothing to install
+
+Download **ISC Reports.exe** and double-click it. It contains Node.js and isc-reports, so no
+installation or admin rights are needed. A black window opens (keep it open while you work) and the
+report screen opens in your browser. Windows may say "Windows protected your PC" because the file is
+not code-signed: click **More info** → **Run anyway**, or ask IT to allow or sign it. The same file
+also works from a command prompt with every command below, for example `"ISC Reports.exe" doctor`.
+Automatic schedules created from the screen run this file, so keep it in a permanent folder
+(for example `C:\Tools\ISC Reports`) before turning schedules on.
+
+To build it yourself: `npm run build`, then
+`node scripts/build-exe.mjs --target <node.exe> --blob-node <node of the same version> --out "ISC Reports.exe"`
+(the Windows `node.exe` can come from the `node-win-x64` npm package).
+
 ## Report screen
 
 ```bash

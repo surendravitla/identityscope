@@ -28,9 +28,10 @@ function openBrowser(url: string): void {
 import { credentialsFromEnv, transportFor } from './credentials.js';
 import { listCustom, loadReport } from './loader.js';
 import { runOnce, startScheduler } from './runner.js';
+import { EXE_VERSION, IS_EXE } from './runtime.js';
 import { FORMATS, writeOutputs, type Format } from './write.js';
 
-const VERSION = (JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }).version;
+const VERSION = EXE_VERSION ?? (JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }).version;
 
 const HELP = `isc-reports ${VERSION} - custom reports for SailPoint Identity Security Cloud (read-only)
 
@@ -248,10 +249,23 @@ async function main(argv: string[]): Promise<number> {
   }
 }
 
-main(process.argv.slice(2)).then(
+/** Double-clicked ISC Reports.exe: keep the window open so the message can be read. */
+function waitForEnter(): Promise<void> {
+  if (!IS_EXE || !process.stdin.isTTY) return Promise.resolve();
+  console.error('\nPress Enter to close this window.');
+  return new Promise((resolve) => {
+    process.stdin.resume();
+    process.stdin.once('data', () => resolve());
+  });
+}
+
+// Double-clicking ISC Reports.exe passes no arguments: open the report screen.
+const argv = process.argv.slice(2);
+main(IS_EXE && argv.length === 0 ? ['ui'] : argv).then(
   (code) => process.exit(code),
-  (e: Error) => {
+  async (e: Error) => {
     console.error(`error: ${e.message}`);
+    await waitForEnter();
     process.exit(1);
   },
 );

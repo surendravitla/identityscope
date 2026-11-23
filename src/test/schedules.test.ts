@@ -29,6 +29,8 @@ describe('schedule times', () => {
     assert.match(p.wrapper, /"C:\\Program Files\\nodejs\\node\.exe" "C:\\npm\\cli\.js" schedule ".*schedules\.yaml" --once --job "weekly-leavers" >> ".*weekly-leavers\.log" 2>&1/);
     assert.ok(p.wrapper.includes('\r\n'), 'Windows line endings');
     assert.ok(`"${p.wrapperPath}"`.length < 261, 'fits Task Scheduler\'s command limit');
+    const exe = planTask('daily', { every: 'day', time: '07:00' }, 'C:\\h', 'C:\\Tools\\ISC Reports.exe', null);
+    assert.match(exe.wrapper, /"C:\\Tools\\ISC Reports\.exe" schedule "C:\\h.schedules\.yaml" --once --job "daily"/);
     const monthly = planTask('m', { every: 'month', time: '06:00', day: 1 }, 'C:\\h');
     assert.deepEqual(monthly.create.slice(-4), ['MONTHLY', '/ST', '06:00', '/D', '1'].slice(-4));
   });

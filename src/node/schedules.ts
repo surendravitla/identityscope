@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from '
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
+import { IS_EXE } from './runtime.js';
 import { appHome } from './secrets.js';
 
 /**
@@ -117,7 +118,7 @@ export interface TaskPlan {
  * The scheduled task runs a small .cmd file (Task Scheduler limits the
  * command to 261 characters). The .cmd runs this job once and appends to a log.
  */
-export function planTask(job: string, w: When, home = appHome(), node = process.execPath, cli = fileURLToPath(new URL('./cli.js', import.meta.url))): TaskPlan {
+export function planTask(job: string, w: When, home = appHome(), node = process.execPath, cli: string | null = IS_EXE ? null : fileURLToPath(new URL('./cli.js', import.meta.url))): TaskPlan {
   const wrapperPath = join(home, 'tasks', `${job}.cmd`);
   const log = join(home, 'logs', `${job}.log`);
   const wrapper = [
@@ -125,7 +126,7 @@ export function planTask(job: string, w: When, home = appHome(), node = process.
     `rem Runs the "${job}" report schedule. Created by the isc-reports screen.`,
     `cd /d "${home}"`,
     `if not exist "${join(home, 'logs')}" mkdir "${join(home, 'logs')}"`,
-    `"${node}" "${cli}" schedule "${schedulesPath(home)}" --once --job "${job}" >> "${log}" 2>&1`,
+    `"${node}"${cli ? ` "${cli}"` : ''} schedule "${schedulesPath(home)}" --once --job "${job}" >> "${log}" 2>&1`,
     '',
   ].join('\r\n');
   const sc = w.every === 'day' ? 'DAILY' : w.every === 'week' ? 'WEEKLY' : 'MONTHLY';
