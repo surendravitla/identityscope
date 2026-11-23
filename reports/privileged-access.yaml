@@ -1,0 +1,28 @@
+id: privileged-access
+name: Privileged access by person
+description: Everyone who holds privileged access, one row per privileged item.
+category: Access model
+tags: [audit, privileged, sox]
+params:
+  sourceName:
+    type: string
+    description: Only this source (leave empty for all)
+from:
+  dataset: identities
+expand:
+  path: identity.access
+  as: access
+  where:
+    all:
+      - { field: access.privileged, op: isTrue }
+      - { field: access.source.name, op: eq, value: "${sourceName}" }
+columns:
+  - { field: identity.displayName, label: Person }
+  - { field: identity.email, label: Email }
+  - { field: identity.attributes.cloudLifecycleState, label: Lifecycle state }
+  - { field: identity.manager.displayName, label: Manager }
+  - { field: access.type, label: Access type }
+  - { field: access.displayName, label: Access }
+  - { field: access.source.name, label: Source }
+  - { field: access.standalone, label: Assigned directly, format: boolean }
+sort: [access.source.name, identity.displayName]

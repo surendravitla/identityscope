@@ -1,0 +1,23 @@
+id: campaign-progress
+name: Certification campaign progress
+description: Open campaigns with their deadline and how many certifications are done.
+category: Certifications
+tags: [certification]
+params:
+  statuses:
+    type: list
+    description: Campaign statuses to include
+    default: [ACTIVE, STAGED]
+from:
+  dataset: campaigns
+where:
+  { field: campaign.status, op: in, value: "${statuses}" }
+columns:
+  - { field: campaign.name, label: Campaign }
+  - { field: campaign.type, label: Type }
+  - { field: campaign.status, label: Status }
+  - { field: campaign.deadline, label: Deadline, format: date }
+  - { field: campaign.completedCertifications, label: Certifications done, format: number }
+  - { field: campaign.totalCertifications, label: Certifications total, format: number }
+  - { field: campaign.created, label: Started, format: date }
+sort: [campaign.deadline]

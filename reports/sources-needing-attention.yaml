@@ -1,0 +1,20 @@
+id: sources-needing-attention
+name: Sources without an owner or not healthy
+description: Sources that have no owner, or that ISC reports as unhealthy.
+category: Hygiene
+tags: [governance, operations]
+from:
+  dataset: sources
+where:
+  any:
+    - { field: source.owner, op: missing }
+    - { field: source.healthy, op: isFalse }
+columns:
+  - { field: source.name, label: Source }
+  - { field: source.connectorName, label: Connector }
+  - { field: source.owner.name, label: Owner, default: None }
+  - { field: source.healthy, label: Healthy, format: boolean }
+  - { field: source.status, label: Status }
+  - { field: source.authoritative, label: Authoritative, format: boolean }
+  - { field: source.modified, label: Last changed, format: date }
+sort: [source.name]

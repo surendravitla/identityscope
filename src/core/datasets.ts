@@ -1,0 +1,476 @@
+import { pageList, pageSearch, type Transport } from './transport.js';
+import type { DatasetName, SourceSpec } from './types.js';
+
+export interface FieldInfo {
+  path: string;
+  label: string;
+  type: 'string' | 'number' | 'boolean' | 'date' | 'list' | 'object';
+  /** Field holds a list that can be expanded into one row per element. */
+  expandable?: boolean;
+  /** Alias suggested when expanding. */
+  itemAlias?: string;
+}
+
+export interface DatasetInfo {
+  name: DatasetName;
+  label: string;
+  description: string;
+  /** Default alias used in field paths. */
+  alias: string;
+  kind: 'search' | 'list' | 'composite';
+  /** OAuth scopes the credential needs. */
+  scopes: string[];
+  fields: FieldInfo[];
+  /** Fields of the elements of each expandable list. */
+  itemFields?: Record<string, FieldInfo[]>;
+  /** Placeholder for the query or filter box in the builder. */
+  hint?: string;
+}
+
+export interface FetchContext {
+  transport: Transport;
+  /** Stops after this many documents (used for previews). */
+  max?: number;
+  onProgress?: (dataset: DatasetName, count: number) => void;
+}
+
+const f = (path: string, label: string, type: FieldInfo['type'] = 'string', extra: Partial<FieldInfo> = {}): FieldInfo => ({
+  path,
+  label,
+  type,
+  ...extra,
+});
+
+const ACCOUNT_ITEM: FieldInfo[] = [
+  f('name', 'Account name'),
+  f('accountId', 'Account ID'),
+  f('source.name', 'Source'),
+  f('source.id', 'Source ID'),
+  f('disabled', 'Disabled', 'boolean'),
+  f('locked', 'Locked', 'boolean'),
+  f('privileged', 'Privileged', 'boolean'),
+  f('manuallyCorrelated', 'Manually correlated', 'boolean'),
+  f('passwordLastSet', 'Password last set', 'date'),
+  f('created', 'Created', 'date'),
+  f('entitlementAttributes', 'Entitlement attributes', 'object'),
+  f('accountAttributes', 'Account attributes', 'object'),
+];
+
+const ACCESS_ITEM: FieldInfo[] = [
+  f('type', 'Access type (ENTITLEMENT, ACCESS_PROFILE, ROLE)'),
+  f('name', 'Name'),
+  f('displayName', 'Display name'),
+  f('description', 'Description'),
+  f('source.name', 'Source'),
+  f('owner.name', 'Owner'),
+  f('privileged', 'Privileged', 'boolean'),
+  f('standalone', 'Assigned directly (not through a role or access profile)', 'boolean'),
+  f('attribute', 'Entitlement attribute'),
+  f('value', 'Entitlement value'),
+  f('revocable', 'Revocable', 'boolean'),
+  f('disabled', 'Disabled', 'boolean'),
+];
+
+export const DATASETS: Record<DatasetName, DatasetInfo> = {
+  identities: {
+    name: 'identities',
+    label: 'Identities',
+    description: 'People and other identities, with their accounts and access (search index "identities").',
+    alias: 'identity',
+    kind: 'search',
+    scopes: ['sp:search:read'],
+    hint: 'Search query, e.g. attributes.cloudLifecycleState:inactive',
+    fields: [
+      f('id', 'ID'),
+      f('name', 'Username'),
+      f('displayName', 'Display name'),
+      f('firstName', 'First name'),
+      f('lastName', 'Last name'),
+      f('email', 'Email'),
+      f('employeeNumber', 'Employee number'),
+      f('attributes.cloudLifecycleState', 'Lifecycle state'),
+      f('attributes.department', 'Department'),
+      f('attributes.location', 'Location'),
+      f('inactive', 'Inactive', 'boolean'),
+      f('disabled', 'Disabled', 'boolean'),
+      f('locked', 'Locked', 'boolean'),
+      f('status', 'Status'),
+      f('processingState', 'Processing state'),
+      f('manager.displayName', 'Manager'),
+      f('manager.name', 'Manager username'),
+      f('isManager', 'Is a manager', 'boolean'),
+      f('identityProfile.name', 'Identity profile'),
+      f('source.name', 'Authoritative source'),
+      f('created', 'Created', 'date'),
+      f('modified', 'Modified', 'date'),
+      f('accountCount', 'Number of accounts', 'number'),
+      f('appCount', 'Number of apps', 'number'),
+      f('accessCount', 'Number of access items', 'number'),
+      f('entitlementCount', 'Number of entitlements', 'number'),
+      f('roleCount', 'Number of roles', 'number'),
+      f('accounts', 'Accounts', 'list', { expandable: true, itemAlias: 'account' }),
+      f('access', 'Access', 'list', { expandable: true, itemAlias: 'access' }),
+      f('tags', 'Tags', 'list'),
+    ],
+    itemFields: { accounts: ACCOUNT_ITEM, access: ACCESS_ITEM },
+  },
+  accounts: {
+    name: 'accounts',
+    label: 'Accounts',
+    description: 'Accounts on all sources, including uncorrelated ones (Accounts API).',
+    alias: 'account',
+    kind: 'list',
+    scopes: ['idn:accounts:read'],
+    hint: 'API filter, e.g. uncorrelated eq true',
+    fields: [
+      f('id', 'ID'),
+      f('name', 'Account name'),
+      f('nativeIdentity', 'Native identity'),
+      f('sourceName', 'Source'),
+      f('sourceId', 'Source ID'),
+      f('identityId', 'Identity ID'),
+      f('identity.name', 'Identity'),
+      f('cloudLifecycleState', 'Identity lifecycle state'),
+      f('identityState', 'Identity state'),
+      f('uncorrelated', 'Uncorrelated', 'boolean'),
+      f('manuallyCorrelated', 'Manually correlated', 'boolean'),
+      f('disabled', 'Disabled', 'boolean'),
+      f('locked', 'Locked', 'boolean'),
+      f('authoritative', 'From an authoritative source', 'boolean'),
+      f('systemAccount', 'System account', 'boolean'),
+      f('isMachine', 'Machine account', 'boolean'),
+      f('hasEntitlements', 'Has entitlements', 'boolean'),
+      f('origin', 'Origin'),
+      f('created', 'Created', 'date'),
+      f('modified', 'Modified', 'date'),
+      f('attributes', 'Account attributes', 'object'),
+    ],
+  },
+  entitlements: {
+    name: 'entitlements',
+    label: 'Entitlements',
+    description: 'Entitlements with owner, requestable and privileged flags (Entitlements API).',
+    alias: 'entitlement',
+    kind: 'list',
+    scopes: ['idn:entitlement:read'],
+    hint: 'API filter, e.g. source.id eq "2c91..."',
+    fields: [
+      f('id', 'ID'),
+      f('name', 'Name'),
+      f('attribute', 'Attribute'),
+      f('value', 'Value'),
+      f('description', 'Description'),
+      f('source.name', 'Source'),
+      f('source.id', 'Source ID'),
+      f('owner.name', 'Owner'),
+      f('owner.id', 'Owner ID'),
+      f('requestable', 'Requestable', 'boolean'),
+      f('privileged', 'Privileged', 'boolean'),
+      f('cloudGoverned', 'Cloud governed', 'boolean'),
+      f('sourceSchemaObjectType', 'Schema object type'),
+      f('created', 'Created', 'date'),
+      f('modified', 'Modified', 'date'),
+    ],
+  },
+  sources: {
+    name: 'sources',
+    label: 'Sources',
+    description: 'Connected sources and their owners and health (Sources API).',
+    alias: 'source',
+    kind: 'list',
+    scopes: ['idn:sources:read'],
+    hint: 'API filter, e.g. name sw "AD"',
+    fields: [
+      f('id', 'ID'),
+      f('name', 'Name'),
+      f('description', 'Description'),
+      f('type', 'Type'),
+      f('connectorName', 'Connector'),
+      f('connectionType', 'Connection type'),
+      f('authoritative', 'Authoritative', 'boolean'),
+      f('healthy', 'Healthy', 'boolean'),
+      f('status', 'Status'),
+      f('owner.name', 'Owner'),
+      f('managementWorkgroup.name', 'Management governance group'),
+      f('cluster.name', 'Virtual appliance cluster'),
+      f('created', 'Created', 'date'),
+      f('modified', 'Modified', 'date'),
+    ],
+  },
+  roles: {
+    name: 'roles',
+    label: 'Roles',
+    description: 'Roles with their owners, access profiles and entitlements (search index "roles").',
+    alias: 'role',
+    kind: 'search',
+    scopes: ['sp:search:read'],
+    hint: 'Search query, e.g. enabled:true',
+    fields: [
+      f('id', 'ID'),
+      f('name', 'Name'),
+      f('description', 'Description'),
+      f('enabled', 'Enabled', 'boolean'),
+      f('requestable', 'Requestable', 'boolean'),
+      f('owner.name', 'Owner'),
+      f('accessProfileCount', 'Number of access profiles', 'number'),
+      f('entitlementCount', 'Number of entitlements', 'number'),
+      f('accessProfiles', 'Access profiles', 'list', { expandable: true, itemAlias: 'accessProfile' }),
+      f('entitlements', 'Entitlements', 'list', { expandable: true, itemAlias: 'entitlement' }),
+      f('dimensional', 'Dimensional', 'boolean'),
+      f('tags', 'Tags', 'list'),
+      f('created', 'Created', 'date'),
+      f('modified', 'Modified', 'date'),
+    ],
+  },
+  accessProfiles: {
+    name: 'accessProfiles',
+    label: 'Access profiles',
+    description: 'Access profiles with their owners and entitlements (search index "accessprofiles").',
+    alias: 'accessProfile',
+    kind: 'search',
+    scopes: ['sp:search:read'],
+    hint: 'Search query, e.g. source.name:"Active Directory"',
+    fields: [
+      f('id', 'ID'),
+      f('name', 'Name'),
+      f('description', 'Description'),
+      f('enabled', 'Enabled', 'boolean'),
+      f('requestable', 'Requestable', 'boolean'),
+      f('owner.name', 'Owner'),
+      f('source.name', 'Source'),
+      f('entitlementCount', 'Number of entitlements', 'number'),
+      f('entitlements', 'Entitlements', 'list', { expandable: true, itemAlias: 'entitlement' }),
+      f('created', 'Created', 'date'),
+      f('modified', 'Modified', 'date'),
+    ],
+  },
+  events: {
+    name: 'events',
+    label: 'Audit events',
+    description: 'Audit events such as configuration changes, sign-ins and provisioning (search index "events").',
+    alias: 'event',
+    kind: 'search',
+    scopes: ['sp:search:read'],
+    hint: 'Search query, e.g. created:[${daysAgo:7} TO *] AND type:SOURCE_MANAGEMENT',
+    fields: [
+      f('id', 'ID'),
+      f('name', 'Event'),
+      f('technicalName', 'Technical name'),
+      f('type', 'Type'),
+      f('action', 'Action'),
+      f('operation', 'Operation'),
+      f('status', 'Status'),
+      f('actor.name', 'Performed by'),
+      f('target.name', 'Target'),
+      f('created', 'Time', 'date'),
+      f('ipAddress', 'IP address'),
+      f('trackingNumber', 'Tracking number'),
+      f('attributes', 'Details', 'object'),
+    ],
+  },
+  accountActivities: {
+    name: 'accountActivities',
+    label: 'Account activities',
+    description: 'Provisioning activity: access requests, certifications revocations, lifecycle changes (search index "accountactivities").',
+    alias: 'activity',
+    kind: 'search',
+    scopes: ['sp:search:read'],
+    hint: 'Search query, e.g. created:[${daysAgo:30} TO *] AND status:failed',
+    fields: [
+      f('id', 'ID'),
+      f('action', 'Action'),
+      f('stage', 'Stage'),
+      f('status', 'Status'),
+      f('requester.name', 'Requested by'),
+      f('recipient.name', 'Requested for'),
+      f('trackingNumber', 'Tracking number'),
+      f('created', 'Created', 'date'),
+      f('modified', 'Modified', 'date'),
+      f('errors', 'Errors', 'list'),
+      f('warnings', 'Warnings', 'list'),
+      f('sources', 'Sources'),
+      f('originalRequests', 'Original requests', 'list', { expandable: true, itemAlias: 'request' }),
+      f('approvals', 'Approvals', 'list', { expandable: true, itemAlias: 'approval' }),
+    ],
+  },
+  campaigns: {
+    name: 'campaigns',
+    label: 'Certification campaigns',
+    description: 'Certification campaigns and their progress (Campaigns API).',
+    alias: 'campaign',
+    kind: 'list',
+    scopes: ['idn:campaign:read'],
+    hint: 'API filter, e.g. status eq "COMPLETED"',
+    fields: [
+      f('id', 'ID'),
+      f('name', 'Name'),
+      f('description', 'Description'),
+      f('type', 'Type'),
+      f('status', 'Status'),
+      f('correlatedStatus', 'Correlated status'),
+      f('deadline', 'Deadline', 'date'),
+      f('created', 'Created', 'date'),
+      f('modified', 'Modified', 'date'),
+      f('totalCertifications', 'Total certifications', 'number'),
+      f('completedCertifications', 'Completed certifications', 'number'),
+    ],
+  },
+  certificationItems: {
+    name: 'certificationItems',
+    label: 'Certification decisions',
+    description:
+      'Every review item with its decision, reviewer and comments, for the campaigns you choose. ' +
+      'ISC returns only certifications the credential is allowed to review, so run it with a certification admin\'s token.',
+    alias: 'item',
+    kind: 'composite',
+    scopes: ['idn:campaign:read'],
+    hint: 'Campaign filter, e.g. status eq "COMPLETED"',
+    fields: [
+      f('decision', 'Decision (APPROVE, REVOKE)'),
+      f('comments', 'Comments'),
+      f('completed', 'Decided', 'boolean'),
+      f('newAccess', 'New since last review', 'boolean'),
+      f('identitySummary.name', 'Identity reviewed'),
+      f('identitySummary.identityId', 'Identity ID'),
+      f('accessSummary.access.type', 'Access type'),
+      f('accessSummary.access.name', 'Access'),
+      f('accessSummary.entitlement.sourceName', 'Entitlement source'),
+      f('accessSummary.entitlement.privileged', 'Privileged entitlement', 'boolean'),
+      f('accessSummary.entitlement.owner.name', 'Entitlement owner'),
+      f('certification.name', 'Certification'),
+      f('certification.reviewer.name', 'Reviewer'),
+      f('certification.reviewer.email', 'Reviewer email'),
+      f('certification.signed', 'Signed off', 'date'),
+      f('certification.due', 'Due', 'date'),
+      f('certification.completed', 'Certification completed', 'boolean'),
+      f('campaign.name', 'Campaign'),
+      f('campaign.status', 'Campaign status'),
+      f('campaign.deadline', 'Campaign deadline', 'date'),
+    ],
+  },
+  accessRequests: {
+    name: 'accessRequests',
+    label: 'Access requests',
+    description: 'Access requests and where they stand (Access Request Status API, needs an org admin token).',
+    alias: 'request',
+    kind: 'list',
+    scopes: ['idn:access-request-status:read'],
+    hint: 'API filter, e.g. created ge "${daysAgo:30}T00:00:00Z"',
+    fields: [
+      f('id', 'ID'),
+      f('accessRequestId', 'Request ID'),
+      f('name', 'Access requested'),
+      f('type', 'Access type'),
+      f('requestType', 'Request type (GRANT_ACCESS, REVOKE_ACCESS)'),
+      f('state', 'State'),
+      f('requester.name', 'Requested by'),
+      f('requestedFor.name', 'Requested for'),
+      f('requesterComment.comment', 'Requester comment'),
+      f('created', 'Submitted', 'date'),
+      f('modified', 'Last change', 'date'),
+      f('approvalDetails.currentOwner.name', 'Waiting on'),
+      f('approvalDetails.status', 'Approval status'),
+      f('accessRequestPhases.name', 'Phases', 'list'),
+      f('errorMessages', 'Errors', 'list'),
+      f('removeDate', 'Remove date', 'date'),
+    ],
+  },
+};
+
+const SEARCH_INDEX: Partial<Record<DatasetName, string>> = {
+  identities: 'identities',
+  roles: 'roles',
+  accessProfiles: 'accessprofiles',
+  events: 'events',
+  accountActivities: 'accountactivities',
+};
+
+const LIST_PATH: Partial<Record<DatasetName, string>> = {
+  accounts: '/accounts/v1',
+  entitlements: '/entitlements/v1',
+  sources: '/sources/v1',
+  campaigns: '/campaigns/v1',
+  accessRequests: '/access-request-status/v1',
+};
+
+/** Streams the documents of one dataset. */
+export async function* fetchDataset(spec: SourceSpec, ctx: FetchContext): AsyncGenerator<Record<string, unknown>> {
+  const name = spec.dataset;
+  let count = 0;
+  const report = () => ctx.onProgress?.(name, count);
+  const index = SEARCH_INDEX[name];
+  if (index) {
+    for await (const doc of pageSearch(ctx.transport, [index], spec.query ?? '*', { max: ctx.max })) {
+      count++;
+      if (count % 1000 === 0) report();
+      yield doc;
+    }
+    report();
+    return;
+  }
+  const path = LIST_PATH[name];
+  if (path) {
+    const query: Record<string, string | undefined> = { filters: spec.filter || undefined };
+    if (name === 'campaigns') query['detail'] = 'FULL';
+    for await (const doc of pageList(ctx.transport, path, query, ctx.max)) {
+      count++;
+      if (count % 1000 === 0) report();
+      yield doc;
+    }
+    report();
+    return;
+  }
+  if (name === 'certificationItems') {
+    for await (const doc of fetchCertificationItems(spec, ctx)) {
+      count++;
+      if (count % 1000 === 0) report();
+      yield doc;
+    }
+    report();
+    return;
+  }
+  throw new Error(`Unknown dataset ${name}`);
+}
+
+/** Campaigns -> certifications -> review items, flattened with their campaign and certification. */
+async function* fetchCertificationItems(spec: SourceSpec, ctx: FetchContext): AsyncGenerator<Record<string, unknown>> {
+  const t = ctx.transport;
+  const max = ctx.max ?? Infinity;
+  let seen = 0;
+  const campaignFilter = spec.filter ?? (spec.options?.['campaignFilter'] as string | undefined);
+  for await (const campaign of pageList(t, '/campaigns/v1', { filters: campaignFilter || undefined })) {
+    const campaignRef = pick(campaign, ['id', 'name', 'status', 'deadline', 'type']);
+    for await (const cert of pageList(t, '/certifications/v1', { filters: `campaign.id eq ${JSON.stringify(String(campaign['id']))}` })) {
+      const certRef = pick(cert, ['id', 'name', 'reviewer', 'completed', 'signed', 'due', 'phase', 'decisionsMade', 'decisionsTotal']);
+      const itemsPath = `/certifications/v1/${encodeURIComponent(String(cert['id']))}/access-review-items`;
+      for await (const item of pageList(t, itemsPath)) {
+        yield { ...item, certification: certRef, campaign: campaignRef };
+        if (++seen >= max) return;
+      }
+    }
+  }
+}
+
+function pick(o: Record<string, unknown>, keys: string[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const k of keys) if (o[k] !== undefined) out[k] = o[k];
+  return out;
+}
+
+/** Lists the fields available under each alias of a report, for the builder's field picker. */
+export function fieldsForAliases(
+  from: SourceSpec,
+  expand?: { path: string; as: string },
+  joins: { dataset: DatasetName; as: string }[] = [],
+): { alias: string; dataset: DatasetName; fields: FieldInfo[] }[] {
+  const base = DATASETS[from.dataset];
+  const rootAlias = from.as ?? base.alias;
+  const out = [{ alias: rootAlias, dataset: from.dataset, fields: base.fields }];
+  if (expand) {
+    const listKey = expand.path.split('.').slice(1).join('.');
+    const items = base.itemFields?.[listKey];
+    if (items) out.push({ alias: expand.as, dataset: from.dataset, fields: items });
+  }
+  for (const j of joins) out.push({ alias: j.as, dataset: j.dataset, fields: DATASETS[j.dataset].fields });
+  return out;
+}

@@ -1,0 +1,22 @@
+id: active-identities-without-manager
+name: Active people without a manager
+description: >-
+  Active identities with no manager. Manager approvals and manager certifications have no one
+  to go to for them.
+category: Hygiene
+tags: [governance, data-quality]
+from:
+  dataset: identities
+where:
+  all:
+    - { field: identity.inactive, op: isFalse }
+    - { field: identity.manager, op: missing }
+columns:
+  - { field: identity.displayName, label: Person }
+  - { field: identity.name, label: Username }
+  - { field: identity.email, label: Email }
+  - { field: identity.attributes.department, label: Department }
+  - { field: identity.attributes.cloudLifecycleState, label: Lifecycle state }
+  - { field: identity.identityProfile.name, label: Identity profile }
+  - { field: identity.source.name, label: Authoritative source }
+sort: [identity.identityProfile.name, identity.displayName]

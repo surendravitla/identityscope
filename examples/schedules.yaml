@@ -1,0 +1,63 @@
+# isc-reports scheduler configuration.
+# Secrets are never written here: "env:NAME" reads them from the environment.
+
+tenant:
+  baseUrl: env:ISC_BASE_URL          # https://<tenant>.api.identitynow.com
+  clientId: env:ISC_CLIENT_ID        # personal access token of a read-only reporting identity
+  clientSecret: env:ISC_CLIENT_SECRET
+
+# Folder with your own report definitions (YAML). Built-in reports are always available.
+reportsDir: ./reports
+
+output:
+  dir: ./output     # one sub-folder per job
+  keepDays: 90      # delete this tool's own files after 90 days
+
+email:
+  host: smtp.office365.com
+  port: 587
+  user: env:SMTP_USER
+  password: env:SMTP_PASSWORD
+  from: "IAM Reports <iam-reports@example.com>"
+
+timezone: America/New_York
+
+jobs:
+  - name: leavers-weekly
+    report: terminated-users-with-active-accounts
+    schedule: "0 8 * * 1"            # Mondays 08:00
+    formats: [xlsx]
+    email:
+      to: [it-audit@example.com]
+      subject: "{report}: {rows} accounts to review ({date})"
+    webhook:
+      url: env:TEAMS_WEBHOOK_URL     # Teams Workflows "post to a channel when a webhook request is received"
+      kind: teams
+
+  - name: orphan-accounts-monthly
+    report: uncorrelated-accounts
+    schedule: "0 7 1 * *"            # 1st of the month, 07:00
+    formats: [xlsx, csv]
+    skipWhenEmpty: true
+    email:
+      to: [iam-team@example.com]
+
+  - name: salesforce-owner-quarterly
+    report: application-entitlements
+    params: { sourceName: Salesforce }
+    # The application owner only ever receives Salesforce data, whatever the parameters say.
+    scope: { field: access.source.name, op: eq, value: Salesforce }
+    schedule: "0 9 1 1,4,7,10 *"
+    formats: [xlsx]
+    email:
+      to: [salesforce-owner@example.com]
+
+  - name: stuck-requests-daily
+    report: stuck-access-requests
+    params: { olderThanDays: 2 }
+    schedule: "30 7 * * 1-5"         # weekdays 07:30
+    formats: [html]
+    skipWhenEmpty: true
+    webhook:
+      url: env:SLACK_WEBHOOK_URL
+      kind: slack

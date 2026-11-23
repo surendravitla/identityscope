@@ -1,0 +1,21 @@
+# Example custom report: contractors whose end date is within the next 30 days.
+# Copy a built-in with "isc-reports show <id>" and adapt it the same way.
+id: contractors-ending-soon
+name: Contractors ending in the next 30 days
+description: Contractors with an end date in the next 30 days, and how many accounts they hold.
+category: Lifecycle
+from:
+  dataset: identities
+  query: 'attributes.employeeType:contractor'
+where:
+  all:
+    - { field: identity.inactive, op: isFalse }
+    - { field: identity.attributes.endDate, op: gte, value: "${daysAgo:0}" }
+    # "older than -30 days" means "before 30 days from now"
+    - { field: identity.attributes.endDate, op: olderThanDays, value: -30 }
+columns:
+  - { field: identity.displayName, label: Contractor }
+  - { field: identity.manager.displayName, label: Manager }
+  - { field: identity.attributes.endDate, label: End date, format: date }
+  - { field: identity.accounts, label: Accounts, format: count }
+sort: [identity.attributes.endDate]

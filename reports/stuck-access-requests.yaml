@@ -1,0 +1,29 @@
+id: stuck-access-requests
+name: Access requests stuck in progress
+description: >-
+  Access requests that are still running after the given number of days, with who they are waiting
+  on. Needs an org admin's token.
+category: Requests
+tags: [operations, helpdesk]
+params:
+  olderThanDays:
+    type: number
+    description: Only requests older than this many days
+    default: 3
+from:
+  dataset: accessRequests
+where:
+  all:
+    - { field: request.state, op: in, value: [EXECUTING, PROVISIONING_VERIFICATION_PENDING] }
+    - { field: request.created, op: olderThanDays, value: "${olderThanDays}" }
+columns:
+  - { field: request.requestedFor.name, label: Requested for }
+  - { field: request.requester.name, label: Requested by }
+  - { field: request.name, label: Access }
+  - { field: request.type, label: Access type }
+  - { field: request.requestType, label: Request type }
+  - { field: request.state, label: State }
+  - { field: request.approvalDetails.currentOwner.name, label: Waiting on }
+  - { field: request.created, label: Submitted, format: date }
+  - { field: request.errorMessages, label: Errors }
+sort: [request.created]

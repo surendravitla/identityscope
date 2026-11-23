@@ -1,0 +1,31 @@
+id: entitlements-held-by-inactive-identities
+name: Entitlements still held by people who have left
+description: >-
+  Every entitlement that an inactive identity still holds, with whether it was assigned directly
+  or through a role or access profile.
+category: Lifecycle
+tags: [audit, leaver]
+params:
+  lifecycleStates:
+    type: list
+    description: Lifecycle states that mean the person has left
+    default: [inactive, terminated]
+from:
+  dataset: identities
+where:
+  any:
+    - { field: identity.inactive, op: isTrue }
+    - { field: identity.attributes.cloudLifecycleState, op: in, value: "${lifecycleStates}" }
+expand:
+  path: identity.access
+  as: access
+  where: { field: access.type, op: eq, value: ENTITLEMENT }
+columns:
+  - { field: identity.displayName, label: Person }
+  - { field: identity.attributes.cloudLifecycleState, label: Lifecycle state }
+  - { field: access.source.name, label: Source }
+  - { field: access.displayName, label: Entitlement }
+  - { field: access.value, label: Value }
+  - { field: access.privileged, label: Privileged, format: boolean }
+  - { field: access.standalone, label: Assigned directly, format: boolean }
+sort: [identity.displayName, access.source.name]

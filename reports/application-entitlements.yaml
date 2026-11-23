@@ -1,0 +1,28 @@
+id: application-entitlements
+name: Who has which entitlement on one application
+description: One row per person and entitlement on a source, with how the entitlement was granted.
+category: Application owners
+tags: [owner, audit]
+params:
+  sourceName:
+    type: string
+    description: Source name
+    required: true
+from:
+  dataset: identities
+expand:
+  path: identity.access
+  as: access
+  where:
+    all:
+      - { field: access.type, op: eq, value: ENTITLEMENT }
+      - { field: access.source.name, op: eq, value: "${sourceName}" }
+columns:
+  - { field: identity.displayName, label: Person }
+  - { field: identity.email, label: Email }
+  - { field: identity.attributes.cloudLifecycleState, label: Lifecycle state }
+  - { field: access.displayName, label: Entitlement }
+  - { field: access.value, label: Value }
+  - { field: access.privileged, label: Privileged, format: boolean }
+  - { field: access.standalone, label: Assigned directly, format: boolean }
+sort: [access.displayName, identity.displayName]

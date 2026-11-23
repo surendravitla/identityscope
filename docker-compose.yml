@@ -1,0 +1,10 @@
+services:
+  isc-reports:
+    build: .
+    restart: unless-stopped
+    env_file: .env          # ISC_BASE_URL, ISC_CLIENT_ID, ISC_CLIENT_SECRET, SMTP_PASSWORD, ...
+    environment:
+      TZ: America/New_York
+    volumes:
+      - ./config:/config:ro # schedules.yaml (with output.dir: /data) and your reports folder
+      - ./data:/data

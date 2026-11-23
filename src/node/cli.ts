@@ -1,0 +1,193 @@
+#!/usr/bin/env node
+import { readFileSync } from 'node:fs';
+import { parseArgs } from 'node:util';
+import { parseDefinition, toYaml } from '../core/definition.js';
+import { DATASETS } from '../core/datasets.js';
+import { runReport } from '../core/engine.js';
+import type { DatasetName } from '../core/types.js';
+import { builtinReports, builtinSource } from '../reports/library.js';
+import { loadConfig } from './config.js';
+import { credentialsFromEnv, transportFor } from './credentials.js';
+import { listCustom, loadReport } from './loader.js';
+import { runOnce, startScheduler } from './runner.js';
+import { FORMATS, writeOutputs, type Format } from './write.js';
+
+const VERSION = (JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }).version;
+
+const HELP = `isc-reports ${VERSION} - custom reports for SailPoint Identity Security Cloud (read-only)
+
+Usage:
+  isc-reports list [--dir <folder>]            Built-in and custom reports
+  isc-reports show <report>                    Print a report definition (YAML), to copy and customize
+  isc-reports fields [dataset]                 Datasets and the fields you can use
+  isc-reports validate <file...>               Check report definition files
+  isc-reports run <report> [options]           Run a report and save it
+      --param name=value     Report parameter (repeatable)
+      --format xlsx,csv      Output formats: ${FORMATS.join(', ')} (default xlsx)
+      --out <path>           Folder, or a file name when there is one format (default .)
+      --preview <n>          Read only the first n records (quick test)
+      --dir <folder>         Folder with custom report definitions
+      --tenant <url|name>    Overrides ISC_BASE_URL
+  isc-reports schedule <config.yaml>           Run the scheduler (keeps running)
+      --once                 Run the jobs now and exit (for cron, CI, Task Scheduler)
+      --job <name>           Only this job (repeatable, with --once)
+  isc-reports check <config.yaml>              Check a scheduler configuration
+
+Credentials (environment): ISC_BASE_URL (https://<tenant>.api.identitynow.com or the tenant name),
+ISC_CLIENT_ID, ISC_CLIENT_SECRET. Use a personal access token of a read-only reporting identity.
+The SailPoint CLI variables SAIL_BASE_URL, SAIL_CLIENT_ID and SAIL_CLIENT_SECRET also work.
+`;
+
+async function main(argv: string[]): Promise<number> {
+  const { values, positionals } = parseArgs({
+    args: argv,
+    allowPositionals: true,
+    options: {
+      param: { type: 'string', multiple: true },
+      format: { type: 'string' },
+      out: { type: 'string' },
+      preview: { type: 'string' },
+      dir: { type: 'string', multiple: true },
+      tenant: { type: 'string' },
+      once: { type: 'boolean' },
+      job: { type: 'string', multiple: true },
+      help: { type: 'boolean', short: 'h' },
+      version: { type: 'boolean', short: 'v' },
+    },
+  });
+  if (values.version) {
+    console.log(VERSION);
+    return 0;
+  }
+  const [cmd, ...rest] = positionals;
+  if (values.help || !cmd || cmd === 'help') {
+    console.log(HELP);
+    return 0;
+  }
+  const dirs = values.dir ?? [];
+
+  switch (cmd) {
+    case 'list': {
+      const rows = [
+        ...dirs.flatMap((d) => listCustom(d).map((r) => ({ ...r.definition, origin: r.file }))),
+        ...builtinReports().map((r) => ({ ...r, origin: 'built-in' })),
+      ];
+      const width = Math.max(...rows.map((r) => r.id.length));
+      for (const r of rows) {
+        const params = Object.entries(r.params ?? {})
+          .map(([k, v]) => (v.required ? k : `${k}?`))
+          .join(', ');
+        console.log(`${r.id.padEnd(width)}  ${r.name}${params ? `  [${params}]` : ''}${r.origin !== 'built-in' ? `  (${r.origin})` : ''}`);
+      }
+      return 0;
+    }
+    case 'show': {
+      if (!rest[0]) throw new Error('Which report? See "isc-reports list".');
+      const source = builtinSource(rest[0]);
+      console.log(source ?? toYaml(loadReport(rest[0], dirs)));
+      return 0;
+    }
+    case 'fields': {
+      const names = rest[0] ? [rest[0] as DatasetName] : (Object.keys(DATASETS) as DatasetName[]);
+      for (const n of names) {
+        const d = DATASETS[n];
+        if (!d) throw new Error(`Unknown dataset "${n}". Datasets: ${Object.keys(DATASETS).join(', ')}`);
+        console.log(`${d.name} - ${d.label}: ${d.description}`);
+        console.log(`  alias: ${d.alias}   needs: ${d.scopes.join(', ')}${d.hint ? `\n  ${d.kind === 'search' ? 'query' : 'filter'}: ${d.hint}` : ''}`);
+        for (const f of d.fields) console.log(`    ${d.alias}.${f.path.padEnd(34)} ${f.label}${f.expandable ? `  (expand as "${f.itemAlias}")` : ''}`);
+        for (const [list, items] of Object.entries(d.itemFields ?? {})) {
+          const alias = d.fields.find((f) => f.path === list)?.itemAlias ?? 'item';
+          console.log(`  after "expand: ${d.alias}.${list} as ${alias}":`);
+          for (const f of items) console.log(`    ${alias}.${f.path.padEnd(34)} ${f.label}`);
+        }
+        console.log('');
+      }
+      return 0;
+    }
+    case 'validate': {
+      if (rest.length === 0) throw new Error('Give one or more report files.');
+      let bad = 0;
+      for (const file of rest) {
+        try {
+          const d = parseDefinition(readFileSync(file, 'utf8'), file);
+          console.log(`ok    ${file} (${d.id})`);
+        } catch (e) {
+          bad++;
+          console.log(`error ${(e as Error).message}`);
+        }
+      }
+      return bad ? 1 : 0;
+    }
+    case 'run': {
+      if (!rest[0]) throw new Error('Which report? See "isc-reports list".');
+      const def = loadReport(rest[0], dirs);
+      const params: Record<string, string> = {};
+      for (const p of values.param ?? []) {
+        const i = p.indexOf('=');
+        if (i < 1) throw new Error(`--param needs name=value, got "${p}"`);
+        params[p.slice(0, i)] = p.slice(i + 1);
+      }
+      const formats = (values.format ?? 'xlsx').split(',').map((s) => s.trim()) as Format[];
+      for (const f of formats) if (!FORMATS.includes(f)) throw new Error(`Unknown format "${f}". Use ${FORMATS.join(', ')}.`);
+      const preview = values.preview !== undefined ? Number(values.preview) : undefined;
+      if (preview !== undefined && (!Number.isInteger(preview) || preview < 1)) throw new Error('--preview needs a positive whole number');
+      const transport = transportFor(credentialsFromEnv(process.env, values.tenant), (ms, reason) =>
+        process.stderr.write(`  waiting ${Math.round(ms / 1000)}s (${reason})\n`),
+      );
+      process.stderr.write(`Running "${def.name}" on ${transport.label}\n`);
+      const result = await runReport(def, {
+        transport,
+        params,
+        previewLimit: preview,
+        onProgress: (m) => process.stderr.write(`  ${m}\n`),
+      });
+      for (const w of result.warnings) process.stderr.write(`  note: ${w}\n`);
+      const files = writeOutputs(result, formats, values.out ?? '.');
+      process.stderr.write(`${result.stats.rows} rows in ${(result.stats.durationMs / 1000).toFixed(1)}s\n`);
+      for (const f of files) console.log(f);
+      return 0;
+    }
+    case 'check': {
+      if (!rest[0]) throw new Error('Give the configuration file.');
+      const config = loadConfig(rest[0]);
+      for (const w of config.warnings) console.log(`warning: ${w}`);
+      for (const j of config.jobs) {
+        loadReport(j.report, config.reportsDir ? [config.reportsDir] : []);
+        const to = [j.email ? `email ${j.email.to.join(', ')}` : '', j.webhook ? `${j.webhook.kind} webhook` : ''].filter(Boolean).join(' + ');
+        console.log(`ok  ${j.name}: ${j.report} ${j.schedule ? `at "${j.schedule}"` : '(manual)'} -> ${j.formats.join(', ')}${to ? `, ${to}` : ''}${j.scope ? ', restricted' : ''}`);
+      }
+      return 0;
+    }
+    case 'schedule': {
+      if (!rest[0]) throw new Error('Give the configuration file.');
+      const config = loadConfig(rest[0]);
+      for (const w of config.warnings) console.log(`warning: ${w}`);
+      if (values.once) {
+        const outcomes = await runOnce(config, values.job ?? []);
+        const failed = outcomes.filter((o) => !o.ok);
+        console.log(`${outcomes.length - failed.length} of ${outcomes.length} job(s) succeeded`);
+        return failed.length ? 1 : 0;
+      }
+      const s = startScheduler(config);
+      const stop = () => {
+        s.stop();
+        process.exit(0);
+      };
+      process.on('SIGINT', stop);
+      process.on('SIGTERM', stop);
+      return await new Promise<number>(() => {
+        /* runs until stopped */
+      });
+    }
+    default:
+      throw new Error(`Unknown command "${cmd}". Run "isc-reports --help".`);
+  }
+}
+
+main(process.argv.slice(2)).then(
+  (code) => process.exit(code),
+  (e: Error) => {
+    console.error(`error: ${e.message}`);
+    process.exit(1);
+  },
+);

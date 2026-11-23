@@ -1,0 +1,25 @@
+# Runs the scheduled reports from GitHub Actions instead of a server.
+# Store ISC_CLIENT_ID, ISC_CLIENT_SECRET, SMTP_* and webhook URLs as repository secrets.
+name: ISC reports
+on:
+  schedule:
+    - cron: "0 12 * * 1"   # Mondays 12:00 UTC
+  workflow_dispatch: {}
+jobs:
+  reports:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npx --yes isc-reports schedule schedules.yaml --once
+        env:
+          ISC_BASE_URL: ${{ vars.ISC_BASE_URL }}
+          ISC_CLIENT_ID: ${{ secrets.ISC_CLIENT_ID }}
+          ISC_CLIENT_SECRET: ${{ secrets.ISC_CLIENT_SECRET }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
+      # Optional: keep the files as a build artifact (they contain identity data).
+      - uses: actions/upload-artifact@v4
+        with: { name: reports, path: output, retention-days: 14 }

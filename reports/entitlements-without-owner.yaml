@@ -1,0 +1,26 @@
+id: entitlements-without-owner
+name: Entitlements without an owner
+description: >-
+  Entitlements with no owner. Approvals and certifications that route to the entitlement owner
+  have nobody to go to for these.
+category: Access model
+tags: [ownership, governance]
+params:
+  sourceName:
+    type: string
+    description: Only this source (leave empty for all)
+from:
+  dataset: entitlements
+where:
+  all:
+    - { field: entitlement.owner, op: missing }
+    - { field: entitlement.source.name, op: eq, value: "${sourceName}" }
+columns:
+  - { field: entitlement.source.name, label: Source }
+  - { field: entitlement.name, label: Entitlement }
+  - { field: entitlement.value, label: Value }
+  - { field: entitlement.description, label: Description }
+  - { field: entitlement.requestable, label: Requestable, format: boolean }
+  - { field: entitlement.privileged, label: Privileged, format: boolean }
+  - { field: entitlement.created, label: Created, format: date }
+sort: [entitlement.source.name, entitlement.name]

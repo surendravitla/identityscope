@@ -1,0 +1,362 @@
+/**
+ * A small fake ISC tenant for tests. It implements only the read-only
+ * endpoints isc-reports uses, with the same paging rules as ISC: list APIs
+ * page with limit (max 250) and offset; search pages with limit (max 10,000),
+ * sort and searchAfter.
+ */
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+export const NOW = new Date('2026-11-20T12:00:00Z');
+const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000).toISOString();
+
+export const SOURCES = [
+  { id: 'src-wd', name: 'Workday', type: 'Workday', connectorName: 'Workday', authoritative: true, healthy: true, status: 'SOURCE_STATE_HEALTHY', owner: { type: 'IDENTITY', id: 'id-bob', name: 'Bob Stone' }, modified: daysAgo(40) },
+  { id: 'src-ad', name: 'Active Directory', type: 'Active Directory - Direct', connectorName: 'Active Directory', authoritative: false, healthy: true, status: 'SOURCE_STATE_HEALTHY', owner: { type: 'IDENTITY', id: 'id-frank', name: 'Frank Ito' }, modified: daysAgo(10) },
+  { id: 'src-sf', name: 'Salesforce', type: 'Salesforce', connectorName: 'Salesforce', authoritative: false, healthy: false, status: 'SOURCE_STATE_ERROR_ACCOUNT_FILE_IMPORT', owner: null, modified: daysAgo(2) },
+];
+
+const src = (id: string) => {
+  const s = SOURCES.find((x) => x.id === id)!;
+  return { id: s.id, name: s.name };
+};
+
+const account = (id: string, sourceId: string, name: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  name,
+  accountId: name,
+  source: src(sourceId),
+  disabled: false,
+  locked: false,
+  privileged: false,
+  manuallyCorrelated: false,
+  created: daysAgo(300),
+  ...extra,
+});
+
+const ent = (id: string, sourceId: string, name: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  name,
+  displayName: name,
+  type: 'ENTITLEMENT',
+  source: src(sourceId),
+  attribute: 'memberOf',
+  value: `CN=${name}`,
+  privileged: false,
+  standalone: false,
+  ...extra,
+});
+
+export const NAMED_IDENTITIES = [
+  {
+    id: 'id-alice',
+    name: 'alice',
+    displayName: 'Alice Ng',
+    email: 'alice@example.com',
+    inactive: false,
+    attributes: { cloudLifecycleState: 'active', department: 'Finance' },
+    manager: { id: 'id-bob', name: 'bob', displayName: 'Bob Stone' },
+    identityProfile: { id: 'ip1', name: 'Employees' },
+    source: src('src-wd'),
+    modified: daysAgo(5),
+    accounts: [account('a-alice-wd', 'src-wd', 'W100'), account('a-alice-ad', 'src-ad', 'alice', { privileged: true })],
+    access: [
+      ent('e-da', 'src-ad', 'Domain Admins', { privileged: true, standalone: true }),
+      { id: 'r-fin', name: 'Finance', displayName: 'Finance', type: 'ROLE', privileged: false },
+    ],
+  },
+  {
+    id: 'id-carl',
+    name: 'carl',
+    displayName: 'Carl Diaz',
+    email: 'carl@example.com',
+    inactive: true,
+    attributes: { cloudLifecycleState: 'terminated', department: 'Sales' },
+    manager: { id: 'id-bob', name: 'bob', displayName: 'Bob Stone' },
+    identityProfile: { id: 'ip1', name: 'Employees' },
+    source: src('src-wd'),
+    modified: daysAgo(3),
+    accounts: [
+      account('a-carl-wd', 'src-wd', 'W200'),
+      account('a-carl-ad', 'src-ad', 'carl'),
+      account('a-carl-sf', 'src-sf', 'carl@sf', { disabled: true }),
+    ],
+    access: [ent('e-vpn', 'src-ad', 'VPN Users'), ent('e-sfa', 'src-sf', 'SF Admin', { privileged: true, standalone: true })],
+  },
+  {
+    id: 'id-dana',
+    name: 'dana',
+    displayName: 'Dana Fox',
+    email: 'dana@example.com',
+    inactive: false,
+    attributes: { cloudLifecycleState: 'inactive', department: 'IT' },
+    manager: { id: 'id-bob', name: 'bob', displayName: 'Bob Stone' },
+    identityProfile: { id: 'ip1', name: 'Employees' },
+    source: src('src-wd'),
+    modified: daysAgo(1),
+    accounts: [account('a-dana-ad', 'src-ad', 'dana')],
+    access: [ent('e-vpn', 'src-ad', 'VPN Users')],
+  },
+  {
+    id: 'id-eve',
+    name: 'eve',
+    displayName: 'Eve Ward',
+    email: '=HYPERLINK("http://evil.example","click")',
+    inactive: false,
+    attributes: { cloudLifecycleState: 'active', department: 'Sales' },
+    manager: null,
+    identityProfile: { id: 'ip2', name: 'Contractors' },
+    source: src('src-wd'),
+    modified: daysAgo(8),
+    accounts: [account('a-eve-sf', 'src-sf', 'eve@sf')],
+    access: [ent('e-sfu', 'src-sf', 'SF User <script>alert(1)</script>')],
+  },
+];
+
+export const FILLER_COUNT = 2600;
+export const IDENTITIES = [
+  ...NAMED_IDENTITIES,
+  ...Array.from({ length: FILLER_COUNT }, (_, i) => {
+    const n = String(i + 1).padStart(4, '0');
+    return {
+      id: `id-u${n}`,
+      name: `user${n}`,
+      displayName: `User ${n}`,
+      email: `user${n}@example.com`,
+      inactive: false,
+      attributes: { cloudLifecycleState: 'active', department: 'Operations' },
+      manager: { id: 'id-bob', name: 'bob', displayName: 'Bob Stone' },
+      identityProfile: { id: 'ip1', name: 'Employees' },
+      source: src('src-wd'),
+      modified: daysAgo(20),
+      accounts: [account(`a-u${n}-ad`, 'src-ad', `user${n}`)],
+      access: [ent('e-vpn', 'src-ad', 'VPN Users')],
+    };
+  }),
+];
+
+export const UNCORRELATED = [
+  { id: 'ua1', name: 'svc_backup', nativeIdentity: 'CN=svc_backup', sourceId: 'src-ad', sourceName: 'Active Directory', uncorrelated: true, disabled: false, hasEntitlements: true, isMachine: true, created: daysAgo(400) },
+  { id: 'ua2', name: 'svc_sql', nativeIdentity: 'CN=svc_sql', sourceId: 'src-ad', sourceName: 'Active Directory', uncorrelated: true, disabled: false, hasEntitlements: true, isMachine: true, created: daysAgo(380) },
+  { id: 'ua3', name: 'test01', nativeIdentity: 'CN=test01', sourceId: 'src-ad', sourceName: 'Active Directory', uncorrelated: true, disabled: true, hasEntitlements: false, isMachine: false, created: daysAgo(90) },
+  { id: 'ua4', name: 'old.admin@sf', nativeIdentity: '005xx', sourceId: 'src-sf', sourceName: 'Salesforce', uncorrelated: true, disabled: false, hasEntitlements: true, isMachine: false, created: daysAgo(30) },
+];
+export const CORRELATED_ACCOUNTS = Array.from({ length: 300 }, (_, i) => ({
+  id: `ca${i}`,
+  name: `user${i}`,
+  sourceId: 'src-ad',
+  sourceName: 'Active Directory',
+  uncorrelated: false,
+  disabled: false,
+}));
+
+export const ENTITLEMENTS = [
+  ...Array.from({ length: 600 }, (_, i) => ({
+    id: `ent-${i}`,
+    name: `Group ${i}`,
+    value: `CN=Group ${i}`,
+    attribute: 'memberOf',
+    source: src('src-ad'),
+    owner: { type: 'IDENTITY', id: 'id-frank', name: 'Frank Ito' },
+    requestable: true,
+    privileged: false,
+    created: daysAgo(200),
+  })),
+  { id: 'ent-x1', name: 'Domain Admins', value: 'CN=Domain Admins', attribute: 'memberOf', source: src('src-ad'), owner: null, requestable: false, privileged: true, created: daysAgo(900) },
+  { id: 'ent-x2', name: 'SF Admin', value: 'System Administrator', attribute: 'profile', source: src('src-sf'), owner: null, requestable: true, privileged: true, created: daysAgo(100) },
+  { id: 'ent-x3', name: 'SF User', value: 'Standard User', attribute: 'profile', source: src('src-sf'), requestable: true, privileged: false, created: daysAgo(100) },
+];
+
+export const CAMPAIGNS = [
+  { id: 'c1', name: 'Q3 Manager Review', type: 'MANAGER', status: 'COMPLETED', deadline: daysAgo(30), created: daysAgo(60), totalCertifications: 2, completedCertifications: 2 },
+  { id: 'c2', name: 'Q4 SOX Review', type: 'SEARCH', status: 'ACTIVE', deadline: daysAgo(-10), created: daysAgo(5), totalCertifications: 4, completedCertifications: 1 },
+];
+
+export const CERTIFICATIONS = [
+  { id: 'cert1', name: 'Bob Stone - Q3', campaign: { id: 'c1', name: 'Q3 Manager Review' }, reviewer: { id: 'id-bob', name: 'Bob Stone', email: 'bob@example.com' }, completed: true, signed: daysAgo(31), due: daysAgo(30) },
+  { id: 'cert2', name: 'Frank Ito - Q3', campaign: { id: 'c1', name: 'Q3 Manager Review' }, reviewer: { id: 'id-frank', name: 'Frank Ito', email: 'frank@example.com' }, completed: true, signed: daysAgo(32), due: daysAgo(30) },
+  { id: 'cert3', name: 'Bob Stone - Q4', campaign: { id: 'c2', name: 'Q4 SOX Review' }, reviewer: { id: 'id-bob', name: 'Bob Stone' }, completed: false, due: daysAgo(-10) },
+];
+
+const item = (id: string, who: string, type: string, name: string, decision: string | null, comments: string | null, source = 'Active Directory') => ({
+  id,
+  completed: decision !== null,
+  newAccess: false,
+  decision,
+  comments,
+  identitySummary: { id: `is-${id}`, name: who, identityId: `id-${who.toLowerCase()}`, completed: true },
+  accessSummary: { access: { type, id: `acc-${id}`, name }, entitlement: type === 'ENTITLEMENT' ? { name, sourceName: source, privileged: false } : null },
+});
+
+export const REVIEW_ITEMS: Record<string, unknown[]> = {
+  cert1: [item('i1', 'Alice Ng', 'ENTITLEMENT', 'Domain Admins', 'APPROVE', 'Needed for on-call'), item('i2', 'Carl Diaz', 'ENTITLEMENT', 'VPN Users', 'REVOKE', 'Left the company')],
+  cert2: [item('i3', 'Eve Ward', 'ENTITLEMENT', 'SF User', 'APPROVE', null, 'Salesforce'), item('i4', 'Dana Fox', 'ROLE', 'Finance', null, null)],
+  cert3: [item('i5', 'Alice Ng', 'ROLE', 'Finance', 'APPROVE', null)],
+};
+
+export const ACCESS_REQUESTS = [
+  { id: 'ar1', accessRequestId: 'req-1', name: 'SF Admin', type: 'ENTITLEMENT', requestType: 'GRANT_ACCESS', state: 'EXECUTING', requester: { type: 'IDENTITY', id: 'id-alice', name: 'Alice Ng' }, requestedFor: { type: 'IDENTITY', id: 'id-eve', name: 'Eve Ward' }, created: daysAgo(10), modified: daysAgo(9), approvalDetails: [{ status: 'PENDING', currentOwner: { name: 'Bob Stone' } }], errorMessages: [] },
+  { id: 'ar2', accessRequestId: 'req-2', name: 'VPN Users', type: 'ENTITLEMENT', requestType: 'GRANT_ACCESS', state: 'REQUEST_COMPLETED', requester: { name: 'Dana Fox' }, requestedFor: { name: 'Dana Fox' }, created: daysAgo(20), modified: daysAgo(19) },
+  { id: 'ar3', accessRequestId: 'req-3', name: 'Finance', type: 'ROLE', requestType: 'GRANT_ACCESS', state: 'PROVISIONING_VERIFICATION_PENDING', requester: { name: 'Alice Ng' }, requestedFor: { name: 'Alice Ng' }, created: daysAgo(1), modified: daysAgo(1) },
+  { id: 'ar4', accessRequestId: 'req-4', name: 'Domain Admins', type: 'ENTITLEMENT', requestType: 'GRANT_ACCESS', state: 'PROVISIONING_VERIFICATION_PENDING', requester: { name: 'Alice Ng' }, requestedFor: { name: 'Carl Diaz' }, created: daysAgo(6), modified: daysAgo(6), errorMessages: [{ locale: 'en-US', text: 'Timed out waiting for AD' }] },
+];
+
+export const SEARCH_INDEXES: Record<string, Record<string, unknown>[]> = {
+  identities: IDENTITIES,
+  roles: [{ id: 'r-fin', name: 'Finance', enabled: true, requestable: true, owner: { name: 'Bob Stone' }, accessProfileCount: 1, entitlementCount: 2 }],
+  accessprofiles: [],
+  events: [],
+  accountactivities: [],
+};
+
+export interface MockOptions {
+  clientId?: string;
+  clientSecret?: string;
+  /** Respond 429 to the first N calls of each path. */
+  rateLimitFirst?: number;
+  /** Respond 401 once to the first authenticated call (token expired). */
+  expireTokenOnce?: boolean;
+}
+
+export interface LoggedRequest {
+  method: string;
+  path: string;
+  query: Record<string, string>;
+  body?: unknown;
+  status: number;
+}
+
+export interface MockIsc {
+  url: string;
+  log: LoggedRequest[];
+  tokensIssued: number;
+  close(): Promise<void>;
+}
+
+function matchFilter(doc: Record<string, unknown>, filters: string | undefined): boolean {
+  if (!filters) return true;
+  // Supports the "field eq value" filters isc-reports and the tests send.
+  for (const part of filters.split(/\s+and\s+/i)) {
+    const m = /^([\w.]+)\s+eq\s+(.+)$/.exec(part.trim());
+    if (!m) throw Object.assign(new Error(`unsupported filter ${part}`), { status: 400 });
+    const [, field, raw] = m;
+    const expected = raw!.startsWith('"') ? JSON.parse(raw!) : raw === 'true' ? true : raw === 'false' ? false : raw;
+    const actual = field!.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], doc);
+    if (actual !== expected) return false;
+  }
+  return true;
+}
+
+function matchQuery(doc: Record<string, unknown>, q: string): boolean {
+  if (q === '*' || q.trim() === '') return true;
+  const m = /^([\w.]+):(\S+)$/.exec(q.trim());
+  if (!m) return true; // free text: accept everything in the mock
+  const actual = m[1]!.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], doc);
+  return String(actual).toLowerCase() === m[2]!.toLowerCase();
+}
+
+export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
+  const clientId = opts.clientId ?? 'test-client';
+  const clientSecret = opts.clientSecret ?? 'test-secret';
+  const tokens = new Set<string>();
+  const log: LoggedRequest[] = [];
+  const hits = new Map<string, number>();
+  let expired = !opts.expireTokenOnce;
+  const state = { tokensIssued: 0 };
+
+  const send = (res: ServerResponse, status: number, data: unknown, headers: Record<string, string> = {}) => {
+    res.writeHead(status, { 'content-type': 'application/json', ...headers });
+    res.end(JSON.stringify(data));
+  };
+
+  const handler = async (req: IncomingMessage, res: ServerResponse) => {
+    const url = new URL(req.url ?? '/', 'http://localhost');
+    const chunks: Buffer[] = [];
+    for await (const c of req) chunks.push(c as Buffer);
+    const raw = Buffer.concat(chunks).toString('utf8');
+    const entry: LoggedRequest = { method: req.method ?? '', path: url.pathname, query: Object.fromEntries(url.searchParams), status: 200 };
+    log.push(entry);
+    const reply = (status: number, data: unknown, headers?: Record<string, string>) => {
+      entry.status = status;
+      send(res, status, data, headers);
+    };
+    try {
+      if (url.pathname === '/oauth/token' && req.method === 'POST') {
+        const form = new URLSearchParams(raw);
+        if (form.get('grant_type') !== 'client_credentials' || form.get('client_id') !== clientId || form.get('client_secret') !== clientSecret) {
+          return reply(401, { error: 'invalid_client' });
+        }
+        const token = `tok-${++state.tokensIssued}`;
+        tokens.add(token);
+        return reply(200, { access_token: token, token_type: 'bearer', expires_in: 749 });
+      }
+      const auth = req.headers['authorization'] ?? '';
+      const token = auth.replace(/^Bearer\s+/i, '');
+      if (!tokens.has(token)) return reply(401, { error: 'unauthorized' });
+      if (!expired) {
+        expired = true;
+        tokens.delete(token);
+        return reply(401, { error: 'expired' });
+      }
+      const n = (hits.get(url.pathname) ?? 0) + 1;
+      hits.set(url.pathname, n);
+      if (opts.rateLimitFirst && n <= opts.rateLimitFirst) return reply(429, { message: ' Rate Limit Exceeded ' }, { 'retry-after': '2' });
+
+      const limit = Number(url.searchParams.get('limit') ?? 250);
+      const offset = Number(url.searchParams.get('offset') ?? 0);
+      const filters = url.searchParams.get('filters') ?? undefined;
+      const list = (all: Record<string, unknown>[]) => {
+        if (limit > 250) return reply(400, { messages: [{ text: 'limit must be at most 250' }] });
+        return reply(200, all.filter((d) => matchFilter(d, filters)).slice(offset, offset + limit));
+      };
+
+      if (url.pathname === '/search/v1' && req.method === 'POST') {
+        const body = JSON.parse(raw) as { indices: string[]; query?: { query?: string }; sort?: string[]; searchAfter?: string[] };
+        entry.body = body;
+        if (limit > 10_000) return reply(400, { messages: [{ text: 'limit must be at most 10000' }] });
+        const index = body.indices?.[0] ?? '';
+        const docs = (SEARCH_INDEXES[index] ?? []).filter((d) => matchQuery(d, body.query?.query ?? '*'));
+        const sorted = [...docs].sort((a, b) => String(a['id']).localeCompare(String(b['id'])));
+        let start = 0;
+        if (body.searchAfter?.[0] !== undefined) start = sorted.findIndex((d) => String(d['id']) > body.searchAfter![0]!);
+        if (start < 0) start = sorted.length;
+        if (!body.searchAfter && offset + limit > 10_000) return reply(400, { messages: [{ text: 'result window is too large' }] });
+        return reply(200, sorted.slice(start + (body.searchAfter ? 0 : offset), start + (body.searchAfter ? 0 : offset) + limit));
+      }
+      if (req.method !== 'GET') return reply(405, { error: 'method not allowed' });
+      switch (url.pathname) {
+        case '/sources/v1':
+          return list(SOURCES as Record<string, unknown>[]);
+        case '/accounts/v1':
+          return list([...UNCORRELATED, ...CORRELATED_ACCOUNTS] as Record<string, unknown>[]);
+        case '/entitlements/v1':
+          return list(ENTITLEMENTS as Record<string, unknown>[]);
+        case '/campaigns/v1':
+          return list(CAMPAIGNS as Record<string, unknown>[]);
+        case '/certifications/v1':
+          return list(CERTIFICATIONS as Record<string, unknown>[]);
+        case '/access-request-status/v1':
+          return list(ACCESS_REQUESTS as Record<string, unknown>[]);
+      }
+      const m = /^\/certifications\/v1\/([^/]+)\/access-review-items$/.exec(url.pathname);
+      if (m) return list((REVIEW_ITEMS[m[1]!] ?? []) as Record<string, unknown>[]);
+      return reply(404, { error: 'not found' });
+    } catch (e) {
+      return reply((e as { status?: number }).status ?? 500, { error: (e as Error).message });
+    }
+  };
+
+  const server: Server = createServer((req, res) => {
+    handler(req, res).catch((e) => send(res, 500, { error: String(e) }));
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  const port = (server.address() as AddressInfo).port;
+  return {
+    url: `http://127.0.0.1:${port}`,
+    log,
+    get tokensIssued() {
+      return state.tokensIssued;
+    },
+    close: () => new Promise<void>((r) => server.close(() => r())),
+  };
+}

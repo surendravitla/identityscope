@@ -1,0 +1,201 @@
+# isc-reports
+
+Custom reports for **SailPoint Identity Security Cloud (ISC)**: build them, run them, export them to
+Excel, CSV or HTML, and deliver them on a schedule by email, Teams or Slack.
+
+ISC ships a handful of fixed reports, its saved-search emails stop at 20 rows, and the export columns
+cannot be rearranged. Everyone ends up writing their own PowerShell scripts for the same audit
+questions. isc-reports answers those questions with declarative report definitions that anyone can
+read, share and review, and it is **read-only by design**: it cannot change a tenant.
+
+It has three parts that share one engine:
+
+| Part | For | What it does |
+| --- | --- | --- |
+| Report library | Everyone | 12 ready-made audit reports |
+| `isc-reports` command line and scheduler | Admins, ops | Run reports, save files, email them or post to Teams or Slack on a schedule (Docker, cron, GitHub Actions) |
+| Report Builder in the SailPoint UI Development Kit | Admins, auditors | Pick or design a report on screen, preview it, export it |
+
+## Ready-made reports
+
+| Report | Answers |
+| --- | --- |
+| `terminated-users-with-active-accounts` | Who has left but still has enabled accounts on non-authoritative sources? |
+| `entitlements-held-by-inactive-identities` | Which entitlements do people who left still hold, and how were they granted? |
+| `uncorrelated-accounts` | Which accounts are not linked to any person? |
+| `entitlements-without-owner` | Which entitlements have nobody to route approvals and reviews to? |
+| `privileged-access` | Who holds privileged access, item by item? |
+| `application-accounts` | Everyone with an account on one application (for its owner) |
+| `application-entitlements` | Who has which entitlement on one application, and how it was granted |
+| `certification-decisions` | Every decision in a campaign: reviewer, decision, comment, sign-off |
+| `campaign-progress` | How far open campaigns are, against their deadlines |
+| `active-identities-without-manager` | Active people whom manager approvals and reviews cannot reach |
+| `sources-needing-attention` | Sources without an owner, or unhealthy |
+| `stuck-access-requests` | Requests still running after N days, and who they wait on |
+
+`isc-reports show <id>` prints any of them as YAML to copy and adapt.
+
+## Quick start
+
+```bash
+npm install -g isc-reports
+
+export ISC_BASE_URL=https://acme.api.identitynow.com   # or just: acme
+export ISC_CLIENT_ID=...       # personal access token of a read-only reporting identity
+export ISC_CLIENT_SECRET=...
+
+isc-reports list
+isc-reports run terminated-users-with-active-accounts --format xlsx,csv --out ./reports
+isc-reports run application-accounts --param sourceName="Active Directory"
+isc-reports run uncorrelated-accounts --preview 200     # quick check on the first 200 records
+```
+
+The SailPoint CLI variables (`SAIL_BASE_URL`, `SAIL_CLIENT_ID`, `SAIL_CLIENT_SECRET`) work too.
+
+## Writing a report
+
+A report reads one dataset, can turn a list into rows (one row per account, per access item),
+can look up other datasets, filters, and picks columns:
+
+```yaml
+id: contractors-with-admin-access
+name: Contractors with privileged access
+params:
+  sourceName: { type: string, description: Only this source (leave empty for all) }
+from:
+  dataset: identities
+  query: 'attributes.employeeType:contractor'   # narrows what ISC sends (optional)
+expand:                                          # one row per privileged access item
+  path: identity.access
+  as: access
+  where:
+    all:
+      - { field: access.privileged, op: isTrue }
+      - { field: access.source.name, op: eq, value: "${sourceName}" }   # skipped when not given
+joins:
+  - dataset: sources
+    as: source
+    on: { field: access.source.id, equals: id }
+columns:
+  - { field: identity.displayName, label: Contractor }
+  - { field: identity.manager.displayName, label: Manager }
+  - { field: access.displayName, label: Access }
+  - { field: source.owner.name, label: Source owner, default: None }
+sort: [identity.displayName]
+```
+
+- **Datasets**: `identities`, `accounts`, `entitlements`, `sources`, `roles`, `accessProfiles`, `events`,
+  `accountActivities`, `campaigns`, `certificationItems`, `accessRequests`. Run `isc-reports fields`
+  for every field and its alias.
+- **Filters**: `eq`, `ne`, `in`, `notIn`, `contains`, `notContains`, `startsWith`, `endsWith`, `matches`,
+  `exists`, `missing`, `isTrue`, `isFalse`, `gt`, `gte`, `lt`, `lte`, `olderThanDays`, `newerThanDays`,
+  combined with `all`, `any` and `not`. Text comparisons ignore case unless `ignoreCase: false`.
+  When a field holds a list, a filter matches if any element matches (`ne` and `notIn` need none to match).
+- **Where filters apply**: `where` on the base records, `expand.where` on list elements, `filter` on final rows.
+- **Parameters**: `${name}` takes a parameter's value (a whole `"${list}"` stays a list), `${name|q}`
+  quotes it for API filters, and `${daysAgo:7}` is the date seven days before the run. A filter whose
+  value is an unset optional parameter is skipped.
+- **Columns**: `format` is `text`, `date`, `datetime`, `number`, `boolean`, `list`, `count` or `json`;
+  `default` fills empty cells.
+
+`isc-reports validate my-report.yaml` checks a definition and lists every problem at once.
+
+## Scheduling
+
+```yaml
+# schedules.yaml - secrets come from the environment ("env:NAME"), so the file can be committed
+email:
+  host: smtp.office365.com
+  port: 587
+  user: env:SMTP_USER
+  password: env:SMTP_PASSWORD
+  from: "IAM Reports <iam-reports@example.com>"
+timezone: America/New_York
+jobs:
+  - name: leavers-weekly
+    report: terminated-users-with-active-accounts
+    schedule: "0 8 * * 1"          # Mondays 08:00
+    formats: [xlsx]
+    email: { to: [it-audit@example.com] }
+    webhook: { url: env:TEAMS_WEBHOOK_URL, kind: teams }
+  - name: salesforce-owner
+    report: application-entitlements
+    params: { sourceName: Salesforce }
+    scope: { field: access.source.name, op: eq, value: Salesforce }   # the owner only ever gets Salesforce data
+    schedule: "0 9 1 1,4,7,10 *"
+    email: { to: [salesforce-owner@example.com] }
+```
+
+```bash
+isc-reports check schedules.yaml          # validate, list jobs
+isc-reports schedule schedules.yaml       # keep running (Docker, a VM, a service)
+isc-reports schedule schedules.yaml --once [--job leavers-weekly]   # for cron, Task Scheduler, CI
+```
+
+- Files are saved per job under `output.dir`; `output.keepDays` deletes the tool's own old files.
+- Emails carry the data as attachments; the body only has counts unless you set `previewRows`.
+  Teams, Slack and JSON webhooks only ever receive counts, never rows.
+- `skipWhenEmpty: true` sends nothing when there are no rows.
+- A failing job does not stop the others; `--once` exits with code 1 if any job failed.
+- Ready-made setups: [Docker Compose](docker-compose.yml), [GitHub Actions](examples/github-actions.yml),
+  [full example](examples/schedules.yaml).
+
+## Permissions
+
+Use a **personal access token** of a dedicated reporting identity (several ISC endpoints only accept
+user tokens). Give that identity the least access that covers your reports:
+
+| Dataset | Scope | ISC user levels that can read it |
+| --- | --- | --- |
+| identities, roles, accessProfiles, events, accountActivities | `sp:search:read` | Org admin, Cert admin, Report admin |
+| accounts | `idn:accounts:read` | Org admin, Source admin |
+| entitlements | `idn:entitlement:read` | Any |
+| sources | `idn:sources:read` | Org admin, Source admin |
+| campaigns, certificationItems | `idn:campaign:read` | Org admin, Cert admin, Report admin |
+| accessRequests | `idn:access-request-status:read` | Org admin |
+
+A custom user level with these read permissions is the cleanest choice. `certificationItems` only
+returns certifications the token's identity may review, so run it with a certification admin's token.
+
+## Security
+
+- **Read-only**: every request is checked against a fixed allow-list of eight read endpoints before it
+  is sent; anything else is refused, including in the UI Development Kit adapter.
+- **No other servers involved**: data travels only between ISC and where you run the tool.
+- **Secrets**: read from environment variables; the config loader warns when one is written in a file.
+  Tokens and secrets are never logged or included in error messages.
+- **Untrusted data**: values from source systems are escaped in HTML, kept as text in Excel, and prefixed
+  in CSV when they would otherwise run as a spreadsheet formula.
+- **Scope**: a job's `scope` is applied after the report's own filters and cannot be overridden by
+  parameters, so an application owner only receives their application's data.
+
+See [SECURITY.md](SECURITY.md).
+
+## Limits
+
+- ISC search returns at most 10,000 results per window; isc-reports pages past that with `searchAfter`,
+  so there is no row limit, but very large tenants take a few minutes per report.
+- Rate limits (HTTP 429) are handled by waiting as long as ISC's `Retry-After` says.
+- Data is as current as ISC's search index, which can trail changes by a few minutes.
+
+## Using the engine in your own code
+
+```ts
+import { HttpTransport, findBuiltin, runReport, toXlsx } from 'isc-reports';
+
+const transport = new HttpTransport({ baseUrl: 'acme', clientId, clientSecret });
+const result = await runReport(findBuiltin('uncorrelated-accounts')!, { transport });
+const workbook: Uint8Array = toXlsx(result);
+```
+
+The core has no Node dependencies, so it runs in browsers too; implement the `Transport` interface to
+use another HTTP client.
+
+## Development
+
+```bash
+npm ci
+npm test      # 75 tests against a simulated tenant, including real XLSX parsing
+```
+
+Not affiliated with or supported by SailPoint Technologies. MIT licensed.

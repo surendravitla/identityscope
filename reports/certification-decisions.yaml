@@ -1,0 +1,31 @@
+id: certification-decisions
+name: Certification decisions
+description: >-
+  Every decision in the selected campaigns: who reviewed what, the decision and the comment.
+  ISC only returns certifications the credential may review, so run it with a certification admin's token.
+category: Certifications
+tags: [audit, certification, sox]
+params:
+  campaignFilter:
+    type: string
+    description: Campaigns to include, as an API filter
+    default: status eq "COMPLETED"
+  campaignName:
+    type: string
+    description: Only campaigns whose name contains this text (leave empty for all)
+from:
+  dataset: certificationItems
+  filter: "${campaignFilter}"
+where:
+  { field: item.campaign.name, op: contains, value: "${campaignName}" }
+columns:
+  - { field: item.campaign.name, label: Campaign }
+  - { field: item.certification.reviewer.name, label: Reviewer }
+  - { field: item.identitySummary.name, label: Person reviewed }
+  - { field: item.accessSummary.access.type, label: Access type }
+  - { field: item.accessSummary.access.name, label: Access }
+  - { field: item.accessSummary.entitlement.sourceName, label: Source }
+  - { field: item.decision, label: Decision, default: No decision }
+  - { field: item.comments, label: Comment }
+  - { field: item.certification.signed, label: Signed off, format: datetime }
+sort: [item.campaign.name, item.certification.reviewer.name, item.identitySummary.name]
