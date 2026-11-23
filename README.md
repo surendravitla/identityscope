@@ -8,13 +8,25 @@ cannot be rearranged. Everyone ends up writing their own PowerShell scripts for 
 questions. isc-reports answers those questions with declarative report definitions that anyone can
 read, share and review, and it is **read-only by design**: it cannot change a tenant.
 
-It has three parts that share one engine:
+It has four parts that share one engine:
 
 | Part | For | What it does |
 | --- | --- | --- |
+| Report screen (`isc-reports ui`, or double-click `launcher/ISC Reports.cmd` on Windows) | Everyone | Connect, pick a report, run it, see the table, download Excel/CSV/HTML, design your own, health check |
 | Report library | Everyone | 14 ready-made audit reports |
 | `isc-reports` command line and scheduler | Admins, ops | Run reports, save files, email them or post to Teams or Slack on a schedule (Docker, cron, GitHub Actions) |
 | Report Builder in the SailPoint UI Development Kit | Admins, auditors | Pick or design a report on screen, preview it, export it |
+
+## Report screen
+
+```bash
+isc-reports ui
+```
+
+Opens the report screen in your browser. It runs only on your computer (127.0.0.1), with a random key
+in the address so other web sites cannot use it. Your client secret stays in that process's memory and
+is never sent to the page. Reports you design are saved in `~/.isc-reports/reports`. Close the window
+that runs it to stop.
 
 ## Ready-made reports
 
@@ -205,7 +217,7 @@ use another HTTP client.
 
 ```bash
 npm ci
-npm test      # 83 tests against a simulated tenant, including real XLSX parsing
+npm test      # 96 tests against a simulated tenant, including real XLSX parsing
 ```
 
 Not affiliated with or supported by SailPoint Technologies. MIT licensed.

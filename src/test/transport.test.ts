@@ -148,3 +148,10 @@ describe('HttpTransport', () => {
     }
   });
 });
+
+describe('unreachable tenants', () => {
+  it('says the address cannot be reached instead of "fetch failed"', async () => {
+    const t = new HttpTransport({ baseUrl: 'http://127.0.0.1:1', clientId: 'a', clientSecret: 'b', maxRetries: 0 });
+    await assert.rejects(t.request({ method: 'GET', path: '/sources/v1' }), /Cannot reach 127\.0\.0\.1:1( \(\w+\))?\. Check the tenant address/);
+  });
+});

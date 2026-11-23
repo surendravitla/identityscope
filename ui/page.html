@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ISC Reports</title>
+<style>
+:root{--bg:#f6f7fb;--panel:#fff;--text:#1f2937;--muted:#6b7280;--line:#e5e7eb;--accent:#0b5cad;--accent-soft:#e8f0fb;--danger:#b42318;--danger-soft:#fdecea;--warn-soft:#fff7e6;--ok:#067647}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--text);background:var(--bg)}
+button,input,select,textarea{font:inherit;color:inherit}
+header{display:flex;align-items:center;gap:12px;padding:10px 20px;background:#0f2d52;color:#fff}
+header h1{font-size:17px;margin:0;font-weight:600}
+header .tenant{font-size:13px;opacity:.85}
+header .spacer{flex:1}
+header button{background:transparent;border:1px solid rgba(255,255,255,.45);color:#fff;border-radius:6px;padding:5px 12px;cursor:pointer}
+header button:hover{background:rgba(255,255,255,.12)}
+.btn{border:1px solid var(--line);background:#fff;border-radius:6px;padding:7px 14px;cursor:pointer}
+.btn:hover{border-color:#c7cdd6}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:#094c8f}
+.btn.small{padding:4px 9px;font-size:13px}
+.btn.link{border:none;background:none;color:var(--accent);padding:4px 6px}
+.btn:disabled{opacity:.55;cursor:default}
+.hidden{display:none!important}
+#connect{max-width:520px;margin:48px auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:28px}
+#connect h2{margin:0 0 6px;font-size:20px}
+#connect p{color:var(--muted);margin:0 0 18px}
+label.field{display:block;margin-bottom:14px;font-size:13px;color:var(--muted)}
+label.field input,label.field select{display:block;width:100%;margin-top:4px;padding:8px 10px;border:1px solid #cfd5dd;border-radius:6px;background:#fff;color:var(--text);font-size:14px}
+.help{font-size:13px;color:var(--muted);background:var(--bg);border-radius:6px;padding:10px 12px;margin-top:16px}
+.error{background:var(--danger-soft);color:var(--danger);border-radius:6px;padding:9px 12px;margin:10px 0;white-space:pre-wrap;font-size:13px}
+.note{background:var(--warn-soft);border:1px solid #f5d48b;border-radius:6px;padding:7px 11px;margin:8px 0;font-size:13px}
+.muted{color:var(--muted)}
+#app{display:flex;height:calc(100vh - 50px)}
+aside{width:300px;flex-shrink:0;background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:14px}
+aside input{width:100%;padding:7px 10px;border:1px solid #cfd5dd;border-radius:6px;margin:10px 0 12px}
+.group{margin-bottom:14px}
+.group h3{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 4px}
+.entry{display:block;width:100%;text-align:left;background:none;border:none;border-radius:6px;padding:6px 8px;cursor:pointer}
+.entry:hover{background:#f1f4f8}
+.entry.active{background:var(--accent-soft);font-weight:600}
+main{flex:1;min-width:0;overflow-y:auto;padding:18px 24px}
+.title{font-size:20px;font-weight:600;margin:0}
+.desc{color:var(--muted);margin:4px 0 12px;max-width:900px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:12px 0 16px}
+.tab{background:none;border:none;border-bottom:2px solid transparent;padding:8px 14px;cursor:pointer;color:var(--muted)}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+.row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:10px}
+.row label.field{margin-bottom:0}
+.grow{flex:1;min-width:240px}
+.w180{width:180px}.w220{width:220px}.w260{width:260px}.w340{width:340px}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.progress{display:flex;align-items:center;gap:10px;color:var(--muted);margin:10px 0}
+.spinner{width:16px;height:16px;border:2px solid #cfd5dd;border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.summary{font-weight:600}
+.table-wrap{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:8px;background:#fff}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:6px 10px;border-bottom:1px solid #eef0f3;text-align:left;vertical-align:top}
+th{position:sticky;top:0;background:#f3f6fb;white-space:nowrap;font-weight:600}
+td.num{text-align:right}
+section.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:14px}
+section.card h4{margin:0 0 10px;font-size:14px}
+.line-item{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:8px}
+.line-item input,.line-item select{padding:6px 8px;border:1px solid #cfd5dd;border-radius:6px;background:#fff}
+textarea.yaml{width:100%;min-height:460px;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:12px;border:1px solid #cfd5dd;border-radius:8px}
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:10}
+.modal .box{background:#fff;border-radius:10px;width:min(860px,92vw);max-height:86vh;display:flex;flex-direction:column}
+.modal .head{display:flex;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}
+.modal .head h3{margin:0;font-size:16px;flex:1}
+.modal pre{margin:0;padding:14px 16px;overflow:auto;font:12.5px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap}
+.ok{color:var(--ok)}
+.empty{padding:40px;text-align:center;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <h1>ISC Reports</h1>
+  <span class="tenant" id="tenant"></span>
+  <span class="spacer"></span>
+  <button id="btn-doctor" class="hidden" title="Check permissions and data">Health check</button>
+  <button id="btn-disconnect" class="hidden">Disconnect</button>
+</header>
+
+<div id="connect" class="hidden">
+  <h2>Connect to your tenant</h2>
+  <p>Reports only read data. Your secret stays on this computer and is forgotten when you close the reports window.</p>
+  <div id="saved-box" class="hidden">
+    <button class="btn primary" id="btn-use-saved">Use saved tenant <span id="saved-url"></span></button>
+    <p class="muted" style="margin:12px 0">or enter another one:</p>
+  </div>
+  <label class="field">Tenant
+    <input id="in-base" placeholder="yourtenant  or  https://yourtenant.api.identitynow.com" autocomplete="off">
+  </label>
+  <label class="field">Client ID
+    <input id="in-id" autocomplete="off">
+  </label>
+  <label class="field">Client secret
+    <input id="in-secret" type="password" autocomplete="off">
+  </label>
+  <button class="btn primary" id="btn-connect">Connect</button>
+  <div id="connect-error" class="error hidden"></div>
+  <div class="help">Get a client ID and secret in ISC: your name (top right) &rarr; <b>Preferences</b> &rarr; <b>Personal Access Tokens</b> &rarr; <b>New Token</b>. Use a sandbox tenant first.</div>
+</div>
+
+<div id="app" class="hidden">
+  <aside>
+    <button class="btn primary" id="btn-new" style="width:100%">+ New report</button>
+    <input id="search" placeholder="Find a report">
+    <div id="library"></div>
+  </aside>
+  <main id="main"></main>
+</div>
+
+<div id="modal" class="modal hidden">
+  <div class="box">
+    <div class="head"><h3 id="modal-title"></h3><button class="btn small" id="modal-copy">Copy</button>&nbsp;<button class="btn small" id="modal-close">Close</button></div>
+    <pre id="modal-text"></pre>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var hash = new URLSearchParams(location.hash.slice(1));
+  var KEY = hash.get('k') || sessionStorage.getItem('isc-reports-key') || '';
+  if (hash.get('k')) { sessionStorage.setItem('isc-reports-key', KEY); history.replaceState(null, '', location.pathname); }
+
+  var state = { reports: [], catalog: null, current: null, tab: 'run', job: null, result: null, dirty: false };
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, attrs) {
+    var e = document.createElement(tag);
+    if (attrs) for (var k in attrs) {
+      var v = attrs[k];
+      if (v === undefined || v === null || v === false) continue;
+      if (k === 'text') e.textContent = v;
+      else if (k === 'className') e.className = v;
+      else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v);
+      else if (k === 'value') e.value = v;
+      else e.setAttribute(k, v === true ? '' : v);
+    }
+    for (var i = 2; i < arguments.length; i++) {
+      var c = arguments[i];
+      if (c === null || c === undefined || c === false) continue;
+      if (Array.isArray(c)) c.forEach(function (x) { if (x) e.appendChild(typeof x === 'string' ? document.createTextNode(x) : x); });
+      else e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+    }
+    return e;
+  }
+  function clone(x) { return JSON.parse(JSON.stringify(x)); }
+
+  function api(path, method, body) {
+    return fetch(path, {
+      method: method || 'GET',
+      headers: Object.assign({ 'x-isc-reports-key': KEY }, body ? { 'content-type': 'application/json' } : {}),
+      body: body ? JSON.stringify(body) : undefined
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (!res.ok) {
+          var err = new Error(data.error || ('Request failed (' + res.status + ')'));
+          err.problems = data.problems || [];
+          throw err;
+        }
+        return data;
+      });
+    });
+  }
+  function errorText(e) { return e.message + (e.problems && e.problems.length ? '\n- ' + e.problems.join('\n- ') : ''); }
+
+  // ---------- connection ----------
+  function showConnect(st) {
+    $('connect').classList.remove('hidden');
+    $('app').classList.add('hidden');
+    $('btn-doctor').classList.add('hidden');
+    $('btn-disconnect').classList.add('hidden');
+    $('tenant').textContent = '';
+    if (st && st.saved && st.saved.hasCredentials) {
+      $('saved-box').classList.remove('hidden');
+      $('saved-url').textContent = '(' + st.saved.baseUrl + ')';
+    } else $('saved-box').classList.add('hidden');
+  }
+  function showApp(tenant) {
+    $('connect').classList.add('hidden');
+    $('app').classList.remove('hidden');
+    $('btn-doctor').classList.remove('hidden');
+    $('btn-disconnect').classList.remove('hidden');
+    $('tenant').textContent = tenant ? 'Connected to ' + tenant : '';
+    loadLibrary();
+  }
+  function doConnect(body, button) {
+    var err = $('connect-error');
+    err.classList.add('hidden');
+    button.disabled = true;
+    var label = button.textContent;
+    button.textContent = 'Connecting...';
+    api('/api/connect', 'POST', body).then(function (r) {
+      $('in-secret').value = '';
+      showApp(r.tenant);
+    }).catch(function (e) {
+      err.textContent = errorText(e);
+      err.classList.remove('hidden');
+    }).then(function () { button.disabled = false; button.textContent = label; });
+  }
+  $('btn-connect').addEventListener('click', function () {
+    doConnect({ baseUrl: $('in-base').value, clientId: $('in-id').value, clientSecret: $('in-secret').value }, $('btn-connect'));
+  });
+  $('in-secret').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('btn-connect').click(); });
+  $('btn-use-saved').addEventListener('click', function () { doConnect({ useSaved: true }, $('btn-use-saved')); });
+  $('btn-disconnect').addEventListener('click', function () {
+    api('/api/disconnect', 'POST', {}).then(function () { return api('/api/state'); }).then(showConnect);
+  });
+
+  // ---------- health check ----------
+  function modal(title, text) {
+    $('modal-title').textContent = title;
+    $('modal-text').textContent = text;
+    $('modal').classList.remove('hidden');
+  }
+  $('modal-close').addEventListener('click', function () { $('modal').classList.add('hidden'); });
+  $('modal-copy').addEventListener('click', function () {
+    navigator.clipboard.writeText($('modal-text').textContent).then(function () { $('modal-copy').textContent = 'Copied'; setTimeout(function () { $('modal-copy').textContent = 'Copy'; }, 1500); });
+  });
+  $('btn-doctor').addEventListener('click', function () {
+    modal('Health check', 'Checking sign-in, permissions and data... (about 30 seconds)');
+    api('/api/doctor', 'POST', {}).then(function (r) { modal('Health check: safe to share, no names or IDs', r.text); })
+      .catch(function (e) { modal('Health check failed', errorText(e)); });
+  });
+
+  // ---------- library ----------
+  function loadLibrary(selectId) {
+    return Promise.all([api('/api/reports'), state.catalog ? Promise.resolve(state.catalog) : api('/api/catalog')]).then(function (r) {
+      state.reports = r[0];
+      state.catalog = r[1];
+      renderLibrary();
+      var pick = selectId && state.reports.filter(function (x) { return x.definition.id === selectId; })[0];
+      if (pick) select(pick);
+      else if (!state.current && state.reports.length) select(state.reports.filter(function (x) { return !x.custom; })[0] || state.reports[0]);
+    }).catch(function (e) { $('main').textContent = errorText(e); });
+  }
+  function renderLibrary() {
+    var q = $('search').value.trim().toLowerCase();
+    var groups = {};
+    var order = [];
+    state.reports.forEach(function (r) {
+      var d = r.definition;
+      if (q && (d.name + ' ' + (d.description || '') + ' ' + d.id).toLowerCase().indexOf(q) < 0) return;
+      var g = r.custom ? 'My reports' : (d.category || 'Other');
+      if (!groups[g]) { groups[g] = []; order.push(g); }
+      groups[g].push(r);
+    });
+    order.sort(function (a, b) { return a === 'My reports' ? -1 : b === 'My reports' ? 1 : 0; });
+    var box = $('library');
+    box.textContent = '';
+    order.forEach(function (g) {
+      box.appendChild(el('div', { className: 'group' }, el('h3', { text: g }), groups[g].map(function (r) {
+        var active = state.current && state.current.source === r;
+        return el('button', { className: 'entry' + (active ? ' active' : ''), title: r.definition.description || '', text: r.definition.name, onclick: function () { select(r); } });
+      })));
+    });
+    if (!order.length) box.appendChild(el('div', { className: 'muted', text: 'No report matches.' }));
+  }
+  $('search').addEventListener('input', renderLibrary);
+  $('btn-new').addEventListener('click', function () {
+    var def = {
+      id: 'my-report-' + Date.now().toString(36), name: 'New report', category: 'My reports',
+      from: { dataset: 'identities' },
+      columns: [{ field: 'identity.displayName', label: 'Person' }, { field: 'identity.email', label: 'Email' }]
+    };
+    state.current = { source: null, def: def, custom: true, isNew: true };
+    state.tab = 'design';
+    state.result = null;
+    state.groupBy = '';
+    state.runError = null;
+    state.paramValues = {};
+    state.dirty = true;
+    renderLibrary();
+    renderMain();
+  });
+
+  function select(r) {
+    state.current = { source: r, def: clone(r.definition), custom: r.custom, yaml: r.yaml };
+    state.result = null;
+    state.job = null;
+    state.dirty = false;
+    state.tab = 'run';
+    state.groupBy = '';
+    state.runError = null;
+    state.paramValues = {};
+    var p = r.definition.params || {};
+    Object.keys(p).forEach(function (k) {
+      var d = p[k].default;
+      state.paramValues[k] = d === undefined ? '' : Array.isArray(d) ? d.join(', ') : String(d);
+    });
+    renderLibrary();
+    renderMain();
+  }
+
+  // ---------- helpers for fields ----------
+  function datasetOf(name) { return state.catalog.datasets.filter(function (d) { return d.name === name; })[0]; }
+  function fieldOptions(def) {
+    var ds = datasetOf(def.from.dataset);
+    if (!ds) return [];
+    var alias = def.from.as || ds.alias;
+    var out = ds.fields.map(function (f) { return { value: alias + '.' + f.path, label: f.label }; });
+    if (def.expand) {
+      var key = def.expand.path.split('.').slice(1).join('.');
+      var items = ds.itemFields && ds.itemFields[key];
+      if (items) items.forEach(function (f) { out.push({ value: def.expand.as + '.' + f.path, label: f.label + ' (' + def.expand.as + ')' }); });
+    }
+    (def.joins || []).forEach(function (j) {
+      var jd = datasetOf(j.dataset);
+      if (jd) jd.fields.forEach(function (f) { out.push({ value: j.as + '.' + f.path, label: f.label + ' (' + j.as + ')' }); });
+    });
+    return out;
+  }
+  function datalist(id, def) {
+    return el('datalist', { id: id }, fieldOptions(def).map(function (o) { return el('option', { value: o.value, text: o.label }); }));
+  }
+
+  // ---------- main ----------
+  function renderMain() {
+    var m = $('main');
+    m.textContent = '';
+    var c = state.current;
+    if (!c) { m.appendChild(el('div', { className: 'empty', text: 'Pick a report on the left.' })); return; }
+    var d = c.def;
+    m.appendChild(el('h2', { className: 'title', text: d.name }));
+    if (d.description) m.appendChild(el('p', { className: 'desc', text: d.description }));
+    var tabs = el('div', { className: 'tabs' });
+    [['run', 'Run'], ['design', 'Design'], ['yaml', 'YAML']].forEach(function (t) {
+      tabs.appendChild(el('button', { className: 'tab' + (state.tab === t[0] ? ' active' : ''), text: t[1], onclick: function () { state.tab = t[0]; renderMain(); } }));
+    });
+    m.appendChild(tabs);
+    if (state.tab === 'run') renderRun(m);
+    else if (state.tab === 'design') renderDesign(m);
+    else renderYaml(m);
+  }
+
+  // ---------- run ----------
+  function renderRun(m) {
+    var c = state.current, d = c.def;
+    var params = d.params || {};
+    var names = Object.keys(params);
+    if (names.length) {
+      var row = el('div', { className: 'row' });
+      names.forEach(function (k) {
+        var p = params[k];
+        var input = el('input', { value: state.paramValues[k] || '', placeholder: p.type === 'list' ? 'value1, value2' : '' });
+        input.addEventListener('input', function () { state.paramValues[k] = input.value; });
+        row.appendChild(el('label', { className: 'field w260' }, (p.description || k) + (p.required ? ' *' : ''), input));
+      });
+      m.appendChild(row);
+    }
+    var groupSel = el('select', {}, el('option', { value: '', text: 'Show every row' }), fieldOptions(d).map(function (o) {
+      return el('option', { value: o.value, text: 'Count by ' + o.label });
+    }));
+    groupSel.value = state.groupBy || '';
+    groupSel.addEventListener('change', function () { state.groupBy = groupSel.value; });
+    var bar = el('div', { className: 'bar' },
+      el('label', { className: 'field w260', style: 'margin:0' }, 'Show', groupSel),
+      el('button', { className: 'btn', title: 'Reads only the first 500 records, to check the report quickly', text: 'Preview', onclick: function () { run(500); } }),
+      el('button', { className: 'btn primary', text: 'Run report', onclick: function () { run(); } }));
+    m.appendChild(bar);
+    var out = el('div', { id: 'run-out' });
+    m.appendChild(out);
+    renderResult();
+  }
+
+  function run(preview) {
+    var c = state.current;
+    var body = { definition: c.def, params: {}, preview: preview, groupBy: state.groupBy ? [state.groupBy] : [] };
+    Object.keys(state.paramValues || {}).forEach(function (k) { if (state.paramValues[k] !== '') body.params[k] = state.paramValues[k]; });
+    state.result = null;
+    state.runError = null;
+    state.progress = 'Starting...';
+    state.running = true;
+    renderResult();
+    api('/api/run', 'POST', body).then(function (r) {
+      state.job = r.job;
+      poll(r.job);
+    }).catch(function (e) { state.running = false; state.runError = errorText(e); renderResult(); });
+  }
+  function poll(job) {
+    api('/api/jobs/' + job).then(function (s) {
+      if (state.job !== job) return;
+      if (s.state === 'running') {
+        state.progress = s.progress + ' · ' + s.seconds + 's';
+        renderResult();
+        setTimeout(function () { poll(job); }, 700);
+      } else {
+        state.running = false;
+        if (s.state === 'error') state.runError = s.error;
+        else state.result = s.result;
+        renderResult();
+      }
+    }).catch(function (e) { state.running = false; state.runError = errorText(e); renderResult(); });
+  }
+  function renderResult() {
+    var out = $('run-out');
+    if (!out) return;
+    out.textContent = '';
+    if (state.running) {
+      out.appendChild(el('div', { className: 'progress' }, el('span', { className: 'spinner' }), el('span', { text: state.progress })));
+      return;
+    }
+    if (state.runError) { out.appendChild(el('div', { className: 'error', text: state.runError })); return; }
+    var r = state.result;
+    if (!r) { out.appendChild(el('div', { className: 'muted', text: 'Press Preview for a quick look, or Run report for the full result.' })); return; }
+    var dl = function (f, label) {
+      return el('a', { className: 'btn small', href: '/api/jobs/' + state.job + '/download?format=' + f + '&k=' + encodeURIComponent(KEY), text: label, download: '' });
+    };
+    out.appendChild(el('div', { className: 'bar' },
+      el('span', { className: 'summary', text: r.total.toLocaleString('en-US') + ' rows' }),
+      el('span', { className: 'muted', text: '· ' + (r.durationMs / 1000).toFixed(1) + 's' }),
+      el('span', { style: 'flex:1' }),
+      dl('xlsx', 'Download Excel'), dl('csv', 'CSV'), dl('html', 'HTML')));
+    r.warnings.forEach(function (w) { out.appendChild(el('div', { className: 'note', text: w })); });
+    if (r.total > r.shown) out.appendChild(el('div', { className: 'note', text: 'Showing the first ' + r.shown + ' rows. Downloads contain all ' + r.total.toLocaleString('en-US') + '.' }));
+    if (!r.total) { out.appendChild(el('div', { className: 'empty', text: 'No rows: nothing in the tenant matches this report.' })); return; }
+    var table = el('table', {},
+      el('thead', {}, el('tr', {}, r.columns.map(function (col) { return el('th', { text: col.label }); }))),
+      el('tbody', {}, r.rows.map(function (row) {
+        return el('tr', {}, row.map(function (v) {
+          var t = v === null ? '' : typeof v === 'boolean' ? (v ? 'Yes' : 'No') : typeof v === 'number' ? v.toLocaleString('en-US') : String(v);
+          return el('td', { className: typeof v === 'number' ? 'num' : '', text: t });
+        }));
+      })));
+    out.appendChild(el('div', { className: 'table-wrap' }, table));
+  }
+
+  // ---------- design ----------
+  function changed() { state.dirty = true; state.current.yaml = null; }
+  function renderDesign(m) {
+    var c = state.current, d = c.def, ds = datasetOf(d.from.dataset);
+    var nameIn = el('input', { value: d.name });
+    nameIn.addEventListener('input', function () { d.name = nameIn.value; changed(); });
+    var descIn = el('input', { value: d.description || '' });
+    descIn.addEventListener('input', function () { d.description = descIn.value || undefined; changed(); });
+    m.appendChild(el('div', { className: 'row' }, el('label', { className: 'field w340' }, 'Name', nameIn), el('label', { className: 'field grow' }, 'Description', descIn)));
+
+    // data
+    var dsSel = el('select', {}, state.catalog.datasets.map(function (x) { return el('option', { value: x.name, text: x.label }); }));
+    dsSel.value = d.from.dataset;
+    dsSel.addEventListener('change', function () {
+      var nd = datasetOf(dsSel.value);
+      d.from = { dataset: nd.name };
+      delete d.expand; delete d.where; delete d.joins; delete d.filter; delete d.sort; delete d.group;
+      d.columns = nd.fields.filter(function (f) { return f.path !== 'id' && f.type !== 'list' && f.type !== 'object'; }).slice(0, 4)
+        .map(function (f) { return { field: nd.alias + '.' + f.path, label: f.label }; });
+      changed(); renderMain();
+    });
+    var search = ds.kind === 'search';
+    var qv = search ? d.from.query : d.from.filter;
+    var qIn = el('input', { value: Array.isArray(qv) ? qv.join(search ? ' AND ' : ' and ') : (qv || ''), placeholder: ds.hint || '' });
+    qIn.addEventListener('input', function () {
+      var key = search ? 'query' : 'filter';
+      if (qIn.value.trim()) d.from[key] = qIn.value; else delete d.from[key];
+      changed();
+    });
+    var card = el('section', { className: 'card' }, el('h4', { text: 'Data' }),
+      el('div', { className: 'row' }, el('label', { className: 'field w260' }, 'Report on', dsSel),
+        el('label', { className: 'field grow' }, search ? 'Search query (optional, makes big reports faster)' : 'API filter (optional, makes big reports faster)', qIn)),
+      el('div', { className: 'muted', text: ds.description }));
+    var expandable = ds.fields.filter(function (f) { return f.expandable; });
+    if (expandable.length) {
+      var alias = d.from.as || ds.alias;
+      var exSel = el('select', {}, el('option', { value: '', text: 'One row per ' + alias }), expandable.map(function (f) {
+        return el('option', { value: alias + '.' + f.path, text: 'One row per ' + f.label.toLowerCase().replace(/s$/, '') + ' of each ' + alias });
+      }));
+      exSel.value = d.expand ? d.expand.path : '';
+      exSel.addEventListener('change', function () {
+        var f = expandable.filter(function (x) { return alias + '.' + x.path === exSel.value; })[0];
+        if (f) d.expand = { path: exSel.value, as: f.itemAlias || 'item' }; else delete d.expand;
+        changed(); renderMain();
+      });
+      card.appendChild(el('div', { className: 'row', style: 'margin-top:10px' }, el('label', { className: 'field w340' }, 'Rows', exSel)));
+    }
+    if (d.where || (d.expand && d.expand.where) || (d.joins && d.joins.length)) {
+      card.appendChild(el('div', { className: 'note', text: 'This report also has built-in filters or lookups. They are kept; see the YAML tab.' }));
+    }
+    m.appendChild(card);
+    m.appendChild(datalist('fields', d));
+
+    // filters
+    var fcard = el('section', { className: 'card' }, el('h4', { text: 'Filters' }));
+    var f = d.filter;
+    var list = !f ? [] : f.all ? f.all : f.any ? f.any : f.not ? null : [f];
+    var flat = list && list.every(function (x) { return typeof x.field === 'string'; });
+    if (!flat) {
+      fcard.appendChild(el('div', { className: 'muted', text: 'These filters are nested; edit them in the YAML tab.' }));
+    } else {
+      var mode = f && f.any ? 'any' : 'all';
+      var write = function () {
+        list.forEach(function (x) { var op = state.catalog.operators.filter(function (o) { return o.op === x.op; })[0]; if (op && !op.needsValue) delete x.value; });
+        var valid = list.filter(function (x) { return x.field; });
+        if (!valid.length) delete d.filter; else if (valid.length === 1) d.filter = valid[0]; else d.filter = mode === 'any' ? { any: valid } : { all: valid };
+        changed();
+      };
+      if (list.length > 1) {
+        var modeSel = el('select', {}, el('option', { value: 'all', text: 'Rows must match all filters' }), el('option', { value: 'any', text: 'Rows may match any filter' }));
+        modeSel.value = mode;
+        modeSel.addEventListener('change', function () { mode = modeSel.value; write(); });
+        fcard.appendChild(el('div', { className: 'line-item' }, modeSel));
+      }
+      list.forEach(function (x, i) {
+        var fi = el('input', { value: x.field, list: 'fields', style: 'width:320px', placeholder: 'field' });
+        fi.addEventListener('input', function () { x.field = fi.value; write(); });
+        var os = el('select', {}, state.catalog.operators.map(function (o) { return el('option', { value: o.op, text: o.label }); }));
+        os.value = x.op;
+        var vi = el('input', { value: x.value === undefined ? '' : Array.isArray(x.value) ? x.value.join(', ') : String(x.value), style: 'width:220px', placeholder: 'value' });
+        var needs = function () { var o = state.catalog.operators.filter(function (o) { return o.op === x.op; })[0]; return o ? o.needsValue : true; };
+        vi.style.visibility = needs() ? 'visible' : 'hidden';
+        os.addEventListener('change', function () { x.op = os.value; vi.style.visibility = needs() ? 'visible' : 'hidden'; write(); });
+        vi.addEventListener('input', function () { x.value = (x.op === 'in' || x.op === 'notIn') ? vi.value.split(',').map(function (s) { return s.trim(); }).filter(Boolean) : vi.value; write(); });
+        fcard.appendChild(el('div', { className: 'line-item' }, fi, os, vi, el('button', { className: 'btn small', text: 'Remove', onclick: function () { list.splice(i, 1); write(); renderMain(); } })));
+      });
+      fcard.appendChild(el('button', { className: 'btn link', text: '+ Add filter', onclick: function () {
+        var first = fieldOptions(d)[0];
+        list.push({ field: first ? first.value : '', op: 'eq', value: '' });
+        write(); renderMain();
+      } }));
+    }
+    m.appendChild(fcard);
+
+    // columns
+    var ccard = el('section', { className: 'card' }, el('h4', { text: 'Columns' }));
+    var formats = ['text', 'date', 'datetime', 'number', 'boolean', 'list', 'count', 'json'];
+    (d.columns || []).forEach(function (col, i) {
+      var fi = el('input', { value: col.field, list: 'fields', style: 'width:320px' });
+      fi.addEventListener('input', function () { col.field = fi.value; changed(); });
+      var li = el('input', { value: col.label || '', placeholder: 'heading', style: 'width:200px' });
+      li.addEventListener('input', function () { col.label = li.value || undefined; changed(); });
+      var fs = el('select', {}, formats.map(function (x) { return el('option', { value: x, text: x }); }));
+      fs.value = col.format || 'text';
+      fs.addEventListener('change', function () { col.format = fs.value === 'text' ? undefined : fs.value; changed(); });
+      var move = function (delta) {
+        var j = i + delta;
+        if (j < 0 || j >= d.columns.length) return;
+        var t = d.columns[i]; d.columns[i] = d.columns[j]; d.columns[j] = t;
+        changed(); renderMain();
+      };
+      ccard.appendChild(el('div', { className: 'line-item' }, fi, li, fs,
+        el('button', { className: 'btn small', text: '↑', title: 'Move up', disabled: i === 0, onclick: function () { move(-1); } }),
+        el('button', { className: 'btn small', text: '↓', title: 'Move down', disabled: i === d.columns.length - 1, onclick: function () { move(1); } }),
+        el('button', { className: 'btn small', text: 'Remove', onclick: function () { d.columns.splice(i, 1); changed(); renderMain(); } })));
+    });
+    ccard.appendChild(el('button', { className: 'btn link', text: '+ Add column', onclick: function () {
+      var first = fieldOptions(d)[0];
+      d.columns = d.columns || [];
+      d.columns.push({ field: first ? first.value : '' });
+      changed(); renderMain();
+    } }));
+    m.appendChild(ccard);
+
+    // sort
+    var s0 = (d.sort && d.sort[0]) || '';
+    var sf = el('input', { value: s0.replace(/^[-+]/, ''), list: 'fields', style: 'width:320px', placeholder: 'field' });
+    var sd = el('select', {}, el('option', { value: '', text: 'A to Z / oldest first' }), el('option', { value: '-', text: 'Z to A / newest first' }));
+    sd.value = s0.charAt(0) === '-' ? '-' : '';
+    var ws = function () { if (sf.value.trim()) d.sort = [sd.value + sf.value.trim()]; else delete d.sort; changed(); };
+    sf.addEventListener('input', ws); sd.addEventListener('change', ws);
+    m.appendChild(el('section', { className: 'card' }, el('h4', { text: 'Sort' }), el('div', { className: 'line-item' }, sf, sd)));
+
+    m.appendChild(saveBar());
+  }
+
+  function saveBar() {
+    var c = state.current;
+    var msg = el('span', { className: 'muted' });
+    var bar = el('div', { className: 'bar' },
+      el('button', { className: 'btn primary', text: c.custom ? 'Save' : 'Save as my report', onclick: function () { save(msg); } }),
+      el('button', { className: 'btn', text: 'Run it', onclick: function () { state.tab = 'run'; renderMain(); run(500); } }),
+      c.custom && !c.isNew ? el('button', { className: 'btn', text: 'Delete', onclick: function () {
+        if (!confirm('Delete "' + c.def.name + '"?')) return;
+        api('/api/reports/' + c.def.id, 'DELETE').then(function () { state.current = null; loadLibrary(); renderMain(); }).catch(function (e) { msg.textContent = errorText(e); });
+      } }) : null,
+      msg);
+    return bar;
+  }
+  function save(msg) {
+    var c = state.current;
+    var def = clone(c.def);
+    if (!c.custom) {
+      def.id = def.id + '-copy';
+      def.name = def.name + ' (my copy)';
+      var n = 2;
+      while (state.reports.some(function (r) { return r.definition.id === def.id; })) def.id = c.def.id + '-copy-' + n++;
+    }
+    def.category = def.category || 'My reports';
+    api('/api/reports', 'POST', { definition: def }).then(function (r) {
+      msg.textContent = 'Saved.';
+      state.dirty = false;
+      state.current = null;
+      return loadLibrary(r.saved);
+    }).catch(function (e) { msg.textContent = ''; msg.appendChild(el('span', { className: 'error', text: errorText(e) })); });
+  }
+
+  // ---------- yaml ----------
+  function renderYaml(m) {
+    var c = state.current;
+    var ta = el('textarea', { className: 'yaml', spellcheck: 'false' });
+    var problems = el('div');
+    m.appendChild(el('p', { className: 'muted', text: 'The full report definition. Use it to share the report, or to schedule it with "isc-reports schedule".' }));
+    m.appendChild(ta);
+    m.appendChild(problems);
+    m.appendChild(el('div', { className: 'bar' },
+      el('button', { className: 'btn primary', text: 'Apply', onclick: function () {
+        problems.textContent = '';
+        api('/api/parse', 'POST', { yaml: ta.value }).then(function (r) { c.def = r.definition; c.yaml = ta.value; changed(); c.yaml = ta.value; state.tab = 'design'; renderMain(); })
+          .catch(function (e) { problems.appendChild(el('div', { className: 'error', text: errorText(e) })); });
+      } }),
+      el('button', { className: 'btn', text: 'Copy', onclick: function () { navigator.clipboard.writeText(ta.value); } })));
+    if (c.yaml && !state.dirty) ta.value = c.yaml;
+    else api('/api/yaml', 'POST', { definition: c.def }).then(function (r) {
+      ta.value = r.yaml;
+      if (r.problems.length) problems.appendChild(el('div', { className: 'error', text: 'Fix before running:\n- ' + r.problems.join('\n- ') }));
+    });
+  }
+
+  // ---------- start ----------
+  api('/api/state').then(function (st) {
+    if (st.connected) showApp(st.tenant); else showConnect(st);
+  }).catch(function (e) {
+    document.body.textContent = '';
+    document.body.appendChild(el('div', { className: 'error', style: 'margin:40px', text: errorText(e) }));
+  });
+})();
+</script>
+</body>
+</html>

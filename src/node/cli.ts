@@ -9,6 +9,21 @@ import type { DatasetName } from '../core/types.js';
 import { builtinReports, builtinSource } from '../reports/library.js';
 import { loadConfig } from './config.js';
 import { runDoctor } from './doctor.js';
+import { startUiServer } from './ui-server.js';
+import { spawn } from 'node:child_process';
+
+function openBrowser(url: string): void {
+  try {
+    const child =
+      process.platform === 'win32'
+        ? spawn('cmd', ['/c', 'start', '""', url.replace(/&/g, '^&')], { detached: true, stdio: 'ignore', windowsVerbatimArguments: true })
+        : spawn(process.platform === 'darwin' ? 'open' : 'xdg-open', [url], { detached: true, stdio: 'ignore' });
+    child.on('error', () => console.log('Open the address above in your browser.'));
+    child.unref();
+  } catch {
+    console.log('Open the address above in your browser.');
+  }
+}
 import { credentialsFromEnv, transportFor } from './credentials.js';
 import { listCustom, loadReport } from './loader.js';
 import { runOnce, startScheduler } from './runner.js';
@@ -19,6 +34,7 @@ const VERSION = (JSON.parse(readFileSync(new URL('../../package.json', import.me
 const HELP = `isc-reports ${VERSION} - custom reports for SailPoint Identity Security Cloud (read-only)
 
 Usage:
+  isc-reports ui [--port <n>] [--no-open]      Open the report screen in your browser
   isc-reports doctor [--out <folder>]          Check the connection, permissions and data; prints a summary safe to share
   isc-reports list [--dir <folder>]            Built-in and custom reports
   isc-reports show <report>                    Print a report definition (YAML), to copy and customize
@@ -55,6 +71,8 @@ async function main(argv: string[]): Promise<number> {
       dir: { type: 'string', multiple: true },
       tenant: { type: 'string' },
       once: { type: 'boolean' },
+      port: { type: 'string' },
+      'no-open': { type: 'boolean' },
       job: { type: 'string', multiple: true },
       help: { type: 'boolean', short: 'h' },
       version: { type: 'boolean', short: 'v' },
@@ -72,6 +90,22 @@ async function main(argv: string[]): Promise<number> {
   const dirs = values.dir ?? [];
 
   switch (cmd) {
+    case 'ui': {
+      const port = values.port !== undefined ? Number(values.port) : 0;
+      if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('--port needs a number between 1 and 65535');
+      const ui = await startUiServer({ port, version: VERSION, reportsDir: dirs[0], log: (l) => console.log(`  ${l}`) });
+      console.log(`ISC Reports is running at:\n  ${ui.url}\n`);
+      console.log('Keep this window open while you use it. Close it (or press Ctrl+C) to stop.');
+      if (!values['no-open']) openBrowser(ui.url);
+      const stop = () => {
+        void ui.close().then(() => process.exit(0));
+      };
+      process.on('SIGINT', stop);
+      process.on('SIGTERM', stop);
+      return await new Promise<number>(() => {
+        /* runs until stopped */
+      });
+    }
     case 'doctor': {
       const transport = transportFor(credentialsFromEnv(process.env, values.tenant), (ms, reason) =>
         process.stderr.write(`  waiting ${Math.round(ms / 1000)}s (${reason})\n`),

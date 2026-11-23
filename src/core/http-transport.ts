@@ -97,11 +97,19 @@ export class HttpTransport implements Transport {
       client_id: this.opts.clientId,
       client_secret: this.opts.clientSecret,
     });
-    const res = await this.f(`${this.base}/oauth/token`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
-      body,
-    });
+    let res: globalThis.Response;
+    try {
+      res = await this.f(`${this.base}/oauth/token`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
+        body,
+      });
+    } catch (e) {
+      const cause = (e as { cause?: { code?: string } }).cause?.code;
+      throw new Error(
+        `Cannot reach ${this.label}${cause ? ` (${cause})` : ''}. Check the tenant address, for example https://yourtenant.api.identitynow.com, and your network or proxy.`,
+      );
+    }
     if (!res.ok) {
       throw new HttpError(res.status, `Sign-in to ${this.label} failed (HTTP ${res.status}). Check the client ID and secret.`);
     }
