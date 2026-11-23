@@ -13,6 +13,7 @@ how to report a problem.
 | Data reaches the wrong people | Emails carry data only as attachments; bodies show counts unless `previewRows` is set. Chat webhooks never receive rows. A job's `scope` is applied after the report's own filters and cannot be overridden by parameters. |
 | Report files emailed to the wrong people | Every recipient must be an active ISC identity with that exact email, checked when the schedule is saved and again before each send; leavers are always refused. Shared mailboxes and lists must be allowed one by one and only when no identity has that address. Mail requires TLS (implicit or STARTTLS). Each delivery is logged in `logs/deliveries.log` (time, report, rows, recipients). |
 | Saved secrets | The token, mail password and webhook addresses the screen saves for automatic runs are kept in `~/.isc-reports/secrets.json` with owner-only permissions, never in the schedules file and never sent to the page. Environment variables take precedence. |
+| Sign in with SailPoint | Authorization code flow with PKCE (S256) and a random single-use `state` (expires after 10 minutes), so a sign-in started elsewhere or replayed is refused. The sign-in page address comes from the tenant's own `/oauth/info`. Tokens live only in memory, are refreshed while the screen runs and are never written to disk; only the tenant address and client ID are saved (`settings.json`). A sign-in cannot be saved for automatic runs. The user works with their own ISC permissions. |
 | The local report screen | Listens on 127.0.0.1 only; every API call needs a random key from the address; other host names and origins are refused; strict content security policy; no secrets returned to the page. |
 | Malicious values from source systems | HTML output escapes every value. Excel cells are written as inline text, never formulas. CSV cells that start with `=`, `+`, `-`, `@`, tab or carriage return get a leading apostrophe. Control characters that break XML are removed. |
 | Report files accumulate | `output.keepDays` deletes the tool's own files (matched by exact name pattern) after the retention period. |
@@ -20,7 +21,8 @@ how to report a problem.
 
 ## What you should do
 
-- Run it with a personal access token of a dedicated reporting identity that has read permissions only.
+- People running reports by hand: use Sign in with SailPoint so each person has only their own access.
+- Automatic runs: a personal access token of a dedicated reporting identity that has read permissions only.
 - Keep the output folder and the email recipients as restricted as the data in the reports.
 - Store secrets in a secret manager or CI secrets, not in files.
 

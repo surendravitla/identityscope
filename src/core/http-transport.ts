@@ -6,8 +6,14 @@ export interface HttpTransportOptions {
    * (`acme`) expands to that form.
    */
   baseUrl: string;
-  clientId: string;
-  clientSecret: string;
+  /** Client credentials (personal access token or API client). Not needed with tokenProvider. */
+  clientId?: string;
+  clientSecret?: string;
+  /**
+   * Supplies access tokens instead of client credentials, for example a user's
+   * sign-in session. `force` asks for a new token after a 401.
+   */
+  tokenProvider?: (force: boolean) => Promise<string>;
   /** Retries for rate limits and temporary errors. Default 6. */
   maxRetries?: number;
   /** Requests running at the same time. Default 4. */
@@ -51,7 +57,7 @@ export class HttpTransport implements Transport {
   private readonly sleep: (ms: number) => Promise<void>;
 
   constructor(private readonly opts: HttpTransportOptions) {
-    if (!opts.clientId || !opts.clientSecret) throw new Error('Client ID and client secret are required');
+    if (!opts.tokenProvider && (!opts.clientId || !opts.clientSecret)) throw new Error('Client ID and client secret are required');
     this.base = normalizeBaseUrl(opts.baseUrl);
     this.label = new URL(this.base).host;
     this.f = opts.fetch ?? fetch;
@@ -84,6 +90,7 @@ export class HttpTransport implements Transport {
   }
 
   private async getToken(force = false): Promise<string> {
+    if (this.opts.tokenProvider) return this.opts.tokenProvider(force);
     if (!force && this.token && this.token.expires > Date.now() + 60_000) return this.token.value;
     if (!this.tokenPromise) {
       this.tokenPromise = this.fetchToken().finally(() => (this.tokenPromise = undefined));
@@ -94,8 +101,8 @@ export class HttpTransport implements Transport {
   private async fetchToken(): Promise<string> {
     const body = new URLSearchParams({
       grant_type: 'client_credentials',
-      client_id: this.opts.clientId,
-      client_secret: this.opts.clientSecret,
+      client_id: this.opts.clientId ?? '',
+      client_secret: this.opts.clientSecret ?? '',
     });
     let res: globalThis.Response;
     try {

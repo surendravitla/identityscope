@@ -23,9 +23,31 @@ It has four parts that share one engine:
 isc-reports ui
 ```
 
-Opens the report screen in your browser. It runs only on your computer (127.0.0.1), with a random key
-in the address so other web sites cannot use it. Your client secret stays in that process's memory and
-is never sent to the page. Reports you design are saved in `~/.isc-reports/reports`. Close the window
+Opens the report screen in your browser (http://localhost:4317). It runs only on your computer
+(127.0.0.1), with a random key in the address so other web sites cannot use it. Your client secret stays
+in that process's memory and is never sent to the page.
+
+Connect in one of two ways:
+
+- **Sign in with SailPoint** (recommended for people running reports by hand): the normal ISC sign-in
+  page opens, with your SSO and MFA. The screen then works with *your* ISC access, so each person sees
+  only what ISC already lets them see, and nobody creates a token. Missing permissions show up in
+  **Health check**. The sign-in is kept in memory only and renews itself while the screen is open.
+- **Personal access token**: needed for automatic (scheduled) runs, because sign-ins expire. Use a token
+  of a dedicated read-only reporting identity.
+
+### One-time setup for Sign in with SailPoint (ISC admin)
+
+1. ISC: **Admin** → **Global** → **Security Settings** → **API Management** → **New**.
+2. Grant types: **Authorization Code** and **Refresh Token**. Redirect URL: `http://localhost:4317/callback`.
+3. Scopes: the read scopes in [Permissions](#permissions) (or `sp:scopes:all`; users are still limited by
+   their own user level).
+4. Give the **client ID** to report users. If ISC created the client with a secret, users enter it under
+   "Client secret"; it is used only to sign in and is not saved.
+
+The screen finds the sign-in page from the tenant's `/oauth/info`, uses PKCE (S256) and a single-use
+`state` that expires after 10 minutes, and only accepts the answer at `localhost:4317/callback`. If
+port 4317 is busy the screen starts on another port and sign-in is unavailable until 4317 is free. Reports you design are saved in `~/.isc-reports/reports`. Close the window
 that runs it to stop.
 
 The **Schedules** page sends reports by email and/or Teams/Slack: pick a report, daily/weekly/monthly
@@ -172,8 +194,9 @@ isc-reports schedule schedules.yaml --once [--job leavers-weekly]   # for cron, 
 
 ## Permissions
 
-Use a **personal access token** of a dedicated reporting identity (several ISC endpoints only accept
-user tokens). Give that identity the least access that covers your reports:
+With **Sign in with SailPoint** each user's own ISC user level decides what they can read. For
+automatic runs, use a **personal access token** of a dedicated reporting identity (several ISC endpoints
+only accept user tokens). Give that identity the least access that covers your reports:
 
 | Dataset | Scope | ISC user levels that can read it |
 | --- | --- | --- |

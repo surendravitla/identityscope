@@ -4,6 +4,7 @@
  * page with limit (max 250) and offset; search pages with limit (max 10,000),
  * sort and searchAfter.
  */
+import { createHash } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
@@ -224,6 +225,12 @@ export interface MockOptions {
   repeatPages?: boolean;
   /** Ignore the filters on /accounts/v1 (a server that does not apply them). */
   ignoreAccountFilters?: boolean;
+  /** Sign-in: the OAuth client that may use the authorization code flow. */
+  oauthClientId?: string;
+  /** Sign-in: the user refuses or the tenant denies the sign-in. */
+  denyLogin?: boolean;
+  /** Sign-in: access token lifetime in seconds (default 749). */
+  signInTokenSeconds?: number;
 }
 
 export interface LoggedRequest {
@@ -238,6 +245,7 @@ export interface MockIsc {
   url: string;
   log: LoggedRequest[];
   tokensIssued: number;
+  refreshes: number;
   close(): Promise<void>;
 }
 
@@ -279,6 +287,10 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
     res.end(JSON.stringify(data));
   };
 
+  const codes = new Map<string, { challenge: string; redirect: string; client: string }>();
+  const refreshTokens = new Set<string>();
+  const oauthClient = opts.oauthClientId ?? 'reports-app';
+  const signIn = { refreshed: 0 };
   const handler = async (req: IncomingMessage, res: ServerResponse) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
     const chunks: Buffer[] = [];
@@ -291,6 +303,53 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
       send(res, status, data, headers);
     };
     try {
+      if (url.pathname === '/oauth/info' && req.method === 'GET') {
+        return reply(200, { authorizeEndpoint: `http://${req.headers.host}/oauth/authorize` });
+      }
+      if (url.pathname === '/oauth/authorize' && req.method === 'GET') {
+        const q = url.searchParams;
+        const redirect = q.get('redirect_uri') ?? '';
+        if (q.get('client_id') !== oauthClient || !/^http:\/\/localhost:\d+\/callback$/.test(redirect)) return reply(400, { error: 'invalid_client' });
+        if (q.get('code_challenge_method') !== 'S256' || !q.get('code_challenge')) return reply(400, { error: 'pkce_required' });
+        const target = new URL(redirect);
+        target.searchParams.set('state', q.get('state') ?? '');
+        if (opts.denyLogin) target.searchParams.set('error', 'access_denied');
+        else {
+          const code = `code-${codes.size + 1}`;
+          codes.set(code, { challenge: q.get('code_challenge')!, redirect, client: q.get('client_id')! });
+          target.searchParams.set('code', code);
+        }
+        entry.status = 302;
+        res.writeHead(302, { location: target.toString() });
+        res.end();
+        return;
+      }
+      if (url.pathname === '/oauth/token' && req.method === 'POST' && new URLSearchParams(raw).get('grant_type') !== 'client_credentials') {
+        const form = new URLSearchParams(raw);
+        const issue = () => {
+          const payload = Buffer.from(JSON.stringify({ user_name: 'alice', tenant_id: 't1' })).toString('base64url');
+          const token = `h.${payload}.s${++state.tokensIssued}`;
+          tokens.add(token);
+          const refresh = `refresh-${state.tokensIssued}`;
+          refreshTokens.add(refresh);
+          return reply(200, { access_token: token, refresh_token: refresh, token_type: 'bearer', expires_in: opts.signInTokenSeconds ?? 749 });
+        };
+        if (form.get('grant_type') === 'authorization_code') {
+          const c = codes.get(form.get('code') ?? '');
+          codes.delete(form.get('code') ?? '');
+          const challenge = createHash('sha256').update(form.get('code_verifier') ?? '').digest('base64url');
+          if (!c || c.redirect !== form.get('redirect_uri') || c.client !== form.get('client_id') || c.challenge !== challenge) {
+            return reply(400, { error: 'invalid_grant', error_description: 'Invalid authorization code' });
+          }
+          return issue();
+        }
+        if (form.get('grant_type') === 'refresh_token') {
+          if (!refreshTokens.delete(form.get('refresh_token') ?? '') || form.get('client_id') !== oauthClient) return reply(400, { error: 'invalid_grant' });
+          signIn.refreshed++;
+          return issue();
+        }
+        return reply(400, { error: 'unsupported_grant_type' });
+      }
       if (url.pathname === '/oauth/token' && req.method === 'POST') {
         const form = new URLSearchParams(raw);
         if (form.get('grant_type') !== 'client_credentials' || form.get('client_id') !== clientId || form.get('client_secret') !== clientSecret) {
@@ -376,6 +435,9 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
     log,
     get tokensIssued() {
       return state.tokensIssued;
+    },
+    get refreshes() {
+      return signIn.refreshed;
     },
     close: () => new Promise<void>((r) => server.close(() => r())),
   };

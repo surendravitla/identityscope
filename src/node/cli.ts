@@ -92,9 +92,18 @@ async function main(argv: string[]): Promise<number> {
 
   switch (cmd) {
     case 'ui': {
-      const port = values.port !== undefined ? Number(values.port) : 0;
+      // A fixed port, so the sign-in redirect URL registered in ISC (http://localhost:4317/callback) matches.
+      const port = values.port !== undefined ? Number(values.port) : 4317;
       if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('--port needs a number between 1 and 65535');
-      const ui = await startUiServer({ port, version: VERSION, reportsDir: dirs[0], log: (l) => console.log(`  ${l}`) });
+      const uiOpts = { version: VERSION, reportsDir: dirs[0], log: (l: string) => console.log(`  ${l}`) };
+      let ui;
+      try {
+        ui = await startUiServer({ ...uiOpts, port });
+      } catch (e) {
+        if ((e as { code?: string }).code !== 'EADDRINUSE') throw e;
+        console.log(`Port ${port} is in use (is ISC Reports already open?). Using another port; "Sign in with SailPoint" needs port ${port}.`);
+        ui = await startUiServer({ ...uiOpts, port: 0 });
+      }
       console.log(`ISC Reports is running at:\n  ${ui.url}\n`);
       console.log('Keep this window open while you use it. Close it (or press Ctrl+C) to stop.');
       if (!values['no-open']) openBrowser(ui.url);

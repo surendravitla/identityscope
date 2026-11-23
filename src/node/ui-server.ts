@@ -36,6 +36,7 @@ import {
 } from './schedules.js';
 import { appHome, mergedEnv, readSecrets, writeSecrets } from './secrets.js';
 import { checkRecipients } from './recipients.js';
+import { exchangeCode, SignInSession, startLogin, type PendingLogin } from './oauth-login.js';
 import { listCustom } from './loader.js';
 import { UI_PAGE } from './ui-page.js';
 import { fileName, MIME, render, type Format } from './write.js';
@@ -103,6 +104,16 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
   const token = randomBytes(24).toString('base64url');
   const reportsDir = opts.reportsDir ?? join(home, 'reports');
   let creds: { baseUrl: string; clientId: string; clientSecret: string } | undefined;
+  let signedInAs: string | undefined;
+  const pendingLogins = new Map<string, PendingLogin>();
+  const settingsFile = join(home, 'settings.json');
+  const readSettings = (): { signIn?: { baseUrl?: string; clientId?: string } } => {
+    try {
+      return JSON.parse(readFileSync(settingsFile, 'utf8')) as { signIn?: { baseUrl?: string; clientId?: string } };
+    } catch {
+      return {};
+    }
+  };
   const scheduleRuns = new Map<string, { state: 'running' | 'done'; outcome?: JobOutcome }>();
   const jobs = new Map<string, Job>();
   let transport: Transport | undefined;
@@ -201,6 +212,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     }
     transport = t;
     tenant = t.label;
+    signedInAs = undefined;
     creds = { baseUrl: c.baseUrl, clientId: c.clientId, clientSecret: c.clientSecret };
     log(`connected to ${tenant}`);
   };
@@ -220,6 +232,8 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         tenant,
         reportsDir,
         remembered: Boolean(readSecrets(home)['ISC_CLIENT_SECRET']),
+        signedInAs,
+        signIn: { ...(readSettings().signIn ?? {}), redirectUri: `http://localhost:${port}/callback` },
         windows: process.platform === 'win32' || opts.exec !== undefined,
         saved: { baseUrl: e.baseUrl ?? '', hasCredentials: Boolean(e.baseUrl && e.clientId && e.clientSecret) },
       });
@@ -235,11 +249,32 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         });
       return send(res, 200, { connected: true, tenant });
     }
+    if (route === 'POST /api/login/start') {
+      const b = await readJson(req);
+      const baseUrl = String(b['baseUrl'] ?? '').trim();
+      const clientId = String(b['clientId'] ?? '').trim();
+      const clientSecret = String(b['clientSecret'] ?? '').trim() || undefined;
+      if (!baseUrl || !clientId) throw new HttpProblem(400, 'Enter the tenant and the OAuth client ID.');
+      let p: PendingLogin;
+      try {
+        p = await startLogin({ baseUrl, clientId, clientSecret, redirectUri: `http://localhost:${port}/callback` }, opts.fetch);
+      } catch (e) {
+        throw new HttpProblem(400, (e as Error).message);
+      }
+      for (const [k, v] of pendingLogins) if (Date.now() - v.created > 10 * 60_000) pendingLogins.delete(k);
+      pendingLogins.set(p.state, p);
+      mkdirSync(home, { recursive: true });
+      writeFileSync(settingsFile, JSON.stringify({ ...readSettings(), signIn: { baseUrl, clientId } }, null, 2));
+      return send(res, 200, { authorizeUrl: p.authorizeUrl });
+    }
     if (route === 'POST /api/remember') {
       const b = await readJson(req);
       if (b['remember'] === false) {
         writeSecrets({ ISC_BASE_URL: undefined, ISC_CLIENT_ID: undefined, ISC_CLIENT_SECRET: undefined }, home);
         return send(res, 200, { remembered: false });
+      }
+      if (!creds && signedInAs !== undefined) {
+        throw new HttpProblem(400, 'Automatic runs cannot use a sign-in, because sign-ins expire. Connect with a personal access token of a reporting identity, then remember it.');
       }
       if (!creds) throw new HttpProblem(409, 'Connect first.');
       writeSecrets({ ISC_BASE_URL: creds.baseUrl, ISC_CLIENT_ID: creds.clientId, ISC_CLIENT_SECRET: creds.clientSecret }, home);
@@ -252,6 +287,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       transport = undefined;
       tenant = undefined;
       creds = undefined;
+      signedInAs = undefined;
       jobs.clear();
       return send(res, 200, { connected: false });
     }
@@ -556,6 +592,52 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     throw new HttpProblem(404, 'Not found');
   };
 
+  const page = (res: ServerResponse, status: number, title: string, text: string) => {
+    res.writeHead(status, {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'no-store',
+      'referrer-policy': 'no-referrer',
+      'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'",
+    });
+    const esc = (x: string) => x.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+    res.end(
+      `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title)}</title>` +
+        '<style>body{font:15px -apple-system,Segoe UI,Roboto,Arial,sans-serif;background:#f6f7fb;color:#1f2937;display:flex;align-items:center;justify-content:center;height:90vh}div{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:28px 32px;max-width:520px}h1{font-size:19px;margin:0 0 8px}</style>' +
+        `</head><body><div><h1>${esc(title)}</h1><p>${esc(text)}</p></div>` +
+        (status === 200 ? '<script>setTimeout(function(){window.close()},1500)</script>' : '') +
+        '</body></html>',
+    );
+  };
+
+  /** ISC sends the user back here after sign-in. The one-time state proves the request came from this screen. */
+  const callback = async (url: URL, res: ServerResponse) => {
+    const state = url.searchParams.get('state') ?? '';
+    const pending = pendingLogins.get(state);
+    pendingLogins.delete(state);
+    if (!pending || Date.now() - pending.created > 10 * 60_000) {
+      return page(res, 400, 'Sign-in not completed', 'This sign-in link is unknown or expired. Go back to ISC Reports and click "Sign in with SailPoint" again.');
+    }
+    const error = url.searchParams.get('error');
+    if (error) return page(res, 400, 'Sign-in not completed', `ISC answered: ${url.searchParams.get('error_description') ?? error}`);
+    const code = url.searchParams.get('code');
+    if (!code) return page(res, 400, 'Sign-in not completed', 'ISC did not send a sign-in code.');
+    try {
+      const tokens = await exchangeCode(pending, code, opts.fetch);
+      const session = new SignInSession(pending, tokens, opts.fetch);
+      const t = opts.transportFactory
+        ? opts.transportFactory({ baseUrl: pending.baseUrl, clientId: '', clientSecret: '', tokenProvider: session.token } as never)
+        : new HttpTransport({ baseUrl: pending.baseUrl, tokenProvider: session.token });
+      transport = t;
+      tenant = t.label;
+      creds = undefined;
+      signedInAs = session.user ?? '';
+      log(`signed in to ${tenant}${signedInAs ? ` as ${signedInAs}` : ''}`);
+      return page(res, 200, 'Signed in', 'You are signed in to ISC Reports. This tab closes by itself; if it does not, close it and go back to the ISC Reports tab.');
+    } catch (e) {
+      return page(res, 400, 'Sign-in not completed', (e as Error).message);
+    }
+  };
+
   const server: Server = createServer((req, res) => {
     void (async () => {
       const url = new URL(req.url ?? '/', 'http://127.0.0.1');
@@ -565,6 +647,10 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         if (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`) throw new HttpProblem(403, 'Forbidden');
         const origin = req.headers.origin;
         if (origin && origin !== `http://127.0.0.1:${port}` && origin !== `http://localhost:${port}`) throw new HttpProblem(403, 'Forbidden');
+        if (url.pathname === '/callback' && req.method === 'GET') {
+          await callback(url, res);
+          return;
+        }
         if (url.pathname === '/' && req.method === 'GET') {
           res.writeHead(200, {
             'content-type': 'text/html; charset=utf-8',
