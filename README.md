@@ -400,6 +400,30 @@ With **Sign in with SailPoint** each user's own ISC user level decides what they
 automatic runs, use a **personal access token** of a dedicated reporting identity (several ISC endpoints
 only accept user tokens). Give that identity the least access that covers your reports:
 
+**All scopes in one list** (taken from SailPoint's published API specification). Select these when
+you create a personal access token or API client for IdentityScope. Where ISC offers both a `:read`
+and a `:manage` scope, the `:read` one is enough.
+
+```
+sp:search:read
+idn:accounts:read
+idn:entitlement:read
+idn:sources:read
+idn:campaign:read
+idn:access-request-status:read
+idn:identity-profile:read
+idn:role-unchecked:read
+idn:role-checked:read
+idn:remote-client:read
+sp:workflow:read
+sp:workflow-execution:read
+idn:transform:read
+```
+
+Only if you turn connector diagnostics on: `idn:source-connector:manage`. The token's identity also
+needs a user level that allows these calls; Org admin covers all of them.
+
+
 | Dataset | Scope | ISC user levels that can read it |
 | --- | --- | --- |
 | identities, roles, accessProfiles, events, accountActivities | `sp:search:read` | Org admin, Cert admin, Report admin |
@@ -411,7 +435,7 @@ only accept user tokens). Give that identity the least access that covers your r
 | identityProfiles | `idn:identity-profile:read` | Org admin |
 | Tenant page (clusters, workflows, transforms) | `idn:remote-client:read`, `sp:workflow:read`, `sp:workflow-execution:read`, `idn:transform:read` | Org admin |
 | Certifications page | `idn:campaign:read`, `idn:certification:read` (a certification admin sees every reviewer) | Org admin, Certification admin |
-| Connector diagnostics (opt-in) | `idn:sources:manage` or source admin rights | Org admin, Source admin |
+| Connector diagnostics (opt-in) | `idn:source-connector:manage` (only needed if you turn diagnostics on) | Org admin |
 | License reclaim | `sp:search:read`, `idn:sources:read`, `idn:accounts:read` | Org admin, Source admin |
 | Separation of duties, Find candidate roles | `sp:search:read` | Org admin, Report admin |
 | Access requests insights | `idn:access-request-status:read` (an admin sees everyone's requests) | Org admin |
