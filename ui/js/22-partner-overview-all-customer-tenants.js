@@ -7,7 +7,7 @@
     $('connect').classList.add('hidden');
     $('app').classList.add('hidden');
     ['schedules', 'roles', 'checks', 'lookup', 'tenant-page', 'certs', 'monthly'].forEach(function (p) { $(p).classList.add('hidden'); });
-    ['nav-reports', 'nav-schedules', 'nav-roles', 'nav-checks', 'nav-lookup', 'nav-tenant', 'nav-certs', 'nav-monthly'].forEach(function (n) { $(n).classList.remove('active'); });
+    ['nav-reports', 'nav-schedules', 'nav-roles', 'nav-checks', 'nav-lookup', 'nav-tenant', 'nav-certs', 'nav-monthly', 'nav-warnings'].forEach(function (n) { $(n).classList.remove('active'); });
     $('partner').classList.remove('hidden');
     $('btn-help').classList.remove('hidden');
     renderPartner();

@@ -2,6 +2,25 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.12.0
+
+- New **Warnings** page with seven tabs:
+  - **Access ending**: access with an end date that ISC will remove soon, grouped by manager.
+  - **Waiting on leavers**: certification reviews and access approvals assigned to people who left.
+  - **Review deadlines**: open certifications near their deadline per reviewer, with emails to copy
+    and an email draft (BCC).
+  - **End dates**: people near or past their end date (attribute you choose).
+  - **ISC admins**: who holds ISC user levels, who of them left, who is new since the last look.
+  - **Access catalog**: requestable items without description or owner, or whose owner left, with a
+    score per source.
+  - **Identity count**: counts, new identities per month and when you reach your licensed number.
+- Four new instant check tiles: Access ending soon, Waiting on people who left, ISC admins who left,
+  and Active after end date (turns on when you save the end-date attribute).
+- Scheduled instant checks keep one identity count per day for the forecast.
+- Long tables can be scrolled with the keyboard; the header fits on 1366-pixel screens; clearer
+  "off" tiles.
+- No new scopes.
+
 ## 0.11.0
 
 - **API credentials** (Tenant page): every personal access token and API client with its expiry date,

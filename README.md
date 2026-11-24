@@ -81,13 +81,37 @@ time the report runs"**, which turns it into an option for the people who run or
 **Instant check** (top menu) runs every daily check in one click and shows a green, amber or red
 tile for each: provisioning errors (with their top causes), failed aggregations, sources not
 aggregated, sources in error or without owner, identities with processing errors, stuck access
-requests, leavers with enabled accounts, certification campaigns at risk, and growth of uncorrelated
-accounts. Each tile shows what is new since the previous check and a trend line; click it for the
+requests, leavers with enabled accounts, certification campaigns at risk, growth of uncorrelated
+accounts, API credentials, access ending soon, items waiting on people who left, ISC admins who left,
+and (once set up) people active after their end date. Each tile shows what is new since the previous check and a trend line; click it for the
 rows and a link to the full report. **Limits** sets when a check turns amber or red, its period, or
 switches it off. The page can refresh itself every few minutes, for a team screen. The numbers and
 the identifiers of rows already seen are kept on this computer in `history.json` (no report data),
 which is what makes trends and "new since the previous check" work; scheduled instant checks add to
 the same history.
+
+**Warnings** (top menu): things that break on a date or stall quietly, found before someone notices
+the hard way. Seven tabs:
+
+- **Access ending**: access granted with an end date (from completed access requests), which ISC
+  removes on that date, grouped by manager so each manager can be told in time.
+- **Waiting on leavers**: open certification reviews and pending access approvals assigned to
+  someone who left or is no longer in ISC. They do not move until someone reassigns them.
+- **Review deadlines**: open certifications due within the days you choose, per reviewer, with
+  decisions left. Copy the reviewers' emails or open an email draft with them in BCC.
+- **End dates**: active people whose end date (an identity attribute you name, e.g. for contractors)
+  is near, and people still active after it. Saving the attribute turns on its instant check tile.
+- **ISC admins**: everyone with a user level in ISC itself (Org admin, Source admin, Help desk and
+  others), who of them has left, and who is new since the last look. Evidence for a yearly admin
+  review.
+- **Access catalog**: requestable entitlements, access profiles and roles without a description or
+  owner, or whose owner left, with a score per source.
+- **Identity count**: identities and active identities, new identities per month for a year, and
+  when you reach your licensed number at the current pace. Scheduled instant checks keep one count
+  per day on this computer (`identity-counts.json`), so the pace becomes a net change after four weeks.
+
+All of it uses scopes you already have (`sp:search:read`, `idn:access-request-status:read`,
+`idn:campaign:read`).
 
 **Tenant** (top menu): the size of the tenant at a glance (identities, accounts, sources,
 entitlements, roles, access profiles, identity profiles, transforms, workflows, VA clusters); every

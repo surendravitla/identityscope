@@ -5,6 +5,7 @@
  */
 import { credentialsOverview } from './credentials.js';
 import { runReport } from './engine.js';
+import { accessEnding, iscAdmins, levelLabel, peopleEnding, stuckOnLeavers, type PeopleEndingSettings } from './warnings.js';
 import { clusterHealth, workflowsOverview } from './tenant.js';
 import { pageList, pageSearch, type Transport } from './transport.js';
 import type { Cell, ReportDefinition } from './types.js';
@@ -26,6 +27,8 @@ export interface CheckSpec {
   growth?: boolean;
   /** Columns that identify a row, for "new since the last check". Default: the first three. */
   keyColumns?: number[];
+  /** Runs only when turned on in the settings (it needs setting up first). */
+  optIn?: boolean;
 }
 
 export const CHECKS: CheckSpec[] = [
@@ -134,6 +137,39 @@ export const CHECKS: CheckSpec[] = [
     defaults: { warn: 1, bad: 5, days: 30 },
     keyColumns: [0, 1],
   },
+  {
+    id: 'access-ending',
+    label: 'Access ending soon',
+    description: 'Access granted with an end date that ISC will remove within the next days. Renew it before then if it is still needed.',
+    unit: 'items',
+    defaults: { warn: 1, bad: 1000, days: 7 },
+    keyColumns: [0, 1, 2],
+  },
+  {
+    id: 'stuck-on-leavers',
+    label: 'Waiting on people who left',
+    description: 'Open certification reviews and pending approvals assigned to someone who left. They will not move until reassigned.',
+    unit: 'items',
+    defaults: { warn: 1, bad: 10 },
+    keyColumns: [0, 1, 2],
+  },
+  {
+    id: 'admins-left',
+    label: 'ISC admins who left',
+    description: 'People who still hold a user level in ISC itself (such as Org admin) but have left.',
+    unit: 'people',
+    defaults: { warn: 1, bad: 1 },
+    keyColumns: [0, 1],
+  },
+  {
+    id: 'past-end-date',
+    label: 'Active after end date',
+    description: 'People still active although their end date has passed. Set the end-date attribute on the Warnings page.',
+    unit: 'people',
+    defaults: { warn: 1, bad: 20 },
+    keyColumns: [0, 2],
+    optIn: true,
+  },
 ];
 
 export interface CheckSetting {
@@ -180,6 +216,8 @@ export interface RunChecksOptions {
   now?: Date;
   concurrency?: number;
   onProgress?: (message: string) => void;
+  /** Where the end date of people is kept, for "Active after end date". */
+  people?: PeopleEndingSettings;
 }
 
 interface Measured {
@@ -283,6 +321,27 @@ async function measure(spec: CheckSpec, s: CheckSetting, o: RunChecksOptions): P
       rows.sort((a, b) => String(a[1]).localeCompare(String(b[1])));
       return { value: rows.length, columns: ['Campaign', 'Due', 'Complete', 'Reviews open'], rows };
     }
+    case 'access-ending': {
+      const a = await accessEnding(t, { now, days: days ?? 7 });
+      const rows: Cell[][] = a.rows.map((x) => [x.person, x.access, x.removeDate.slice(0, 10), x.type, x.manager ?? null, x.daysLeft]);
+      return { value: rows.length, columns: ['Person', 'Access', 'Ends', 'Type', 'Manager', 'Days left'], rows, top: topBy(rows, 4) };
+    }
+    case 'stuck-on-leavers': {
+      const s = await stuckOnLeavers(t, { now });
+      const rows: Cell[][] = s.rows.map((x) => [x.kind, x.item, x.waitingOn, x.status, x.detail]);
+      return { value: rows.length, columns: ['What', 'Item', 'Waiting on', 'Status', 'When'], rows, top: topBy(rows, 0) };
+    }
+    case 'admins-left': {
+      const a = await iscAdmins(t);
+      const rows: Cell[][] = a.rows.filter((x) => x.status !== 'active').map((x) => [x.person, x.levels.map(levelLabel).join(', '), x.status, x.lifecycle ?? null]);
+      return { value: rows.length, columns: ['Person', 'User levels', 'Status', 'Lifecycle state'], rows, top: topBy(rows, 1) };
+    }
+    case 'past-end-date': {
+      const p = await peopleEnding(t, { ...(o.people ?? {}), now, days: 0 });
+      if (p.checked && !p.withDate) throw new Error(`no active identity has a date in "${p.attribute}"; set the end-date attribute on the Warnings page`);
+      const rows: Cell[][] = p.pastEnd.map((x) => [x.person, x.endDate.slice(0, 10), x.manager ?? null, x.lifecycle ?? null, -x.daysLeft]);
+      return { value: rows.length, columns: ['Person', 'End date', 'Manager', 'Lifecycle state', 'Days past'], rows, top: topBy(rows, 2) };
+    }
     case 'api-credentials': {
       const c = await credentialsOverview(t, { now, expiringDays: days ?? 30 });
       if (c.notes.some((n) => /^Personal access tokens: no permission/.test(n))) throw Object.assign(new Error('no permission to read personal access tokens'), { status: 403 });
@@ -311,11 +370,11 @@ function statusFor(n: number, warn: number, bad: number): CheckStatus {
 
 const fmt = (n: number) => n.toLocaleString('en-US');
 /** "1 source", "2 sources", "1 identity", "1 failed aggregation". */
-export const units = (n: number, unit: string) => (n === 1 ? unit.replace(/ies$/, 'y').replace(/s$/, '') : unit);
+export const units = (n: number, unit: string) => (n === 1 ? (unit === 'people' ? 'person' : unit.replace(/ies$/, 'y').replace(/s$/, '')) : unit);
 
 /** Runs the checks (a few at a time). A check that fails is reported as such; the others still run. */
 export async function runChecks(o: RunChecksOptions): Promise<CheckResult[]> {
-  const specs = CHECKS.filter((c) => (!o.only || o.only.includes(c.id)) && o.settings?.[c.id]?.enabled !== false);
+  const specs = CHECKS.filter((c) => (!o.only || o.only.includes(c.id)) && (c.optIn ? o.settings?.[c.id]?.enabled === true : o.settings?.[c.id]?.enabled !== false));
   const out: CheckResult[] = new Array(specs.length);
   let next = 0;
   let done = 0;

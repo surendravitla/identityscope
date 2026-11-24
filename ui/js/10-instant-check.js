@@ -92,15 +92,15 @@
     c.meta.checks.forEach(function (m) {
       var r = byId[m.id];
       var tr = trends[m.id] || {};
-      var off = m.settings && m.settings.enabled === false;
+      var off = m.optIn ? !(m.settings && m.settings.enabled === true) : (m.settings && m.settings.enabled === false);
       var st = off ? 'off' : r ? r.status : (tr.status || null);
       var stale = !r && st;
       var tile = el('button', { className: 'chk ' + (st ? STATUS[st][1] : 'none') + (c.selected === m.id ? ' sel' : '') + (stale ? ' stale' : ''), onclick: function () { c.selected = c.selected === m.id ? null : m.id; renderChecks(); } });
-      tile.appendChild(el('div', { className: 'chk-top' }, el('span', { className: 'chk-dot' }), el('span', { className: 'chk-label', text: m.label }), st ? el('span', { className: 'chk-st', text: STATUS[st][0] + (stale ? ' (last time)' : '') }) : null));
+      tile.appendChild(el('div', { className: 'chk-top' }, el('span', { className: 'chk-dot' }), el('span', { className: 'chk-label', text: m.label }), st ? el('span', { className: 'chk-st', text: STATUS[st][0] + (stale && !off ? ' (last time)' : '') }) : null));
       var value = r ? r.value : (tr.points && tr.points.length ? tr.points[tr.points.length - 1].value : null);
-      tile.appendChild(el('div', { className: 'chk-mid' }, el('b', { text: value === null || value === undefined ? '—' : fmtNum(value) }), el('span', { className: 'muted', text: value === 1 ? m.unit.replace(/ies$/, 'y').replace(/s$/, '') : m.unit }),
+      tile.appendChild(el('div', { className: 'chk-mid' }, el('b', { text: value === null || value === undefined ? '—' : fmtNum(value) }), el('span', { className: 'muted', text: value === 1 ? (m.unit === 'people' ? 'person' : m.unit.replace(/ies$/, 'y').replace(/s$/, '')) : m.unit }),
         el('span', { style: 'flex:1' }), sparkline(tr.points, 92, 30)));
-      tile.appendChild(el('div', { className: 'chk-sum', text: off ? 'Switched off in Limits.' : r ? r.summary : (tr.summary || m.description) }));
+      tile.appendChild(el('div', { className: 'chk-sum', text: off ? (m.optIn && !(m.settings && m.settings.enabled === false) ? 'Needs setting up: save the end-date attribute on Warnings > End dates.' : 'Switched off in Limits.') : r ? r.summary : (tr.summary || m.description) }));
       if (r && r.newCount && !m.growth) tile.appendChild(el('span', { className: 'pill blue', text: r.newCount + ' new' }));
       if (r && r.top && r.top.length) tile.appendChild(el('div', { className: 'chk-top3' }, r.top.map(function (x) { return el('div', {}, el('span', { text: x.label }), el('b', { text: fmtNum(x.count) })); })));
       grid.appendChild(tile);
@@ -140,7 +140,7 @@
     var edits = {};
     var rows = c.meta.checks.map(function (m) {
       var s = m.settings || {};
-      var e = edits[m.id] = { enabled: s.enabled !== false, warn: s.warn, bad: s.bad, days: s.days };
+      var e = edits[m.id] = { enabled: m.optIn ? s.enabled === true : s.enabled !== false, optIn: !!m.optIn, warn: s.warn, bad: s.bad, days: s.days };
       var on = el('input', { type: 'checkbox', checked: e.enabled });
       on.addEventListener('change', function () { e.enabled = on.checked; });
       var num = function (key, ph) {
@@ -158,7 +158,7 @@
       el('div', { className: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Check', 'Amber from', 'Red from', 'Days', ''].map(function (h) { return el('th', { text: h, style: 'cursor:default' }); }))), el('tbody', {}, rows))),
       el('div', { className: 'bar', style: 'margin-top:12px' }, el('button', { className: 'btn primary', onclick: function () {
         var out = {};
-        Object.keys(edits).forEach(function (k) { var e = edits[k]; var o = {}; if (!e.enabled) o.enabled = false; ['warn', 'bad', 'days'].forEach(function (x) { if (e[x] !== undefined && !isNaN(e[x])) o[x] = e[x]; }); out[k] = o; });
+        Object.keys(edits).forEach(function (k) { var e = edits[k]; var o = {}; if (!e.enabled) o.enabled = false; else if (e.optIn) o.enabled = true; ['warn', 'bad', 'days'].forEach(function (x) { if (e[x] !== undefined && !isNaN(e[x])) o[x] = e[x]; }); out[k] = o; });
         msg.textContent = '';
         api('/api/checks/settings', 'PUT', { checks: out }).then(function () { toast('Limits saved'); c.showLimits = false; return loadCheckMeta(); }).then(renderChecks).catch(function (e) { msg.appendChild(el('span', { className: 'error', text: errorText(e) })); });
       } }, icon('save'), 'Save limits'), msg));

@@ -4,7 +4,7 @@
     $('app').classList.add('hidden');
     $('partner').classList.add('hidden');
     $('btn-partner-nav').classList.add('hidden');
-    ['btn-doctor', 'btn-disconnect', 'nav', 'schedules', 'roles', 'checks', 'lookup', 'tenant-page', 'certs', 'monthly', 'tenant-chip', 'calls-chip', 'token-chip', 'btn-help'].forEach(function (id) { $(id).classList.add('hidden'); });
+    ['btn-doctor', 'btn-disconnect', 'nav', 'schedules', 'roles', 'checks', 'lookup', 'tenant-page', 'certs', 'monthly', 'warnings', 'tenant-chip', 'calls-chip', 'token-chip', 'btn-help'].forEach(function (id) { $(id).classList.add('hidden'); });
     if (st && st.signIn) {
       if (st.signIn.baseUrl && !$('si-base').value) $('si-base').value = st.signIn.baseUrl;
       if (st.signIn.clientId && !$('si-client').value) $('si-client').value = st.signIn.clientId;
@@ -21,6 +21,7 @@
     api('/api/state').then(function (st) { state.consoleUrl = st.consoleUrl; state.diagnostics = st.diagnostics; });
     state.tn.data = {};
     state.ins = null; state.sd = {}; state.ch = {}; state.rc = {}; state.rq = { days: 90 }; state.mn.data = null; state.ev = { days: 365 };
+    state.wn = null;
     state.ct.data = null; state.ow.data = null; state.cp.info = null; state.cp.data = null; state.mr.data = null;
     $('tenant').textContent = (tenant || '') + (user ? ' · ' + user : '');
     state.picks = {};
@@ -61,10 +62,12 @@
     $('nav-tenant').classList.toggle('active', name === 'tenant');
     $('nav-certs').classList.toggle('active', name === 'certs');
     $('nav-monthly').classList.toggle('active', name === 'monthly');
+    $('nav-warnings').classList.toggle('active', name === 'warnings');
     $('app').classList.toggle('hidden', name !== 'reports');
-    ['schedules', 'roles', 'checks', 'lookup', 'certs', 'monthly'].forEach(function (p) { $(p).classList.toggle('hidden', name !== p); });
+    ['schedules', 'roles', 'checks', 'lookup', 'certs', 'monthly', 'warnings'].forEach(function (p) { $(p).classList.toggle('hidden', name !== p); });
     if (name === 'certs') renderAudit();
     if (name === 'monthly') { state.mr.data = null; renderInsights(); }
+    if (name === 'warnings') renderWarnings();
     $('tenant-page').classList.toggle('hidden', name !== 'tenant');
     if (name === 'tenant') renderTenant();
     if (name === 'schedules') loadSchedules();
@@ -77,6 +80,7 @@
   $('nav-tenant').addEventListener('click', function () { showPage('tenant'); });
   $('nav-certs').addEventListener('click', function () { showPage('certs'); });
   $('nav-monthly').addEventListener('click', function () { showPage('monthly'); });
+  $('nav-warnings').addEventListener('click', function () { showPage('warnings'); });
   $('nav-roles').addEventListener('click', function () { showPage('roles'); });
   $('nav-reports').addEventListener('click', function () { showPage('reports'); });
   $('nav-schedules').addEventListener('click', function () { state.editing = null; showPage('schedules'); });

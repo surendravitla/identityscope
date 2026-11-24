@@ -10,6 +10,7 @@ import type { AddressInfo } from 'node:net';
 
 export const NOW = new Date('2026-11-20T12:00:00Z');
 const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000).toISOString();
+const daysAhead = (n: number) => new Date(NOW.getTime() + n * 86_400_000).toISOString();
 
 export const SOURCES = [
   { id: 'src-wd', name: 'Workday', type: 'Workday', connectorName: 'Workday', authoritative: true, healthy: true, status: 'SOURCE_STATE_HEALTHY', owner: { type: 'IDENTITY', id: 'id-bob', name: 'Bob Stone' }, modified: daysAgo(40) },
@@ -56,7 +57,7 @@ export const NAMED_IDENTITIES = [
     displayName: 'Alice Ng',
     email: 'alice@example.com',
     inactive: false,
-    attributes: { cloudLifecycleState: 'active', department: 'Finance' },
+    attributes: { cloudLifecycleState: 'active', department: 'Finance', endDate: daysAgo(5).slice(0, 10) },
     manager: { id: 'id-bob', name: 'bob', displayName: 'Bob Stone' },
     identityProfile: { id: 'ip1', name: 'Employees' },
     source: src('src-wd'),
@@ -93,7 +94,7 @@ export const NAMED_IDENTITIES = [
       account('a-carl-ad', 'src-ad', 'carl'),
       account('a-carl-sf', 'src-sf', 'carl@sf', { disabled: true }),
     ],
-    access: [ent('e-vpn', 'src-ad', 'VPN Users'), ent('e-sfa', 'src-sf', 'SF Admin', { privileged: true, standalone: true })],
+    access: [ent('e-vpn', 'src-ad', 'VPN Users'), ent('e-sfa', 'src-sf', 'SF Admin', { privileged: true, standalone: true }), { id: 'idn-org', name: 'ORG_ADMIN', displayName: 'ORG_ADMIN', value: 'ORG_ADMIN', type: 'ENTITLEMENT', source: { id: 'src-idn', name: 'IdentityNow' }, privileged: false }],
   },
   {
     id: 'id-dana',
@@ -117,7 +118,7 @@ export const NAMED_IDENTITIES = [
     displayName: 'Eve Ward',
     email: '=HYPERLINK("http://evil.example","click")',
     inactive: false,
-    attributes: { cloudLifecycleState: 'active', department: 'Sales' },
+    attributes: { cloudLifecycleState: 'active', department: 'Sales', endDate: daysAhead(10).slice(0, 10) },
     manager: null,
     identityProfile: { id: 'ip2', name: 'Contractors' },
     source: src('src-wd'),
@@ -196,7 +197,7 @@ export const CAMPAIGNS = [
 export const CERTIFICATIONS = [
   { id: 'cert1', name: 'Bob Stone - Q3', campaign: { id: 'c1', name: 'Q3 Manager Review' }, reviewer: { id: 'id-bob', name: 'Bob Stone', email: 'bob@example.com' }, completed: true, signed: daysAgo(31), due: daysAgo(30) },
   { id: 'cert2', name: 'Frank Ito - Q3', campaign: { id: 'c1', name: 'Q3 Manager Review' }, reviewer: { id: 'id-frank', name: 'Frank Ito', email: 'frank@example.com' }, completed: true, signed: daysAgo(32), due: daysAgo(30) },
-  { id: 'cert3', name: 'Bob Stone - Q4', campaign: { id: 'c2', name: 'Q4 SOX Review' }, reviewer: { id: 'id-bob', name: 'Bob Stone' }, completed: false, due: daysAgo(-10) },
+  { id: 'cert3', name: 'Bob Stone - Q4', campaign: { id: 'c2', name: 'Q4 SOX Review' }, reviewer: { type: 'IDENTITY', id: 'id-bob', name: 'Bob Stone', email: 'bob@example.com' }, completed: false, due: daysAgo(-10), decisionsMade: 3, decisionsTotal: 12 },
 ];
 
 const item = (id: string, who: string, type: string, name: string, decision: string | null, comments: string | null, source = 'Active Directory') => ({
@@ -217,12 +218,12 @@ export const REVIEW_ITEMS: Record<string, unknown[]> = {
 
 export const ACCESS_REQUESTS = [
   { id: 'ar1', accessRequestId: 'req-1', name: 'SF Admin', type: 'ENTITLEMENT', requestType: 'GRANT_ACCESS', state: 'EXECUTING', requester: { type: 'IDENTITY', id: 'id-alice', name: 'Alice Ng' }, requestedFor: { type: 'IDENTITY', id: 'id-eve', name: 'Eve Ward' }, created: daysAgo(10), modified: daysAgo(9), approvalDetails: [{ status: 'PENDING', currentOwner: { name: 'Bob Stone' } }], errorMessages: [] },
-  { id: 'ar2', accessRequestId: 'req-2', name: 'VPN Users', type: 'ENTITLEMENT', requestType: 'GRANT_ACCESS', state: 'REQUEST_COMPLETED', requester: { name: 'Dana Fox' }, requestedFor: { name: 'Dana Fox' }, created: daysAgo(20), modified: daysAgo(19), approvalDetails: [{ status: 'APPROVED', currentOwner: { name: 'Bob Stone' }, modified: daysAgo(19.75) }] },
+  { id: 'ar2', accessRequestId: 'req-2', name: 'VPN Users', type: 'ENTITLEMENT', requestType: 'GRANT_ACCESS', state: 'REQUEST_COMPLETED', removeDate: daysAhead(5), requester: { name: 'Dana Fox' }, requestedFor: { type: 'IDENTITY', id: 'id-dana', name: 'Dana Fox' }, created: daysAgo(20), modified: daysAgo(19), approvalDetails: [{ status: 'APPROVED', currentOwner: { name: 'Bob Stone' }, modified: daysAgo(19.75) }] },
   { id: 'ar3', accessRequestId: 'req-3', name: 'Finance', type: 'ROLE', requestType: 'GRANT_ACCESS', state: 'PROVISIONING_VERIFICATION_PENDING', requester: { name: 'Alice Ng' }, requestedFor: { name: 'Alice Ng' }, created: daysAgo(1), modified: daysAgo(1) },
   { id: 'ar4', accessRequestId: 'req-4', name: 'Domain Admins', type: 'ENTITLEMENT', requestType: 'GRANT_ACCESS', state: 'PROVISIONING_VERIFICATION_PENDING', requester: { name: 'Alice Ng' }, requestedFor: { name: 'Carl Diaz' }, created: daysAgo(6), modified: daysAgo(6), errorMessages: [{ locale: 'en-US', text: 'Timed out waiting for AD' }] },
   { id: 'ar5', accessRequestId: 'req-5', name: 'SF Admin', type: 'ENTITLEMENT', requestType: 'GRANT_ACCESS', state: 'REJECTED', requester: { name: 'Dana Fox' }, requestedFor: { name: 'Dana Fox' }, created: daysAgo(30), modified: daysAgo(28), approvalDetails: [{ status: 'REJECTED', currentOwner: { name: 'Frank Ito' }, modified: daysAgo(28) }] },
-  { id: 'ar6', accessRequestId: 'req-6', name: 'VPN Users', type: 'ENTITLEMENT', requestType: 'GRANT_ACCESS', state: 'REQUEST_COMPLETED', requester: { name: 'Eve Ward' }, requestedFor: { name: 'Eve Ward' }, created: daysAgo(40), modified: daysAgo(39.5), approvalDetails: [{ status: 'APPROVED', currentOwner: { name: 'Bob Stone' }, modified: daysAgo(39.875) }] },
-  { id: 'ar7', accessRequestId: 'req-7', name: 'Old Request', type: 'ROLE', requestType: 'GRANT_ACCESS', state: 'REQUEST_COMPLETED', requester: { name: 'Eve Ward' }, requestedFor: { name: 'Eve Ward' }, created: daysAgo(200), modified: daysAgo(199) },
+  { id: 'ar6', accessRequestId: 'req-6', name: 'VPN Users', type: 'ENTITLEMENT', requestType: 'GRANT_ACCESS', state: 'REQUEST_COMPLETED', removeDate: daysAhead(40), requester: { name: 'Eve Ward' }, requestedFor: { type: 'IDENTITY', id: 'id-eve', name: 'Eve Ward' }, created: daysAgo(40), modified: daysAgo(39.5), approvalDetails: [{ status: 'APPROVED', currentOwner: { name: 'Bob Stone' }, modified: daysAgo(39.875) }] },
+  { id: 'ar7', accessRequestId: 'req-7', name: 'Old Request', type: 'ROLE', requestType: 'GRANT_ACCESS', state: 'REQUEST_COMPLETED', removeDate: daysAgo(3), requester: { name: 'Eve Ward' }, requestedFor: { name: 'Eve Ward' }, created: daysAgo(200), modified: daysAgo(199) },
 ];
 
 export const ROLE_DEFINITIONS: Record<string, Record<string, unknown>> = {
@@ -300,7 +301,6 @@ export const WORKFLOW_RUNS: Record<string, Record<string, unknown>[]> = {
   ],
 };
 // API credentials. 'test-client' is the token the tests connect with (owned by Alice).
-const daysAhead = (n: number) => new Date(NOW.getTime() + n * 86_400_000).toISOString();
 export const PERSONAL_ACCESS_TOKENS = [
   { id: 'test-client', name: 'IdentityScope reporting', owner: { type: 'IDENTITY', id: 'id-alice', name: 'alice' }, scope: ['sp:search:read', 'idn:sources:read'], created: daysAgo(80), lastUsed: daysAgo(0), expirationDate: daysAhead(10), managed: false },
   { id: 'pat-carl', name: 'Carl scripts', owner: { type: 'IDENTITY', id: 'id-carl', name: 'carl' }, scope: ['sp:scopes:all'], created: daysAgo(400), lastUsed: daysAgo(2), expirationDate: null, userAwareTokenNeverExpires: true, managed: false },

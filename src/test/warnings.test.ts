@@ -1,0 +1,168 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, describe, it } from 'node:test';
+import { runChecks } from '../core/checks.js';
+import { HttpTransport } from '../core/http-transport.js';
+import { accessEnding, catalogQuality, identityGrowth, iscAdmins, peopleEnding, reviewerReminders, stuckOnLeavers } from '../core/warnings.js';
+import { newAdmins, readCounts, recordCount } from '../node/keep.js';
+import { startUiServer } from '../node/ui-server.js';
+import { NOW, SEARCH_INDEXES, startMockIsc, type MockIsc } from './mock-isc.js';
+
+let mock: MockIsc;
+let t: HttpTransport;
+before(async () => {
+  mock = await startMockIsc();
+  t = new HttpTransport({ baseUrl: mock.url, clientId: 'test-client', clientSecret: 'test-secret' });
+});
+after(() => mock.close());
+
+describe('warnings', () => {
+  it('access that ISC will remove soon, with the manager', async () => {
+    const a = await accessEnding(t, { now: NOW, days: 30 });
+    assert.deepEqual(a.rows.map((r) => [r.person, r.access, r.daysLeft, r.manager, r.personStatus]), [['Dana Fox', 'VPN Users', 5, 'Bob Stone', 'left']]);
+    assert.deepEqual(a.byManager, [{ manager: 'Bob Stone', count: 1, soonest: 5 }]);
+    const wide = await accessEnding(t, { now: NOW, days: 60 });
+    assert.deepEqual(wide.rows.map((r) => r.person), ['Dana Fox', 'Eve Ward'], 'past end dates are left out');
+    assert.equal(wide.byManager.find((m) => m.manager === '(no manager)')?.count, 1);
+  });
+
+  it('reviews and approvals waiting on people who left', async () => {
+    const s = await stuckOnLeavers(t, { now: NOW });
+    assert.deepEqual(s.totals, { reviews: 1, approvals: 1 });
+    assert.deepEqual(s.rows.map((r) => [r.kind, r.waitingOn, r.status, r.detail]), [
+      ['Access request approval', 'Bob Stone', 'no longer in ISC', 'waiting 10 days'],
+      ['Certification review', 'Bob Stone', 'no longer in ISC', 'due in 10 days'],
+    ]);
+    assert.match(s.rows[1]!.item, /Q4 SOX Review: Bob Stone - Q4 \(9 decisions left\)/);
+  });
+
+  it('reviewer reminders by deadline, without emails of people who left', async () => {
+    assert.equal((await reviewerReminders(t, { now: NOW, days: 7 })).rows.length, 0);
+    const r = await reviewerReminders(t, { now: NOW, days: 14 });
+    assert.deepEqual(r.reviewers.map((x) => [x.reviewer, x.certifications, x.decisionsLeft, x.soonest, x.status]), [['Bob Stone', 1, 9, 10, 'no longer in ISC']]);
+    assert.deepEqual(r.emails, []);
+  });
+
+  it('ISC admins from the IdentityNow source, including leavers', async () => {
+    const a = await iscAdmins(t);
+    assert.deepEqual(a.rows.map((r) => [r.person, r.levels, r.status, r.orgAdmin]), [['Carl Diaz', ['ORG_ADMIN'], 'left', true]]);
+    assert.deepEqual(a.totals, { people: 1, orgAdmins: 1, left: 1 });
+    assert.deepEqual(a.byLevel, [{ level: 'ORG_ADMIN', people: 1 }]);
+    const q = mock.log.filter((l) => l.path === '/search/v1').length;
+    assert.ok(q > 0);
+  });
+
+  it('catalog gaps per source with a score', async () => {
+    const c = await catalogQuality(t);
+    assert.equal(c.totals.items, 605);
+    assert.equal(c.totals.complete, 0);
+    assert.equal(c.totals.score, 0);
+    assert.equal(c.totals.noOwner, 3, 'SF Admin, SF User and the VPN access profile');
+    assert.equal(c.totals.ownerLeft, 600, 'Frank is no longer in ISC');
+    assert.deepEqual(c.rows.find((r) => r.name === 'VPN')?.issues, ['No description', 'No owner']);
+    assert.ok(c.bySource.some((s) => s.source === 'Active Directory' && s.items === 601), '600 groups and the VPN access profile');
+  });
+
+  it('people past and near their end date', async () => {
+    const p = await peopleEnding(t, { now: NOW, days: 30 });
+    assert.deepEqual(p.pastEnd.map((x) => [x.person, x.daysLeft]), [['Alice Ng', -5]]);
+    assert.deepEqual(p.endingSoon.map((x) => [x.person, x.daysLeft]), [['Eve Ward', 10]]);
+    assert.equal(p.withDate, 2);
+    const none = await peopleEnding(t, { now: NOW, endDateAttribute: 'contractEnd' });
+    assert.match(none.notes[0]!, /No active identity has a date in the attribute "contractEnd"/);
+    const bad = await peopleEnding(t, { now: NOW, endDateAttribute: 'x) OR (y' });
+    assert.equal(bad.attribute, 'endDate', 'an unsafe attribute name is not used');
+  });
+
+  it('identity count, pace and when the licensed number is reached', async () => {
+    const total = SEARCH_INDEXES['identities']!.length;
+    const g = await identityGrowth(t, { now: NOW, licensed: total + 300, history: [{ date: '2026-09-01', total: 100, active: 90 }, { date: '2026-11-01', total: 160, active: 150 }] });
+    assert.equal(g.total, total);
+    assert.equal(g.monthly.length, 12);
+    assert.equal(g.monthly[11]!.month, '2026-11');
+    assert.equal(g.forecastFrom, 'kept counts');
+    assert.equal(g.netPerMonth, 30);
+    assert.equal(g.monthsToLicensed, 10);
+    const first = await identityGrowth(t, { now: NOW });
+    assert.equal(first.forecastFrom, 'new identities');
+    assert.equal(first.monthsToLicensed, null);
+  });
+
+  it('keeps counts and remembers admins per tenant', () => {
+    const home = mkdtempSync(join(tmpdir(), 'keep-'));
+    recordCount(home, 'a', { date: '2026-11-01', total: 1, active: 1 });
+    recordCount(home, 'a', { date: '2026-11-01', total: 2, active: 2 });
+    recordCount(home, 'b', { date: '2026-11-02', total: 9, active: 9 });
+    assert.deepEqual(readCounts(home, 'a'), [{ date: '2026-11-01', total: 2, active: 2 }], 'one count per day');
+    assert.equal(newAdmins(home, 'a', ['x', 'y'], 't1').fresh.size, 0, 'nothing is new on the first look');
+    const second = newAdmins(home, 'a', ['x', 'y', 'z'], 't2');
+    assert.deepEqual([...second.fresh], ['z']);
+    assert.equal(second.since, 't1');
+  });
+
+  it('adds instant check tiles; the end-date tile only runs when turned on', async () => {
+    const loadReport = () => {
+      throw new Error('not used');
+    };
+    const res = await runChecks({ transport: t, now: NOW, loadReport, only: ['access-ending', 'stuck-on-leavers', 'admins-left', 'past-end-date'] });
+    assert.deepEqual(res.map((r) => [r.id, r.value, r.status]), [['access-ending', 1, 'warn'], ['stuck-on-leavers', 2, 'warn'], ['admins-left', 1, 'bad']]);
+    const on = await runChecks({ transport: t, now: NOW, loadReport, only: ['past-end-date'], settings: { 'past-end-date': { enabled: true } } });
+    assert.deepEqual([on[0]!.value, on[0]!.rows[0]![0]], [1, 'Alice Ng']);
+    const wrong = await runChecks({ transport: t, now: NOW, loadReport, only: ['past-end-date'], settings: { 'past-end-date': { enabled: true } }, people: { endDateAttribute: 'nope' } });
+    assert.equal(wrong[0]!.status, 'error');
+    assert.match(wrong[0]!.error ?? '', /set the end-date attribute/);
+  });
+
+  it('serves every tab, validates settings and turns the end-date tile on', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'wn-h-'));
+    const ui = await startUiServer({ reportsDir: mkdtempSync(join(tmpdir(), 'wn-r-')), home, version: '9.9.9', now: () => NOW, env: { ISC_BASE_URL: mock.url, ISC_CLIENT_ID: 'test-client', ISC_CLIENT_SECRET: 'test-secret' } });
+    const base = ui.url.split('/#')[0]!;
+    const call = async (path: string, method = 'GET', body?: unknown) => {
+      const res = await fetch(base + path, { method, headers: { 'x-isc-reports-key': ui.token, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+      return { status: res.status, data: (await res.json()) as Record<string, unknown> };
+    };
+    const done = async (job: string) => {
+      for (let i = 0; i < 200; i++) {
+        const s = (await call(`/api/jobs/${job}`)).data;
+        if (s['state'] !== 'running') return s;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      throw new Error('job did not finish');
+    };
+    try {
+      assert.equal((await call('/api/connect', 'POST', { useSaved: true })).status, 200);
+      assert.equal((await call('/api/warnings/settings', 'PUT', { people: { endDateAttribute: 'end date' } })).status, 400);
+      assert.equal((await call('/api/warnings/settings', 'PUT', { licensed: -3 })).status, 400);
+      assert.equal((await call('/api/warnings/settings', 'PUT', { people: { endDateAttribute: 'endDate', query: 'attributes.department:Sales' }, licensed: 5000, basis: 'active' })).status, 200);
+      assert.deepEqual((await call('/api/warnings/settings')).data, { people: { endDateAttribute: 'endDate', query: 'attributes.department:Sales' }, licensed: 5000, basis: 'active' });
+      const saved = JSON.parse(readFileSync(join(home, 'settings.json'), 'utf8')) as { checks: Record<string, { enabled?: boolean }> };
+      assert.equal(saved.checks['past-end-date']?.enabled, true, 'saving the attribute turns the tile on');
+      const meta = (await call('/api/checks')).data['checks'] as { id: string; optIn: boolean }[];
+      assert.equal(meta.find((c) => c.id === 'past-end-date')?.optIn, true);
+
+      const expect: Record<string, (x: Record<string, unknown>) => void> = {
+        'access-ending': (x) => assert.equal((x['rows'] as unknown[]).length, 1),
+        stuck: (x) => assert.deepEqual(x['totals'], { reviews: 1, approvals: 1 }),
+        reminders: (x) => assert.equal((x['rows'] as unknown[]).length, 1),
+        admins: (x) => assert.deepEqual([(x['rows'] as { isNew: boolean }[])[0]!.isNew, x['since']], [false, null]),
+        catalog: (x) => assert.equal((x['totals'] as { items: number }).items, 605),
+        people: (x) => assert.equal(x['attribute'], 'endDate'),
+        growth: (x) => assert.deepEqual([(x['history'] as unknown[]).length, x['licensed'], x['basis']], [1, 5000, 'active']),
+      };
+      for (const [kind, check] of Object.entries(expect)) {
+        const r = await call(`/api/warnings/${kind}/run`, 'POST', kind === 'reminders' ? { days: 14 } : {});
+        assert.equal(r.status, 202, kind);
+        const s = await done(String(r.data['job']));
+        assert.equal(s['state'], 'done', `${kind}: ${JSON.stringify(s).slice(0, 200)}`);
+        check(s['extra'] as Record<string, unknown>);
+      }
+      const again = await done(String((await call('/api/warnings/admins/run', 'POST', {})).data['job']));
+      assert.ok((again['extra'] as { since: string | null }).since, 'the second look knows when the first was');
+      assert.equal((await call('/api/warnings/nope/run', 'POST', {})).status, 404);
+    } finally {
+      await ui.close();
+    }
+  });
+});

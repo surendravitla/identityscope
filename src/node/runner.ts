@@ -2,6 +2,8 @@ import { appendFileSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkS
 import { dirname, join } from 'node:path';
 import { Cron } from 'croner';
 import { CHECKS, checkLines, checksHeadline, checksTable, gotWorse, runChecks, type CheckSetting } from '../core/checks.js';
+import { countIdentities, type PeopleEndingSettings } from '../core/warnings.js';
+import { recordCount } from './keep.js';
 import { runReport } from '../core/engine.js';
 import type { Transport } from '../core/transport.js';
 import type { ReportResult } from '../core/types.js';
@@ -48,6 +50,16 @@ export function readCheckSettings(dir: string): Record<string, CheckSetting> {
   try {
     const s = JSON.parse(readFileSync(join(dir, 'settings.json'), 'utf8')) as { checks?: Record<string, CheckSetting> };
     return s.checks ?? {};
+  } catch {
+    return {};
+  }
+}
+
+/** Where people's end date is kept, as saved on the Warnings page. */
+export function readPeopleSettings(dir: string): PeopleEndingSettings {
+  try {
+    const s = JSON.parse(readFileSync(join(dir, 'settings.json'), 'utf8')) as { warnings?: { people?: PeopleEndingSettings } };
+    return s.warnings?.people ?? {};
   } catch {
     return {};
   }
@@ -101,11 +113,18 @@ export async function runJob(config: RunnerConfig, job: Job, deps: RunnerDeps = 
         transport,
         loadReport: (id) => loadReport(id, dirs),
         settings: readCheckSettings(dirname(config.file)),
+        people: readPeopleSettings(dirname(config.file)),
         previous,
         now: deps.now?.(),
         onProgress: (m) => log(`[${job.name}] ${m}`),
       });
       history.recordChecks(tenantKey, checks);
+      try {
+        const point = await countIdentities(transport, deps.now?.());
+        if (point) recordCount(dirname(config.file), tenantKey, point);
+      } catch {
+        /* the count is a nice-to-have for the forecast */
+      }
       // Once a day, also keep a configuration snapshot for the change history.
       if (job.configSnapshot !== false) {
         try {

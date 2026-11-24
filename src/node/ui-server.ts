@@ -19,6 +19,8 @@ import { makePack, readPack } from './packs.js';
 import { supportFile } from './support.js';
 import { IS_EXE, IS_NODE_BUNDLE, UPDATE_URL } from './runtime.js';
 import { credentialsOverview, ownTokenExpiry } from '../core/credentials.js';
+import { accessEnding, ATTRIBUTE_NAME, catalogQuality, identityGrowth, iscAdmins, levelLabel, peopleEnding, reviewerReminders, stuckOnLeavers, type PeopleEndingSettings } from '../core/warnings.js';
+import { newAdmins, readCounts, recordCount } from './keep.js';
 import { checkAllTenants, lastKnown, overviewHeadline, overviewTable, TenantRegistry, type TenantCheck } from './tenants.js';
 import { monthlyData, monthlyHtml } from './monthly.js';
 import { clusterHealth, consoleUrl, sourceConfiguration, sourceDiagnostic, tenantOverview, transformsOverview, workflowsOverview, type DiagnosticAction, type TenantCounts } from '../core/tenant.js';
@@ -33,7 +35,7 @@ import { builtinReports, builtinSource } from '../reports/library.js';
 import { parseConfig } from './config.js';
 import { createMailer, type Mailer } from './delivery.js';
 import { runDoctor } from './doctor.js';
-import { ALL_TENANTS_CHECK, INSTANT_CHECK, isSpecialJob, readCheckSettings, runJob, type JobOutcome } from './runner.js';
+import { ALL_TENANTS_CHECK, INSTANT_CHECK, isSpecialJob, readCheckSettings, readPeopleSettings, runJob, type JobOutcome } from './runner.js';
 import {
   cronToWhen,
   describeWhen,
@@ -76,6 +78,8 @@ export interface UiServerOptions {
   fetch?: typeof fetch;
   /** For tests: the address to ask for the latest release (normally set when the program is built). */
   updateUrl?: string;
+  /** For tests: the current time for the Warnings page. */
+  now?: () => Date;
   /** For tests: build the transport differently. */
   transportFactory?: (c: { baseUrl: string; clientId: string; clientSecret: string }) => Transport;
   log?: (line: string) => void;
@@ -480,7 +484,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     if (route === 'GET /api/checks') {
       const settings = readCheckSettings(home);
       return send(res, 200, {
-        checks: CHECKS.map((c) => ({ id: c.id, label: c.label, description: c.description, unit: c.unit, report: c.report, growth: c.growth === true, defaults: c.defaults, settings: settings[c.id] ?? {} })),
+        checks: CHECKS.map((c) => ({ id: c.id, label: c.label, description: c.description, unit: c.unit, report: c.report, growth: c.growth === true, optIn: c.optIn === true, defaults: c.defaults, settings: settings[c.id] ?? {} })),
         trends: transport && tenant ? new History(join(home, 'history.json')).trends(tenant) : {},
       });
     }
@@ -495,6 +499,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         if (!v) continue;
         const one: CheckSetting = {};
         if (v['enabled'] === false) one.enabled = false;
+        else if (v['enabled'] === true && c.optIn) one.enabled = true;
         if (v['warn'] !== undefined) whole(v['warn'], 1, 1e9) ? (one.warn = v['warn'] as number) : problems.push(`${c.label}: the amber limit must be a whole number of at least 1`);
         if (v['bad'] !== undefined) whole(v['bad'], 1, 1e9) ? (one.bad = v['bad'] as number) : problems.push(`${c.label}: the red limit must be a whole number of at least 1`);
         if ((one.bad ?? c.defaults.bad) < (one.warn ?? c.defaults.warn)) problems.push(`${c.label}: the red limit must not be lower than the amber limit`);
@@ -524,6 +529,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
           return r.definition;
         },
         settings: readCheckSettings(home),
+        people: readPeopleSettings(home),
         previous: history.previousChecks(tenantKey),
         only,
         onProgress: (m) => (job.progress = m),
@@ -743,6 +749,92 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         }),
       });
     }
+    // ---------- early warnings ----------
+    type WarnSettings = { people?: PeopleEndingSettings; licensed?: number; basis?: 'all' | 'active' };
+    const warnSettings = () => ((readSettings() as { warnings?: WarnSettings }).warnings ?? {}) as WarnSettings;
+    if (route === 'GET /api/warnings/settings') return send(res, 200, warnSettings());
+    if (route === 'PUT /api/warnings/settings') {
+      const b = await readJson(req);
+      const problems: string[] = [];
+      const out: WarnSettings = { ...warnSettings() };
+      const pp = (b['people'] && typeof b['people'] === 'object' ? b['people'] : undefined) as Record<string, unknown> | undefined;
+      let turnOn = false;
+      if (pp) {
+        const people: PeopleEndingSettings = {};
+        const a = String(pp['endDateAttribute'] ?? '').trim();
+        if (a) ATTRIBUTE_NAME.test(a) ? ((people.endDateAttribute = a), (turnOn = true)) : problems.push('The end-date attribute may only have letters, digits and _');
+        const q = String(pp['query'] ?? '').trim();
+        if (q) q.length <= 500 ? (people.query = q) : problems.push('The search query is too long (500 characters at most)');
+        out.people = people;
+      }
+      if (b['licensed'] !== undefined) {
+        const n = b['licensed'] === '' || b['licensed'] === null ? undefined : Number(b['licensed']);
+        if (n === undefined) delete out.licensed;
+        else Number.isInteger(n) && n >= 1 && n <= 1e8 ? (out.licensed = n) : problems.push('The licensed number must be a whole number of at least 1');
+      }
+      if (b['basis'] !== undefined) b['basis'] === 'active' || b['basis'] === 'all' ? (out.basis = b['basis']) : problems.push('Count basis must be all or active');
+      if (problems.length) throw new DefinitionError('Some settings are not valid', problems);
+      const cur = readSettings() as { checks?: Record<string, CheckSetting> };
+      const checks = { ...(cur.checks ?? {}) };
+      // Saving an end-date attribute turns on the "Active after end date" tile, unless it was turned off on purpose.
+      if (turnOn && checks['past-end-date']?.enabled !== false) checks['past-end-date'] = { ...(checks['past-end-date'] ?? {}), enabled: true };
+      writeFileSync(settingsFile, JSON.stringify({ ...cur, checks, warnings: out }, null, 2));
+      return send(res, 200, { saved: true });
+    }
+    const wm = /^POST \/api\/warnings\/(access-ending|stuck|reminders|admins|catalog|people|growth)\/run$/.exec(route);
+    if (wm) {
+      const t = need();
+      const b = await readJson(req);
+      const days = (min: number, max: number, dflt: number) => Math.min(max, Math.max(min, Math.round(Number(b['days'])) || dflt));
+      const key = tenant ?? t.label ?? 'tenant';
+      const kind = wm[1]!;
+      const now = opts.now?.() ?? new Date();
+      const work = async (progress: (m: string) => void) => {
+        switch (kind) {
+          case 'access-ending': {
+            const o = await accessEnding(t, { now, days: days(1, 365, 30), onProgress: progress });
+            const rows = o.rows.map((x) => [x.person, x.personStatus ?? null, x.access, x.type, x.removeDate.slice(0, 10), x.daysLeft, x.manager ?? null, x.requester ?? null] as Cell[]);
+            return { extra: o, table: tableResult('Access ending', ['Person', 'Person status', 'Access', 'Type', 'Ends', 'Days left', 'Manager', 'Requested by'], rows, Date.now(), o.notes) };
+          }
+          case 'stuck': {
+            const o = await stuckOnLeavers(t, { now, onProgress: progress });
+            const rows = o.rows.map((x) => [x.kind, x.item, x.waitingOn, x.status, x.detail] as Cell[]);
+            return { extra: o, table: tableResult('Waiting on people who left', ['What', 'Item', 'Waiting on', 'Status', 'When'], rows, Date.now(), o.notes) };
+          }
+          case 'reminders': {
+            const o = await reviewerReminders(t, { now, days: days(0, 90, 7), onProgress: progress });
+            const rows = o.rows.map((x) => [x.reviewer, x.reviewerEmail ?? null, x.reviewerStatus ?? null, x.campaign, x.certification, x.due ? x.due.slice(0, 10) : null, x.daysLeft, x.decisionsLeft] as Cell[]);
+            return { extra: o, table: tableResult('Certifications due soon', ['Reviewer', 'Email', 'Reviewer status', 'Campaign', 'Certification', 'Due', 'Days left', 'Decisions left'], rows, Date.now(), o.notes) };
+          }
+          case 'admins': {
+            const o = await iscAdmins(t, { onProgress: progress });
+            const seen = newAdmins(home, key, o.rows.map((r) => r.id), now.toISOString());
+            const rows = o.rows.map((x) => ({ ...x, isNew: seen.fresh.has(x.id) }));
+            const table = rows.map((x) => [x.person, x.email ?? null, x.levels.map(levelLabel).join(', '), x.status, x.lifecycle ?? null, x.isNew ? 'yes' : null] as Cell[]);
+            return { extra: { ...o, rows, since: seen.since }, table: tableResult('ISC user levels', ['Person', 'Email', 'User levels', 'Status', 'Lifecycle state', 'New since last look'], table, Date.now(), o.notes) };
+          }
+          case 'catalog': {
+            const o = await catalogQuality(t, { onProgress: progress });
+            const rows = o.rows.map((x) => [x.type, x.name, x.source ?? null, x.owner ?? null, x.issues.join(', ')] as Cell[]);
+            return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('Access catalog gaps', ['Type', 'Name', 'Source', 'Owner', 'Missing'], rows, Date.now(), o.notes) };
+          }
+          case 'people': {
+            const o = await peopleEnding(t, { ...(warnSettings().people ?? {}), now, days: days(1, 365, 30), onProgress: progress });
+            const rows = [...o.pastEnd.map((x) => ['Past end date', x.person, x.endDate.slice(0, 10), x.daysLeft, x.manager ?? null, x.lifecycle ?? null] as Cell[]), ...o.endingSoon.map((x) => ['Ending soon', x.person, x.endDate.slice(0, 10), x.daysLeft, x.manager ?? null, x.lifecycle ?? null] as Cell[])];
+            return { extra: o, table: tableResult('People at or past their end date', ['Group', 'Person', 'End date', 'Days left', 'Manager', 'Lifecycle state'], rows, Date.now(), o.notes) };
+          }
+          default: {
+            const st = warnSettings();
+            const o = await identityGrowth(t, { now, history: readCounts(home, key), licensed: st.licensed, basis: st.basis, onProgress: progress });
+            const history = o.total !== null && o.active !== null ? recordCount(home, key, { date: now.toISOString().slice(0, 10), total: o.total, active: o.active }) : readCounts(home, key);
+            const rows = o.monthly.map((m) => [m.month, m.added] as Cell[]);
+            return { extra: { ...o, history }, table: tableResult('New identities per month', ['Month', 'New identities'], rows, Date.now(), o.notes) };
+          }
+        }
+      };
+      return send(res, 202, { job: background('reading ' + kind.replace('-', ' '), work) });
+    }
+
     // ---------- API credentials ----------
     if (route === 'GET /api/credentials/mine') {
       const t = need();

@@ -54,9 +54,10 @@
   function section(title, count, body) {
     return el('section', { className: 'card' }, el('div', { className: 'card-h' }, el('h3', {}, title, count !== null && count !== undefined ? el('span', { className: 'pill off', text: String(count) }) : null)), body);
   }
-  function simpleTable(headers, rows) {
+  function simpleTable(headers, rows, label) {
     if (!rows.length) return el('div', { className: 'muted', text: 'None.' });
-    return el('div', { className: 'table-wrap', style: 'max-height:46vh' }, el('table', {},
+    // Focusable so a long table can be scrolled with the keyboard.
+    return el('div', { className: 'table-wrap', style: 'max-height:46vh', tabindex: '0', role: 'region', 'aria-label': label || 'Table: ' + headers.filter(Boolean).join(', ') }, el('table', {},
       el('thead', {}, el('tr', {}, headers.map(function (h) { return el('th', { text: h, style: 'cursor:default' }); }))),
       el('tbody', {}, rows.map(function (r) { return el('tr', {}, r.map(function (v) {
         if (v && v.nodeType) return el('td', {}, v);

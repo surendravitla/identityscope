@@ -75,9 +75,9 @@ describe('built-in reports against a simulated tenant', () => {
 
   it('entitlements still held by people who left', async () => {
     const r = await run('entitlements-held-by-inactive-identities');
-    assert.deepEqual(col(r, 'Person'), ['Carl Diaz', 'Carl Diaz', 'Dana Fox']);
-    assert.deepEqual(col(r, 'Entitlement'), ['VPN Users', 'SF Admin', 'VPN Users']);
-    assert.deepEqual(col(r, 'Assigned directly'), [false, true, false]);
+    assert.deepEqual(col(r, 'Person'), ['Carl Diaz', 'Carl Diaz', 'Carl Diaz', 'Dana Fox'], 'includes his ISC admin right');
+    assert.deepEqual(col(r, 'Entitlement'), ['VPN Users', 'ORG_ADMIN', 'SF Admin', 'VPN Users']);
+    assert.deepEqual(col(r, 'Assigned directly'), [false, null, true, false]);
   });
 
   it('privileged access', async () => {
@@ -123,13 +123,13 @@ describe('built-in reports against a simulated tenant', () => {
 
   it('everything a person can access, by username or email', async () => {
     const r = await run('person-access', { people: ['alice', 'carl@example.com'] });
-    assert.deepEqual(col(r, 'Person'), ['Alice Ng', 'Alice Ng', 'Alice Ng', 'Carl Diaz', 'Carl Diaz']);
-    assert.deepEqual(col(r, 'Type'), ['ACCESS_PROFILE', 'ENTITLEMENT', 'ROLE', 'ENTITLEMENT', 'ENTITLEMENT']);
+    assert.deepEqual(col(r, 'Person'), ['Alice Ng', 'Alice Ng', 'Alice Ng', 'Carl Diaz', 'Carl Diaz', 'Carl Diaz']);
+    assert.deepEqual(col(r, 'Type'), ['ACCESS_PROFILE', 'ENTITLEMENT', 'ROLE', 'ENTITLEMENT', 'ENTITLEMENT', 'ENTITLEMENT']);
   });
 
   it('team access, role and access profile members, entitlement holders', async () => {
     const team = await run('team-access', { manager: 'Bob Stone' });
-    assert.equal(team.rows.length, 3 + 2 + 1 + FILLER_COUNT);
+    assert.equal(team.rows.length, 3 + 3 + 1 + FILLER_COUNT);
     assert.deepEqual(col(await run('role-members', { roles: ['r-fin'] }), 'Person'), ['Alice Ng']);
     assert.deepEqual(col(await run('access-profile-members', { accessProfiles: ['ap-fin'] }), 'Person'), ['Alice Ng']);
     const holders = await run('entitlement-holders', { entitlement: 'sf ', sources: ['src-sf'] });
