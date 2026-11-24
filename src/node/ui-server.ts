@@ -8,14 +8,18 @@ import { DATASETS } from '../core/datasets.js';
 import { CHECKS, checksHeadline, checksTable, runChecks, type CheckSetting } from '../core/checks.js';
 import { discoverFields, pickOptions } from '../core/discover.js';
 import { findPeople, personDetail, sourceDetail, sourcesOverview } from '../core/lookup.js';
-import { clusterHealth, consoleUrl, sourceConfiguration, sourceDiagnostic, tenantOverview, transformsOverview, workflowsOverview, type DiagnosticAction } from '../core/tenant.js';
+import { certificationsOverview } from '../core/certs.js';
+import { COMPARE_KINDS, compareTenants, type CompareKind } from '../core/compare.js';
+import { ownershipOverview } from '../core/ownership.js';
+import { monthlyData, monthlyHtml } from './monthly.js';
+import { clusterHealth, consoleUrl, sourceConfiguration, sourceDiagnostic, tenantOverview, transformsOverview, workflowsOverview, type DiagnosticAction, type TenantCounts } from '../core/tenant.js';
 import { History } from './history.js';
-import { compareRoles, criteriaProblems, getRole, roleImpact, sourceNameMap, type Criteria } from '../core/roles.js';
+import { compareRoles, criteriaProblems, getRole, roleImpact, sourceNameMap, tableResult, type Criteria } from '../core/roles.js';
 import { DefinitionError, parseDefinition, toYaml, validateDefinition } from '../core/definition.js';
 import { runReport } from '../core/engine.js';
 import { HttpError, HttpTransport, normalizeBaseUrl } from '../core/http-transport.js';
 import type { Transport } from '../core/transport.js';
-import type { DatasetName, PickKind, ReportDefinition, ReportResult } from '../core/types.js';
+import type { Cell, DatasetName, PickKind, ReportDefinition, ReportResult } from '../core/types.js';
 import { builtinReports, builtinSource } from '../reports/library.js';
 import { parseConfig } from './config.js';
 import { createMailer, type Mailer } from './delivery.js';
@@ -126,6 +130,9 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
   const jobs = new Map<string, Job>();
   let transport: Transport | undefined;
   let tenant: string | undefined;
+  // A second tenant, only for comparing configuration (in memory only).
+  let transportB: Transport | undefined;
+  let tenantB: string | undefined;
   // Drop-down choices and discovered fields, per connection (cleared on connect and disconnect).
   const lookups = new Map<string, Promise<unknown>>();
   const cached = <T>(key: string, make: () => Promise<T>): Promise<T> => {
@@ -267,6 +274,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         remembered: Boolean(readSecrets(home)['ISC_CLIENT_SECRET']),
         signedInAs,
         consoleUrl: apiBase ? consoleUrl(apiBase) : null,
+        compareWith: tenantB ?? null,
         apiCalls,
         diagnostics: diagnosticsOn(),
         signIn: { ...(readSettings().signIn ?? {}), redirectUri: `http://localhost:${port}/callback` },
@@ -342,6 +350,8 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     }
     if (route === 'POST /api/disconnect') {
       lookups.clear();
+      transportB = undefined;
+      tenantB = undefined;
       transport = undefined;
       tenant = undefined;
       creds = undefined;
@@ -480,6 +490,112 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         },
       );
       return send(res, 202, { job: id });
+    }
+    // ---------- background work with a downloadable table ----------
+    const background = (label: string, work: (progress: (m: string) => void) => Promise<{ table: ReportResult; extra: unknown }>) => {
+      const id = randomBytes(8).toString('hex');
+      const job: Job = { id, state: 'running', progress: 'Starting...', started: Date.now() };
+      jobs.set(id, job);
+      while (jobs.size > 20) jobs.delete(jobs.keys().next().value as string);
+      log(label);
+      work((m) => (job.progress = m)).then(
+        (r) => {
+          job.result = r.table;
+          job.extra = r.extra;
+          job.state = 'done';
+        },
+        (e: Error & { status?: number }) => {
+          job.error = e.status === 403 ? 'No permission with the current sign-in or token.' : e.message;
+          job.state = 'error';
+        },
+      );
+      return id;
+    };
+    if (route === 'POST /api/certifications/run') {
+      const t = need();
+      const b = await readJson(req);
+      const days = Math.min(365, Math.max(7, Number(b['days']) || 90));
+      return send(res, 202, {
+        job: background('reading certifications', async (progress) => {
+          const o = await certificationsOverview(t, { days, items: b['items'] !== false, onProgress: progress });
+          const rows = o.reviewers.map((r) => [r.name, r.campaigns.join(', '), r.certifications, r.decisionsMade, r.decisionsTotal, r.approved, r.revoked, r.approveRate, r.overdueOpen] as Cell[]);
+          return { extra: o, table: tableResult('Certification reviewers', ['Reviewer', 'Campaigns', 'Reviews', 'Decisions made', 'Decisions total', 'Approved', 'Revoked', 'Approve %', 'Overdue reviews'], rows, Date.now()) };
+        }),
+      });
+    }
+    if (route === 'POST /api/ownership/run') {
+      const t = need();
+      return send(res, 202, {
+        job: background('reading ownership', async (progress) => {
+          const o = await ownershipOverview(t, progress);
+          const rows = o.orphaned.map((x) => [x.type, x.name, x.source ?? null, x.ownerName ?? null, x.ownerStatus, x.lifecycleState ?? null] as Cell[]);
+          const { objects, ...rest } = o;
+          return { extra: { ...rest, objects }, table: tableResult('Objects owned by people who left', ['Type', 'Object', 'Source', 'Owner', 'Owner status', 'Owner lifecycle state'], rows, Date.now()) };
+        }),
+      });
+    }
+    if (route === 'POST /api/compare/connect') {
+      const b = await readJson(req);
+      const c = { baseUrl: String(b['baseUrl'] ?? '').trim(), clientId: String(b['clientId'] ?? '').trim(), clientSecret: String(b['clientSecret'] ?? '').trim() };
+      if (!c.baseUrl || !c.clientId || !c.clientSecret) throw new HttpProblem(400, 'Enter the other tenant, client ID and client secret.');
+      let t2: Transport;
+      try {
+        t2 = makeTransport(c);
+        await t2.request({ method: 'GET', path: '/sources/v1', query: { limit: 1 } });
+      } catch (e) {
+        if (!(e instanceof HttpError && e.status === 403)) throw new HttpProblem(e instanceof HttpError && e.status === 401 ? 401 : 400, (e as Error).message);
+        t2 = makeTransport(c);
+      }
+      if (t2.label && t2.label === tenant) throw new HttpProblem(400, 'That is the tenant you are already connected to. Connect the other one (for example production).');
+      transportB = counted(t2);
+      tenantB = t2.label;
+      log(`connected to ${tenantB} for comparison`);
+      return send(res, 200, { tenant: tenantB });
+    }
+    if (route === 'POST /api/compare/disconnect') {
+      transportB = undefined;
+      tenantB = undefined;
+      return send(res, 200, { ok: true });
+    }
+    if (route === 'GET /api/compare') return send(res, 200, { tenant, other: tenantB ?? null, kinds: COMPARE_KINDS });
+    if (route === 'POST /api/compare/run') {
+      const t = need();
+      if (!transportB) throw new HttpProblem(400, 'Connect the other tenant first.');
+      const t2 = transportB;
+      const b = await readJson(req);
+      const kinds = (Array.isArray(b['kinds']) ? b['kinds'] : COMPARE_KINDS.map((k) => k.kind)).map(String).filter((k) => COMPARE_KINDS.some((x) => x.kind === k)) as CompareKind[];
+      const [la, lb] = [tenant ?? 'this tenant', tenantB ?? 'other tenant'];
+      return send(res, 202, {
+        job: background('comparing tenants', async (progress) => {
+          const r = await compareTenants(t, t2, kinds, progress);
+          const rows: Cell[][] = [];
+          for (const k of r) {
+            for (const n of k.onlyA) rows.push([k.label, n, `only in ${la}`, null, null, null]);
+            for (const n of k.onlyB) rows.push([k.label, n, `only in ${lb}`, null, null, null]);
+            for (const d of k.different) for (const x of d.differences) rows.push([k.label, d.name, 'different', x.path, x.a, x.b]);
+          }
+          return { extra: { a: la, b: lb, kinds: r }, table: tableResult(`Tenant comparison: ${la} vs ${lb}`, ['Type', 'Object', 'Result', 'Setting', la, lb], rows, Date.now()) };
+        }),
+      });
+    }
+    if (route === 'GET /api/monthly' || route === 'GET /api/monthly/download') {
+      if (!tenant) throw new HttpProblem(400, 'Connect to a tenant first.');
+      let snapshot: TenantCounts[] | undefined;
+      if (transport) {
+        const t = transport;
+        snapshot = await cached('tenant:overview', () => tenantOverview(t)).then((o) => o.counts).catch(() => undefined);
+      }
+      const data = monthlyData(new History(join(home, 'history.json')), tenant, url.searchParams.get('month') ?? undefined, snapshot);
+      if (route === 'GET /api/monthly') return send(res, 200, data);
+      const html = monthlyHtml(data);
+      res.writeHead(200, {
+        'content-type': 'text/html; charset=utf-8',
+        'content-disposition': `attachment; filename="identity-operations-${data.month}.html"`,
+        'cache-control': 'no-store',
+        'x-content-type-options': 'nosniff',
+      });
+      res.end(html);
+      return;
     }
     // ---------- tenant ----------
     const tenantRoute = /^GET \/api\/tenant\/(overview|clusters|workflows|transforms)$/.exec(route);

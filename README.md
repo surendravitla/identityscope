@@ -66,6 +66,26 @@ their failed runs in the last day, week or month; and transforms with the identi
 transforms that use them (to find ones nobody uses). The instant check also has tiles for VA
 problems and failed workflow runs. The header shows how many API calls the screen has made.
 
+**Certifications** (top menu): every active and recent campaign with its progress, deadline and
+"at risk" or "overdue" flags; every reviewer with decisions made, approvals, revokes, approve rate
+and overdue reviews; and reviews that may be rubber-stamped (everything approved and signed off
+within minutes, or a large review without a single revoke). Excel download of the reviewer table.
+
+**Monthly report** (top menu): how every daily check moved during a month (first and last day,
+change, days red or amber, a trend line), automatic highlights such as "Provisioning errors went
+down from 40 to 4 (-90%)", and the tenant's size today. Download it as a standalone page to send or
+print to PDF. It is built from the instant checks recorded on this computer, so schedule the instant
+check daily.
+
+**Compare tenants** (Tenant tab): connect a second tenant with a personal access token (kept in
+memory only) and compare sources, transforms, identity profiles, roles, access profiles and
+workflows by name: what exists only in one tenant and which settings differ. IDs, timestamps and
+secrets are ignored. Role membership criteria are not compared yet.
+
+**Ownership** (Lookup tab): who owns every source, role, access profile, entitlement, workflow and
+identity profile; how many have no owner; and everything owned by people who left or no longer
+exist, ready to hand over. Click an owner to see everything they own.
+
 **Lookup** (top menu) puts one person or one source on one page:
 
 - **Person**: search by name, username or email. Shows lifecycle state, manager and profile, every
@@ -84,7 +104,12 @@ problems and failed workflow runs. The header shows how many API calls the scree
 numbers and quoted values from each message, so 200 errors about 200 people show as the two or three
 problems behind them (`provisioning-error-causes` report, the instant check and the source page).
 
-**Role tools** (top menu) answer two questions before anyone changes a role:
+**Role tools** (top menu) answer two questions before anyone changes a role. The preview also
+shows, for each condition on its own, how many people match it, how many have any value for the
+attribute and its most common values, so a typo in a value or an attribute that is not searchable
+in ISC is easy to spot.
+
+
 
 - **Compare roles**: pick two to six roles to see their access side by side (including the
   entitlements that come through access profiles), which items they share, how similar the first two
@@ -304,6 +329,7 @@ only accept user tokens). Give that identity the least access that covers your r
 | accessRequests | `idn:access-request-status:read` | Org admin |
 | identityProfiles | `idn:identity-profile:read` | Org admin |
 | Tenant page (clusters, workflows, transforms) | `idn:remote-client:read`, `sp:workflow:read`, `sp:workflow-execution:read`, `idn:transform:read` | Org admin |
+| Certifications page | `idn:campaign:read`, `idn:certification:read` (a certification admin sees every reviewer) | Org admin, Certification admin |
 | Connector diagnostics (opt-in) | `idn:sources:manage` or source admin rights | Org admin, Source admin |
 | Role tools (role details and criteria) | `idn:role-unchecked:read` or `idn:role-checked:read`, plus `sp:search:read` | Org admin, Role admin |
 

@@ -30,6 +30,8 @@ nav{display:flex;gap:2px;margin-left:10px}
 .navbtn{display:flex;align-items:center;gap:7px;background:transparent;border:none;color:rgba(255,255,255,.7);padding:7px 13px;border-radius:8px;cursor:pointer}
 .navbtn:hover{color:#fff;background:rgba(255,255,255,.07)}
 .navbtn.active{background:var(--nav2);color:#fff;font-weight:600}
+@media (max-width:1680px){.navbtn{padding:7px 9px;gap:5px}.navbtn svg.i{display:none}.tenant{max-width:260px}}
+@media (max-width:1280px){.calls{display:none}.brand{font-size:0}.brand .logo{font-size:12px}}
 .spacer{flex:1}
 .tenant{display:flex;align-items:center;gap:8px;font-size:12.5px;color:rgba(255,255,255,.82);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:4px 12px 4px 10px;max-width:420px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dot{width:8px;height:8px;border-radius:50%;background:#34d399;box-shadow:0 0 0 3px rgba(52,211,153,.18);flex-shrink:0}
@@ -220,7 +222,7 @@ textarea.yaml:focus{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
 .modal pre{margin:0;padding:16px 18px;overflow:auto;font:12.5px/1.55 ui-monospace,"Cascadia Mono",Consolas,monospace;white-space:pre-wrap}
 
 /* schedules */
-#schedules,#roles,#checks,#lookup,#tenant-page{height:calc(100vh - 56px);overflow-y:auto}
+#schedules,#roles,#checks,#lookup,#tenant-page,#certs,#monthly{height:calc(100vh - 56px);overflow-y:auto}
 .calls{font-size:12px;color:rgba(255,255,255,.65);white-space:nowrap}
 pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0;border-radius:10px;padding:14px;font:12.5px/1.55 ui-monospace,"Cascadia Mono",Consolas,monospace;white-space:pre-wrap;word-break:break-word}
 .banner{display:flex;align-items:center;gap:14px;border-radius:12px;padding:14px 18px;margin-bottom:16px;border:1px solid var(--line);background:#fff}
@@ -293,7 +295,7 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
 <body>
 <header>
   <div class="brand"><div class="logo">IR</div>ISC Reports</div>
-  <nav id="nav" class="hidden"><button id="nav-reports" class="navbtn active"></button><button id="nav-checks" class="navbtn"></button><button id="nav-lookup" class="navbtn"></button><button id="nav-tenant" class="navbtn"></button><button id="nav-roles" class="navbtn"></button><button id="nav-schedules" class="navbtn"></button></nav>
+  <nav id="nav" class="hidden"><button id="nav-reports" class="navbtn active"></button><button id="nav-checks" class="navbtn"></button><button id="nav-lookup" class="navbtn"></button><button id="nav-tenant" class="navbtn"></button><button id="nav-certs" class="navbtn"></button><button id="nav-roles" class="navbtn"></button><button id="nav-monthly" class="navbtn"></button><button id="nav-schedules" class="navbtn"></button></nav>
   <span class="spacer"></span>
   <span class="tenant hidden" id="tenant-chip"><span class="dot"></span><span id="tenant"></span></span>
   <span class="calls hidden" id="calls-chip" title="Calls this screen made to ISC since it started"><span id="calls">0</span> API calls</span>
@@ -362,6 +364,8 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
 <div id="checks" class="hidden"></div>
 <div id="lookup" class="hidden"></div>
 <div id="tenant-page" class="hidden"></div>
+<div id="certs" class="hidden"></div>
+<div id="monthly" class="hidden"></div>
 
 <div id="modal" class="modal hidden">
   <div class="box">
@@ -505,6 +509,8 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
   add($('nav-checks'), [icon('pulse'), 'Instant check']);
   add($('nav-lookup'), [icon('search'), 'Lookup']);
   add($('nav-tenant'), [icon('db'), 'Tenant']);
+  add($('nav-certs'), [icon('cert'), 'Certifications']);
+  add($('nav-monthly'), [icon('file'), 'Monthly report']);
   add($('btn-doctor'), [icon('heart'), 'Health check']);
   add($('btn-disconnect'), [icon('logout'), 'Disconnect']);
   add($('btn-new'), [icon('plus'), 'New report']);
@@ -514,7 +520,7 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
   function showConnect(st) {
     $('connect').classList.remove('hidden');
     $('app').classList.add('hidden');
-    ['btn-doctor', 'btn-disconnect', 'nav', 'schedules', 'roles', 'checks', 'lookup', 'tenant-page', 'tenant-chip', 'calls-chip'].forEach(function (id) { $(id).classList.add('hidden'); });
+    ['btn-doctor', 'btn-disconnect', 'nav', 'schedules', 'roles', 'checks', 'lookup', 'tenant-page', 'certs', 'monthly', 'tenant-chip', 'calls-chip'].forEach(function (id) { $(id).classList.add('hidden'); });
     if (st && st.signIn) {
       if (st.signIn.baseUrl && !$('si-base').value) $('si-base').value = st.signIn.baseUrl;
       if (st.signIn.clientId && !$('si-client').value) $('si-client').value = st.signIn.clientId;
@@ -530,6 +536,7 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
     ['btn-doctor', 'btn-disconnect', 'nav', 'tenant-chip', 'calls-chip'].forEach(function (id) { $(id).classList.remove('hidden'); });
     api('/api/state').then(function (st) { state.consoleUrl = st.consoleUrl; state.diagnostics = st.diagnostics; });
     state.tn.data = {};
+    state.ct.data = null; state.ow.data = null; state.cp.info = null; state.cp.data = null; state.mr.data = null;
     $('tenant').textContent = (tenant || '') + (user ? ' · ' + user : '');
     state.picks = {};
     state.disc = {};
@@ -545,8 +552,12 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
     $('nav-checks').classList.toggle('active', name === 'checks');
     $('nav-lookup').classList.toggle('active', name === 'lookup');
     $('nav-tenant').classList.toggle('active', name === 'tenant');
+    $('nav-certs').classList.toggle('active', name === 'certs');
+    $('nav-monthly').classList.toggle('active', name === 'monthly');
     $('app').classList.toggle('hidden', name !== 'reports');
-    ['schedules', 'roles', 'checks', 'lookup'].forEach(function (p) { $(p).classList.toggle('hidden', name !== p); });
+    ['schedules', 'roles', 'checks', 'lookup', 'certs', 'monthly'].forEach(function (p) { $(p).classList.toggle('hidden', name !== p); });
+    if (name === 'certs') renderCerts();
+    if (name === 'monthly') { state.mr.data = null; renderMonthly(); }
     $('tenant-page').classList.toggle('hidden', name !== 'tenant');
     if (name === 'tenant') renderTenant();
     if (name === 'schedules') loadSchedules();
@@ -557,6 +568,8 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
   $('nav-checks').addEventListener('click', function () { showPage('checks'); });
   $('nav-lookup').addEventListener('click', function () { showPage('lookup'); });
   $('nav-tenant').addEventListener('click', function () { showPage('tenant'); });
+  $('nav-certs').addEventListener('click', function () { showPage('certs'); });
+  $('nav-monthly').addEventListener('click', function () { showPage('monthly'); });
   $('nav-roles').addEventListener('click', function () { showPage('roles'); });
   $('nav-reports').addEventListener('click', function () { showPage('reports'); });
   $('nav-schedules').addEventListener('click', function () { state.editing = null; showPage('schedules'); });
@@ -1715,11 +1728,11 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
     w.appendChild(el('div', { className: 'rhead', style: 'margin-bottom:4px' }, el('span', { className: 'cat-ico', style: 'color:#2457d6;background:#eaf0fd' }, icon('search')),
       el('div', {}, el('h2', { text: 'Lookup' }), el('p', { className: 'desc', text: 'Everything about one person or one source on one page. Read-only.' }))));
     var tabs = el('div', { className: 'tabs' });
-    [['person', 'Person', 'people'], ['source', 'Source', 'db']].forEach(function (t) {
+    [['person', 'Person', 'people'], ['source', 'Source', 'db'], ['ownership', 'Ownership', 'layers']].forEach(function (t) {
       tabs.appendChild(el('button', { className: 'tab' + (L.tab === t[0] ? ' active' : ''), onclick: function () { L.tab = t[0]; renderLookup(); } }, icon(t[2]), t[1]));
     });
     w.appendChild(tabs);
-    if (L.tab === 'person') renderPerson(w); else renderSourceLookup(w);
+    if (L.tab === 'person') renderPerson(w); else if (L.tab === 'ownership') renderOwnership(w); else renderSourceLookup(w);
   }
   var searchTimer;
   function renderPerson(w) {
@@ -1862,10 +1875,11 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
     w.appendChild(el('div', { className: 'rhead', style: 'margin-bottom:4px' }, el('span', { className: 'cat-ico', style: 'color:#0f766e;background:#e0f4f1' }, icon('db')),
       el('div', {}, el('h2', { text: 'Tenant' }), el('p', { className: 'desc', text: 'The size and health of the setup behind the identities: Virtual Appliances, workflows and transforms. Read-only.' }))));
     var tabs = el('div', { className: 'tabs' });
-    [['overview', 'Overview', 'grid'], ['clusters', 'Virtual Appliances', 'db'], ['workflows', 'Workflows', 'lifecycle'], ['transforms', 'Transforms', 'code']].forEach(function (t) {
+    [['overview', 'Overview', 'grid'], ['clusters', 'Virtual Appliances', 'db'], ['workflows', 'Workflows', 'lifecycle'], ['transforms', 'Transforms', 'code'], ['compare', 'Compare tenants', 'cols']].forEach(function (t) {
       tabs.appendChild(el('button', { className: 'tab' + (T.tab === t[0] ? ' active' : ''), onclick: function () { T.tab = t[0]; renderTenant(); } }, icon(t[2]), t[1]));
     });
     w.appendChild(tabs);
+    if (T.tab === 'compare') { renderCompare2(w); return; }
     var key = T.tab + (T.tab === 'workflows' ? ':' + T.days : '');
     var d = T.data[key];
     var reload = el('button', { className: 'btn sm', onclick: function () { delete T.data[key]; renderTenant(); } }, icon('lifecycle'), 'Reload');
@@ -1981,6 +1995,184 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
       el('button', { className: 'btn ghost sm', onclick: function () { api('/api/settings/diagnostics', 'PUT', { enabled: false }).then(function (r) { state.diagnostics = r.diagnostics; renderLookup(); }); } }, 'Turn off')));
     card.appendChild(out);
     return card;
+  }
+
+  // ---------- certifications ----------
+  state.ct = { days: 90, items: true };
+  function runJobInto(holder, path, body, rerender) {
+    holder.busy = 'Starting...'; holder.error = null; holder.data = null; rerender();
+    api(path, 'POST', body || {}).then(function (r) {
+      holder.job = r.job;
+      pollJob(r.job, function (m) { holder.busy = m; var p = document.querySelector('[data-progress]'); if (p) p.textContent = m; },
+        function (s) { holder.busy = null; holder.data = s.extra; rerender(); },
+        function (e) { holder.busy = null; holder.error = e; rerender(); });
+    }).catch(function (e) { holder.busy = null; holder.error = errorText(e); rerender(); });
+  }
+  function busyBox(text) { return el('section', { className: 'card' }, el('div', { className: 'progress', style: 'margin:0' }, el('span', { className: 'spinner' }), el('span', { 'data-progress': '1', text: text }))); }
+  function pageHead(w, iconName, color, bg, title, desc, right) {
+    w.appendChild(el('div', { className: 'rhead', style: 'margin-bottom:16px;align-items:center' }, el('span', { className: 'cat-ico', style: 'color:' + color + ';background:' + bg }, icon(iconName)),
+      el('div', { style: 'flex:1' }, el('h2', { text: title }), el('p', { className: 'desc', text: desc })), right || null));
+  }
+  function progressBar(pct, warn) {
+    return el('div', { style: 'display:flex;align-items:center;gap:8px;min-width:140px' }, el('div', { className: 'meter', style: 'flex:1;margin:0' }, el('span', { style: 'width:' + Math.min(100, pct) + '%;' + (warn ? 'background:linear-gradient(90deg,#f59e0b,#d97706)' : '') })), el('span', { className: 'small', text: pct + '%' }));
+  }
+  function renderCerts() {
+    var C = state.ct;
+    var outer = $('certs');
+    outer.textContent = '';
+    var w = el('div', { className: 'wrap', style: 'max-width:1240px' });
+    outer.appendChild(w);
+    var period = el('select', { className: 'input', style: 'width:auto' }, [[90, 'Last 90 days'], [180, 'Last 180 days'], [365, 'Last year']].map(function (o) { return el('option', { value: String(o[0]), text: o[1] }); }));
+    period.value = String(C.days);
+    period.addEventListener('change', function () { C.days = Number(period.value); });
+    var items = el('input', { type: 'checkbox', checked: C.items });
+    items.addEventListener('change', function () { C.items = items.checked; });
+    pageHead(w, 'cert', '#be185d', '#fce8f1', 'Certifications', 'Campaign progress, reviewers who are behind, and reviews that look rubber-stamped. Read-only.',
+      el('div', { className: 'bar' }, period, el('label', { className: 'check', title: 'Reads every review item: slower on big campaigns' }, items, 'Approve/revoke counts'),
+        el('button', { className: 'btn primary', disabled: !!C.busy, onclick: function () { runJobInto(C, '/api/certifications/run', { days: C.days, items: C.items }, renderCerts); } }, icon('play'), C.data ? 'Read again' : 'Read certifications')));
+    if (C.busy) { w.appendChild(busyBox(C.busy)); return; }
+    if (C.error) { w.appendChild(el('div', { className: 'error', text: C.error })); return; }
+    var d = C.data;
+    if (!d) { w.appendChild(el('div', { className: 'empty' }, el('b', { text: 'Are reviews on track?' }), 'Reads campaigns, every reviewer’s progress and their decisions. A certification admin’s token or sign-in sees all reviewers.')); return; }
+    d.notes.forEach(function (n) { w.appendChild(el('div', { className: 'note', text: n })); });
+    var T = d.totals;
+    w.appendChild(el('div', { className: 'bigstats' },
+      el('div', { className: 'bigstat' }, el('b', { text: fmtNum(T.active) }), el('span', { text: 'active campaigns' })),
+      el('div', { className: 'bigstat' + (T.overdue ? ' lose' : '') }, el('b', { text: fmtNum(T.overdue) }), el('span', { text: 'past the deadline' })),
+      el('div', { className: 'bigstat' + (T.atRisk ? ' lose' : '') }, el('b', { text: fmtNum(T.atRisk) }), el('span', { text: 'due within 7 days, under 80%' })),
+      el('div', { className: 'bigstat' }, el('b', { text: fmtNum(T.openDecisions) }), el('span', { text: 'decisions still open' })),
+      el('div', { className: 'bigstat' }, el('b', { text: T.approvedInPeriod + T.revokedInPeriod ? Math.round(T.revokedInPeriod * 100 / (T.approvedInPeriod + T.revokedInPeriod)) + '%' : '—' }), el('span', { text: 'of decisions were revokes' }))));
+    w.appendChild(section('Campaigns', d.campaigns.length, simpleTable(['Campaign', 'Type', 'Status', 'Deadline', 'Progress', ''], d.campaigns.map(function (c) {
+      var flag = c.overdue ? el('span', { className: 'chg lose', text: 'Overdue' }) : c.atRisk ? el('span', { className: 'chg lose', text: 'At risk' }) : null;
+      return [c.name, c.type, c.status, c.deadline ? c.deadline.slice(0, 10) + (c.status === 'ACTIVE' && c.daysLeft !== null ? ' (' + (c.daysLeft >= 0 ? c.daysLeft + ' days left' : -c.daysLeft + ' days late') + ')' : '') : null, progressBar(c.percent, c.overdue || c.atRisk), flag];
+    }))));
+    w.appendChild(section('Reviewers', d.reviewers.length, el('div', {}, el('div', { className: 'bar', style: 'justify-content:flex-end;margin-bottom:8px' }, downloads(C.job)),
+      simpleTable(['Reviewer', 'Campaigns', 'Reviews', 'Decisions', 'Approved', 'Revoked', 'Approve %', 'Overdue reviews'], d.reviewers.map(function (r) {
+        var pct = r.decisionsTotal ? Math.round(r.decisionsMade * 100 / r.decisionsTotal) : 0;
+        return [r.name, r.campaigns.join(', '), r.certifications, r.decisionsTotal ? progressBar(pct, r.overdueOpen > 0) : null, r.approved, r.revoked, r.approveRate === null ? null : r.approveRate + '%', r.overdueOpen ? el('span', { className: 'chg lose', text: String(r.overdueOpen) }) : 0];
+      })))));
+    w.appendChild(section('Reviews that may be rubber-stamped', d.flags.length, d.flags.length ? el('div', {},
+      el('p', { className: 'muted small', style: 'margin-top:0', text: 'Everything approved and signed off very fast, or a large review with not a single revoke. A signal worth a conversation, not proof.' }),
+      simpleTable(['Reviewer', 'Campaign', 'Review', 'Decisions', 'Why it stands out'], d.flags.map(function (f) { return [f.reviewer, f.campaign, f.certification, f.decisions, f.reason]; }))) : el('div', { className: 'muted', text: 'None found.' })));
+  }
+
+  // ---------- monthly report ----------
+  state.mr = { month: '' };
+  function renderMonthly() {
+    var M = state.mr;
+    var outer = $('monthly');
+    outer.textContent = '';
+    var w = el('div', { className: 'wrap', style: 'max-width:1100px' });
+    outer.appendChild(w);
+    if (!M.data) {
+      pageHead(w, 'file', '#334155', '#eef1f5', 'Monthly report', 'How the daily checks moved during a month, for management.');
+      w.appendChild(el('div', { className: 'progress' }, el('span', { className: 'spinner' }), 'Building the report...'));
+      api('/api/monthly' + (M.month ? '?month=' + M.month : '')).then(function (d) { M.data = d; M.month = d.month; renderMonthly(); }).catch(function (e) { w.appendChild(el('div', { className: 'error', text: errorText(e) })); });
+      return;
+    }
+    var d = M.data;
+    var sel = el('select', { className: 'input', style: 'width:auto' }, (d.months.length ? d.months : [d.month]).map(function (m) { return el('option', { value: m, text: m }); }));
+    sel.value = d.month;
+    sel.addEventListener('change', function () { M.month = sel.value; M.data = null; renderMonthly(); });
+    pageHead(w, 'file', '#334155', '#eef1f5', 'Monthly report: ' + d.monthLabel, 'From the instant checks recorded on this computer. Lower is better for every check.',
+      el('div', { className: 'bar' }, sel, el('a', { className: 'btn primary', href: '/api/monthly/download?month=' + d.month + '&k=' + encodeURIComponent(KEY), download: '' }, icon('download'), 'Download (open and print to PDF)')));
+    w.appendChild(section('Highlights', null, el('ul', { style: 'margin:0;padding-left:20px' }, d.highlights.map(function (h) { return el('li', { style: 'margin:4px 0', text: h }); }))));
+    w.appendChild(section('Daily checks during the month', null, simpleTable(['Check', 'First day', 'Last day', 'Change', 'Days checked', 'Days red / amber', 'Trend'], d.checks.map(function (c) {
+      var ch = c.change === null ? null : el('span', { style: 'font-weight:600;color:' + (c.change < 0 ? 'var(--ok)' : c.change > 0 ? 'var(--danger)' : 'var(--text2)'), text: c.change === 0 ? 'no change' : (c.change > 0 ? '+' : '−') + fmtNum(Math.abs(c.change)) + (c.changePercent !== null ? ' (' + (c.changePercent > 0 ? '+' : '') + c.changePercent + '%)' : '') });
+      var sp = el('span', { style: 'color:var(--accent)' }, sparkline(c.days.map(function (x) { return { value: x.value }; }), 140, 30));
+      return [c.label, c.start === null ? null : fmtNum(c.start), c.end === null ? null : fmtNum(c.end), ch, c.daysChecked, c.daysRed + ' / ' + c.daysAmber, sp];
+    }))));
+    if (d.snapshot) w.appendChild(section('The tenant today', null, el('div', { className: 'bigstats', style: 'margin:0' }, d.snapshot.map(function (s) { return el('div', { className: 'bigstat' }, el('b', { text: s.count === null ? '—' : fmtNum(s.count) }), el('span', { text: s.label })); }))));
+  }
+
+  // ---------- ownership (a Lookup tab) ----------
+  state.ow = { filter: '', owner: null };
+  function renderOwnership(w) {
+    var O = state.ow;
+    w.appendChild(el('div', { className: 'bar', style: 'margin-bottom:14px' }, el('span', { className: 'muted', style: 'flex:1', text: 'Who owns sources, roles, access profiles, entitlements, workflows and identity profiles, and what is owned by people who left. Reads every entitlement, so it takes a while on big tenants.' }),
+      el('button', { className: 'btn primary', disabled: !!O.busy, onclick: function () { runJobInto(O, '/api/ownership/run', {}, renderLookup); } }, icon('play'), O.data ? 'Read again' : 'Read ownership')));
+    if (O.busy) { w.appendChild(busyBox(O.busy)); return; }
+    if (O.error) { w.appendChild(el('div', { className: 'error', text: O.error })); return; }
+    var d = O.data;
+    if (!d) return;
+    d.notes.forEach(function (n) { w.appendChild(el('div', { className: 'note', text: n })); });
+    var types = ['Source', 'Role', 'Access profile', 'Entitlement', 'Workflow', 'Identity profile'];
+    w.appendChild(el('div', { className: 'bigstats' }, types.map(function (ty) {
+      var total = d.totals[ty] || 0, un = d.unowned[ty] || 0;
+      return el('div', { className: 'bigstat' + (un ? ' lose' : '') }, el('b', { text: fmtNum(un) }), el('span', { text: ty.toLowerCase() + 's without owner (of ' + fmtNum(total) + ')' }));
+    })));
+    var left = d.owners.filter(function (o) { return o.status !== 'active'; });
+    w.appendChild(el('div', { className: 'banner ' + (d.orphaned.length ? 'bad' : 'ok') }, el('b', { text: d.orphaned.length ? fmtNum(d.orphaned.length) + ' objects are owned by ' + left.length + ' people who left or no longer exist' : 'Every owner is an active identity' }), el('span', { style: 'flex:1' }), downloads(O.job)));
+    if (d.orphaned.length) w.appendChild(section('Owned by people who left (hand these over)', d.orphaned.length, simpleTable(['Type', 'Object', 'Source', 'Owner', 'Owner status'], d.orphaned.slice(0, 1000).map(function (x) { return [x.type, x.name, x.source, x.ownerName, el('span', { className: 'chg lose', text: x.ownerStatus + (x.lifecycleState ? ' (' + x.lifecycleState + ')' : '') })]; }))));
+    var f = el('input', { className: 'input', placeholder: 'Filter owners...', value: O.filter, style: 'max-width:280px' });
+    var box = el('div');
+    var draw = function () {
+      var q = O.filter.toLowerCase();
+      box.textContent = '';
+      box.appendChild(simpleTable(['Owner', 'Status', 'Sources', 'Roles', 'Access profiles', 'Entitlements', 'Workflows', 'Identity profiles', 'Total'], d.owners.filter(function (o) { return !q || (o.name + ' ' + (o.email || '')).toLowerCase().indexOf(q) >= 0; }).slice(0, 500).map(function (o) {
+        return [el('button', { className: 'btn link', style: 'padding:0', text: o.name, onclick: function () { O.owner = o.id; renderLookup(); } }), el('span', { className: 'chg ' + (o.status === 'active' ? 'gain' : 'lose'), text: o.status }), o.counts['Source'] || 0, o.counts['Role'] || 0, o.counts['Access profile'] || 0, o.counts['Entitlement'] || 0, o.counts['Workflow'] || 0, o.counts['Identity profile'] || 0, o.total];
+      })));
+    };
+    f.addEventListener('input', function () { O.filter = f.value; draw(); });
+    w.appendChild(section('Owners', d.owners.length, el('div', {}, el('div', { style: 'margin-bottom:10px' }, f), box)));
+    draw();
+    if (O.owner) {
+      var who = d.owners.filter(function (o) { return o.id === O.owner; })[0];
+      var mine = d.objects.filter(function (x) { return x.ownerId === O.owner; });
+      w.appendChild(section('Owned by ' + (who ? who.name : '?'), mine.length, simpleTable(['Type', 'Object', 'Source'], mine.slice(0, 2000).map(function (x) { return [x.type, x.name, x.source]; }))));
+    }
+  }
+
+  // ---------- compare tenants (a Tenant tab) ----------
+  state.cp = { kinds: null };
+  function renderCompare2(w) {
+    var P = state.cp;
+    if (!P.info) {
+      w.appendChild(el('div', { className: 'progress' }, el('span', { className: 'spinner' }), 'Loading...'));
+      api('/api/compare').then(function (r) { P.info = r; if (!P.kinds) P.kinds = r.kinds.map(function (k) { return k.kind; }); renderTenant(); });
+      return;
+    }
+    if (!P.info.other) {
+      var base = el('input', { className: 'input', placeholder: 'production tenant, e.g. acme  or  https://acme.api.identitynow.com', autocomplete: 'off' });
+      var cid = el('input', { className: 'input', autocomplete: 'off' });
+      var sec = el('input', { className: 'input', type: 'password', autocomplete: 'off' });
+      var msg = el('div');
+      w.appendChild(el('section', { className: 'card' }, el('div', { className: 'card-h' }, el('h3', { text: 'Connect the other tenant' })),
+        el('p', { className: 'muted', style: 'margin-top:0', text: 'Compares ' + (P.info.tenant || 'this tenant') + ' with another tenant (for example sandbox with production) by object name. Read-only on both. The other tenant’s token is kept in memory only, never saved.' }),
+        el('div', { className: 'grid' }, el('label', { className: 'field' }, el('span', { className: 'lbl', text: 'Other tenant' }), base), el('label', { className: 'field' }, el('span', { className: 'lbl', text: 'Client ID (personal access token)' }), cid), el('label', { className: 'field' }, el('span', { className: 'lbl', text: 'Client secret' }), sec)),
+        el('button', { className: 'btn primary', style: 'margin-top:14px', onclick: function () {
+          msg.textContent = '';
+          api('/api/compare/connect', 'POST', { baseUrl: base.value, clientId: cid.value, clientSecret: sec.value }).then(function (r) { sec.value = ''; P.info.other = r.tenant; renderTenant(); }).catch(function (e) { msg.appendChild(el('div', { className: 'error', text: errorText(e) })); });
+        } }, 'Connect'), msg));
+      return;
+    }
+    var boxes = el('div', { className: 'bar' }, P.info.kinds.map(function (k) {
+      var c = el('input', { type: 'checkbox', checked: P.kinds.indexOf(k.kind) >= 0 });
+      c.addEventListener('change', function () { P.kinds = P.kinds.filter(function (x) { return x !== k.kind; }); if (c.checked) P.kinds.push(k.kind); });
+      return el('label', { className: 'check' }, c, k.label);
+    }));
+    w.appendChild(el('section', { className: 'card' }, el('div', { className: 'card-h' }, el('h3', {}, 'Compare ', el('span', { className: 'pill blue', text: P.info.tenant }), ' with ', el('span', { className: 'pill blue', text: P.info.other })),
+      el('button', { className: 'btn ghost sm', onclick: function () { api('/api/compare/disconnect', 'POST', {}).then(function () { P.info.other = null; P.data = null; renderTenant(); }); } }, 'Disconnect other tenant')),
+      boxes, el('button', { className: 'btn primary', style: 'margin-top:12px', disabled: !!P.busy, onclick: function () { runJobInto(P, '/api/compare/run', { kinds: P.kinds }, renderTenant); } }, icon('cols'), 'Compare')));
+    if (P.busy) { w.appendChild(busyBox(P.busy)); return; }
+    if (P.error) { w.appendChild(el('div', { className: 'error', text: P.error })); return; }
+    var d = P.data;
+    if (!d) return;
+    w.appendChild(el('div', { className: 'bar', style: 'justify-content:flex-end;margin-bottom:10px' }, downloads(P.job)));
+    w.appendChild(simpleTable(['Type', 'Only in ' + d.a, 'Only in ' + d.b, 'Different', 'Same'], d.kinds.map(function (k) {
+      return [k.label, k.error ? el('span', { className: 'chg lose', text: k.error }) : k.onlyA.length, k.error ? null : k.onlyB.length, k.error ? null : (k.different.length ? el('span', { className: 'chg lose', text: String(k.different.length) }) : 0), k.error ? null : k.same];
+    })));
+    d.kinds.forEach(function (k) {
+      if (k.error || (!k.onlyA.length && !k.onlyB.length && !k.different.length)) return;
+      var body = el('div');
+      if (k.onlyA.length) body.appendChild(el('p', {}, el('b', { text: 'Only in ' + d.a + ': ' }), k.onlyA.join(', ')));
+      if (k.onlyB.length) body.appendChild(el('p', {}, el('b', { text: 'Only in ' + d.b + ': ' }), k.onlyB.join(', ')));
+      k.different.forEach(function (x) {
+        body.appendChild(el('details', { className: 'adv', style: 'margin:8px 0' }, el('summary', { text: x.name + ' (' + x.differences.length + ' difference' + (x.differences.length > 1 ? 's' : '') + ')' }),
+          simpleTable(['Setting', d.a, d.b], x.differences.map(function (y) { return [y.path, y.a, y.b]; }))));
+      });
+      w.appendChild(section(k.label, null, body));
+    });
   }
 
   // ---------- role tools ----------

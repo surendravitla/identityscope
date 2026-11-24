@@ -211,7 +211,7 @@ export async function getRole(t: Transport, id: string, sourceNames?: Map<string
   };
 }
 
-function tableResult(name: string, columns: string[], rows: Cell[][], started: number, warnings: string[] = []): ReportResult {
+export function tableResult(name: string, columns: string[], rows: Cell[][], started: number, warnings: string[] = []): ReportResult {
   return {
     definition: { id: name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), name, from: { dataset: 'identities' }, columns: columns.map((c) => ({ field: c, label: c })) },
     params: {},
