@@ -332,6 +332,24 @@ export interface RoleImpact {
   people: ImpactPerson[];
   table: ReportResult;
   warnings: string[];
+  /** Each condition on its own: how many match, how many have the attribute at all, and its most common values. */
+  conditions: ConditionStat[];
+}
+
+export interface ConditionStat {
+  text: string;
+  type: CriteriaKey['type'] | 'GROUP';
+  matches: number;
+  /** Identities with any value for this attribute (identity attributes only). */
+  withValue: number | null;
+  topValues: { value: string; count: number }[];
+}
+
+function leaves(c: Criteria | null | undefined, out: Criteria[] = []): Criteria[] {
+  if (!c) return out;
+  if (c.operation === 'AND' || c.operation === 'OR') for (const x of c.children ?? []) leaves(x, out);
+  else out.push(c);
+  return out;
 }
 
 /**
@@ -352,6 +370,8 @@ export async function roleImpact(t: Transport, input: { roleId?: string; criteri
   }
   const accounts = await accountIndexFor(t, [input.criteria, current], onProgress);
   const people: ImpactPerson[] = [];
+  const leafList = leaves(input.criteria);
+  const stats = leafList.map((l) => ({ matches: 0, withValue: 0, values: new Map<string, number>() }));
   let checked = 0;
   let holders = 0;
   let matchNew = 0;
@@ -364,6 +384,20 @@ export async function roleImpact(t: Transport, input: { roleId?: string; criteri
     const after = evaluateCriteria(input.criteria, doc, accounts);
     if (has) holders++;
     if (after) matchNew++;
+    leafList.forEach((leaf, i) => {
+      const st = stats[i]!;
+      if (evaluateCriteria(leaf, doc, accounts)) st.matches++;
+      if (leaf.key?.type === 'IDENTITY') {
+        const name = attrName(leaf.key.property);
+        const attrs = (doc['attributes'] as Record<string, unknown> | undefined) ?? {};
+        const v = name in attrs ? attrs[name] : doc[name];
+        if (v !== undefined && v !== null && v !== '') {
+          st.withValue++;
+          const key = String(Array.isArray(v) ? v.join(', ') : v);
+          if (st.values.size < 2000 || st.values.has(key)) st.values.set(key, (st.values.get(key) ?? 0) + 1);
+        }
+      }
+    });
     let change: ImpactPerson['change'] | undefined;
     if (after && !has) change = 'gain';
     else if (has && before && !after) change = 'lose';
@@ -381,6 +415,25 @@ export async function roleImpact(t: Transport, input: { roleId?: string; criteri
       manager: (doc['manager'] as { displayName?: string; name?: string } | null | undefined)?.displayName,
     });
   }
+  const conditions: ConditionStat[] = leafList.map((leaf, i) => {
+    const st = stats[i]!;
+    const identity = leaf.key?.type === 'IDENTITY';
+    return {
+      text: describeCriteria(leaf, names),
+      type: leaf.key?.type ?? 'GROUP',
+      matches: st.matches,
+      withValue: identity ? st.withValue : null,
+      topValues: [...st.values.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 8).map(([value, count]) => ({ value, count })),
+    };
+  });
+  for (const c of conditions) {
+    if (c.type === 'IDENTITY' && c.withValue === 0) {
+      warnings.push(`No identity has a value for "${c.text.split(' ')[0]}" in ISC search. Check the attribute's exact name (upper and lower case matter), and that it is marked searchable in ISC (Admin > Identity Management > Identity Attributes); attributes that are not searchable cannot be checked here.`);
+    } else if (c.matches === 0 && c.topValues.length) {
+      warnings.push(`Nobody matches ${c.text}. Most common values in your tenant: ${c.topValues.slice(0, 5).map((v) => `"${v.value}" (${v.count.toLocaleString('en-US')})`).join(', ')}.`);
+    }
+  }
+  if (role && holders === 0) warnings.push('Nobody holds this role in ISC search right now, so nobody can lose it.');
   const order = { lose: 0, gain: 1, 'keep-other': 2 };
   people.sort((a, b) => order[a.change] - order[b.change] || a.name.localeCompare(b.name));
   const label = { gain: 'Would gain the role', lose: 'Would lose the role', 'keep-other': 'Keeps it (not given by criteria)' };
@@ -397,6 +450,7 @@ export async function roleImpact(t: Transport, input: { roleId?: string; criteri
     keepOther: count('keep-other'),
     people,
     warnings,
+    conditions,
     table: tableResult(`Role change preview: ${role?.name ?? 'new role'}`, ['Change', 'Person', 'Username', 'Email', 'Department', 'Lifecycle state', 'Manager'], rows, started, warnings),
   };
 }

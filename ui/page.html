@@ -2167,6 +2167,17 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
       d.keepOther ? el('div', { className: 'bigstat' }, el('b', { text: fmtNum(d.keepOther) }), el('span', { text: 'keep it (given another way)' })) : null,
       el('div', { className: 'bigstat' }, el('b', { text: fmtNum(d.identitiesChecked) }), el('span', { text: 'identities checked' }))));
     d.warnings.forEach(function (x) { res.appendChild(el('div', { className: 'note', text: x })); });
+    if (d.conditions && d.conditions.length) {
+      res.appendChild(el('div', { className: 'muted small', style: 'margin:14px 0 6px;font-weight:600', text: 'Each condition on its own (of ' + fmtNum(d.identitiesChecked) + ' identities)' }));
+      res.appendChild(el('div', { className: 'table-wrap', style: 'margin-bottom:14px' }, el('table', {},
+        el('thead', {}, el('tr', {}, ['Condition', 'People matching', 'People with any value', 'Most common values'].map(function (h) { return el('th', { text: h, style: 'cursor:default' }); }))),
+        el('tbody', {}, d.conditions.map(function (c) {
+          return el('tr', {}, el('td', { style: 'font-family:ui-monospace,Consolas,monospace;font-size:12.5px', text: c.text }),
+            el('td', { className: 'num' }, el('span', { className: c.matches ? '' : 'chg lose', text: fmtNum(c.matches) })),
+            el('td', { className: 'num', text: c.withValue === null ? '\u2014' : fmtNum(c.withValue) }),
+            el('td', { className: 'muted', text: c.topValues.map(function (v) { return v.value + ' (' + fmtNum(v.count) + ')'; }).join(', ') || '\u2014' }));
+        })))));
+    }
     var filter = im.filter || 'all';
     res.appendChild(el('div', { className: 'chips' }, [['all', 'Everyone affected'], ['gain', 'Gain'], ['lose', 'Lose'], ['keep-other', 'Keep (other way)']].map(function (f) {
       return el('button', { className: 'chip' + (filter === f[0] ? ' active' : ''), text: f[1], onclick: function () { im.filter = f[0]; renderRoles(); } });

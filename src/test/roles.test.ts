@@ -73,6 +73,20 @@ describe('role tools against a simulated tenant', () => {
     assert.deepEqual([r.holdersNow, r.matchNew, r.gain, r.lose, r.keepOther], [1, 2, 2, 1, 0]);
     assert.equal(r.identitiesChecked, FILLER_COUNT + 4);
     assert.equal(r.table.rows[0]![0], 'Would lose the role');
+    assert.deepEqual(r.conditions.map((c) => [c.text, c.matches]), [['department is "Sales"', 2]]);
+    assert.equal(r.conditions[0]!.withValue, FILLER_COUNT + 4);
+  });
+
+  it('explains why nobody matches: unknown attribute or a value nobody has', async () => {
+    const r = await roleImpact(t, { criteria: { operation: 'AND', children: [
+      { operation: 'EQUALS', key: { type: 'IDENTITY', property: 'attribute.cloudLifecycleState' }, stringValue: 'gone' },
+      { operation: 'EQUALS', key: { type: 'IDENTITY', property: 'attribute.domain' }, stringValue: 'AP' },
+    ] } });
+    assert.equal(r.matchNew, 0);
+    assert.deepEqual(r.conditions.map((c) => [c.matches, c.withValue]), [[0, FILLER_COUNT + 4], [0, 0]]);
+    assert.equal(r.conditions[0]!.topValues[0]!.value, 'active');
+    assert.match(r.warnings.join('\n'), /Nobody matches cloudLifecycleState is "gone". Most common values in your tenant: "active"/);
+    assert.match(r.warnings.join('\n'), /No identity has a value for "domain"/);
   });
 
   it('previews a new role, including entitlement and account conditions', async () => {
