@@ -12,6 +12,7 @@ import { randomBytes } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { checksHeadline, gotWorse, runChecks, statusText, worstStatus, type CheckResult, type CheckSetting, type CheckStatus } from '../core/checks.js';
+import { ownTokenExpiry } from '../core/credentials.js';
 import { normalizeBaseUrl } from '../core/http-transport.js';
 import { tableResult } from '../core/roles.js';
 import type { Transport } from '../core/transport.js';
@@ -158,6 +159,8 @@ export interface TenantCheck {
   worse: string[];
   /** No earlier check of this tenant on this computer. */
   first: boolean;
+  /** When the token IdentityScope uses for this tenant expires (null: never; absent: unknown). */
+  token?: { expires: string | null; daysToExpiry: number | null };
   error?: string;
   checked: string;
   durationMs: number;
@@ -197,6 +200,13 @@ export async function checkAllTenants(o: {
         } catch (e) {
           if ((e as { status?: number }).status !== 403) throw e;
         }
+        let token: TenantCheck['token'];
+        try {
+          const mine = await ownTokenExpiry(transport, creds.clientId, o.now ?? new Date());
+          if (mine) token = { expires: mine.expires, daysToExpiry: mine.daysToExpiry };
+        } catch {
+          /* not every token may read its own record */
+        }
         const results = await runChecks({ transport, loadReport: o.loadReport, settings: o.settings, previous, only: o.only, now: o.now, concurrency: 2 });
         o.history?.recordChecks(key, results);
         out[i] = {
@@ -206,6 +216,7 @@ export async function checkAllTenants(o: {
           results: results.map(({ rows: _r, keys: _k, columns: _c, newItems: _n, ...r }) => r),
           worse: Object.keys(previous).length ? results.filter((r) => gotWorse(r, previous[r.id]?.status)).map((r) => r.id) : [],
           first: Object.keys(previous).length === 0,
+          token,
           durationMs: Date.now() - started,
         };
       } catch (e) {
@@ -253,9 +264,13 @@ export function overviewTable(results: TenantCheck[], checkIds: { id: string; la
 /** One line per tenant that needs attention, for email and chat (counts and statuses only). */
 export function overviewLines(results: TenantCheck[]): string[] {
   return results
-    .filter((t) => t.status !== 'ok' && t.status !== 'off')
-    .map((t) => `${t.name}: ${t.error ? `could not check (${t.error})` : t.headline}${t.worse.length ? ` (new or worse: ${t.worse.length})` : t.first ? ' (first check)' : ''}`);
+    .filter((t) => (t.status !== 'ok' && t.status !== 'off') || tokenSoon(t))
+    .map((t) => `${t.name}: ${t.error ? `could not check (${t.error})` : t.headline}${t.worse.length ? ` (new or worse: ${t.worse.length})` : t.first ? ' (first check)' : ''}${tokenSoon(t) ? `; IdentityScope's token for this tenant ${tokenWords(t.token!.daysToExpiry!)}` : ''}`);
 }
+
+/** IdentityScope's own token for the tenant expires within two weeks (or has expired). */
+export const tokenSoon = (t: TenantCheck) => t.token?.daysToExpiry !== undefined && t.token.daysToExpiry !== null && t.token.daysToExpiry <= 14;
+const tokenWords = (d: number) => (d < 0 ? `expired ${-d} days ago` : d === 0 ? 'expires today' : `expires in ${d} day${d === 1 ? '' : 's'}`);
 
 export function overviewHeadline(results: TenantCheck[]): string {
   const bad = results.filter((t) => t.status === 'bad' || t.status === 'error').length;

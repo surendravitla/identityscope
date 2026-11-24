@@ -46,6 +46,8 @@ const READ_ONLY: { method: Request['method']; pattern: RegExp }[] = [
   { method: 'GET', pattern: /^\/workflows\/v1$/ },
   { method: 'GET', pattern: /^\/workflows\/v1\/[A-Za-z0-9-]+\/executions$/ },
   { method: 'GET', pattern: /^\/transforms\/v1$/ },
+  { method: 'GET', pattern: /^\/personal-access-tokens\/v1$/ },
+  { method: 'GET', pattern: /^\/oauth-clients\/v1$/ },
 ];
 
 /**

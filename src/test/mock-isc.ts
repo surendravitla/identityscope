@@ -299,6 +299,22 @@ export const WORKFLOW_RUNS: Record<string, Record<string, unknown>[]> = {
     { id: 'run-3', workflowId: 'wf-1', status: 'Failed', startTime: daysAgo(3), closeTime: daysAgo(3) },
   ],
 };
+// API credentials. 'test-client' is the token the tests connect with (owned by Alice).
+const daysAhead = (n: number) => new Date(NOW.getTime() + n * 86_400_000).toISOString();
+export const PERSONAL_ACCESS_TOKENS = [
+  { id: 'test-client', name: 'IdentityScope reporting', owner: { type: 'IDENTITY', id: 'id-alice', name: 'alice' }, scope: ['sp:search:read', 'idn:sources:read'], created: daysAgo(80), lastUsed: daysAgo(0), expirationDate: daysAhead(10), managed: false },
+  { id: 'pat-carl', name: 'Carl scripts', owner: { type: 'IDENTITY', id: 'id-carl', name: 'carl' }, scope: ['sp:scopes:all'], created: daysAgo(400), lastUsed: daysAgo(2), expirationDate: null, userAwareTokenNeverExpires: true, managed: false },
+  { id: 'pat-old', name: 'Migration 2025', owner: { type: 'IDENTITY', id: 'id-eve', name: 'eve' }, scope: ['sp:search:read'], created: daysAgo(300), lastUsed: daysAgo(40), expirationDate: daysAgo(5), managed: false },
+  { id: 'pat-unused', name: 'Test token', owner: { type: 'IDENTITY', id: 'id-eve', name: 'eve' }, scope: ['sp:search:read'], created: daysAgo(200), lastUsed: null, expirationDate: daysAhead(300), managed: false },
+  { id: 'pat-wf', name: 'Workflow token', owner: { type: 'IDENTITY', id: 'id-alice', name: 'alice' }, scope: null, created: daysAgo(30), lastUsed: daysAgo(1), expirationDate: null, managed: true },
+  { id: 'pat-ghost', name: 'Old integration', owner: { type: 'IDENTITY', id: 'id-gone', name: 'Ghost User' }, scope: ['idn:accounts:read'], created: daysAgo(100), lastUsed: daysAgo(3), expirationDate: daysAhead(20), managed: false },
+];
+export const OAUTH_CLIENTS = [
+  { id: 'oc-report', name: 'Reporting integration', enabled: true, created: daysAgo(100), lastUsed: daysAgo(1), scope: ['sp:search:read'], grantTypes: ['CLIENT_CREDENTIALS'], type: 'CONFIDENTIAL', secret: 'SHOULD-NEVER-LEAK' },
+  { id: 'oc-siem', name: 'Old SIEM', enabled: true, created: daysAgo(500), lastUsed: daysAgo(300), scope: ['sp:scopes:all'], grantTypes: ['CLIENT_CREDENTIALS'], type: 'CONFIDENTIAL' },
+  { id: 'oc-off', name: 'Retired portal', enabled: false, created: daysAgo(600), lastUsed: daysAgo(400), scope: ['sp:scopes:default'], grantTypes: ['AUTHORIZATION_CODE'], type: 'CONFIDENTIAL' },
+];
+
 export const TRANSFORMS = [
   { id: 'tr-1', name: 'Department Lookup', type: 'lookup', internal: false, attributes: { table: { IT: 'Information Technology' } } },
   { id: 'tr-2', name: 'Email Lower', type: 'lower', internal: false, attributes: { input: { type: 'reference', attributes: { id: 'Department Lookup' } } } },
@@ -571,6 +587,10 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
           return list(WORKFLOWS as Record<string, unknown>[]);
         case '/transforms/v1':
           return list(TRANSFORMS as Record<string, unknown>[]);
+        case '/personal-access-tokens/v1':
+          return list((url.searchParams.get('owner-id') === 'me' ? PERSONAL_ACCESS_TOKENS.filter((p) => p.owner.id === 'id-alice') : PERSONAL_ACCESS_TOKENS) as Record<string, unknown>[]);
+        case '/oauth-clients/v1':
+          return list(OAUTH_CLIENTS as Record<string, unknown>[]);
       }
       const runs = /^\/workflows\/v1\/([^/]+)\/executions$/.exec(url.pathname);
       if (runs) return list(WORKFLOW_RUNS[runs[1]!] ?? []);

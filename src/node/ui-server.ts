@@ -18,6 +18,7 @@ import { buildEvidencePack, EVIDENCE_SECTIONS, type EvidencePack } from './evide
 import { makePack, readPack } from './packs.js';
 import { supportFile } from './support.js';
 import { IS_EXE, IS_NODE_BUNDLE, UPDATE_URL } from './runtime.js';
+import { credentialsOverview, ownTokenExpiry } from '../core/credentials.js';
 import { checkAllTenants, lastKnown, overviewHeadline, overviewTable, TenantRegistry, type TenantCheck } from './tenants.js';
 import { monthlyData, monthlyHtml } from './monthly.js';
 import { clusterHealth, consoleUrl, sourceConfiguration, sourceDiagnostic, tenantOverview, transformsOverview, workflowsOverview, type DiagnosticAction, type TenantCounts } from '../core/tenant.js';
@@ -742,6 +743,32 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         }),
       });
     }
+    // ---------- API credentials ----------
+    if (route === 'GET /api/credentials/mine') {
+      const t = need();
+      // Signed in with SailPoint: there is no token of ours to expire.
+      if (!creds || signedInAs !== undefined) return send(res, 200, { kind: 'sign-in' });
+      try {
+        const mine = await ownTokenExpiry(t, creds.clientId);
+        return send(res, 200, mine ? { kind: 'token', ...mine } : { kind: 'unknown' });
+      } catch {
+        return send(res, 200, { kind: 'unknown' });
+      }
+    }
+    if (route === 'POST /api/credentials/run') {
+      const t = need();
+      const b = await readJson(req);
+      const expiringDays = Math.min(365, Math.max(1, Number(b['expiringDays']) || 30));
+      const unusedDays = Math.min(730, Math.max(7, Number(b['unusedDays']) || 90));
+      const clientId = signedInAs === undefined ? creds?.clientId : undefined;
+      return send(res, 202, {
+        job: background('reading API credentials', async (progress) => {
+          const o = await credentialsOverview(t, { expiringDays, unusedDays, clientId, onProgress: progress });
+          const rows = o.credentials.map((c) => [c.kind, c.name, c.owner ?? null, c.ownerStatus ?? null, c.expires === undefined ? null : c.expires === null ? 'never' : c.expires.slice(0, 10), c.lastUsed ? c.lastUsed.slice(0, 10) : null, c.created ? c.created.slice(0, 10) : null, c.scopes.join(' ') || '(all of the owner\'s rights)', c.flags.join('; ')] as Cell[]);
+          return { extra: o, table: tableResult('API credentials', ['Type', 'Name', 'Owner', 'Owner status', 'Expires', 'Last used', 'Created', 'Scopes', 'Needs attention'], rows, Date.now(), o.notes) };
+        }),
+      });
+    }
     // ---------- insights: license reclaim, separation of duties, requests, role mining ----------
     const extraSettings = () => readSettings() as { reclaim?: ReclaimSettings; sod?: SodRule[] };
     if (route === 'GET /api/insights/settings') {
@@ -1188,7 +1215,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       const sec = secretsStatus(home);
       const how = sec.protection === 'windows-user' ? 'encrypted, key protected by Windows for this user on this computer' : sec.protection === 'file-permissions' ? 'encrypted, key protected by owner-only file permissions' : sec.protection === 'none' ? 'none saved' : 'NOT encrypted yet';
       const secLine = `Saved secrets on this computer: ${sec.count} (${how})${sec.problem ? `\n  Problem: ${sec.problem}` : ''}`;
-      return send(res, 200, { text: `${await runDoctor(t, opts.version ?? '')}\n\n${secLine}` });
+      return send(res, 200, { text: `${await runDoctor(t, opts.version ?? '', signedInAs === undefined ? creds?.clientId : undefined)}\n\n${secLine}` });
     }
     throw new HttpProblem(404, 'Not found');
   };

@@ -65,7 +65,7 @@
     rows.forEach(function (x) {
       var t = x.t;
       var tr = el('tr', { className: P.sel && P.sel.id === t.id ? 'sel' : '' });
-      tr.appendChild(el('td', {}, el('b', { text: t.name }), el('div', { className: 'muted small', text: new URL(t.baseUrl).host }), t.hasSecret ? null : el('div', { className: 'error small', text: 'No secret saved' })));
+      tr.appendChild(el('td', {}, el('b', { text: t.name }), el('div', { className: 'muted small', text: new URL(t.baseUrl).host }), t.hasSecret ? null : el('div', { className: 'error small', text: 'No secret saved' }), tokenNote(x.r)));
       tr.appendChild(el('td', {}, x.overall === 'none' ? el('span', { className: 'muted small', text: 'Not checked yet' }) : el('span', { className: 'pstat ' + ST_CLS[x.overall], text: x.r && x.r.error ? 'Could not check' : ST_WORD[x.overall] })));
       if (x.r && x.r.error) {
         tr.appendChild(el('td', { colSpan: String(d.checks.length), className: 'small' }, el('span', { className: 'error', style: 'display:inline-block;margin:0', text: x.r.error })));
@@ -162,3 +162,9 @@
       msg);
   }
 
+
+  function tokenNote(r) {
+    var d = r && r.token ? r.token.daysToExpiry : null;
+    if (d === null || d === undefined || d > 30) return null;
+    return el('div', { className: 'small', style: 'margin-top:2px;white-space:nowrap;font-weight:600;color:' + (d <= 14 ? 'var(--danger)' : 'var(--warn)'), title: 'The personal access token IdentityScope uses for this tenant', text: d < 0 ? 'Token expired' : d === 0 ? 'Token expires today' : 'Token: ' + d + ' day' + (d === 1 ? '' : 's') + ' left' });
+  }

@@ -2,6 +2,22 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.11.0
+
+- **API credentials** (Tenant page): every personal access token and API client with its expiry date,
+  last use, owner and scopes. Flags tokens that expire soon or have expired, tokens that never expire,
+  credentials not used for 90 days (adjustable), credentials whose owner has left or is no longer in ISC,
+  and credentials that can change things. Tokens managed by SailPoint (for workflows) are not flagged.
+  Download as Excel, CSV or HTML. Secrets are never read.
+- **Your own token**: a warning in the header when the token IdentityScope uses expires within 14 days;
+  the Health check shows its expiry date.
+- **Partner overview**: each customer's token expiry under the customer's name, and in the daily summary
+  when it is within 14 days.
+- New instant check **API credentials**: tokens expiring within 30 days plus active credentials whose
+  owner has left.
+- New optional scopes: `sp:all-personal-access-tokens:read` (or `sp:my-personal-access-tokens:read`)
+  and `sp:oauth-client:read`. Without them the tab says what is missing and everything else works.
+
 ## 0.10.3
 
 - Faster on large tenants: account and entitlement lists are read four pages at a time (in a stable

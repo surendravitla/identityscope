@@ -1,4 +1,5 @@
 import { HttpError } from '../core/http-transport.js';
+import { ownTokenExpiry } from '../core/credentials.js';
 import type { Transport } from '../core/transport.js';
 
 /**
@@ -43,7 +44,7 @@ function tally(values: unknown[]): string {
     .join(', ');
 }
 
-export async function runDoctor(t: Transport, version: string): Promise<string> {
+export async function runDoctor(t: Transport, version: string, clientId?: string): Promise<string> {
   const lines: Line[] = [];
   const add = (level: Line['level'], text: string) => lines.push({ level, text });
 
@@ -75,6 +76,21 @@ export async function runDoctor(t: Transport, version: string): Promise<string> 
     }
   }
   if (!signedIn) return render(lines, version, t.label);
+
+  // When the token in use expires (needs sp:my-personal-access-tokens:read; skipped quietly otherwise).
+  if (clientId) {
+    try {
+      const mine = await ownTokenExpiry(t, clientId);
+      if (mine) {
+        const d = mine.daysToExpiry;
+        if (mine.expires === null) add('info', 'Token in use: never expires.');
+        else if (d !== null && d < 0) add('fail', `Token in use: expired ${-d} days ago (${mine.expires.slice(0, 10)}).`);
+        else add(d !== null && d <= 14 ? 'warn' : 'ok', `Token in use: expires ${mine.expires.slice(0, 10)} (in ${d} day${d === 1 ? '' : 's'}). Scheduled reports stop when it expires.`);
+      } else add('info', 'Token in use: expiry not known (an API client, or no right to read your own tokens: sp:my-personal-access-tokens:read).');
+    } catch {
+      add('info', 'Token in use: expiry not known (no right to read your own tokens: sp:my-personal-access-tokens:read).');
+    }
+  }
 
   // 2. Totals.
   const counts: [string, () => Promise<number | null>][] = [

@@ -4,7 +4,7 @@
     $('app').classList.add('hidden');
     $('partner').classList.add('hidden');
     $('btn-partner-nav').classList.add('hidden');
-    ['btn-doctor', 'btn-disconnect', 'nav', 'schedules', 'roles', 'checks', 'lookup', 'tenant-page', 'certs', 'monthly', 'tenant-chip', 'calls-chip', 'btn-help'].forEach(function (id) { $(id).classList.add('hidden'); });
+    ['btn-doctor', 'btn-disconnect', 'nav', 'schedules', 'roles', 'checks', 'lookup', 'tenant-page', 'certs', 'monthly', 'tenant-chip', 'calls-chip', 'token-chip', 'btn-help'].forEach(function (id) { $(id).classList.add('hidden'); });
     if (st && st.signIn) {
       if (st.signIn.baseUrl && !$('si-base').value) $('si-base').value = st.signIn.baseUrl;
       if (st.signIn.clientId && !$('si-client').value) $('si-client').value = st.signIn.clientId;
@@ -32,6 +32,23 @@
     state.pt.data = null;
     loadPartner().catch(function () {});
     if (!state.updateNoticed) { state.updateNoticed = true; noticeNewVersion(); }
+    noticeTokenExpiry();
+  }
+  // Warns in the header when the token this connection uses expires within 14 days.
+  function noticeTokenExpiry() {
+    var chip = $('token-chip');
+    chip.classList.add('hidden');
+    api('/api/credentials/mine').then(function (m) {
+      if (m.kind !== 'token' || m.daysToExpiry === null || m.daysToExpiry > 14) return;
+      var long = m.daysToExpiry < 0 ? 'Token expired' : m.daysToExpiry === 0 ? 'Token expires today' : 'Token expires in ' + m.daysToExpiry + ' day' + (m.daysToExpiry === 1 ? '' : 's');
+      var short = m.daysToExpiry < 0 ? 'Token expired' : 'Token: ' + m.daysToExpiry + 'd';
+      chip.textContent = '';
+      chip.appendChild(el('span', { className: 'tk-long', text: long }));
+      chip.appendChild(el('span', { className: 'tk-short', text: short }));
+      chip.title = 'The personal access token IdentityScope uses (' + m.name + ') expires ' + (m.expires || '').slice(0, 10) + '. Create a new one in ISC and sign in again with it; scheduled reports stop working when it expires.';
+      chip.onclick = function () { state.tn.tab = 'credentials'; showPage('tenant'); };
+      chip.classList.remove('hidden');
+    }).catch(function () {});
   }
   function showPage(name) {
     state.page = name;

@@ -318,3 +318,6 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
 .pstat.ok{background:var(--ok-soft);color:var(--ok)}.pstat.warn{background:var(--warn-soft);color:var(--warn)}.pstat.bad{background:var(--danger-soft);color:var(--danger)}.pstat.err{background:#eef1f5;color:var(--muted)}
 .pdetail{background:#fbfcfe;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
 #schedules .card .bar{margin-top:6px}
+.tokchip{border:0;cursor:pointer;background:#fef3c7;color:#92400e;border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.tokchip{flex-shrink:0}.tokchip .tk-short{display:none}
+@media (max-width:1500px){.tokchip .tk-long{display:none}.tokchip .tk-short{display:inline}.tokchip{padding:4px 9px}}

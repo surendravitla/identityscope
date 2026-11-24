@@ -419,6 +419,10 @@ sp:workflow-execution:read
 idn:transform:read
 ```
 
+Optional, for the **API credentials** tab (when tokens expire, who owns them): `sp:all-personal-access-tokens:read`
+(or `sp:my-personal-access-tokens:read` to see only the token's own owner's tokens) and `sp:oauth-client:read`.
+With only `sp:my-personal-access-tokens:read`, IdentityScope can still warn you before its own token expires.
+
 For roles, `idn:role-unchecked:read` is enough; `idn:role-checked:read` is for Role sub-admins and is often not offered when you create a token. Only if you turn connector diagnostics on: `idn:source-connector:manage`. The token's identity also
 needs a user level that allows these calls; Org admin covers all of them.
 
@@ -434,6 +438,7 @@ needs a user level that allows these calls; Org admin covers all of them.
 | identityProfiles | `idn:identity-profile:read` | Org admin |
 | Tenant page (clusters, workflows, transforms) | `idn:remote-client:read`, `sp:workflow:read`, `sp:workflow-execution:read`, `idn:transform:read` | Org admin |
 | Certifications page | `idn:campaign:read`, `idn:certification:read` (a certification admin sees every reviewer) | Org admin, Certification admin |
+| API credentials (Tenant page) | `sp:all-personal-access-tokens:read` or `sp:my-personal-access-tokens:read`, `sp:oauth-client:read` | Any (all tokens: Org admin) |
 | Connector diagnostics (opt-in) | `idn:source-connector:manage` (only needed if you turn diagnostics on) | Org admin |
 | License reclaim | `sp:search:read`, `idn:sources:read`, `idn:accounts:read` | Org admin, Source admin |
 | Separation of duties, Find candidate roles | `sp:search:read` | Org admin, Report admin |

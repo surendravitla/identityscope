@@ -3,6 +3,7 @@
  * limits that turn it amber or red, what is new since the previous check and,
  * where useful, the top causes. Read-only.
  */
+import { credentialsOverview } from './credentials.js';
 import { runReport } from './engine.js';
 import { clusterHealth, workflowsOverview } from './tenant.js';
 import { pageList, pageSearch, type Transport } from './transport.js';
@@ -124,6 +125,14 @@ export const CHECKS: CheckSpec[] = [
     report: 'accounts-by-source',
     growth: true,
     defaults: { warn: 1, bad: 1000 },
+  },
+  {
+    id: 'api-credentials',
+    label: 'API credentials',
+    description: 'Personal access tokens that expire soon, and tokens or API clients still active whose owner has left.',
+    unit: 'credentials',
+    defaults: { warn: 1, bad: 5, days: 30 },
+    keyColumns: [0, 1],
   },
 ];
 
@@ -273,6 +282,14 @@ async function measure(spec: CheckSpec, s: CheckSetting, o: RunChecksOptions): P
       }
       rows.sort((a, b) => String(a[1]).localeCompare(String(b[1])));
       return { value: rows.length, columns: ['Campaign', 'Due', 'Complete', 'Reviews open'], rows };
+    }
+    case 'api-credentials': {
+      const c = await credentialsOverview(t, { now, expiringDays: days ?? 30 });
+      if (c.notes.some((n) => /^Personal access tokens: no permission/.test(n))) throw Object.assign(new Error('no permission to read personal access tokens'), { status: 403 });
+      const rows: Cell[][] = c.credentials
+        .filter((x) => x.flags.some((f) => /^Expires|^Owner/.test(f)))
+        .map((x) => [x.kind, x.name, x.owner ?? null, x.flags.filter((f) => /^Expires|^Owner/.test(f)).join(', '), x.expires ? x.expires.slice(0, 10) : null, x.lastUsed ? x.lastUsed.slice(0, 10) : null]);
+      return { value: rows.length, columns: ['Type', 'Name', 'Owner', 'Why', 'Expires', 'Last used'], rows, top: topBy(rows, 3) };
     }
     case 'uncorrelated-growth': {
       const r = await runReport(o.loadReport('accounts-by-source'), { transport: t, now });

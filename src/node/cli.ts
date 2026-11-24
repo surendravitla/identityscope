@@ -118,11 +118,12 @@ async function main(argv: string[]): Promise<number> {
       });
     }
     case 'doctor': {
-      const transport = transportFor(credentialsFromEnv(mergedEnv(process.env), values.tenant), (ms, reason) =>
+      const dc = credentialsFromEnv(mergedEnv(process.env), values.tenant);
+      const transport = transportFor(dc, (ms, reason) =>
         process.stderr.write(`  waiting ${Math.round(ms / 1000)}s (${reason})\n`),
       );
       process.stderr.write(`Checking ${transport.label}...\n`);
-      const text = await runDoctor(transport, VERSION);
+      const text = await runDoctor(transport, VERSION, dc.clientId);
       console.log(text);
       const dir = values.out ?? '.';
       mkdirSync(dir, { recursive: true });
