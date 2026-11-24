@@ -5,11 +5,12 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { OPERATORS } from '../core/conditions.js';
 import { DATASETS } from '../core/datasets.js';
+import { discoverFields, pickOptions } from '../core/discover.js';
 import { DefinitionError, parseDefinition, toYaml, validateDefinition } from '../core/definition.js';
 import { runReport } from '../core/engine.js';
 import { HttpError, HttpTransport } from '../core/http-transport.js';
 import type { Transport } from '../core/transport.js';
-import type { ReportDefinition, ReportResult } from '../core/types.js';
+import type { DatasetName, PickKind, ReportDefinition, ReportResult } from '../core/types.js';
 import { builtinReports, builtinSource } from '../reports/library.js';
 import { parseConfig } from './config.js';
 import { createMailer, type Mailer } from './delivery.js';
@@ -118,6 +119,17 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
   const jobs = new Map<string, Job>();
   let transport: Transport | undefined;
   let tenant: string | undefined;
+  // Drop-down choices and discovered fields, per connection (cleared on connect and disconnect).
+  const lookups = new Map<string, Promise<unknown>>();
+  const cached = <T>(key: string, make: () => Promise<T>): Promise<T> => {
+    let p = lookups.get(key) as Promise<T> | undefined;
+    if (!p) {
+      p = make();
+      lookups.set(key, p);
+      p.catch(() => lookups.delete(key));
+    }
+    return p;
+  };
   let port = 0;
 
   const makeTransport =
@@ -213,6 +225,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     transport = t;
     tenant = t.label;
     signedInAs = undefined;
+    lookups.clear();
     creds = { baseUrl: c.baseUrl, clientId: c.clientId, clientSecret: c.clientSecret };
     log(`connected to ${tenant}`);
   };
@@ -283,7 +296,29 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     if (route.startsWith('GET /api/schedules') || route.startsWith('PUT /api/schedules') || route.startsWith('POST /api/schedules') || route.startsWith('DELETE /api/schedules')) {
       return schedulesApi(req, res, route);
     }
+    const pick = /^GET \/api\/pick\/(sources|roles|accessProfiles)$/.exec(route);
+    if (pick) {
+      const t = need();
+      const kind = pick[1] as PickKind;
+      try {
+        return send(res, 200, { options: await cached(`pick:${kind}`, () => pickOptions(t, kind)) });
+      } catch (e) {
+        throw new HttpProblem(e instanceof HttpError && e.status === 403 ? 403 : 502, `Could not read the list of ${kind === 'accessProfiles' ? 'access profiles' : kind}: ${(e as Error).message}`);
+      }
+    }
+    const disc = /^GET \/api\/discover\/([A-Za-z]+)$/.exec(route);
+    if (disc) {
+      const t = need();
+      const ds = disc[1] as DatasetName;
+      if (!(ds in DATASETS)) throw new HttpProblem(404, 'Unknown dataset');
+      try {
+        return send(res, 200, await cached(`discover:${ds}`, () => discoverFields(t, ds)));
+      } catch (e) {
+        throw new HttpProblem(e instanceof HttpError && e.status === 403 ? 403 : 502, `Could not read sample ${DATASETS[ds].label.toLowerCase()}: ${(e as Error).message}`);
+      }
+    }
     if (route === 'POST /api/disconnect') {
+      lookups.clear();
       transport = undefined;
       tenant = undefined;
       creds = undefined;
@@ -631,6 +666,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       tenant = t.label;
       creds = undefined;
       signedInAs = session.user ?? '';
+      lookups.clear();
       log(`signed in to ${tenant}${signedInAs ? ` as ${signedInAs}` : ''}`);
       return page(res, 200, 'Signed in', 'You are signed in to ISC Reports. This tab closes by itself; if it does not, close it and go back to the ISC Reports tab.');
     } catch (e) {

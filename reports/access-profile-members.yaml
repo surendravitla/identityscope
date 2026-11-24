@@ -1,0 +1,29 @@
+id: access-profile-members
+name: Who has an access profile
+description: Everyone who holds the access profiles you pick, one row per person and access profile.
+category: Access model
+tags: [review]
+params:
+  accessProfiles:
+    type: list
+    pick: accessProfiles
+    description: Access profiles
+    required: true
+from:
+  dataset: identities
+  query: "@access(id:${accessProfiles|or})"
+expand:
+  path: identity.access
+  as: access
+  where:
+    all:
+      - { field: access.type, op: eq, value: ACCESS_PROFILE }
+      - { field: access.id, op: in, value: "${accessProfiles}" }
+columns:
+  - { field: access.displayName, label: Access profile }
+  - { field: access.source.name, label: Source }
+  - { field: identity.displayName, label: Person }
+  - { field: identity.email, label: Email }
+  - { field: identity.attributes.cloudLifecycleState, label: Lifecycle state }
+  - { field: identity.manager.displayName, label: Manager }
+sort: [access.displayName, identity.displayName]

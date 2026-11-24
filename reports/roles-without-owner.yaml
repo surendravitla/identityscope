@@ -1,0 +1,17 @@
+id: roles-without-owner
+name: Roles without an owner
+description: Roles with no owner, so role approvals and reviews have nobody to go to.
+category: Access model
+tags: [ownership, governance]
+from:
+  dataset: roles
+where: { field: role.owner, op: missing }
+columns:
+  - { field: role.name, label: Role }
+  - { field: role.description, label: Description }
+  - { field: role.enabled, label: Enabled, format: boolean }
+  - { field: role.requestable, label: Requestable, format: boolean }
+  - { field: role.accessProfileCount, label: Access profiles, format: number }
+  - { field: role.entitlementCount, label: Entitlements, format: number }
+  - { field: role.modified, label: Last changed, format: date }
+sort: [role.name]

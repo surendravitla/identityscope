@@ -1,0 +1,28 @@
+id: provisioning-failures
+name: Failed changes in the last days
+description: >-
+  Audit events that failed in the last few days (provisioning, access, source operations), with who
+  or what they were about. A daily look at this catches stuck joiners and leavers early.
+category: Operations
+tags: [operations, helpdesk]
+params:
+  days:
+    type: number
+    description: In the last how many days
+    default: 7
+from:
+  dataset: events
+  query: "status:FAILED AND created:>=${daysAgo:days}"
+where:
+  all:
+    - { field: event.status, op: eq, value: FAILED }
+    - { field: event.created, op: newerThanDays, value: "${days}" }
+columns:
+  - { field: event.created, label: Time, format: datetime }
+  - { field: event.name, label: Event }
+  - { field: event.type, label: Type }
+  - { field: event.target.name, label: About }
+  - { field: event.actor.name, label: Performed by }
+  - { field: event.technicalName, label: Technical name }
+  - { field: event.trackingNumber, label: Tracking number }
+sort: [-event.created]

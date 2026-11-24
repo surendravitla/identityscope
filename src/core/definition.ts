@@ -113,6 +113,12 @@ export function validateDefinition(data: unknown): string[] {
         if (!v || !['string', 'number', 'boolean', 'list'].includes(v['type'] as string)) {
           p.push(`params.${k}.type: must be string, number, boolean or list`);
         }
+        if (v && v['pick'] !== undefined && !['sources', 'roles', 'accessProfiles'].includes(v['pick'] as string)) {
+          p.push(`params.${k}.pick: must be sources, roles or accessProfiles`);
+        }
+        if (v && v['options'] !== undefined && !(Array.isArray(v['options']) && v['options'].length > 0 && v['options'].every((x) => typeof x === 'string'))) {
+          p.push(`params.${k}.options: must be a list of texts`);
+        }
       }
   }
   return p;
@@ -143,8 +149,10 @@ function validateSource(s: Record<string, unknown>, at: string, isFrom: boolean)
  * A string that is exactly `${name}` becomes the parameter's value with its type
  * (so a list parameter can feed an `in` condition). Inside longer strings, lists
  * are joined with commas. `${name|q}` inserts a double-quoted, escaped value,
- * which is the safe choice inside API filters. `${daysAgo:N}` inserts the date N
- * days before the run as YYYY-MM-DD.
+ * which is the safe choice inside API filters. `${name|list}` inserts a list as
+ * `("a","b")` for an API filter's `in`, and `${name|or}` as `("a" OR "b")` for a
+ * search query. `${daysAgo:N}` inserts the date N days before the run as
+ * YYYY-MM-DD; N can also be the name of a number parameter.
  */
 export function resolveParams(def: ReportDefinition, given: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
@@ -164,10 +172,18 @@ export function resolveParams(def: ReportDefinition, given: Record<string, unkno
         v = v === true || v === 'true' || v === '1' || v === 'yes';
         break;
       case 'list':
-        v = Array.isArray(v) ? v.map(String) : String(v).split(',').map((s) => s.trim()).filter((s) => s !== '');
+        v = Array.isArray(v) ? v.map(String).filter((s) => s !== '') : String(v).split(',').map((s) => s.trim()).filter((s) => s !== '');
+        if ((v as string[]).length === 0) {
+          if (spec.required) problems.push(`${name}: required`);
+          continue;
+        }
         break;
       default:
         v = String(v);
+    }
+    if (spec.options) {
+      const bad = (Array.isArray(v) ? v : [v]).filter((x) => !spec.options!.includes(String(x)));
+      if (bad.length) problems.push(`${name}: must be one of ${spec.options.join(', ')}`);
     }
     out[name] = v;
   }
@@ -178,7 +194,7 @@ export function resolveParams(def: ReportDefinition, given: Record<string, unkno
   return out;
 }
 
-const PLACEHOLDER = /\$\{([A-Za-z_][A-Za-z0-9_]*)(?:\|(q))?\}|\$\{daysAgo:(\d+)\}/g;
+const PLACEHOLDER = /\$\{([A-Za-z_][A-Za-z0-9_]*)(?:\|(q|list|or))?\}|\$\{daysAgo:(\d+|[A-Za-z_][A-Za-z0-9_]*)\}/g;
 const WHOLE = /^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$/;
 
 export function applyParams<T>(value: T, params: Record<string, unknown>, now: Date = new Date()): T {
@@ -191,11 +207,20 @@ export function applyParams<T>(value: T, params: Record<string, unknown>, now: D
       }
       return v.replace(PLACEHOLDER, (_m, name: string | undefined, mod: string | undefined, days: string | undefined) => {
         if (days !== undefined) {
-          return new Date(now.getTime() - Number(days) * 86_400_000).toISOString().slice(0, 10);
+          let n = Number(days);
+          if (!/^\d+$/.test(days)) {
+            if (!(days in params)) throw new DefinitionError('Missing parameter', [`\${daysAgo:${days}} has no value`]);
+            n = Number(params[days]);
+            if (!Number.isFinite(n)) throw new DefinitionError('Invalid parameter', [`${days}: must be a number`]);
+          }
+          return new Date(now.getTime() - n * 86_400_000).toISOString().slice(0, 10);
         }
         if (!(name! in params)) throw new DefinitionError('Missing parameter', [`\${${name}} has no value`]);
         const raw = params[name!];
-        const text = Array.isArray(raw) ? raw.join(',') : String(raw);
+        const items = (Array.isArray(raw) ? raw : [raw]).map(String);
+        if (mod === 'list') return `(${items.map((x) => JSON.stringify(x)).join(',')})`;
+        if (mod === 'or') return `(${items.map((x) => JSON.stringify(x)).join(' OR ')})`;
+        const text = items.join(',');
         return mod === 'q' ? JSON.stringify(text) : text;
       });
     }
@@ -234,7 +259,7 @@ export function pruneUnsetParams(c: Condition | undefined, params: Record<string
   return c;
 }
 
-const PARAM_REF = /\$\{([A-Za-z_][A-Za-z0-9_]*)(?:\|q)?\}/g;
+const PARAM_REF = /\$\{(?:daysAgo:)?([A-Za-z_][A-Za-z0-9_]*)(?:\|(?:q|list|or))?\}/g;
 
 /**
  * Turns a query or filter given as a list into one string. Parts that refer to

@@ -4,9 +4,10 @@ description: Everyone who holds privileged access, one row per privileged item.
 category: Access model
 tags: [audit, privileged, sox]
 params:
-  sourceName:
-    type: string
-    description: Only this source (leave empty for all)
+  sources:
+    type: list
+    pick: sources
+    description: Sources (leave empty for all)
 from:
   dataset: identities
 expand:
@@ -15,7 +16,7 @@ expand:
   where:
     all:
       - { field: access.privileged, op: isTrue }
-      - { field: access.source.name, op: eq, value: "${sourceName}" }
+      - { field: access.source.id, op: in, value: "${sources}" }
 columns:
   - { field: identity.displayName, label: Person }
   - { field: identity.email, label: Email }

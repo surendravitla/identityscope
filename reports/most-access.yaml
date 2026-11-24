@@ -1,0 +1,18 @@
+id: most-access
+name: People with the most access
+description: The 100 identities with the most access items, a starting point for least-privilege clean-up.
+category: People
+tags: [least-privilege, review]
+from:
+  dataset: identities
+where: { field: identity.inactive, op: isFalse }
+columns:
+  - { field: identity.displayName, label: Person }
+  - { field: identity.email, label: Email }
+  - { field: identity.attributes.department, label: Department }
+  - { field: identity.accessCount, label: Access items, format: number }
+  - { field: identity.entitlementCount, label: Entitlements, format: number }
+  - { field: identity.roleCount, label: Roles, format: number }
+  - { field: identity.accountCount, label: Accounts, format: number }
+sort: [-identity.accessCount]
+limit: 100

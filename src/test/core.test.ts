@@ -176,6 +176,21 @@ describe('parameters', () => {
     assert.deepEqual(out, { a: ['x', 'y'], b: 'state in x,y', c: 'name eq "O\\"Brien"', d: 'created:[2026-11-13 TO *]', n: 3 });
     assert.throws(() => applyParams({ a: '${nope}' }, {}), /\$\{nope\} has no value/);
   });
+  it('quotes lists for API filters and search queries, and takes days from a parameter', () => {
+    const out = applyParams(
+      { f: 'sourceId in ${ids|list}', q: '@accounts(source.id:${ids|or})', d: 'created:>=${daysAgo:days}' },
+      { ids: ['a', 'b"c'], days: 10 },
+      NOW,
+    );
+    assert.deepEqual(out, { f: 'sourceId in ("a","b\\"c")', q: '@accounts(source.id:("a" OR "b\\"c"))', d: 'created:>=2026-11-10' });
+  });
+  it('treats an empty list as not set, and checks fixed choices', () => {
+    const d = minimal({ params: { ids: { type: 'list', pick: 'sources' }, need: { type: 'list', required: true }, mode: { type: 'string', options: ['a', 'b'] } } });
+    assert.deepEqual(resolveParams(d, { ids: [], need: ['x'] }), { need: ['x'] });
+    assert.throws(() => resolveParams(d, { need: [] }), /need: required/);
+    assert.throws(() => resolveParams(d, { need: ['x'], mode: 'c' }), /mode: must be one of a, b/);
+    assert.deepEqual(validateDefinition(minimal({ params: { x: { type: 'list', pick: 'users' as never } } })), ['params.x.pick: must be sources, roles or accessProfiles']);
+  });
   it('drops filters whose optional parameter is not set', () => {
     const c: Condition = {
       all: [

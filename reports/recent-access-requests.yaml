@@ -1,0 +1,22 @@
+id: recent-access-requests
+name: Access requests in the last days
+description: All access requests submitted in the last few days and where each one stands. Needs an org admin's token.
+category: Requests
+tags: [operations, audit]
+params:
+  days:
+    type: number
+    description: Submitted in the last how many days
+    default: 7
+from:
+  dataset: accessRequests
+where: { field: request.created, op: newerThanDays, value: "${days}" }
+columns:
+  - { field: request.created, label: Submitted, format: date }
+  - { field: request.requestedFor.name, label: Requested for }
+  - { field: request.requester.name, label: Requested by }
+  - { field: request.name, label: Access }
+  - { field: request.type, label: Access type }
+  - { field: request.requestType, label: Request type }
+  - { field: request.state, label: State }
+sort: [-request.created]

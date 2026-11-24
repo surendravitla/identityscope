@@ -1,0 +1,30 @@
+id: team-access
+name: My team's access
+description: >-
+  The access of everyone who reports to a manager, one row per person and access item. Give the
+  manager's username or display name.
+category: People
+tags: [manager, review]
+params:
+  manager:
+    type: string
+    description: Manager (username or display name)
+    required: true
+from:
+  dataset: identities
+  query: "manager.name:${manager|q} OR manager.displayName:${manager|q}"
+where:
+  any:
+    - { field: identity.manager.name, op: eq, value: "${manager}" }
+    - { field: identity.manager.displayName, op: eq, value: "${manager}" }
+expand:
+  path: identity.access
+  as: access
+columns:
+  - { field: identity.displayName, label: Person }
+  - { field: identity.attributes.cloudLifecycleState, label: Lifecycle state }
+  - { field: access.type, label: Type }
+  - { field: access.displayName, label: Access }
+  - { field: access.source.name, label: Source }
+  - { field: access.privileged, label: Privileged, format: boolean }
+sort: [identity.displayName, access.displayName]

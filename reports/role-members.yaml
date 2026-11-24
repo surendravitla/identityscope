@@ -1,0 +1,29 @@
+id: role-members
+name: Who has a role
+description: Everyone who holds the roles you pick, one row per person and role.
+category: Access model
+tags: [roles, review]
+params:
+  roles:
+    type: list
+    pick: roles
+    description: Roles
+    required: true
+from:
+  dataset: identities
+  query: "@access(id:${roles|or})"
+expand:
+  path: identity.access
+  as: access
+  where:
+    all:
+      - { field: access.type, op: eq, value: ROLE }
+      - { field: access.id, op: in, value: "${roles}" }
+columns:
+  - { field: access.displayName, label: Role }
+  - { field: identity.displayName, label: Person }
+  - { field: identity.email, label: Email }
+  - { field: identity.attributes.department, label: Department }
+  - { field: identity.attributes.cloudLifecycleState, label: Lifecycle state }
+  - { field: identity.manager.displayName, label: Manager }
+sort: [access.displayName, identity.displayName]

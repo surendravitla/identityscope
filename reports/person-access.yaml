@@ -1,0 +1,31 @@
+id: person-access
+name: Everything a person can access
+description: >-
+  All roles, access profiles and entitlements of the people you name (username or email), with
+  how each was granted. Useful for investigations and access reviews.
+category: People
+tags: [investigation, helpdesk]
+params:
+  people:
+    type: list
+    description: Usernames or emails
+    required: true
+from:
+  dataset: identities
+  query: "name:${people|or} OR email:${people|or}"
+where:
+  any:
+    - { field: identity.name, op: in, value: "${people}" }
+    - { field: identity.email, op: in, value: "${people}" }
+expand:
+  path: identity.access
+  as: access
+columns:
+  - { field: identity.displayName, label: Person }
+  - { field: access.type, label: Type }
+  - { field: access.displayName, label: Access }
+  - { field: access.source.name, label: Source }
+  - { field: access.privileged, label: Privileged, format: boolean }
+  - { field: access.standalone, label: Assigned directly, format: boolean }
+  - { field: access.owner.name, label: Owner }
+sort: [identity.displayName, access.type, access.displayName]

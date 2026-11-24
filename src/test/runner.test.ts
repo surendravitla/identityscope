@@ -130,20 +130,20 @@ describe('scheduled jobs', () => {
       {
         name: 'sf-owner',
         report: 'application-accounts',
-        params: { sourceName: 'Salesforce' },
+        params: { sources: ['src-sf'] },
         scope: { field: 'account.source.name', op: 'eq', value: 'Salesforce' },
         formats: ['json'],
       },
       {
         name: 'sf-owner-tries-ad',
         report: 'application-accounts',
-        params: { sourceName: 'Active Directory' },
+        params: { sources: ['src-ad'] },
         scope: { field: 'account.source.name', op: 'eq', value: 'Salesforce' },
         formats: ['json'],
       },
     ]);
     const [own, other] = await runOnce(c, [], { transport, now: () => NOW, log: () => {} });
-    assert.equal(own!.rows, 2);
+    assert.equal(own!.rows, 3);
     assert.equal(other!.rows, 0, 'the scope wins over the parameters');
     const json = JSON.parse(readFileSync(own!.files[0]!, 'utf8')) as { scope: unknown; rows: unknown[] };
     assert.deepEqual(json.scope, { field: 'account.source.name', op: 'eq', value: 'Salesforce' });
@@ -151,7 +151,7 @@ describe('scheduled jobs', () => {
 
   it('skips sending when there is nothing to report', async () => {
     let sent = 0;
-    const c = config([{ name: 'quiet', report: 'uncorrelated-accounts', params: { sourceName: 'Workday' }, skipWhenEmpty: true, email: { to: ['a@example.com'] } }]);
+    const c = config([{ name: 'quiet', report: 'uncorrelated-accounts', params: { sources: ['src-wd'] }, skipWhenEmpty: true, email: { to: ['a@example.com'] } }]);
     const [o] = await runOnce(c, [], { transport, now: () => NOW, log: () => {}, mailer: { sendMail: async () => void sent++ } });
     assert.equal(o!.ok, true);
     assert.equal(o!.skipped, 'no rows');
@@ -261,7 +261,7 @@ describe('command line', () => {
 
   it('lists reports and fields', async () => {
     const { stdout } = await run(process.execPath, [CLI, 'list']);
-    assert.match(stdout, /terminated-users-with-active-accounts\s+Terminated users with active accounts\s+\[lifecycleStates\?, sourceName\?\]/);
+    assert.match(stdout, /terminated-users-with-active-accounts\s+Terminated users with active accounts\s+\[lifecycleStates\?, sources\?\]/);
     const fields = await run(process.execPath, [CLI, 'fields', 'identities']);
     assert.match(fields.stdout, /identity\.attributes\.cloudLifecycleState\s+Lifecycle state/);
     assert.match(fields.stdout, /after "expand: identity\.accounts as account":/);

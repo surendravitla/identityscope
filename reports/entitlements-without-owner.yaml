@@ -6,15 +6,17 @@ description: >-
 category: Access model
 tags: [ownership, governance]
 params:
-  sourceName:
-    type: string
-    description: Only this source (leave empty for all)
+  sources:
+    type: list
+    pick: sources
+    description: Sources (leave empty for all)
 from:
   dataset: entitlements
+  filter: source.id in ${sources|list}
 where:
   all:
     - { field: entitlement.owner, op: missing }
-    - { field: entitlement.source.name, op: eq, value: "${sourceName}" }
+    - { field: entitlement.source.id, op: in, value: "${sources}" }
 columns:
   - { field: entitlement.source.name, label: Source }
   - { field: entitlement.name, label: Entitlement }

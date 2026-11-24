@@ -1,0 +1,20 @@
+id: pending-reviews-by-reviewer
+name: Open review items by reviewer
+description: >-
+  How many certification decisions each reviewer still has to make, per campaign. Send it to
+  campaign owners before the deadline. Needs a certification admin's token.
+category: Certifications
+tags: [certification, reminder]
+from:
+  dataset: certificationItems
+where:
+  all:
+    - { field: item.completed, op: isFalse }
+    - { field: item.campaign.status, op: eq, value: ACTIVE }
+group:
+  by: [item.campaign.name, item.certification.reviewer.name, item.certification.due]
+  countLabel: Open decisions
+columns:
+  - { field: item.campaign.name, label: Campaign }
+  - { field: item.certification.reviewer.name, label: Reviewer }
+  - { field: item.certification.due, label: Due, format: date }

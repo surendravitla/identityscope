@@ -41,6 +41,13 @@ Opens the report screen in your browser (http://localhost:4317). It runs only on
 (127.0.0.1), with a random key in the address so other web sites cannot use it. Your client secret stays
 in that process's memory and is never sent to the page.
 
+The screen has a searchable gallery of the ready-made reports and a point-and-click **report
+designer**: pick what a row is (people, people and their accounts or access, accounts, entitlements,
+roles, access profiles, sources, audit events, requests, review decisions, campaigns), add filters,
+choose columns or counts, sort, preview and save. Fields and value suggestions come from a sample of
+your own tenant, so custom identity attributes are offered too. Any filter can be marked **"ask each
+time the report runs"**, which turns it into an option for the people who run or schedule the report.
+
 Connect in one of two ways:
 
 - **Sign in with SailPoint** (recommended for people running reports by hand): the normal ISC sign-in
@@ -78,22 +85,34 @@ so they can move to a server later.
 
 ## Ready-made reports
 
-| Report | Answers |
-| --- | --- |
-| `terminated-users-with-active-accounts` | Who has left but still has enabled accounts on non-authoritative sources? |
-| `entitlements-held-by-inactive-identities` | Which entitlements do people who left still hold, and how were they granted? |
-| `uncorrelated-accounts` | Which accounts are not linked to any person? (`--param sourceId=...` reads one source only) |
-| `entitlements-without-owner` | Which entitlements have nobody to route approvals and reviews to? |
-| `privileged-access` | Who holds privileged access, item by item? |
-| `application-accounts` | Everyone with an account on one application (for its owner) |
-| `application-entitlements` | Who has which entitlement on one application, and how it was granted |
-| `certification-decisions` | Every decision in a campaign: reviewer, decision, comment, sign-off |
-| `campaign-progress` | How far open campaigns are, against their deadlines |
-| `active-identities-without-manager` | Active people whom manager approvals and reviews cannot reach |
-| `sources-needing-attention` | Sources without an owner, or whose status is an error |
-| `all-sources` | Every source with its ID, owner and status |
-| `accounts-by-source` | Accounts and uncorrelated accounts per source, in seconds (uses ISC's totals) |
-| `stuck-access-requests` | Requests still running after N days, and who they wait on |
+Report options that name sources, roles or access profiles are drop-downs on the screen (pick one or
+several); on the command line give IDs, for example `--param sources=2c91...,2c92...`.
+
+| Area | Report | Answers |
+| --- | --- | --- |
+| People | `identities-by-lifecycle-state` | How many people are in each lifecycle state, per identity profile? |
+| | `new-identities` | Who joined in the last N days, and do they have accounts yet? |
+| | `person-access` | Everything one or more people can access, and how it was granted |
+| | `team-access` | The access of everyone who reports to a manager |
+| | `most-access` | The 100 people with the most access items |
+| Lifecycle | `terminated-users-with-active-accounts` | Who has left but still has enabled accounts on non-authoritative sources? |
+| | `entitlements-held-by-inactive-identities` | Which entitlements do people who left still hold? |
+| | `recent-leavers` | Who became a leaver in the last N days, and how much access is left? |
+| Hygiene | `uncorrelated-accounts` | Which accounts are not linked to any person? (pick sources to read only those) |
+| | `accounts-by-source` | Accounts and uncorrelated accounts per source, in seconds (uses ISC's totals) |
+| | `machine-accounts` | Service and machine accounts, linked or not |
+| | `old-passwords` | Accounts of active people with a password older than N days |
+| | `disabled-accounts-of-active-people` | Disabled accounts of people who are active |
+| | `active-identities-without-manager` | Active people whom manager approvals and reviews cannot reach |
+| | `sources-needing-attention`, `all-sources` | Sources without an owner or in error; every source with ID, owner and status |
+| Access model | `privileged-access` | Who holds privileged access, item by item? |
+| | `role-members`, `access-profile-members` | Who holds the roles or access profiles you pick? |
+| | `entitlement-holders` | Who holds an entitlement (name contains), directly or through a role? |
+| | `entitlements-without-owner`, `roles-without-owner`, `access-profiles-without-owner` | What has nobody to route approvals and reviews to? |
+| Application owners | `application-accounts`, `application-entitlements` | Everyone with an account / entitlement on the sources you pick |
+| Certifications | `certification-decisions`, `campaign-progress`, `pending-reviews-by-reviewer` | Decisions, progress against deadlines, and open items per reviewer |
+| Requests | `stuck-access-requests`, `recent-access-requests` | Requests still running after N days; everything requested in the last N days |
+| Operations | `provisioning-failures`, `recent-activity` | Failed changes and all audit events in the last N days |
 
 `isc-reports show <id>` prints any of them as YAML to copy and adapt.
 
@@ -157,8 +176,12 @@ sort: [identity.displayName]
   When a field holds a list, a filter matches if any element matches (`ne` and `notIn` need none to match).
 - **Where filters apply**: `where` on the base records, `expand.where` on list elements, `filter` on final rows.
 - **Parameters**: `${name}` takes a parameter's value (a whole `"${list}"` stays a list), `${name|q}`
-  quotes it for API filters, and `${daysAgo:7}` is the date seven days before the run. A filter whose
-  value is an unset optional parameter is skipped.
+  quotes it for API filters, `${name|list}` writes a list as `("a","b")` for an API filter's `in`, and
+  `${name|or}` as `("a" OR "b")` for a search query. `${daysAgo:7}` is the date seven days before the
+  run; `${daysAgo:days}` takes the number from the `days` parameter. A filter whose value is an unset
+  optional parameter (or an empty list) is skipped. `pick: sources` (or `roles`, `accessProfiles`)
+  shows a drop-down of the tenant's objects on the screen, with their IDs as values; `options: [...]`
+  limits a parameter to fixed values.
 - **Summaries**: `group: { by: [account.sourceName], countLabel: Accounts }` returns one row per value
   with a count, largest first (or `--group-by <field>` on the command line for any report).
 - **Columns**: `format` is `text`, `date`, `datetime`, `number`, `boolean`, `list`, `count` or `json`;

@@ -1,0 +1,32 @@
+id: recent-activity
+name: Audit events in the last days
+description: >-
+  Everything ISC recorded in the last few days. Use "Count by" to see the busiest event types, or
+  narrow it to people or event names.
+category: Operations
+tags: [audit, investigation]
+params:
+  days:
+    type: number
+    description: In the last how many days
+    default: 1
+  about:
+    type: string
+    description: Only events about this person or object (name, optional)
+from:
+  dataset: events
+  query:
+    - "created:>=${daysAgo:days}"
+    - "target.name:${about|q}"
+where:
+  all:
+    - { field: event.created, op: newerThanDays, value: "${days}" }
+    - { field: event.target.name, op: eq, value: "${about}" }
+columns:
+  - { field: event.created, label: Time, format: datetime }
+  - { field: event.name, label: Event }
+  - { field: event.type, label: Type }
+  - { field: event.status, label: Status }
+  - { field: event.target.name, label: About }
+  - { field: event.actor.name, label: Performed by }
+sort: [-event.created]

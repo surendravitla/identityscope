@@ -163,6 +163,10 @@ export async function runReport(input: ReportDefinition, opts: RunOptions): Prom
   if (sortKeys.length > 0) {
     rows.sort((a, b) => {
       for (let i = 0; i < sortKeys.length; i++) {
+        // Empty values go last whichever way the column is sorted.
+        const ea = isBlank(a.keys[i]);
+        const eb = isBlank(b.keys[i]);
+        if (ea !== eb) return ea ? 1 : -1;
         const r = compareValues(a.keys[i], b.keys[i]);
         if (r !== 0) return r * sortKeys[i]!.dir;
       }
@@ -225,6 +229,10 @@ function keyOf(v: unknown): string | undefined {
   if (Array.isArray(v)) v = v[0];
   if (v === undefined || v === null || v === '') return undefined;
   return String(v).toLowerCase();
+}
+
+function isBlank(v: unknown): boolean {
+  return v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0);
 }
 
 function compareValues(a: unknown, b: unknown): number {

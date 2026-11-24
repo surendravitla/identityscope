@@ -1,22 +1,25 @@
 id: application-accounts
-name: Everyone with an account on one application
+name: Everyone with an account on an application
 description: >-
-  All accounts on one source, with the person behind each account. Meant for application owners;
-  the scheduled runner can lock each owner to their own source.
+  All accounts on the sources you pick, with the person behind each account. Meant for application
+  owners; the scheduled runner can lock each owner to their own source.
 category: Application owners
 tags: [owner, audit]
 params:
-  sourceName:
-    type: string
-    description: Source name
+  sources:
+    type: list
+    pick: sources
+    description: Sources
     required: true
 from:
   dataset: identities
+  query: "@accounts(source.id:${sources|or})"
 expand:
   path: identity.accounts
   as: account
-  where: { field: account.source.name, op: eq, value: "${sourceName}" }
+  where: { field: account.source.id, op: in, value: "${sources}" }
 columns:
+  - { field: account.source.name, label: Source }
   - { field: identity.displayName, label: Person }
   - { field: identity.email, label: Email }
   - { field: identity.attributes.department, label: Department }
@@ -26,4 +29,4 @@ columns:
   - { field: account.disabled, label: Disabled, format: boolean }
   - { field: account.privileged, label: Privileged, format: boolean }
   - { field: account.passwordLastSet, label: Password last set, format: date }
-sort: [identity.displayName]
+sort: [account.source.name, identity.displayName]

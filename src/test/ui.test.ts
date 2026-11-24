@@ -119,9 +119,29 @@ describe('report screen server', () => {
     assert.equal((await fetch(`${base}/api/jobs/${job}/download?format=csv`)).status, 401, 'downloads need the key too');
   });
 
+  it('offers tenant objects for drop-downs and discovers fields with their values', async () => {
+    const s = await call('/api/pick/sources');
+    assert.equal(s.status, 200);
+    assert.deepEqual((s.data['options'] as { label: string }[]).map((o) => o.label), ['Active Directory', 'HR Extract', 'Salesforce', 'Workday']);
+    assert.deepEqual((s.data['options'] as { value: string }[])[0]!.value, 'src-ad', 'the value is the ID');
+    const r = await call('/api/pick/roles');
+    assert.deepEqual(r.data['options'], [{ value: 'r-fin', label: 'Finance' }, { value: 'r-ops', label: 'Operations' }]);
+    assert.equal((await call('/api/pick/identities')).status, 404, 'only the allowed kinds');
+    const d = await call('/api/discover/identities');
+    assert.equal(d.status, 200);
+    const fields = d.data['fields'] as { path: string; known: boolean; values: string[] }[];
+    const lc = fields.find((f) => f.path === 'attributes.cloudLifecycleState')!;
+    assert.deepEqual(lc.values.slice(0, 1), ['active'], 'most common first');
+    assert.ok(lc.values.includes('terminated'));
+    assert.ok(fields.some((f) => f.path === 'attributes.department' && f.known));
+    const items = (d.data['items'] as Record<string, { path: string }[]>)['accounts']!;
+    assert.ok(items.some((f) => f.path === 'passwordLastSet'));
+    assert.equal((await call('/api/discover/nothing')).status, 404);
+  });
+
   it('runs with parameters, previews and counts', async () => {
-    const a = await waitFor((await call('/api/run', 'POST', { id: 'application-accounts', params: { sourceName: 'Salesforce' } })).data['job'] as string);
-    assert.equal((a as { result: { total: number } }).result.total, 2);
+    const a = await waitFor((await call('/api/run', 'POST', { id: 'application-accounts', params: { sources: ['src-sf'] } })).data['job'] as string);
+    assert.equal((a as { result: { total: number } }).result.total, 3);
     const g = await waitFor((await call('/api/run', 'POST', { id: 'uncorrelated-accounts', groupBy: ['account.sourceName'] })).data['job'] as string);
     assert.deepEqual((g as { result: { rows: unknown[][] } }).result.rows, [
       ['Active Directory', 3],
@@ -129,7 +149,7 @@ describe('report screen server', () => {
     ]);
     const missing = await waitFor((await call('/api/run', 'POST', { id: 'application-accounts' })).data['job'] as string);
     assert.equal(missing['state'], 'error');
-    assert.match(String(missing['error']), /sourceName: required/);
+    assert.match(String(missing['error']), /sources: required/);
   });
 
   it('turns designs into YAML and back', async () => {

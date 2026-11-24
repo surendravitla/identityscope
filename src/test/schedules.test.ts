@@ -133,7 +133,7 @@ describe('Schedules page API', () => {
     const job = {
       name: 'weekly-orphans',
       report: 'uncorrelated-accounts',
-      params: { sourceName: 'Salesforce', sourceId: '' },
+      params: { sources: ['src-sf'] },
       when: { every: 'week', time: '08:00', weekday: 1 },
       formats: ['xlsx', 'csv'],
       emailTo: 'alice@example.com; audit@example.com; carl@example.com',
@@ -158,7 +158,7 @@ describe('Schedules page API', () => {
     assert.equal(list[0].whenText, 'Every Monday at 08:00');
     assert.deepEqual(list[0].emailTo, ['alice@example.com', 'audit@example.com']);
     assert.deepEqual(list[0].allowUnverified, ['audit@example.com']);
-    assert.deepEqual(list[0].params, { sourceName: 'Salesforce' });
+    assert.deepEqual(list[0].params, { sources: ['src-sf'] });
     assert.equal(list[0].webhookSaved, true);
     assert.equal(list[0].automatic, null);
   });

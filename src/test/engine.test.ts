@@ -36,7 +36,7 @@ describe('built-in reports against a simulated tenant', () => {
   });
 
   it('terminated users report narrows to one source with the optional parameter', async () => {
-    const r = await run('terminated-users-with-active-accounts', { sourceName: 'Salesforce' });
+    const r = await run('terminated-users-with-active-accounts', { sources: ['src-sf'] });
     assert.equal(r.rows.length, 0, 'Carl\'s Salesforce account is disabled');
     const all = await run('terminated-users-with-active-accounts', { lifecycleStates: 'terminated' });
     assert.deepEqual(col(all, 'Person'), ['Carl Diaz'], 'Dana is only in lifecycle state "inactive"');
@@ -49,13 +49,15 @@ describe('built-in reports against a simulated tenant', () => {
     const filtered = mock.log.filter((l) => l.path === '/accounts/v1');
     assert.ok(filtered.every((l) => l.query['filters'] === 'uncorrelated eq true'), 'the filter is sent to ISC');
     assert.equal(filtered[0]!.query['count'], 'true', 'asks for the total on the first page');
-    const sf = await run('uncorrelated-accounts', { sourceName: 'salesforce' });
+    const sf = await run('uncorrelated-accounts', { sources: ['src-sf'] });
     assert.deepEqual(col(sf, 'Account'), ['old.admin@sf']);
     const before = mock.log.length;
-    const ad = await run('uncorrelated-accounts', { sourceId: 'src-ad' });
-    assert.deepEqual(col(ad, 'Account'), ['svc_backup', 'svc_sql', 'test01']);
+    const both = await run('uncorrelated-accounts', { sources: ['src-ad', 'src-sf'] });
+    assert.equal(both.rows.length, 4);
     const sent = mock.log.slice(before).find((l) => l.path === '/accounts/v1')!;
-    assert.equal(sent.query['filters'], '(uncorrelated eq true) and (sourceId eq "src-ad")', 'the source ID is filtered in ISC');
+    assert.equal(sent.query['filters'], '(uncorrelated eq true) and (sourceId in ("src-ad","src-sf"))', 'the sources are filtered in ISC');
+    const none = await run('uncorrelated-accounts', { sources: [] });
+    assert.equal(none.rows.length, 4, 'an empty selection means all sources');
   });
 
   it('entitlements without owner, across pages of 250', async () => {
@@ -85,7 +87,7 @@ describe('built-in reports against a simulated tenant', () => {
 
   it('application accounts for one source, reading all identities with search paging', async () => {
     const before = mock.log.length;
-    const r = await run('application-accounts', { sourceName: 'Active Directory' });
+    const r = await run('application-accounts', { sources: ['src-ad'] });
     assert.equal(r.rows.length, FILLER_COUNT + 3);
     const searches = mock.log.slice(before).filter((l) => l.path === '/search/v1');
     assert.equal(searches.length, 3, '2,604 identities in pages of 1,000');
@@ -93,12 +95,71 @@ describe('built-in reports against a simulated tenant', () => {
     assert.equal(bodies[0]!.searchAfter, undefined);
     assert.ok(bodies[1]!.searchAfter?.[0], 'second page continues after the last id');
     assert.deepEqual(bodies[0]!.sort, ['id']);
-    await assert.rejects(run('application-accounts'), /sourceName: required/);
+    assert.equal((searches[0]!.body as { query: { query: string } }).query.query, '@accounts(source.id:("src-ad"))');
+    await assert.rejects(run('application-accounts'), /sources: required/);
   });
 
   it('application entitlements', async () => {
-    const r = await run('application-entitlements', { sourceName: 'Salesforce' });
+    const r = await run('application-entitlements', { sources: 'src-sf' });
     assert.deepEqual(col(r, 'Person'), ['Carl Diaz', 'Eve Ward']);
+  });
+
+  it('people by lifecycle state', async () => {
+    const r = await run('identities-by-lifecycle-state');
+    assert.deepEqual(r.rows[0], ['active', 'Employees', FILLER_COUNT + 1]);
+    assert.equal(r.rows.reduce((n, row) => n + (row[2] as number), 0), FILLER_COUNT + 4);
+  });
+
+  it('new people and recent leavers use the number of days', async () => {
+    const r = await run('new-identities', { days: 30 });
+    assert.deepEqual(col(r, 'Person'), ['Alice Ng']);
+    const q = (mock.log.filter((l) => l.path === '/search/v1').at(-1)!.body as { query: { query: string } }).query.query;
+    assert.equal(q, 'created:>=2026-10-21', 'the days parameter becomes a date in the search query');
+    assert.equal((await run('new-identities', { days: 5 })).rows.length, 0);
+    const leavers = await run('recent-leavers', { days: 7 });
+    assert.deepEqual(col(leavers, 'Person'), ['Dana Fox', 'Carl Diaz']);
+  });
+
+  it('everything a person can access, by username or email', async () => {
+    const r = await run('person-access', { people: ['alice', 'carl@example.com'] });
+    assert.deepEqual(col(r, 'Person'), ['Alice Ng', 'Alice Ng', 'Alice Ng', 'Carl Diaz', 'Carl Diaz']);
+    assert.deepEqual(col(r, 'Type'), ['ACCESS_PROFILE', 'ENTITLEMENT', 'ROLE', 'ENTITLEMENT', 'ENTITLEMENT']);
+  });
+
+  it('team access, role and access profile members, entitlement holders', async () => {
+    const team = await run('team-access', { manager: 'Bob Stone' });
+    assert.equal(team.rows.length, 3 + 2 + 1 + FILLER_COUNT);
+    assert.deepEqual(col(await run('role-members', { roles: ['r-fin'] }), 'Person'), ['Alice Ng']);
+    assert.deepEqual(col(await run('access-profile-members', { accessProfiles: ['ap-fin'] }), 'Person'), ['Alice Ng']);
+    const holders = await run('entitlement-holders', { entitlement: 'sf ', sources: ['src-sf'] });
+    assert.deepEqual(col(holders, 'Person'), ['Carl Diaz', 'Eve Ward']);
+  });
+
+  it('roles and access profiles without an owner', async () => {
+    assert.deepEqual(col(await run('roles-without-owner'), 'Role'), ['Operations']);
+    assert.deepEqual(col(await run('access-profiles-without-owner'), 'Access profile'), ['VPN']);
+  });
+
+  it('failed changes and audit events in the last days', async () => {
+    assert.deepEqual(col(await run('provisioning-failures', { days: 7 }), 'About'), ['alice']);
+    assert.deepEqual(col(await run('recent-activity', { days: 1 }), 'Event'), ['Add Entitlement Passed']);
+    assert.equal((await run('recent-activity', { days: 30, about: 'carl' })).rows.length, 1);
+  });
+
+  it('account hygiene: old passwords, disabled accounts of active people, machine accounts', async () => {
+    assert.deepEqual(col(await run('old-passwords', { days: 90 }), 'Account'), ['alice']);
+    assert.equal((await run('old-passwords', { days: 10 })).rows.length, FILLER_COUNT + 1);
+    assert.deepEqual(col(await run('disabled-accounts-of-active-people'), 'Account'), ['alice@sf']);
+    assert.deepEqual(col(await run('machine-accounts', { sources: ['src-ad'] }), 'Account'), ['svc_backup', 'svc_sql']);
+  });
+
+  it('people with the most access, access requests and open reviews', async () => {
+    const top = await run('most-access');
+    assert.equal(top.rows.length, 100);
+    assert.equal(col(top, 'Person')[0], 'Alice Ng');
+    assert.deepEqual(col(await run('recent-access-requests', { days: 7 }), 'Access'), ['Finance', 'Domain Admins']);
+    const open = await run('pending-reviews-by-reviewer');
+    assert.deepEqual(open.rows, [['Q4 SOX Review', 'Bob Stone', '2026-11-30', 1]]);
   });
 
   it('certification decisions walk campaigns, certifications and items', async () => {
@@ -108,7 +169,7 @@ describe('built-in reports against a simulated tenant', () => {
     assert.deepEqual(col(r, 'Decision'), ['APPROVE', 'REVOKE', 'No decision', 'APPROVE']);
     assert.deepEqual(col(r, 'Comment'), ['Needed for on-call', 'Left the company', null, null]);
     const all = await run('certification-decisions', { campaignFilter: 'status eq "ACTIVE"' });
-    assert.deepEqual(col(all, 'Campaign'), ['Q4 SOX Review']);
+    assert.deepEqual(col(all, 'Campaign'), ['Q4 SOX Review', 'Q4 SOX Review']);
   });
 
   it('campaign progress', async () => {
@@ -199,7 +260,7 @@ describe('engine features', () => {
     const r = await runReport(def, {
       transport,
       now: NOW,
-      params: { sourceName: 'Active Directory' },
+      params: { sources: ['src-ad'] },
       scope: { field: 'identity.attributes.department', op: 'eq', value: 'Finance' },
     });
     assert.equal(r.rows.length, 1);

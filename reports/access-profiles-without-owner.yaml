@@ -1,0 +1,16 @@
+id: access-profiles-without-owner
+name: Access profiles without an owner
+description: Access profiles with no owner, so approvals and reviews have nobody to go to.
+category: Access model
+tags: [ownership, governance]
+from:
+  dataset: accessProfiles
+where: { field: accessProfile.owner, op: missing }
+columns:
+  - { field: accessProfile.source.name, label: Source }
+  - { field: accessProfile.name, label: Access profile }
+  - { field: accessProfile.enabled, label: Enabled, format: boolean }
+  - { field: accessProfile.requestable, label: Requestable, format: boolean }
+  - { field: accessProfile.entitlementCount, label: Entitlements, format: number }
+  - { field: accessProfile.modified, label: Last changed, format: date }
+sort: [accessProfile.source.name, accessProfile.name]

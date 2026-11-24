@@ -1,0 +1,33 @@
+id: disabled-accounts-of-active-people
+name: Disabled accounts of active people
+description: >-
+  Accounts that are disabled although the person is active. Often a missed re-hire, a leave of
+  absence that ended, or a manual change in the application.
+category: Hygiene
+tags: [lifecycle, helpdesk]
+params:
+  sources:
+    type: list
+    pick: sources
+    description: Sources (leave empty for all)
+from:
+  dataset: identities
+where:
+  all:
+    - { field: identity.inactive, op: isFalse }
+    - { field: identity.attributes.cloudLifecycleState, op: in, value: [active, Active] }
+expand:
+  path: identity.accounts
+  as: account
+  where:
+    all:
+      - { field: account.disabled, op: isTrue }
+      - { field: account.source.id, op: in, value: "${sources}" }
+columns:
+  - { field: account.source.name, label: Source }
+  - { field: account.name, label: Account }
+  - { field: identity.displayName, label: Person }
+  - { field: identity.email, label: Email }
+  - { field: identity.attributes.department, label: Department }
+  - { field: identity.manager.displayName, label: Manager }
+sort: [account.source.name, identity.displayName]

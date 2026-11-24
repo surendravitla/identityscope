@@ -114,11 +114,18 @@ export interface ColumnSpec {
   default?: string;
 }
 
+/** Things the report screen can offer as a drop-down; the value passed is the ID. */
+export type PickKind = 'sources' | 'roles' | 'accessProfiles';
+
 export interface ParamSpec {
   type: 'string' | 'number' | 'boolean' | 'list';
   description?: string;
   default?: unknown;
   required?: boolean;
+  /** Offer a drop-down of these tenant objects (IDs as values). With type "list", several can be picked. */
+  pick?: PickKind;
+  /** Offer a fixed drop-down of these values. */
+  options?: string[];
 }
 
 export interface ReportDefinition {

@@ -1,0 +1,28 @@
+id: machine-accounts
+name: Service and machine accounts
+description: >-
+  Accounts ISC classifies as machine accounts, linked or not, on the sources you pick. Picking
+  sources makes this much faster on large tenants.
+category: Hygiene
+tags: [security, nhi]
+params:
+  sources:
+    type: list
+    pick: sources
+    description: Sources (leave empty for all)
+from:
+  dataset: accounts
+  filter: sourceId in ${sources|list}
+where:
+  all:
+    - { field: account.isMachine, op: isTrue }
+    - { field: account.sourceId, op: in, value: "${sources}" }
+columns:
+  - { field: account.sourceName, label: Source }
+  - { field: account.name, label: Account }
+  - { field: account.nativeIdentity, label: Native identity }
+  - { field: account.uncorrelated, label: Not linked to a person, format: boolean }
+  - { field: account.disabled, label: Disabled, format: boolean }
+  - { field: account.hasEntitlements, label: Has entitlements, format: boolean }
+  - { field: account.created, label: First seen, format: date }
+sort: [account.sourceName, account.name]

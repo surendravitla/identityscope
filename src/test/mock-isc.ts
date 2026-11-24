@@ -60,11 +60,19 @@ export const NAMED_IDENTITIES = [
     manager: { id: 'id-bob', name: 'bob', displayName: 'Bob Stone' },
     identityProfile: { id: 'ip1', name: 'Employees' },
     source: src('src-wd'),
+    created: daysAgo(12),
     modified: daysAgo(5),
-    accounts: [account('a-alice-wd', 'src-wd', 'W100'), account('a-alice-ad', 'src-ad', 'alice', { privileged: true })],
+    accessCount: 2,
+    accountCount: 3,
+    accounts: [
+      account('a-alice-wd', 'src-wd', 'W100'),
+      account('a-alice-ad', 'src-ad', 'alice', { privileged: true, passwordLastSet: daysAgo(200) }),
+      account('a-alice-sf', 'src-sf', 'alice@sf', { disabled: true }),
+    ],
     access: [
       ent('e-da', 'src-ad', 'Domain Admins', { privileged: true, standalone: true }),
       { id: 'r-fin', name: 'Finance', displayName: 'Finance', type: 'ROLE', privileged: false },
+      { id: 'ap-fin', name: 'Finance Apps', displayName: 'Finance Apps', type: 'ACCESS_PROFILE', source: src('src-sf'), privileged: false },
     ],
   },
   {
@@ -77,7 +85,9 @@ export const NAMED_IDENTITIES = [
     manager: { id: 'id-bob', name: 'bob', displayName: 'Bob Stone' },
     identityProfile: { id: 'ip1', name: 'Employees' },
     source: src('src-wd'),
+    created: daysAgo(700),
     modified: daysAgo(3),
+    accessCount: 2,
     accounts: [
       account('a-carl-wd', 'src-wd', 'W200'),
       account('a-carl-ad', 'src-ad', 'carl'),
@@ -130,8 +140,10 @@ export const IDENTITIES = [
       manager: { id: 'id-bob', name: 'bob', displayName: 'Bob Stone' },
       identityProfile: { id: 'ip1', name: 'Employees' },
       source: src('src-wd'),
+      created: daysAgo(400),
       modified: daysAgo(20),
-      accounts: [account(`a-u${n}-ad`, 'src-ad', `user${n}`)],
+      accessCount: 1,
+      accounts: [account(`a-u${n}-ad`, 'src-ad', `user${n}`, { passwordLastSet: daysAgo(30) })],
       access: [ent('e-vpn', 'src-ad', 'VPN Users')],
     };
   }),
@@ -193,7 +205,7 @@ const item = (id: string, who: string, type: string, name: string, decision: str
 export const REVIEW_ITEMS: Record<string, unknown[]> = {
   cert1: [item('i1', 'Alice Ng', 'ENTITLEMENT', 'Domain Admins', 'APPROVE', 'Needed for on-call'), item('i2', 'Carl Diaz', 'ENTITLEMENT', 'VPN Users', 'REVOKE', 'Left the company')],
   cert2: [item('i3', 'Eve Ward', 'ENTITLEMENT', 'SF User', 'APPROVE', null, 'Salesforce'), item('i4', 'Dana Fox', 'ROLE', 'Finance', null, null)],
-  cert3: [item('i5', 'Alice Ng', 'ROLE', 'Finance', 'APPROVE', null)],
+  cert3: [item('i5', 'Alice Ng', 'ROLE', 'Finance', 'APPROVE', null), item('i6', 'Dana Fox', 'ENTITLEMENT', 'VPN Users', null, null)],
 };
 
 export const ACCESS_REQUESTS = [
@@ -206,9 +218,19 @@ export const ACCESS_REQUESTS = [
 export const SEARCH_INDEXES: Record<string, Record<string, unknown>[]> = {
   identities: IDENTITIES,
   entitlements: [],
-  roles: [{ id: 'r-fin', name: 'Finance', enabled: true, requestable: true, owner: { name: 'Bob Stone' }, accessProfileCount: 1, entitlementCount: 2 }],
-  accessprofiles: [],
-  events: [],
+  roles: [
+    { id: 'r-fin', name: 'Finance', enabled: true, requestable: true, owner: { name: 'Bob Stone' }, accessProfileCount: 1, entitlementCount: 2 },
+    { id: 'r-ops', name: 'Operations', enabled: true, requestable: false, owner: null, accessProfileCount: 0, entitlementCount: 1, modified: daysAgo(50) },
+  ],
+  accessprofiles: [
+    { id: 'ap-fin', name: 'Finance Apps', enabled: true, requestable: true, owner: { name: 'Bob Stone' }, source: src('src-sf'), entitlementCount: 1 },
+    { id: 'ap-vpn', name: 'VPN', enabled: true, requestable: true, source: src('src-ad'), entitlementCount: 1, modified: daysAgo(70) },
+  ],
+  events: [
+    { id: 'ev1', name: 'Create Account Failed', type: 'PROVISIONING', status: 'FAILED', technicalName: 'ACCOUNT_CREATE_FAILED', actor: { name: 'System' }, target: { name: 'alice' }, created: daysAgo(2), trackingNumber: 't1' },
+    { id: 'ev2', name: 'Add Entitlement Passed', type: 'ACCESS_ITEM', status: 'PASSED', technicalName: 'ENTITLEMENT_ADD_PASSED', actor: { name: 'Alice Ng' }, target: { name: 'dana' }, created: daysAgo(0.5) },
+    { id: 'ev3', name: 'Disable Account Failed', type: 'PROVISIONING', status: 'FAILED', technicalName: 'ACCOUNT_DISABLE_FAILED', actor: { name: 'System' }, target: { name: 'carl' }, created: daysAgo(20) },
+  ],
   accountactivities: [],
 };
 
@@ -254,6 +276,13 @@ function matchFilter(doc: Record<string, unknown>, filters: string | undefined):
   // Supports the "field eq value" filters isc-reports and the tests send.
   for (const raw0 of filters.split(/\s+and\s+/i)) {
     const part = raw0.trim().replace(/^\((.*)\)$/, '$1');
+    const inList = /^([\w.]+)\s+in\s+\((.*)\)$/.exec(part.trim());
+    if (inList) {
+      const wanted = JSON.parse(`[${inList[2]}]`) as unknown[];
+      const actual = inList[1]!.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], doc);
+      if (!wanted.includes(actual)) return false;
+      continue;
+    }
     const m = /^([\w.]+)\s+eq\s+(.+)$/.exec(part.trim());
     if (!m) throw Object.assign(new Error(`unsupported filter ${part}`), { status: 400 });
     const [, field, raw] = m;
@@ -269,6 +298,7 @@ function matchQuery(doc: Record<string, unknown>, q: string): boolean {
   const m = /^([\w.]+):(?:"((?:[^"\\]|\\.)*)"|(\S+))$/.exec(q.trim());
   if (!m) return true; // free text: accept everything in the mock
   const wanted = m[2] !== undefined ? m[2].replace(/\\(.)/g, '$1') : m[3]!;
+  if (m[2] === undefined && /^[<>\[{(]/.test(wanted)) return true; // ranges and groups: the report re-checks
   const actual = m[1]!.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], doc);
   return String(actual).toLowerCase() === wanted.toLowerCase();
 }

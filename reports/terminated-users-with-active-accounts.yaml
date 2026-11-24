@@ -10,9 +10,10 @@ params:
     type: list
     description: Lifecycle states that mean the person has left
     default: [inactive, terminated]
-  sourceName:
-    type: string
-    description: Only this source (leave empty for all)
+  sources:
+    type: list
+    pick: sources
+    description: Sources (leave empty for all)
 from:
   dataset: identities
 where:
@@ -25,7 +26,7 @@ expand:
   where:
     all:
       - { field: account.disabled, op: isFalse }
-      - { field: account.source.name, op: eq, value: "${sourceName}" }
+      - { field: account.source.id, op: in, value: "${sources}" }
 joins:
   - dataset: sources
     as: source

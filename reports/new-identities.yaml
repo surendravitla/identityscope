@@ -1,0 +1,24 @@
+id: new-identities
+name: New people (joiners)
+description: Identities created in the last few days, with their manager and how many accounts they already have.
+category: People
+tags: [joiner, lifecycle]
+params:
+  days:
+    type: number
+    description: Created in the last how many days
+    default: 30
+from:
+  dataset: identities
+  query: "created:>=${daysAgo:days}"
+where: { field: identity.created, op: newerThanDays, value: "${days}" }
+columns:
+  - { field: identity.displayName, label: Person }
+  - { field: identity.email, label: Email }
+  - { field: identity.attributes.department, label: Department }
+  - { field: identity.attributes.cloudLifecycleState, label: Lifecycle state }
+  - { field: identity.manager.displayName, label: Manager }
+  - { field: identity.identityProfile.name, label: Identity profile }
+  - { field: identity.accountCount, label: Accounts, format: number }
+  - { field: identity.created, label: Created, format: date }
+sort: [-identity.created]

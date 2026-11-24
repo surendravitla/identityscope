@@ -1,0 +1,35 @@
+id: entitlement-holders
+name: Who has an entitlement
+description: >-
+  Everyone holding an entitlement whose name contains the text you give, optionally only on some
+  sources, and whether it was assigned directly or through a role or access profile.
+category: Access model
+tags: [review, investigation]
+params:
+  entitlement:
+    type: string
+    description: Entitlement name contains
+    required: true
+  sources:
+    type: list
+    pick: sources
+    description: Sources (leave empty for all)
+from:
+  dataset: identities
+expand:
+  path: identity.access
+  as: access
+  where:
+    all:
+      - { field: access.type, op: eq, value: ENTITLEMENT }
+      - { field: access.displayName, op: contains, value: "${entitlement}" }
+      - { field: access.source.id, op: in, value: "${sources}" }
+columns:
+  - { field: access.source.name, label: Source }
+  - { field: access.displayName, label: Entitlement }
+  - { field: identity.displayName, label: Person }
+  - { field: identity.email, label: Email }
+  - { field: identity.attributes.cloudLifecycleState, label: Lifecycle state }
+  - { field: access.standalone, label: Assigned directly, format: boolean }
+  - { field: access.privileged, label: Privileged, format: boolean }
+sort: [access.source.name, access.displayName, identity.displayName]
