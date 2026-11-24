@@ -59,7 +59,7 @@
     var w = el('div', { className: 'wrap', style: 'max-width:1240px' });
     outer.appendChild(w);
     if (!c.meta) { w.appendChild(el('div', { className: 'progress' }, el('span', { className: 'spinner' }), 'Loading...')); loadCheckMeta().then(renderChecks, function (e) { w.appendChild(el('div', { className: 'error', text: errorText(e) })); }); return; }
-    var autoSel = el('select', { className: 'input', style: 'width:auto' }, [[0, 'Refresh: off'], [5, 'Every 5 min'], [15, 'Every 15 min'], [30, 'Every 30 min'], [60, 'Every hour']].map(function (o) { return el('option', { value: String(o[0]), text: o[1] }); }));
+    var autoSel = el('select', { className: 'input', style: 'width:auto', 'aria-label': 'Refresh the instant check automatically' }, [[0, 'Refresh: off'], [5, 'Every 5 min'], [15, 'Every 15 min'], [30, 'Every 30 min'], [60, 'Every hour']].map(function (o) { return el('option', { value: String(o[0]), text: o[1] }); }));
     autoSel.value = String(c.auto || 0);
     autoSel.addEventListener('change', function () { setAuto(Number(autoSel.value)); });
     w.appendChild(el('div', { className: 'rhead', style: 'margin-bottom:16px;align-items:center' }, el('span', { className: 'cat-ico', style: 'color:#b91c1c;background:#fdeaea' }, icon('pulse')),

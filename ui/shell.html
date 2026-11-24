@@ -9,7 +9,9 @@
 </style>
 </head>
 <body>
+<a class="skip" href="#content">Skip to content</a>
 <header>
+  <h1 class="sr-only">IdentityScope</h1>
   <div class="brand"><div class="logo">IS</div><div style="display:flex;flex-direction:column;line-height:1.1">IdentityScope<span class="tagline">for SailPoint Identity Security Cloud</span></div></div>
   <nav id="nav" class="hidden"><button id="nav-reports" class="navbtn active"></button><button id="nav-checks" class="navbtn"></button><button id="nav-lookup" class="navbtn"></button><button id="nav-tenant" class="navbtn"></button><button id="nav-certs" class="navbtn"></button><button id="nav-roles" class="navbtn"></button><button id="nav-monthly" class="navbtn"></button><button id="nav-schedules" class="navbtn"></button></nav>
   <span class="spacer"></span>
@@ -21,6 +23,7 @@
   <button id="btn-disconnect" class="hbtn hidden" title="Disconnect"></button>
 </header>
 
+<main id="content" tabindex="-1">
 <div id="connect" class="hidden">
   <div class="connect-hero">
     <div class="logo" style="width:46px;height:46px;border-radius:12px;font-size:16px;margin:0 auto;color:#fff">IS</div>
@@ -76,7 +79,7 @@
     </div>
     <div id="library"></div>
   </aside>
-  <main id="main"></main>
+  <div id="main"></div>
 </div>
 <div id="schedules" class="hidden"></div>
 <div id="roles" class="hidden"></div>
@@ -86,14 +89,15 @@
 <div id="certs" class="hidden"></div>
 <div id="monthly" class="hidden"></div>
 <div id="partner" class="hidden"></div>
+</main>
 
-<div id="modal" class="modal hidden">
+<div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
   <div class="box">
     <div class="head"><h3 id="modal-title"></h3><button class="btn sm" id="modal-copy">Copy</button><button class="btn sm" id="modal-close">Close</button></div>
     <pre id="modal-text"></pre>
   </div>
 </div>
-<div id="toast" class="hidden"></div>
+<div id="toast" class="hidden" role="status" aria-live="polite"></div>
 <script>
 /*@script*/
 </script>

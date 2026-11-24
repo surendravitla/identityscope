@@ -48,7 +48,7 @@
     var d = r.definition;
     var params = Object.keys(d.params || {});
     return el('button', { className: 'rcard', onclick: function () { select(r); } },
-      el('div', { className: 'top' }, catIcon(catOf(r)), el('h4', { text: d.name })),
+      el('div', { className: 'top' }, catIcon(catOf(r)), el('h3', { text: d.name })),
       el('p', { text: d.description || '' }),
       el('div', { className: 'foot' }, el('span', { text: catOf(r) }), params.length ? el('span', { text: '· ' + params.length + (params.length === 1 ? ' option' : ' options') }) : null));
   }
@@ -78,13 +78,13 @@
     glance(glanceBox);
     w.appendChild(el('div', { className: 'cards', style: 'margin-bottom:18px' },
       el('button', { className: 'rcard', style: 'min-height:0', onclick: function () { showPage('checks'); } },
-        el('div', { className: 'top' }, catIcon('Operations'), el('h4', { text: 'Instant check' })), el('p', { text: 'Provisioning errors, failed aggregations, sources, leavers and more: every daily check in one click.' })),
+        el('div', { className: 'top' }, catIcon('Operations'), el('h3', { text: 'Instant check' })), el('p', { text: 'Provisioning errors, failed aggregations, sources, leavers and more: every daily check in one click.' })),
       el('button', { className: 'rcard', style: 'min-height:0', onclick: function () { state.lk.tab = 'person'; showPage('lookup'); } },
-        el('div', { className: 'top' }, catIcon('People'), el('h4', { text: 'Look up a person or source' })), el('p', { text: 'Accounts, access, recent failures and hints on one page: "why can\u2019t this person log in?"' })),
+        el('div', { className: 'top' }, catIcon('People'), el('h3', { text: 'Look up a person or source' })), el('p', { text: 'Accounts, access, recent failures and hints on one page: "why can\u2019t this person log in?"' })),
       el('button', { className: 'rcard', style: 'min-height:0', onclick: function () { state.roleTab = 'compare'; showPage('roles'); } },
-        el('div', { className: 'top' }, catIcon('Access model'), el('h4', { text: 'Compare roles' })), el('p', { text: 'Side by side: shared and different access, overlap of members, how similar they are.' })),
+        el('div', { className: 'top' }, catIcon('Access model'), el('h3', { text: 'Compare roles' })), el('p', { text: 'Side by side: shared and different access, overlap of members, how similar they are.' })),
       el('button', { className: 'rcard', style: 'min-height:0', onclick: function () { state.roleTab = 'impact'; showPage('roles'); } },
-        el('div', { className: 'top' }, catIcon('Lifecycle'), el('h4', { text: 'Preview a role change' })), el('p', { text: 'Change membership criteria and see who would gain or lose the role, before you save it in ISC.' }))));
+        el('div', { className: 'top' }, catIcon('Lifecycle'), el('h3', { text: 'Preview a role change' })), el('p', { text: 'Change membership criteria and see who would gain or lose the role, before you save it in ISC.' }))));
     w.appendChild(chips);
     w.appendChild(cards);
     function drawCards() {

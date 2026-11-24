@@ -59,7 +59,7 @@
     }).filter(function (x) { return !P.only || x.overall === 'warn' || x.overall === 'bad' || x.overall === 'error'; })
       .sort(function (a, b) { return order[a.overall] - order[b.overall] || a.t.name.localeCompare(b.t.name); });
     var table = el('table', { className: 'grid-table ptable' });
-    var head = el('tr', {}, el('th', { text: 'Customer' }), el('th', { text: 'Overall' }), d.checks.map(function (c) { return el('th', { className: 'pcol', title: c.label, text: c.label }); }), el('th', { text: '' }));
+    var head = el('tr', {}, el('th', { text: 'Customer' }), el('th', { text: 'Overall' }), d.checks.map(function (c) { return el('th', { className: 'pcol', title: c.label, text: c.label }); }), el('th', {}, el('span', { className: 'sr-only', text: 'Actions' })));
     table.appendChild(el('thead', {}, head));
     var body = el('tbody');
     rows.forEach(function (x) {

@@ -42,9 +42,9 @@
   }
   function openHelp() {
     var h = HELP[currentHelpKey()] || HELP.reports;
-    var drawer = el('aside', { className: 'drawer' });
+    var drawer = el('aside', { className: 'drawer', 'aria-label': 'Help' });
     var onKey = function (e) { if (e.key === 'Escape') close(); };
-    var close = function () { back.remove(); document.removeEventListener('keydown', onKey); };
+    var close = function () { back.remove(); document.removeEventListener('keydown', onKey); if (!$('btn-help').classList.contains('hidden')) $('btn-help').focus(); };
     document.addEventListener('keydown', onKey);
     var back = el('div', { className: 'drawer-back', onclick: function (e) { if (e.target === back) close(); } }, drawer);
     var list = function (title, items) { return items && items.length ? el('div', {}, el('h4', { text: title }), el('ul', {}, items.map(function (x) { return el('li', { text: x }); }))) : null; };
@@ -64,6 +64,8 @@
     renderUpdates(upd);
     drawer.appendChild(el('p', { className: 'muted small', style: 'margin-top:18px', text: 'IdentityScope only reads from ISC. Nothing on these pages changes your tenant (connector diagnostics excepted, which are off unless you turn them on).' }));
     document.body.appendChild(back);
+    var first = drawer.querySelector('button');
+    if (first) first.focus();
   }
   function renderUpdates(box, now) {
     api('/api/updates' + (now ? '?now=1' : '')).then(function (u) {
