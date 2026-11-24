@@ -155,5 +155,9 @@ describe('lookups', () => {
     assert.deepEqual(d.counts, { accounts: 1, uncorrelated: 1, entitlements: 2, entitlementsWithoutOwner: 2 });
     assert.deepEqual(d.causes, [{ cause: 'Duplicate username <email>', count: 2 }]);
     assert.equal(d.aggregations[0]!.errors, 'Login failed');
+    const wd = await sourceDetail(t, 'src-wd', NOW);
+    assert.deepEqual(wd.usedBy.identityProfiles, [{ name: 'Employees', how: 'authoritative source' }]);
+    assert.equal(wd.usedBy.mappedAttributes, 2, 'two Employees mappings read Workday');
+    assert.equal(d.usedBy.accessProfiles, 1, 'Finance Apps is on Salesforce');
   });
 });

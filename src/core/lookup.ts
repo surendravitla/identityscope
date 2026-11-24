@@ -249,6 +249,8 @@ export interface SourceDetail {
   aggregations: AggregationRun[];
   errors: { created?: string; action?: string; person?: string; error: string }[];
   causes: { cause: string; count: number }[];
+  /** What depends on this source. */
+  usedBy: { identityProfiles: { name: string; how: string }[]; accessProfiles: number | null; mappedAttributes: number };
   notes: string[];
 }
 
@@ -283,6 +285,25 @@ export async function sourceDetail(t: Transport, id: string, now = new Date(), d
     }
     return out.sort(byNewest);
   }, [], notes, 'Provisioning errors');
+  const usedBy: SourceDetail['usedBy'] = { identityProfiles: [], accessProfiles: null, mappedAttributes: 0 };
+  await optional(async () => {
+    for await (const p of pageList(t, '/identity-profiles/v1', {})) {
+      const auth = obj(p['authoritativeSource']);
+      const transforms = (obj(p['identityAttributeConfig'])['attributeTransforms'] as unknown[] | undefined) ?? [];
+      const mapped = transforms.filter((x) => {
+        const j = JSON.stringify(x);
+        return j.includes(`"sourceName":${JSON.stringify(name)}`) || j.includes(`"sourceId":${JSON.stringify(id)}`);
+      }).length;
+      usedBy.mappedAttributes += mapped;
+      if (auth['id'] === id) usedBy.identityProfiles.push({ name: String(p['name']), how: 'authoritative source' });
+      else if (mapped) usedBy.identityProfiles.push({ name: String(p['name']), how: `${mapped} attribute mapping${mapped > 1 ? 's' : ''}` });
+    }
+  }, undefined, notes, 'Identity profiles');
+  usedBy.accessProfiles = await optional(async () => {
+    let n = 0;
+    for await (const ap of pageSearch(t, ['accessprofiles'], `source.id:${q(id)}`, { fields: ['id', 'source'] })) if (obj(ap['source'])['id'] === id) n++;
+    return n;
+  }, null, notes, 'Access profiles');
   const causeMap = new Map<string, number>();
   for (const e of errors) {
     const c = errorPattern(e.error);
@@ -307,6 +328,7 @@ export async function sourceDetail(t: Transport, id: string, now = new Date(), d
     counts: { accounts, uncorrelated, entitlements: ents?.n ?? null, entitlementsWithoutOwner: ents?.noOwner ?? null },
     aggregations,
     errors: errors.slice(0, 200),
+    usedBy,
     causes: [...causeMap.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([cause, count]) => ({ cause, count })),
     notes,
   };

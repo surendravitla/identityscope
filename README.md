@@ -1,7 +1,14 @@
-# identityscope
+# IdentityScope
 
-Custom reports for **SailPoint Identity Security Cloud (ISC)**: build them, run them, export them to
-Excel, CSV or HTML, and deliver them on a schedule by email, Teams or Slack.
+*A read-only companion for **SailPoint Identity Security Cloud (ISC)**.*
+
+Reports you design with point-and-click filters, a one-click daily health check, person and source
+lookup, role comparison and change preview, certification and ownership views, sandbox vs production
+comparison and a monthly management report. Export to Excel, CSV or HTML and deliver on a schedule by
+email, Teams or Slack.
+
+IdentityScope is an independent tool and is not made or endorsed by SailPoint. The command is
+`identityscope`; `isc-reports` still works as an alias.
 
 ISC ships a handful of fixed reports, its saved-search emails stop at 20 rows, and the export columns
 cannot be rearranged. Everyone ends up writing their own PowerShell scripts for the same audit
@@ -13,7 +20,7 @@ It has four parts that share one engine:
 | Part | For | What it does |
 | --- | --- | --- |
 | Report screen (`identityscope ui`, or double-click `launcher/IdentityScope.cmd` on Windows) | Everyone | Connect, pick a report, run it, see the table, download Excel/CSV/HTML, design your own, health check |
-| Report library | Everyone | 14 ready-made audit reports |
+| Report library | Everyone | 42 ready-made reports |
 | `identityscope` command line and scheduler | Admins, ops | Run reports, save files, email them or post to Teams or Slack on a schedule (Docker, cron, GitHub Actions) |
 | Report Builder in the SailPoint UI Development Kit | Admins, auditors | Pick or design a report on screen, preview it, export it |
 
@@ -109,8 +116,6 @@ shows, for each condition on its own, how many people match it, how many have an
 attribute and its most common values, so a typo in a value or an attribute that is not searchable
 in ISC is easy to spot.
 
-
-
 - **Compare roles**: pick two to six roles to see their access side by side (including the
   entitlements that come through access profiles), which items they share, how similar the first two
   are, and how many people hold each, both or only one. Good for finding duplicate roles to merge.
@@ -119,6 +124,15 @@ in ISC is easy to spot.
   who would gain or lose the role, before anyone saves it in ISC. Criteria are evaluated the way ISC
   does, ignoring case; people who hold the role by request or assignment are listed separately.
   "Show JSON" gives the criteria in the format of the ISC role API.
+
+**Help and guidance**: the **? Help** button explains the page you are on (how to read it, what to
+do next, which ISC permissions it needs) and has a **Getting started** checklist that ticks itself off
+as you connect, run the instant check, set limits, add email or a webhook and schedule the daily
+check. Each instant-check tile has **How to fix** steps for its problem. The home page and the tenant
+overview show today's results at a glance. The person page sums up access (accounts, roles, access
+profiles, entitlements and how many were assigned directly, privileged items, sources), and the source
+page shows what depends on the source: identity profiles that use it as authoritative source, identity
+attribute mappings that read it, and access profiles built on it.
 
 Connect in one of two ways:
 
