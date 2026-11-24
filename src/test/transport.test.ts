@@ -115,7 +115,7 @@ describe('HttpTransport', () => {
         return n;
       };
       await assert.rejects(read(), /returned the same page twice for \/accounts\/v1 at offset 250/);
-      assert.equal(mock.log.filter((l) => l.path === '/accounts/v1').length, 2);
+      assert.equal(mock.log.filter((l) => l.path === '/accounts/v1').length, 3, 'one count request, then two pages');
     } finally {
       await mock.close();
     }

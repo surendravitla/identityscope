@@ -87,7 +87,7 @@ export async function runReport(input: ReportDefinition, opts: RunOptions): Prom
   const max = def.limit ?? Infinity;
   let truncated = false;
   let baseCount = 0;
-  outer: for await (const doc of fetchDataset(def.from, { transport: opts.transport, max: opts.previewLimit, onProgress: progress })) {
+  outer: for await (const doc of fetchDataset(def.from, { transport: opts.transport, max: opts.previewLimit, onProgress: progress, onWarning: (m) => warnings.push(m) })) {
     baseCount++;
     const base: Row = { [rootAlias]: doc };
     if (where && !where(base)) continue;
@@ -214,7 +214,7 @@ async function loadIndex(
 ): Promise<Map<string, Row>> {
   const index = new Map<string, Row>();
   let duplicates = 0;
-  for await (const doc of fetchDataset(spec, { transport: opts.transport, onProgress: progress })) {
+  for await (const doc of fetchDataset(spec, { transport: opts.transport, onProgress: progress, onWarning: (m) => warnings.push(m) })) {
     const key = keyOf(getPath(doc, keyPath));
     if (key === undefined) continue;
     if (index.has(key)) duplicates++;

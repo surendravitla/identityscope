@@ -75,9 +75,10 @@ export async function ownershipOverview(t: Transport, onProgress?: (m: string) =
   });
   await step('entitlements', async () => {
     let n = 0;
-    for await (const e of pageList(t, '/entitlements/v1', {}, { withCount: true })) {
+    let total = 0;
+    for await (const e of pageList(t, '/entitlements/v1', {}, { withCount: true, onTotal: (x) => (total = x), onWarning: (m) => notes.push(`entitlements: ${m}`) })) {
       add('Entitlement', e, obj(e['source'])['name']);
-      if (++n % 5000 === 0) onProgress?.(`Reading entitlements: ${n.toLocaleString('en-US')}...`);
+      if (++n % 5000 === 0) onProgress?.(`Reading entitlements: ${n.toLocaleString('en-US')}${total ? ` of ${total.toLocaleString('en-US')}` : ''}...`);
     }
   });
   await step('workflows', async () => {

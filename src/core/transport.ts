@@ -86,12 +86,29 @@ export interface PageListOptions {
    */
   withCount?: boolean;
   onTotal?: (total: number) => void;
+  /** Told when part of a list could not be read (shown with the results). */
+  onWarning?: (message: string) => void;
+}
+
+/** ISC list endpoints refuse offset + limit beyond this many items. */
+export const LIST_CAP = 10_000;
+
+/** Lists that can be split by creation date (documented created ge/lt filters and count=true). */
+const SPLITTABLE = /^\/(accounts|entitlements)\/v1$/;
+
+const isoSecond = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z');
+
+function withRange(filters: string | undefined, from: number, to: number): string {
+  const range = `created ge ${isoSecond(from)} and created lt ${isoSecond(to)}`;
+  if (!filters || !filters.trim()) return range;
+  return `(${filters}) and ${range}`;
 }
 
 /**
- * Offset paging for list APIs (limit at most 250). Stops when a page is short,
- * when the reported total is reached, or when ISC sends a page it already
- * sent, which would otherwise loop forever.
+ * Reads a list API completely. Most lists are read with offset paging (at most
+ * 250 per page). ISC refuses offsets beyond 10,000, so accounts and entitlements
+ * lists longer than that are read in creation-date ranges that each hold fewer
+ * than 10,000 items: every item is read once, nothing is cut off.
  */
 export async function* pageList(
   t: Transport,
@@ -101,16 +118,78 @@ export async function* pageList(
 ): AsyncGenerator<Record<string, unknown>> {
   const opts: PageListOptions = typeof maxOrOptions === 'number' ? { max: maxOrOptions } : maxOrOptions;
   const max = opts.max ?? Infinity;
+  if (!SPLITTABLE.test(path) || max <= LIST_CAP) {
+    yield* pageOffset(t, path, query, opts);
+    return;
+  }
+  const filters = typeof query['filters'] === 'string' ? (query['filters'] as string) : undefined;
+  const countOf = async (f: string | undefined): Promise<number | undefined> => {
+    const res = await t.request({ method: 'GET', path, query: { ...query, filters: f, limit: 1, offset: 0, count: true } });
+    const n = Number(res.headers['x-total-count']);
+    return Number.isFinite(n) && n >= 0 ? n : undefined;
+  };
+  const total = await countOf(filters);
+  if (total !== undefined) opts.onTotal?.(total);
+  if (total === undefined || total <= LIST_CAP) {
+    yield* pageOffset(t, path, query, { ...opts, withCount: false, onTotal: undefined, knownTotal: total });
+    return;
+  }
+  // More than 10,000: read by creation date, oldest first.
+  let seen = 0;
+  let read = 0;
+  const ids = new Set<string>();
+  const from = Date.UTC(1990, 0, 1);
+  const to = Math.ceil((Date.now() + 86_400_000) / 1000) * 1000;
+  const ranges: { a: number; b: number; n: number | undefined }[] = [{ a: from, b: to, n: total }];
+  while (ranges.length) {
+    const r = ranges.shift()!;
+    const n = r.n ?? (await countOf(withRange(filters, r.a, r.b)));
+    if (!n) continue;
+    if (n > LIST_CAP && r.b - r.a > 1000) {
+      const mid = r.a + Math.floor((r.b - r.a) / 2000) * 1000;
+      const left = await countOf(withRange(filters, r.a, mid));
+      ranges.unshift({ a: r.a, b: mid, n: left }, { a: mid, b: r.b, n: left === undefined ? undefined : n - left });
+      continue;
+    }
+    if (n > LIST_CAP) opts.onWarning?.(`More than ${LIST_CAP.toLocaleString('en-US')} items of ${path} were created in the same second (${isoSecond(r.a)}); only the first ${LIST_CAP.toLocaleString('en-US')} of them were read.`);
+    for await (const item of pageOffset(t, path, { ...query, filters: withRange(filters, r.a, r.b) }, { knownTotal: Math.min(n, LIST_CAP) })) {
+      read++;
+      const id = typeof item['id'] === 'string' ? item['id'] : undefined;
+      if (id) {
+        if (ids.has(id)) continue;
+        ids.add(id);
+      }
+      yield item;
+      if (++seen >= max) return;
+    }
+  }
+  if (read < total) {
+    opts.onWarning?.(`${(total - read).toLocaleString('en-US')} of ${total.toLocaleString('en-US')} items of ${path} could not be read by creation date (no date, or changed while reading).`);
+  }
+}
+
+/** Offset paging (at most 250 per page) up to ISC's 10,000 limit. */
+async function* pageOffset(
+  t: Transport,
+  path: string,
+  query: Record<string, string | number | boolean | undefined>,
+  opts: PageListOptions & { knownTotal?: number },
+): AsyncGenerator<Record<string, unknown>> {
+  const max = opts.max ?? Infinity;
   let offset = 0;
   let seen = 0;
-  let total: number | undefined;
+  let total: number | undefined = opts.knownTotal;
   let previousIds = new Set<string>();
   for (;;) {
     const first = offset === 0;
+    if (offset >= LIST_CAP) {
+      opts.onWarning?.(`ISC lists stop at ${LIST_CAP.toLocaleString('en-US')} items; only the first ${LIST_CAP.toLocaleString('en-US')} of ${path} were read.`);
+      return;
+    }
     const res = await t.request({
       method: 'GET',
       path,
-      query: { ...query, limit: PAGE_SIZE, offset, ...(first && opts.withCount ? { count: true } : {}) },
+      query: { ...query, limit: Math.min(PAGE_SIZE, LIST_CAP - offset), offset, ...(first && opts.withCount ? { count: true } : {}) },
     });
     if (first && opts.withCount) {
       const header = Number(res.headers['x-total-count']);
@@ -129,7 +208,7 @@ export async function* pageList(
       yield item;
       if (++seen >= max) return;
     }
-    if (page.length < PAGE_SIZE) return;
+    if (page.length < Math.min(PAGE_SIZE, LIST_CAP - offset)) return;
     offset += page.length;
     if (total !== undefined && offset >= total) return;
   }

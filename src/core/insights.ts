@@ -144,7 +144,7 @@ export async function reclaimOverview(t: Transport, s: ReclaimSettings = {}, o: 
     o.onProgress?.(`Reading ${src.name} accounts for sign-in dates...`);
     let found = 0;
     try {
-      for await (const a of pageList(t, '/accounts/v1', { filters: `sourceId eq "${id}"` })) {
+      for await (const a of pageList(t, '/accounts/v1', { filters: `sourceId eq "${id}"` }, { onWarning: (m) => notes.push(`${src.name}: ${m}`) })) {
         if (a['disabled'] === true) continue;
         const key = String(a['id'] ?? `${src.name}|${a['name']}`);
         if (seen.has(key)) continue;

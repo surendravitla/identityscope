@@ -33,6 +33,8 @@ export interface FetchContext {
   /** Stops after this many documents (used for previews). */
   max?: number;
   onProgress?: (dataset: DatasetName, count: number, total?: number) => void;
+  /** Told when part of a list could not be read. */
+  onWarning?: (message: string) => void;
 }
 
 const f = (path: string, label: string, type: FieldInfo['type'] = 'string', extra: Partial<FieldInfo> = {}): FieldInfo => ({
@@ -521,6 +523,7 @@ export async function* fetchDataset(spec: SourceSpec, ctx: FetchContext): AsyncG
     const options = {
       max: ctx.max,
       withCount: COUNTED.has(name),
+      onWarning: ctx.onWarning,
       onTotal: (t: number) => {
         total = t;
         report();

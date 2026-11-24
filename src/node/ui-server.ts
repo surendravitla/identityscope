@@ -587,9 +587,9 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       return send(res, 202, {
         job: background('reading ownership', async (progress) => {
           const o = await ownershipOverview(t, progress);
-          const rows = o.orphaned.map((x) => [x.type, x.name, x.source ?? null, x.ownerName ?? null, x.ownerStatus, x.lifecycleState ?? null] as Cell[]);
+          const rows = o.orphaned.map((x) => [x.type, x.name, x.source ?? null, x.ownerName ?? null, x.ownerStatus === 'not found' ? 'no longer in ISC' : x.ownerStatus, x.lifecycleState ?? null] as Cell[]);
           const { objects, ...rest } = o;
-          return { extra: { ...rest, objects }, table: tableResult('Objects owned by people who left', ['Type', 'Object', 'Source', 'Owner', 'Owner status', 'Owner lifecycle state'], rows, Date.now()) };
+          return { extra: { ...rest, objects }, table: tableResult('Objects owned by people who left', ['Type', 'Object', 'Source', 'Owner', 'Owner status', 'Owner lifecycle state'], rows, Date.now(), o.notes) };
         }),
       });
     }

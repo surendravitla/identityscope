@@ -2,6 +2,13 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.10.2
+
+- Fixed: entitlements and accounts stopped at 10,000 (ISC refuses list offsets beyond that; found
+  on a real tenant). Longer lists are now read in creation-date ranges of fewer than 10,000 each,
+  so every item is read once. Any part that cannot be read is shown as a warning, never skipped silently.
+- Ownership: owners whose identity was removed show as "no longer in ISC".
+
 ## 0.10.1
 
 - The tenant field accepts the address of the ISC screen copied from the browser, and demo and

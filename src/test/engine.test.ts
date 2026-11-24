@@ -67,9 +67,10 @@ describe('built-in reports against a simulated tenant', () => {
     const calls = mock.log.slice(before).filter((l) => l.path === '/entitlements/v1');
     assert.deepEqual(
       calls.map((c) => c.query['offset']),
-      ['0', '250', '500'],
+      ['0', '0', '250', '500'],
     );
-    assert.ok(calls.every((c) => c.query['limit'] === '250'));
+    assert.deepEqual([calls[0]!.query['limit'], calls[0]!.query['count']], ['1', 'true'], 'first: how many are there (to read more than 10,000 by date)');
+    assert.ok(calls.slice(1).every((c) => c.query['limit'] === '250'));
   });
 
   it('entitlements still held by people who left', async () => {
