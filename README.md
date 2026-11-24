@@ -413,14 +413,13 @@ idn:campaign:read
 idn:access-request-status:read
 idn:identity-profile:read
 idn:role-unchecked:read
-idn:role-checked:read
 idn:remote-client:read
 sp:workflow:read
 sp:workflow-execution:read
 idn:transform:read
 ```
 
-Only if you turn connector diagnostics on: `idn:source-connector:manage`. The token's identity also
+For roles, `idn:role-unchecked:read` is enough; `idn:role-checked:read` is for Role sub-admins and is often not offered when you create a token. Only if you turn connector diagnostics on: `idn:source-connector:manage`. The token's identity also
 needs a user level that allows these calls; Org admin covers all of them.
 
 
