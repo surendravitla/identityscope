@@ -1,0 +1,57 @@
+# Changelog
+
+IdentityScope is read-only: no version can create, change or delete anything in ISC.
+
+## 0.8.0
+
+- **Insights**: license reclaim (enabled accounts of people who left and accounts without a sign-in
+  for 90+ days, with the possible saving per application) and access request insights (approval
+  speed per approver, requests waiting, most requested and rejected access).
+- **Audit**: separation of duties rules and violations; daily configuration snapshots with a
+  day-to-day comparison; an audit evidence pack (one zip with Excel files, README, manifest and
+  SHA-256 fingerprints).
+- **Role tools**: find candidate roles from access most people with the same attribute share.
+- **Share reports**: export and import report packs (definitions only).
+- The menu groups Certifications under Audit and the monthly report under Insights.
+
+## 0.7.0
+
+- Renamed to **IdentityScope**. The `isc-reports` command and the old settings folder still work.
+  Windows scheduled tasks now live in the `IdentityScope\` folder: save existing schedules again.
+- Help on every page, a getting-started checklist, "How to fix" steps on instant-check problems.
+- "Today at a glance" on the home and tenant pages, an access summary per person, and what
+  depends on each source (identity profiles, attribute mappings, access profiles).
+
+## 0.6.0
+
+- Certifications (progress, reviewers behind, possible rubber-stamping), sandbox vs production
+  comparison, ownership (owners who left, objects without an owner), monthly management report.
+
+## 0.5.0
+
+- Tenant page: Virtual Appliance cluster health, workflow failures, transforms and where they are
+  used, source configuration with secrets hidden, and opt-in connector diagnostics.
+- Role change preview explains each condition (matches, people with a value, common values).
+
+## 0.4.0
+
+- Instant check of eleven common problems with limits, quiet alerts (only when something is new or
+  worse), error causes grouped by pattern, person and source lookup, trends.
+
+## 0.3.0
+
+- Role comparison and role change preview, daily provisioning and aggregation failure reports,
+  identity mapping and data-quality reports.
+
+## 0.2.0
+
+- Report gallery, point-and-click report designer, source drop-downs, 18 more reports.
+
+## 0.1.7
+
+- Sign in with SailPoint (OAuth with PKCE) and a single-file Windows program.
+
+## 0.1.0 to 0.1.6
+
+- First versions: custom reports from YAML, Excel/CSV/HTML output, schedules with email, Teams and
+  Slack delivery to active ISC identities only, the report screen and `doctor`.
