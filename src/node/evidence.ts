@@ -86,7 +86,7 @@ export async function buildEvidencePack(o: {
         const sod = await sodOverview(o.transport, o.sodRules);
         result = tableResult('Separation of duties violations', ['Rule', 'Person', 'Username', 'Email', 'Lifecycle state', 'Holds (side A)', 'Holds (side B)'], sod.violations.map((v) => [v.rule, v.person, v.username ?? null, v.email ?? null, v.lifecycleState ?? null, v.heldA.join('; '), v.heldB.join('; ')] as Cell[]), now.getTime());
       } else {
-        result = await runReport(o.loadReport(s.report!), { transport: o.transport, params: s.params?.({ days: o.days, sourceIds }) ?? {}, now });
+        result = await runReport(o.loadReport(s.report!), { transport: o.transport, params: s.params?.({ days: o.days, sourceIds }) ?? {}, now, onProgress: (m) => o.onProgress?.(`${n}/${chosen.length}: ${s.label}: ${m}`) });
       }
       const data = toXlsx(result);
       entries.push({ name, data });

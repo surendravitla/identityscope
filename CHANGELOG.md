@@ -2,6 +2,13 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.10.3
+
+- Faster on large tenants: account and entitlement lists are read four pages at a time (in a stable
+  order), after one request that tells how many there are.
+- The evidence pack shows how far each part is ("5/9: Accounts not linked to any person:
+  Accounts: 42,000 of 120,000 read").
+
 ## 0.10.2
 
 - Fixed: entitlements and accounts stopped at 10,000 (ISC refuses list offsets beyond that; found

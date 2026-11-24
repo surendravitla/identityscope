@@ -7,8 +7,10 @@ import { LIST_CAP, pageList, type Request, type Response, type Transport } from 
  * limit beyond 10,000 is refused with HTTP 400, count=true fills X-Total-Count,
  * and filters understand source.id eq, created ge / lt, and "and" with brackets.
  */
-function fakeList(items: { id: string; created?: string; source: string }[]): Transport & { requests: Request[] } {
+function fakeList(items: { id: string; created?: string; source: string }[], delayMs = 0): Transport & { requests: Request[]; maxInFlight: number } {
   const requests: Request[] = [];
+  let inFlight = 0;
+  const state = { maxInFlight: 0 };
   const match = (filters: string | undefined, x: (typeof items)[number]) => {
     if (!filters) return true;
     const parts = filters.replace(/[()]/g, '').split(' and ');
@@ -29,8 +31,15 @@ function fakeList(items: { id: string; created?: string; source: string }[]): Tr
   return {
     label: 'fake',
     requests,
+    get maxInFlight() {
+      return state.maxInFlight;
+    },
     async request(r: Request): Promise<Response> {
       requests.push(r);
+      inFlight++;
+      state.maxInFlight = Math.max(state.maxInFlight, inFlight);
+      if (delayMs) await new Promise((ok) => setTimeout(ok, delayMs));
+      inFlight--;
       const q = r.query ?? {};
       const offset = Number(q['offset'] ?? 0);
       const limit = Number(q['limit'] ?? 250);
@@ -90,6 +99,16 @@ describe('reading lists longer than 10,000', () => {
     for await (const _ of pageList(t, '/sources/v1', {}, { onWarning: (m) => warnings.push(m) })) n++;
     assert.equal(n, 10_000);
     assert.match(warnings[0]!, /stop at 10,000/);
+  });
+
+  it('reads up to four pages at a time, in a stable order', async () => {
+    const t = fakeList(make(3_000, (i) => start + i), 15);
+    const ids: string[] = [];
+    for await (const e of pageList(t, '/accounts/v1', {})) ids.push(String(e['id']));
+    assert.equal(ids.length, 3_000);
+    assert.deepEqual(ids, [...ids].sort(), 'in id order');
+    assert.equal(t.maxInFlight, 4);
+    assert.ok(t.requests.slice(1).every((r) => r.query?.['sorters'] === 'id'), 'sorted by id so pages never overlap');
   });
 
   it('short lists are read as before, with one extra count request at most', async () => {

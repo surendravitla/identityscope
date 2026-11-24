@@ -130,8 +130,12 @@ export async function* pageList(
   };
   const total = await countOf(filters);
   if (total !== undefined) opts.onTotal?.(total);
-  if (total === undefined || total <= LIST_CAP) {
-    yield* pageOffset(t, path, query, { ...opts, withCount: false, onTotal: undefined, knownTotal: total });
+  if (total === undefined) {
+    yield* pageOffset(t, path, query, { ...opts, withCount: false, onTotal: undefined });
+    return;
+  }
+  if (total <= LIST_CAP) {
+    yield* pageKnown(t, path, query, total, max);
     return;
   }
   // More than 10,000: read by creation date, oldest first.
@@ -152,7 +156,7 @@ export async function* pageList(
       continue;
     }
     if (n > LIST_CAP) opts.onWarning?.(`More than ${LIST_CAP.toLocaleString('en-US')} items of ${path} were created in the same second (${isoSecond(r.a)}); only the first ${LIST_CAP.toLocaleString('en-US')} of them were read.`);
-    for await (const item of pageOffset(t, path, { ...query, filters: withRange(filters, r.a, r.b) }, { knownTotal: Math.min(n, LIST_CAP) })) {
+    for await (const item of pageKnown(t, path, { ...query, filters: withRange(filters, r.a, r.b) }, n, Infinity)) {
       read++;
       const id = typeof item['id'] === 'string' ? item['id'] : undefined;
       if (id) {
@@ -165,6 +169,54 @@ export async function* pageList(
   }
   if (read < total) {
     opts.onWarning?.(`${(total - read).toLocaleString('en-US')} of ${total.toLocaleString('en-US')} items of ${path} could not be read by creation date (no date, or changed while reading).`);
+  }
+}
+
+/** How many pages of one account or entitlement list are read at the same time. */
+export const PARALLEL_PAGES = 4;
+
+/**
+ * Reads a list whose size is known (at most 10,000) with several page requests
+ * at a time, in a stable order (sorted by id), and yields the items in order.
+ */
+async function* pageKnown(
+  t: Transport,
+  path: string,
+  query: Record<string, string | number | boolean | undefined>,
+  n: number,
+  max: number,
+): AsyncGenerator<Record<string, unknown>> {
+  const offsets: number[] = [];
+  for (let o = 0; o < Math.min(n, LIST_CAP, max === Infinity ? LIST_CAP : max + PAGE_SIZE); o += PAGE_SIZE) offsets.push(o);
+  const fetchPage = (offset: number) =>
+    t.request({ method: 'GET', path, query: { ...query, sorters: 'id', limit: Math.min(PAGE_SIZE, LIST_CAP - offset), offset } }).then((r) => (Array.isArray(r.data) ? (r.data as Record<string, unknown>[]) : []));
+  const inFlight: Promise<Record<string, unknown>[]>[] = [];
+  let next = 0;
+  let seen = 0;
+  while (next < offsets.length && inFlight.length < PARALLEL_PAGES) inFlight.push(fetchPage(offsets[next++]!));
+  const seenIds = new Set<string>();
+  let pageNo = 0;
+  while (inFlight.length) {
+    const page = await inFlight.shift()!;
+    if (next < offsets.length) inFlight.push(fetchPage(offsets[next++]!));
+    const ids = page.map((d) => d['id']).filter((id): id is string => typeof id === 'string');
+    if (pageNo++ > 0 && ids.length > 0 && ids.every((id) => seenIds.has(id))) {
+      await Promise.allSettled(inFlight);
+      throw new PagingError(`ISC returned the same page twice for ${path} at offset ${offsets[pageNo - 1]}; stopped to avoid reading forever.`);
+    }
+    for (const id of ids) seenIds.add(id);
+    for (const item of page) {
+      yield item;
+      if (++seen >= max) {
+        await Promise.allSettled(inFlight);
+        return;
+      }
+    }
+    if (page.length < PAGE_SIZE) {
+      // The list was shorter than counted (changed while reading): the rest are empty.
+      await Promise.allSettled(inFlight);
+      return;
+    }
   }
 }
 
