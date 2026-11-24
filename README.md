@@ -2,18 +2,29 @@
 
 *A read-only companion for **SailPoint Identity Security Cloud (ISC)**.*
 
-Reports you design with point-and-click filters, a one-click daily health check, person and source
-lookup, role comparison and change preview, certification and ownership views, sandbox vs production
-comparison and a monthly management report. Export to Excel, CSV or HTML and deliver on a schedule by
-email, Teams or Slack.
+IdentityScope is free, open source (MIT) and **read-only by design**: it cannot change a tenant. It is
+made for two groups:
+
+- **Customers on the ISC Standard suite.** There, Access Intelligence Center is view-only and the
+  number of workflows is limited. IdentityScope lets you build your own reports with point-and-click
+  filters (42 ready-made), export them to Excel, CSV or HTML, deliver them on a schedule by email,
+  Teams or Slack, get alerts that explain *why* things fail, preview a role change before saving it,
+  and hand auditors an evidence pack.
+- **Partners and consultants who look after several customer tenants.** ISC works one tenant at a
+  time; the **All tenants** overview runs the daily instant check on every customer and sends one
+  summary when something is new or worse.
+
+**What ISC already gives you, depending on your suite.** The ISC home dashboard shows aggregation
+errors, Virtual Appliance status and campaign progress. Access Intelligence Center has ready-made
+dashboards (and lets you author your own in higher suites). Configuration Hub keeps configuration
+backups and compares tenants. Role discovery is part of some suites. Where you have these, use them:
+IdentityScope does not try to replace them. It adds what they do not do: error causes grouped by
+pattern, alerts only when something is new or worse, results for people without ISC access, a role
+change preview, license reclaim with costs, an audit evidence pack with fingerprints, and the
+multi-tenant overview.
 
 IdentityScope is an independent tool and is not made or endorsed by SailPoint. The command is
 `identityscope`; `isc-reports` still works as an alias.
-
-ISC ships a handful of fixed reports, its saved-search emails stop at 20 rows, and the export columns
-cannot be rearranged. Everyone ends up writing their own PowerShell scripts for the same audit
-questions. identityscope answers those questions with declarative report definitions that anyone can
-read, share and review, and it is **read-only by design**: it cannot change a tenant.
 
 It has four parts that share one engine:
 
