@@ -4,6 +4,7 @@
  * where useful, the top causes. Read-only.
  */
 import { runReport } from './engine.js';
+import { clusterHealth, workflowsOverview } from './tenant.js';
 import { pageList, pageSearch, type Transport } from './transport.js';
 import type { Cell, ReportDefinition } from './types.js';
 
@@ -54,6 +55,22 @@ export const CHECKS: CheckSpec[] = [
     unit: 'sources',
     defaults: { warn: 1, bad: 5, days: 2 },
     keyColumns: [0],
+  },
+  {
+    id: 'va-clusters',
+    label: 'Virtual Appliances',
+    description: 'VA clusters or appliances that are not in a normal state. When a VA is down, its sources cannot aggregate or provision.',
+    unit: 'problems',
+    defaults: { warn: 1, bad: 1 },
+    keyColumns: [0, 1],
+  },
+  {
+    id: 'workflow-failures',
+    label: 'Failed workflow runs',
+    description: 'Runs of enabled workflows that failed.',
+    unit: 'failed runs',
+    defaults: { warn: 1, bad: 10, days: 1 },
+    keyColumns: [0, 1],
   },
   {
     id: 'sources-in-error',
@@ -212,6 +229,20 @@ async function measure(spec: CheckSpec, s: CheckSetting, o: RunChecksOptions): P
       rows.sort((a, b) => String(a[0]).localeCompare(String(b[0])));
       return { value: rows.length, columns: ['Source', 'Type', 'Owner', 'Status'], rows };
     }
+    case 'va-clusters': {
+      const rows: Cell[][] = [];
+      for (const c of await clusterHealth(t)) {
+        if (c.status && c.status !== 'NORMAL') rows.push([c.name, 'Cluster', c.status, c.alert ?? null, null]);
+        else if (c.operational === false) rows.push([c.name, 'Cluster', 'not operational', c.alert ?? null, null]);
+        for (const v of c.clients) if (!v.healthy) rows.push([c.name, v.name, v.status ?? '?', v.sinceLastSeen ? `last seen ${v.sinceLastSeen} ago` : v.lastSeen ?? null, v.version ?? null]);
+      }
+      return { value: rows.length, columns: ['Cluster', 'Appliance', 'Status', 'Details', 'Version'], rows, top: topBy(rows, 0) };
+    }
+    case 'workflow-failures': {
+      const w = await workflowsOverview(t, now, days ?? 1);
+      const rows: Cell[][] = w.failed.map((r) => [r.workflow, r.started ?? null, r.status ?? null, r.id]);
+      return { value: rows.length, columns: ['Workflow', 'Started', 'Status', 'Run ID'], rows, top: topBy(rows, 0) };
+    }
     case 'sources-in-error': {
       const r = await run('sources-needing-attention');
       return { value: r.rows.length, ...r };
@@ -309,7 +340,7 @@ export async function runChecks(o: RunChecksOptions): Promise<CheckResult[]> {
         } else {
           status = statusFor(m.value, s.warn, s.bad);
           newCount = fresh.length;
-          summary = `${fmt(m.value)} ${units(m.value, spec.unit)}${spec.daysParam && s.days !== undefined ? ` (${spec.id === 'stuck-requests' ? `older than ${s.days} days` : `last ${s.days} day${s.days === 1 ? '' : 's'}`})` : spec.id === 'stale-sources' || spec.id === 'campaigns-at-risk' ? ` (${s.days} days)` : ''}${prev?.keys && fresh.length ? `, ${fmt(fresh.length)} new since the previous check` : ''}`;
+          summary = `${fmt(m.value)} ${units(m.value, spec.unit)}${spec.daysParam && s.days !== undefined ? ` (${spec.id === 'stuck-requests' ? `older than ${s.days} days` : `last ${s.days} day${s.days === 1 ? '' : 's'}`})` : spec.id === 'workflow-failures' ? ` (last ${s.days} day${s.days === 1 ? '' : 's'})` : spec.id === 'stale-sources' || spec.id === 'campaigns-at-risk' ? ` (${s.days} days)` : ''}${prev?.keys && fresh.length ? `, ${fmt(fresh.length)} new since the previous check` : ''}`;
         }
         out[i] = { ...base, status, value: m.value, newCount, newItems: fresh.slice(0, 10), summary, top: m.top ?? [], columns: m.columns, rows: m.rows.slice(0, MAX_ROWS), keys, durationMs: Date.now() - started };
       } catch (e) {

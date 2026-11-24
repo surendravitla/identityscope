@@ -26,7 +26,9 @@ describe('instant check', () => {
   it('runs every check and rates it against its limits', async () => {
     const r = await runChecks({ ...base, transport: t, settings: { 'campaigns-at-risk': { days: 14 } } });
     const by = Object.fromEntries(r.map((x) => [x.id, x]));
-    assert.equal(r.length, 9);
+    assert.equal(r.length, 11);
+    assert.deepEqual([by['va-clusters']!.value, by['va-clusters']!.status], [2, 'bad']);
+    assert.deepEqual(by['workflow-failures']!.rows.map((x) => x[0]), ['Leaver notification']);
     assert.deepEqual([by['provisioning-errors']!.value, by['provisioning-errors']!.status], [2, 'warn']);
     assert.deepEqual(by['provisioning-errors']!.top, [{ label: 'Duplicate username <email> (Salesforce)', count: 2 }], 'top causes, without names');
     assert.deepEqual([by['aggregation-failures']!.value, by['aggregation-failures']!.top], [1, [{ label: 'Salesforce', count: 1 }]]);

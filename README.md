@@ -59,6 +59,13 @@ the identifiers of rows already seen are kept on this computer in `history.json`
 which is what makes trends and "new since the previous check" work; scheduled instant checks add to
 the same history.
 
+**Tenant** (top menu): the size of the tenant at a glance (identities, accounts, sources,
+entitlements, roles, access profiles, identity profiles, transforms, workflows, VA clusters); every
+Virtual Appliance cluster and appliance with its status, last contact and version; workflows with
+their failed runs in the last day, week or month; and transforms with the identity profiles and
+transforms that use them (to find ones nobody uses). The instant check also has tiles for VA
+problems and failed workflow runs. The header shows how many API calls the screen has made.
+
 **Lookup** (top menu) puts one person or one source on one page:
 
 - **Person**: search by name, username or email. Shows lifecycle state, manager and profile, every
@@ -68,7 +75,10 @@ the same history.
   Salesforce: Duplicate username". Made for "why can't this person log in?"
 - **Source**: every source with its connection status and last aggregation, then per source: account,
   uncorrelated and entitlement counts, entitlements without owner, the aggregations of the last 30
-  days with their errors, and provisioning errors of the last 7 days grouped by cause.
+  days with their errors, and provisioning errors of the last 7 days grouped by cause. Also the
+  source's configuration with secrets hidden, an **Open in ISC** button, and opt-in **connector
+  diagnostics**: test connection, ping the VA cluster and peek up to 25 live objects. Diagnostics are
+  off until you switch them on, ask before every action and are logged in `logs/diagnostics.log`.
 
 **Error causes**: provisioning errors are grouped by cause by removing names, emails, DNs, IDs,
 numbers and quoted values from each message, so 200 errors about 200 people show as the two or three
@@ -293,6 +303,8 @@ only accept user tokens). Give that identity the least access that covers your r
 | campaigns, certificationItems | `idn:campaign:read` | Org admin, Cert admin, Report admin |
 | accessRequests | `idn:access-request-status:read` | Org admin |
 | identityProfiles | `idn:identity-profile:read` | Org admin |
+| Tenant page (clusters, workflows, transforms) | `idn:remote-client:read`, `sp:workflow:read`, `sp:workflow-execution:read`, `idn:transform:read` | Org admin |
+| Connector diagnostics (opt-in) | `idn:sources:manage` or source admin rights | Org admin, Source admin |
 | Role tools (role details and criteria) | `idn:role-unchecked:read` or `idn:role-checked:read`, plus `sp:search:read` | Org admin, Role admin |
 
 A custom user level with these read permissions is the cleanest choice. `certificationItems` only
@@ -300,7 +312,7 @@ returns certifications the token's identity may review, so run it with a certifi
 
 ## Security
 
-- **Read-only**: every request is checked against a fixed allow-list of ten read endpoints before it
+- **Read-only**: every request is checked against a fixed allow-list of sixteen read endpoints (plus three opt-in connector diagnostics, see below) before it
   is sent; anything else is refused, including in the UI Development Kit adapter.
 - **No other servers involved**: data travels only between ISC and where you run the tool.
 - **Secrets**: read from environment variables; the config loader warns when one is written in a file.

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,10 +11,11 @@ let mock: MockIsc;
 let ui: UiServer;
 let base: string;
 const dir = mkdtempSync(join(tmpdir(), 'iscr-ui-'));
+const home = mkdtempSync(join(tmpdir(), 'iscr-ui-home-'));
 
 before(async () => {
   mock = await startMockIsc();
-  ui = await startUiServer({ reportsDir: dir, version: '9.9.9', env: { ISC_BASE_URL: mock.url, ISC_CLIENT_ID: 'test-client', ISC_CLIENT_SECRET: 'test-secret' } });
+  ui = await startUiServer({ reportsDir: dir, home, version: '9.9.9', env: { ISC_BASE_URL: mock.url, ISC_CLIENT_ID: 'test-client', ISC_CLIENT_SECRET: 'test-secret' } });
   base = ui.url.split('/#')[0]!;
 });
 after(async () => {
@@ -153,6 +154,25 @@ describe('report screen server', () => {
     assert.deepEqual([imp.extra.gain, imp.extra.lose, imp.result.total], [2, 1, 3]);
     const csv = await fetch(`${base}/api/jobs/${startImpact.data['job']}/download?format=csv&k=${ui.token}`);
     assert.match(await csv.text(), /Would lose the role,Alice Ng/);
+  });
+
+  it('counts API calls, links to the console, and keeps diagnostics off until switched on and confirmed', async () => {
+    const st = await fetch(`${base}/api/state`, { headers: { 'x-isc-reports-key': ui.token } });
+    const calls = Number(st.headers.get('x-isc-api-calls'));
+    await call('/api/tenant/clusters');
+    const after = await fetch(`${base}/api/state`, { headers: { 'x-isc-reports-key': ui.token } });
+    assert.ok(Number(after.headers.get('x-isc-api-calls')) > calls);
+    assert.equal((await call('/api/sources/src-ad/diagnostics', 'POST', { action: 'test', confirm: true })).status, 403);
+    assert.equal((await call('/api/settings/diagnostics', 'PUT', { enabled: true })).data['diagnostics'], true);
+    assert.equal((await call('/api/sources/src-ad/diagnostics', 'POST', { action: 'test' })).status, 400, 'needs confirmation');
+    const ok = await call('/api/sources/src-ad/diagnostics', 'POST', { action: 'test', confirm: true });
+    assert.equal((ok.data['result'] as { status: string }).status, 'SUCCESS');
+    assert.match(readFileSync(join(home, 'logs', 'diagnostics.log'), 'utf8'), /"action":"test"/);
+    await call('/api/settings/diagnostics', 'PUT', { enabled: false });
+    const cfg = await call('/api/sources/src-ad/config');
+    assert.match(JSON.stringify(cfg.data), /hidden/);
+    assert.doesNotMatch(JSON.stringify(cfg.data), /secret-pw/);
+    for (const w of ['overview', 'workflows', 'transforms']) assert.equal((await call(`/api/tenant/${w}`)).status, 200, w);
   });
 
   it('runs with parameters, previews and counts', async () => {

@@ -272,6 +272,40 @@ export const IDENTITY_PROFILES = [
   { id: 'ip2', name: 'Contractors', priority: 20, authoritativeSource: { id: 'src-csv', name: 'HR Extract' }, identityAttributeConfig: { attributeTransforms: [{ identityAttributeName: 'email', transformDefinition: { type: 'accountAttribute', attributes: { attributeName: 'mail' } } }] } },
 ];
 
+export const CLUSTERS = [
+  { id: 'cl-1', name: 'Main Cluster', type: 'idn', status: 'NORMAL', operational: true, clientIds: ['va-1', 'va-2'] },
+  { id: 'cl-2', name: 'DMZ Cluster', type: 'idn', status: 'WARNING', operational: true, alertKey: 'CLIENT_STATUS_NOT_CONFIGURED', clientIds: ['va-3'] },
+];
+export const CLIENTS = [
+  { id: 'va-1', clientId: 'va-1', clusterId: 'cl-1', name: 'va-east-1', description: 'VA east 1', status: 'NORMAL', lastSeen: daysAgo(0.001), vaVersion: '2026.11.1', ipAddress: '10.0.0.1', type: 'VA' },
+  { id: 'va-2', clientId: 'va-2', clusterId: 'cl-1', name: 'va-east-2', description: 'VA east 2', status: 'NORMAL', lastSeen: daysAgo(0.001), vaVersion: '2026.11.1', type: 'VA' },
+  { id: 'va-3', clientId: 'va-3', clusterId: 'cl-2', name: 'va-dmz-1', description: 'VA DMZ', status: 'ERROR', lastSeen: daysAgo(2), sinceLastSeen: '2 days', vaVersion: '2026.09.3', type: 'VA' },
+];
+export const WORKFLOWS = [
+  { id: 'wf-1', name: 'Leaver notification', enabled: true, owner: { name: 'Bob Stone' }, trigger: { type: 'EVENT', attributes: { id: 'idn:identity-attributes-changed' } }, executionCount: 40, failureCount: 3 },
+  { id: 'wf-2', name: 'Old test flow', enabled: false, owner: { name: 'Frank Ito' }, trigger: { type: 'EXTERNAL' }, executionCount: 2, failureCount: 0 },
+];
+export const WORKFLOW_RUNS: Record<string, Record<string, unknown>[]> = {
+  'wf-1': [
+    { id: 'run-1', workflowId: 'wf-1', status: 'Failed', startTime: daysAgo(0.2), closeTime: daysAgo(0.19) },
+    { id: 'run-2', workflowId: 'wf-1', status: 'Completed', startTime: daysAgo(0.5), closeTime: daysAgo(0.49) },
+    { id: 'run-3', workflowId: 'wf-1', status: 'Failed', startTime: daysAgo(3), closeTime: daysAgo(3) },
+  ],
+};
+export const TRANSFORMS = [
+  { id: 'tr-1', name: 'Department Lookup', type: 'lookup', internal: false, attributes: { table: { IT: 'Information Technology' } } },
+  { id: 'tr-2', name: 'Email Lower', type: 'lower', internal: false, attributes: { input: { type: 'reference', attributes: { id: 'Department Lookup' } } } },
+  { id: 'tr-3', name: 'Unused Trim', type: 'trim', internal: false, attributes: {} },
+];
+export const SOURCE_DETAILS: Record<string, Record<string, unknown>> = {
+  'src-ad': {
+    id: 'src-ad',
+    name: 'Active Directory',
+    connectorAttributes: { host: 'dc1.corp.example.com', user: 'CORP\\svc_isc', password: '2:ABCDEFG%%encryptedvalue', domainSettings: [{ domain: 'corp.example.com', password: 'secret-pw' }] },
+    cluster: { id: 'cl-1', name: 'Main Cluster' },
+  },
+};
+
 export const SEARCH_INDEXES: Record<string, Record<string, unknown>[]> = {
   identities: IDENTITIES,
   entitlements: [],
@@ -477,6 +511,15 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
         return reply(200, matched.slice(start, start + limit), headers);
       };
 
+      const diag = /^\/sources\/v1\/([^/]+)\/connector\/(check-connection|ping-cluster|peek-resource-objects)$/.exec(url.pathname);
+      if (diag && req.method === 'POST') {
+        if (diag[2] === 'peek-resource-objects') {
+          const b = JSON.parse(raw || '{}') as { maxCount?: number };
+          entry.body = b;
+          return reply(200, { id: diag[1], name: 'Active Directory', objectCount: 1, elapsedMillis: 120, resourceObjects: [{ identity: 'CN=Alice Ng', name: 'alice', objectType: 'account', attributes: { sAMAccountName: 'alice', userPassword: 'x' } }].slice(0, b.maxCount ?? 10) });
+        }
+        return reply(200, { id: diag[1], name: 'Active Directory', status: 'SUCCESS', elapsedMillis: 840, details: {} });
+      }
       if (url.pathname === '/search/v1' && req.method === 'POST') {
         const body = JSON.parse(raw) as { indices: string[]; query?: { query?: string }; sort?: string[]; searchAfter?: string[] };
         entry.body = body;
@@ -513,7 +556,19 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
           return list(ACCESS_REQUESTS as Record<string, unknown>[]);
         case '/identity-profiles/v1':
           return list(IDENTITY_PROFILES as Record<string, unknown>[]);
+        case '/managed-clusters/v1':
+          return list(CLUSTERS as Record<string, unknown>[]);
+        case '/managed-clients/v1':
+          return list(CLIENTS as Record<string, unknown>[]);
+        case '/workflows/v1':
+          return list(WORKFLOWS as Record<string, unknown>[]);
+        case '/transforms/v1':
+          return list(TRANSFORMS as Record<string, unknown>[]);
       }
+      const runs = /^\/workflows\/v1\/([^/]+)\/executions$/.exec(url.pathname);
+      if (runs) return list(WORKFLOW_RUNS[runs[1]!] ?? []);
+      const srcOne = /^\/sources\/v1\/([^/]+)$/.exec(url.pathname);
+      if (srcOne && req.method === 'GET') return SOURCE_DETAILS[srcOne[1]!] ? reply(200, SOURCE_DETAILS[srcOne[1]!]) : reply(404, { messages: [{ text: 'not found' }] });
       const role = /^\/roles\/v1\/([^/]+)$/.exec(url.pathname);
       if (role) return ROLE_DEFINITIONS[role[1]!] ? reply(200, ROLE_DEFINITIONS[role[1]!]) : reply(404, { messages: [{ text: 'role not found' }] });
       const m = /^\/certifications\/v1\/([^/]+)\/access-review-items$/.exec(url.pathname);

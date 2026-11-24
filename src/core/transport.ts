@@ -9,6 +9,11 @@ export interface Request {
   path: string;
   query?: Record<string, string | number | boolean | undefined>;
   body?: unknown;
+  /**
+   * Set only by the screen's opt-in diagnostics (test connection, ping cluster,
+   * peek), after the user turned diagnostics on and confirmed the action.
+   */
+  diagnostic?: boolean;
 }
 
 export interface Response {
@@ -35,10 +40,30 @@ const READ_ONLY: { method: Request['method']; pattern: RegExp }[] = [
   { method: 'GET', pattern: /^\/access-request-status\/v1$/ },
   { method: 'GET', pattern: /^\/identity-profiles\/v1$/ },
   { method: 'GET', pattern: /^\/roles\/v1\/[A-Za-z0-9-]+$/ },
+  { method: 'GET', pattern: /^\/sources\/v1\/[A-Za-z0-9-]+$/ },
+  { method: 'GET', pattern: /^\/managed-clusters\/v1$/ },
+  { method: 'GET', pattern: /^\/managed-clients\/v1$/ },
+  { method: 'GET', pattern: /^\/workflows\/v1$/ },
+  { method: 'GET', pattern: /^\/workflows\/v1\/[A-Za-z0-9-]+\/executions$/ },
+  { method: 'GET', pattern: /^\/transforms\/v1$/ },
+];
+
+/**
+ * Connector diagnostics: they change nothing in ISC or in the target system, but
+ * they make the Virtual Appliance contact the target, and "peek" returns live
+ * data from it. Allowed only on requests marked `diagnostic`, which the screen
+ * does only when diagnostics are switched on and the user confirmed.
+ */
+const DIAGNOSTICS: { method: Request['method']; pattern: RegExp }[] = [
+  { method: 'POST', pattern: /^\/sources\/v1\/[A-Za-z0-9-]+\/connector\/check-connection$/ },
+  { method: 'POST', pattern: /^\/sources\/v1\/[A-Za-z0-9-]+\/connector\/ping-cluster$/ },
+  { method: 'POST', pattern: /^\/sources\/v1\/[A-Za-z0-9-]+\/connector\/peek-resource-objects$/ },
 ];
 
 export function assertReadOnly(req: Request): void {
-  const ok = READ_ONLY.some((r) => r.method === req.method && r.pattern.test(req.path));
+  const ok =
+    READ_ONLY.some((r) => r.method === req.method && r.pattern.test(req.path)) ||
+    (req.diagnostic === true && DIAGNOSTICS.some((r) => r.method === req.method && r.pattern.test(req.path)));
   if (!ok) throw new Error(`Refusing ${req.method} ${req.path}: isc-reports only performs the read-only calls it needs`);
 }
 

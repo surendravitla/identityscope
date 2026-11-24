@@ -1,5 +1,5 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
@@ -8,11 +8,12 @@ import { DATASETS } from '../core/datasets.js';
 import { CHECKS, checksHeadline, checksTable, runChecks, type CheckSetting } from '../core/checks.js';
 import { discoverFields, pickOptions } from '../core/discover.js';
 import { findPeople, personDetail, sourceDetail, sourcesOverview } from '../core/lookup.js';
+import { clusterHealth, consoleUrl, sourceConfiguration, sourceDiagnostic, tenantOverview, transformsOverview, workflowsOverview, type DiagnosticAction } from '../core/tenant.js';
 import { History } from './history.js';
 import { compareRoles, criteriaProblems, getRole, roleImpact, sourceNameMap, type Criteria } from '../core/roles.js';
 import { DefinitionError, parseDefinition, toYaml, validateDefinition } from '../core/definition.js';
 import { runReport } from '../core/engine.js';
-import { HttpError, HttpTransport } from '../core/http-transport.js';
+import { HttpError, HttpTransport, normalizeBaseUrl } from '../core/http-transport.js';
 import type { Transport } from '../core/transport.js';
 import type { DatasetName, PickKind, ReportDefinition, ReportResult } from '../core/types.js';
 import { builtinReports, builtinSource } from '../reports/library.js';
@@ -158,9 +159,21 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
 
   const findReport = (id: string) => allReports().find((r) => r.definition.id === id);
 
+  // Every call this screen makes to ISC is counted and shown in the header.
+  let apiCalls = 0;
+  let apiBase: string | undefined;
+  const counted = (t: Transport): Transport => ({
+    label: t.label,
+    request: (r) => {
+      apiCalls++;
+      return t.request(r);
+    },
+  });
+  const diagnosticsOn = () => (readSettings() as { diagnostics?: boolean }).diagnostics === true;
   const send = (res: ServerResponse, status: number, data: unknown) => {
     const body = JSON.stringify(data);
     res.writeHead(status, {
+      'x-isc-api-calls': String(apiCalls),
       'content-type': 'application/json; charset=utf-8',
       'cache-control': 'no-store',
       'x-content-type-options': 'nosniff',
@@ -228,8 +241,9 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         throw new HttpProblem(502, (e as Error).message.replace(/Sign-in to (\S+) failed \(HTTP 401\)\./, 'Sign-in failed.'));
       }
     }
-    transport = t;
+    transport = counted(t);
     tenant = t.label;
+    apiBase = normalizeBaseUrl(c.baseUrl);
     signedInAs = undefined;
     lookups.clear();
     creds = { baseUrl: c.baseUrl, clientId: c.clientId, clientSecret: c.clientSecret };
@@ -252,6 +266,9 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         reportsDir,
         remembered: Boolean(readSecrets(home)['ISC_CLIENT_SECRET']),
         signedInAs,
+        consoleUrl: apiBase ? consoleUrl(apiBase) : null,
+        apiCalls,
+        diagnostics: diagnosticsOn(),
         signIn: { ...(readSettings().signIn ?? {}), redirectUri: `http://localhost:${port}/callback` },
         windows: process.platform === 'win32' || opts.exec !== undefined,
         saved: { baseUrl: e.baseUrl ?? '', hasCredentials: Boolean(e.baseUrl && e.clientId && e.clientSecret) },
@@ -463,6 +480,61 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         },
       );
       return send(res, 202, { job: id });
+    }
+    // ---------- tenant ----------
+    const tenantRoute = /^GET \/api\/tenant\/(overview|clusters|workflows|transforms)$/.exec(route);
+    if (tenantRoute) {
+      const t = need();
+      const what = tenantRoute[1]!;
+      try {
+        if (what === 'overview') return send(res, 200, await cached('tenant:overview', () => tenantOverview(t)));
+        if (what === 'clusters') return send(res, 200, { clusters: await clusterHealth(t) });
+        if (what === 'workflows') return send(res, 200, await workflowsOverview(t, new Date(), Math.min(30, Math.max(1, Number(url.searchParams.get('days')) || 1))));
+        return send(res, 200, await transformsOverview(t));
+      } catch (e) {
+        const st = (e as { status?: number }).status;
+        throw new HttpProblem(st === 403 ? 403 : 502, `Could not read ${what}: ${(e as Error).message}`);
+      }
+    }
+    const configRoute = /^GET \/api\/sources\/([A-Za-z0-9-]+)\/config$/.exec(route);
+    if (configRoute) {
+      const t = need();
+      try {
+        return send(res, 200, { config: await sourceConfiguration(t, configRoute[1]!) });
+      } catch (e) {
+        const st = (e as { status?: number }).status;
+        throw new HttpProblem(st === 404 ? 404 : st === 403 ? 403 : 502, `Could not read the configuration: ${(e as Error).message}`);
+      }
+    }
+    if (route === 'PUT /api/settings/diagnostics') {
+      const b = await readJson(req);
+      writeFileSync(settingsFile, JSON.stringify({ ...readSettings(), diagnostics: b['enabled'] === true }, null, 2));
+      log(`connector diagnostics turned ${b['enabled'] === true ? 'on' : 'off'}`);
+      return send(res, 200, { diagnostics: diagnosticsOn() });
+    }
+    const diagRoute = /^POST \/api\/sources\/([A-Za-z0-9-]+)\/diagnostics$/.exec(route);
+    if (diagRoute) {
+      const t = need();
+      const b = await readJson(req);
+      if (!diagnosticsOn()) throw new HttpProblem(403, 'Connector diagnostics are off. Turn them on first.');
+      if (b['confirm'] !== true) throw new HttpProblem(400, 'Confirm the action first.');
+      const action = String(b['action'] ?? '') as DiagnosticAction;
+      if (!['test', 'ping', 'peek'].includes(action)) throw new HttpProblem(400, 'Unknown diagnostic.');
+      const entry = { time: new Date().toISOString(), tenant, user: signedInAs ?? 'token', source: diagRoute[1], action };
+      try {
+        mkdirSync(join(home, 'logs'), { recursive: true });
+        appendFileSync(join(home, 'logs', 'diagnostics.log'), JSON.stringify(entry) + '\n');
+      } catch {
+        /* the action itself is what matters; the log is best effort */
+      }
+      log(`diagnostic "${action}" on source ${diagRoute[1]}`);
+      try {
+        const result = await sourceDiagnostic(t, diagRoute[1]!, action, { objectType: typeof b['objectType'] === 'string' ? b['objectType'] : undefined, maxCount: typeof b['maxCount'] === 'number' ? b['maxCount'] : undefined });
+        return send(res, 200, { result });
+      } catch (e) {
+        const st = (e as { status?: number }).status;
+        throw new HttpProblem(st === 403 ? 403 : 502, `${action === 'test' ? 'Test connection' : action === 'ping' ? 'Ping cluster' : 'Peek'} failed: ${(e as Error).message}`);
+      }
     }
     // ---------- lookups ----------
     if (route === 'GET /api/people') {
@@ -805,8 +877,9 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       const t = opts.transportFactory
         ? opts.transportFactory({ baseUrl: pending.baseUrl, clientId: '', clientSecret: '', tokenProvider: session.token } as never)
         : new HttpTransport({ baseUrl: pending.baseUrl, tokenProvider: session.token });
-      transport = t;
+      transport = counted(t);
       tenant = t.label;
+      apiBase = normalizeBaseUrl(pending.baseUrl);
       creds = undefined;
       signedInAs = session.user ?? '';
       lookups.clear();

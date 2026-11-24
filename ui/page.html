@@ -220,7 +220,9 @@ textarea.yaml:focus{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
 .modal pre{margin:0;padding:16px 18px;overflow:auto;font:12.5px/1.55 ui-monospace,"Cascadia Mono",Consolas,monospace;white-space:pre-wrap}
 
 /* schedules */
-#schedules,#roles,#checks,#lookup{height:calc(100vh - 56px);overflow-y:auto}
+#schedules,#roles,#checks,#lookup,#tenant-page{height:calc(100vh - 56px);overflow-y:auto}
+.calls{font-size:12px;color:rgba(255,255,255,.65);white-space:nowrap}
+pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0;border-radius:10px;padding:14px;font:12.5px/1.55 ui-monospace,"Cascadia Mono",Consolas,monospace;white-space:pre-wrap;word-break:break-word}
 .banner{display:flex;align-items:center;gap:14px;border-radius:12px;padding:14px 18px;margin-bottom:16px;border:1px solid var(--line);background:#fff}
 .banner b{font-size:17px}
 .banner.ok{background:var(--ok-soft);border-color:#b9e5c8;color:var(--ok)}
@@ -291,9 +293,10 @@ textarea.yaml:focus{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
 <body>
 <header>
   <div class="brand"><div class="logo">IR</div>ISC Reports</div>
-  <nav id="nav" class="hidden"><button id="nav-reports" class="navbtn active"></button><button id="nav-checks" class="navbtn"></button><button id="nav-lookup" class="navbtn"></button><button id="nav-roles" class="navbtn"></button><button id="nav-schedules" class="navbtn"></button></nav>
+  <nav id="nav" class="hidden"><button id="nav-reports" class="navbtn active"></button><button id="nav-checks" class="navbtn"></button><button id="nav-lookup" class="navbtn"></button><button id="nav-tenant" class="navbtn"></button><button id="nav-roles" class="navbtn"></button><button id="nav-schedules" class="navbtn"></button></nav>
   <span class="spacer"></span>
   <span class="tenant hidden" id="tenant-chip"><span class="dot"></span><span id="tenant"></span></span>
+  <span class="calls hidden" id="calls-chip" title="Calls this screen made to ISC since it started"><span id="calls">0</span> API calls</span>
   <button id="btn-doctor" class="hbtn hidden" title="Check permissions and data"></button>
   <button id="btn-disconnect" class="hbtn hidden" title="Disconnect"></button>
 </header>
@@ -358,6 +361,7 @@ textarea.yaml:focus{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
 <div id="roles" class="hidden"></div>
 <div id="checks" class="hidden"></div>
 <div id="lookup" class="hidden"></div>
+<div id="tenant-page" class="hidden"></div>
 
 <div id="modal" class="modal hidden">
   <div class="box">
@@ -470,6 +474,8 @@ textarea.yaml:focus{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
       headers: Object.assign({ 'x-isc-reports-key': KEY }, body ? { 'content-type': 'application/json' } : {}),
       body: body ? JSON.stringify(body) : undefined
     }).then(function (res) {
+      var n = res.headers.get('x-isc-api-calls');
+      if (n !== null && $('calls')) $('calls').textContent = Number(n).toLocaleString('en-US');
       return res.json().catch(function () { return {}; }).then(function (data) {
         if (!res.ok) {
           var err = new Error(data.error || ('Request failed (' + res.status + ')'));
@@ -498,6 +504,7 @@ textarea.yaml:focus{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
   add($('nav-roles'), [icon('layers'), 'Role tools']);
   add($('nav-checks'), [icon('pulse'), 'Instant check']);
   add($('nav-lookup'), [icon('search'), 'Lookup']);
+  add($('nav-tenant'), [icon('db'), 'Tenant']);
   add($('btn-doctor'), [icon('heart'), 'Health check']);
   add($('btn-disconnect'), [icon('logout'), 'Disconnect']);
   add($('btn-new'), [icon('plus'), 'New report']);
@@ -507,7 +514,7 @@ textarea.yaml:focus{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
   function showConnect(st) {
     $('connect').classList.remove('hidden');
     $('app').classList.add('hidden');
-    ['btn-doctor', 'btn-disconnect', 'nav', 'schedules', 'roles', 'checks', 'lookup', 'tenant-chip'].forEach(function (id) { $(id).classList.add('hidden'); });
+    ['btn-doctor', 'btn-disconnect', 'nav', 'schedules', 'roles', 'checks', 'lookup', 'tenant-page', 'tenant-chip', 'calls-chip'].forEach(function (id) { $(id).classList.add('hidden'); });
     if (st && st.signIn) {
       if (st.signIn.baseUrl && !$('si-base').value) $('si-base').value = st.signIn.baseUrl;
       if (st.signIn.clientId && !$('si-client').value) $('si-client').value = st.signIn.clientId;
@@ -520,7 +527,9 @@ textarea.yaml:focus{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
   }
   function showApp(tenant, user) {
     $('connect').classList.add('hidden');
-    ['btn-doctor', 'btn-disconnect', 'nav', 'tenant-chip'].forEach(function (id) { $(id).classList.remove('hidden'); });
+    ['btn-doctor', 'btn-disconnect', 'nav', 'tenant-chip', 'calls-chip'].forEach(function (id) { $(id).classList.remove('hidden'); });
+    api('/api/state').then(function (st) { state.consoleUrl = st.consoleUrl; state.diagnostics = st.diagnostics; });
+    state.tn.data = {};
     $('tenant').textContent = (tenant || '') + (user ? ' · ' + user : '');
     state.picks = {};
     state.disc = {};
@@ -535,8 +544,11 @@ textarea.yaml:focus{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
     $('nav-roles').classList.toggle('active', name === 'roles');
     $('nav-checks').classList.toggle('active', name === 'checks');
     $('nav-lookup').classList.toggle('active', name === 'lookup');
+    $('nav-tenant').classList.toggle('active', name === 'tenant');
     $('app').classList.toggle('hidden', name !== 'reports');
     ['schedules', 'roles', 'checks', 'lookup'].forEach(function (p) { $(p).classList.toggle('hidden', name !== p); });
+    $('tenant-page').classList.toggle('hidden', name !== 'tenant');
+    if (name === 'tenant') renderTenant();
     if (name === 'schedules') loadSchedules();
     if (name === 'roles') renderRoles();
     if (name === 'checks') renderChecks();
@@ -544,6 +556,7 @@ textarea.yaml:focus{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
   }
   $('nav-checks').addEventListener('click', function () { showPage('checks'); });
   $('nav-lookup').addEventListener('click', function () { showPage('lookup'); });
+  $('nav-tenant').addEventListener('click', function () { showPage('tenant'); });
   $('nav-roles').addEventListener('click', function () { showPage('roles'); });
   $('nav-reports').addEventListener('click', function () { showPage('reports'); });
   $('nav-schedules').addEventListener('click', function () { state.editing = null; showPage('schedules'); });
@@ -1764,7 +1777,7 @@ textarea.yaml:focus{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
       el('div', { className: 'bar', style: 'align-items:flex-start' }, el('div', { className: 'avatar', text: (p.name || '?').split(/\s+/).map(function (x) { return x.charAt(0); }).slice(0, 2).join('').toUpperCase() }),
         el('div', { style: 'flex:1' }, el('h2', { style: 'margin:0;font-size:20px', text: p.name }),
           el('div', { className: 'kv', style: 'margin-top:4px' }, el('span', { text: p.username || '' }), el('span', { text: p.email || 'no email' }), el('span', { text: 'Manager: ' + (p.manager || 'none') }), el('span', { text: 'Profile: ' + (p.identityProfile || '?') }))),
-        el('span', { className: 'pill ' + (lcBad ? 'off' : 'on'), text: p.lifecycleState || 'no lifecycle state' })),
+        el('span', { className: 'pill ' + (lcBad ? 'off' : 'on'), text: p.lifecycleState || 'no lifecycle state' }), openInIsc('/ui/a/admin/identities/' + encodeURIComponent(p.id) + '/details/attributes', true)),
       el('div', { className: 'flags' }, p.flags.map(function (f) { return el('div', { className: 'flag ' + f.level, text: f.text }); }))));
     p.notes.forEach(function (n) { box.appendChild(el('div', { className: 'note', text: n })); });
     box.appendChild(section('Accounts', p.accounts.length, simpleTable(['Source', 'Account', 'Disabled', 'Locked', 'Privileged', 'Password set'],
@@ -1817,7 +1830,7 @@ textarea.yaml:focus{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
   function sourceView(d) {
     var s = d.source, box = el('div');
     box.appendChild(el('section', { className: 'card' },
-      el('div', { className: 'bar' }, el('h2', { style: 'margin:0;font-size:20px;flex:1', text: s.name }), el('span', { className: 'pill ' + (s.healthy ? 'on' : 'off'), text: s.healthy ? 'Connection OK' : (s.status || '').replace('SOURCE_STATE_', '').replace(/_/g, ' ').toLowerCase() })),
+      el('div', { className: 'bar' }, el('h2', { style: 'margin:0;font-size:20px;flex:1', text: s.name }), el('span', { className: 'pill ' + (s.healthy ? 'on' : 'off'), text: s.healthy ? 'Connection OK' : (s.status || '').replace('SOURCE_STATE_', '').replace(/_/g, ' ').toLowerCase() }), openInIsc('/ui/a/admin/connections/sources/' + encodeURIComponent(s.id) + '/menu/base_configuration')),
       el('div', { className: 'kv', style: 'margin-top:6px' }, el('span', { text: s.type || '' }), el('span', { text: 'Owner: ' + (s.owner || 'none') }), el('span', { text: s.authoritative ? 'Authoritative' : 'Not authoritative' }), s.description ? el('span', { text: s.description }) : null)));
     var cnt = d.counts;
     var stat = function (v, label, cls) { return el('div', { className: 'bigstat' + (cls ? ' ' + cls : '') }, el('b', { text: v === null ? '—' : fmtNum(v) }), el('span', { text: label })); };
@@ -1830,10 +1843,144 @@ textarea.yaml:focus{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
     box.appendChild(el('div', { className: 'bar', style: 'margin-bottom:16px' }, el('span', { className: 'muted', text: 'Reports for this source:' }),
       el('span', {}, 'Unlinked accounts ', open('uncorrelated-accounts', { sources: [s.id] })), el('span', {}, 'Everyone with an account ', open('application-accounts', { sources: [s.id] })), el('span', {}, 'Entitlements without owner ', open('entitlements-without-owner', { sources: [s.id] }))));
     d.notes.forEach(function (n) { box.appendChild(el('div', { className: 'note', text: n })); });
+    box.appendChild(diagnosticsCard(s));
+    box.appendChild(sourceConfigCard(s.id));
     box.appendChild(section('Provisioning errors by cause (7 days)', d.causes.length, simpleTable(['Cause', 'Errors'], d.causes.map(function (c) { return [c.cause, c.count]; }))));
     box.appendChild(section('Aggregations (30 days)', d.aggregations.length, simpleTable(['Time', 'Event', 'Status', 'Errors'], d.aggregations.map(function (a) { return [when(a.created), a.name, el('span', { className: 'chg ' + (a.status === 'PASSED' ? 'gain' : 'lose'), text: a.status || '?' }), a.errors]; }))));
     box.appendChild(section('Latest provisioning errors (7 days)', d.errors.length, simpleTable(['Time', 'Action', 'For', 'Error'], d.errors.map(function (e) { return [when(e.created), e.action, e.person, e.error]; }))));
     return box;
+  }
+
+  // ---------- tenant ----------
+  state.tn = { tab: 'overview', data: {}, days: 1, filter: '' };
+  function renderTenant() {
+    var T = state.tn;
+    var outer = $('tenant-page');
+    outer.textContent = '';
+    var w = el('div', { className: 'wrap', style: 'max-width:1240px' });
+    outer.appendChild(w);
+    w.appendChild(el('div', { className: 'rhead', style: 'margin-bottom:4px' }, el('span', { className: 'cat-ico', style: 'color:#0f766e;background:#e0f4f1' }, icon('db')),
+      el('div', {}, el('h2', { text: 'Tenant' }), el('p', { className: 'desc', text: 'The size and health of the setup behind the identities: Virtual Appliances, workflows and transforms. Read-only.' }))));
+    var tabs = el('div', { className: 'tabs' });
+    [['overview', 'Overview', 'grid'], ['clusters', 'Virtual Appliances', 'db'], ['workflows', 'Workflows', 'lifecycle'], ['transforms', 'Transforms', 'code']].forEach(function (t) {
+      tabs.appendChild(el('button', { className: 'tab' + (T.tab === t[0] ? ' active' : ''), onclick: function () { T.tab = t[0]; renderTenant(); } }, icon(t[2]), t[1]));
+    });
+    w.appendChild(tabs);
+    var key = T.tab + (T.tab === 'workflows' ? ':' + T.days : '');
+    var d = T.data[key];
+    var reload = el('button', { className: 'btn sm', onclick: function () { delete T.data[key]; renderTenant(); } }, icon('lifecycle'), 'Reload');
+    if (!d) {
+      w.appendChild(el('div', { className: 'progress' }, el('span', { className: 'spinner' }), 'Reading from your tenant...'));
+      T.data[key] = { loading: true };
+      api('/api/tenant/' + T.tab + (T.tab === 'workflows' ? '?days=' + T.days : '')).then(function (r) { T.data[key] = r; }, function (e) { T.data[key] = { error: errorText(e) }; }).then(function () { if (!$('tenant-page').classList.contains('hidden')) renderTenant(); });
+      return;
+    }
+    if (d.loading) { w.appendChild(el('div', { className: 'progress' }, el('span', { className: 'spinner' }), 'Reading from your tenant...')); return; }
+    if (d.error) { w.appendChild(el('div', { className: 'error', text: d.error })); w.appendChild(reload); return; }
+    (d.notes || []).forEach(function (n) { w.appendChild(el('div', { className: 'note', text: n })); });
+    if (T.tab === 'overview') {
+      w.appendChild(el('div', { className: 'bigstats' }, d.counts.map(function (c) { return el('div', { className: 'bigstat' }, el('b', { text: c.count === null ? '—' : fmtNum(c.count) }), el('span', { text: c.label })); })));
+      w.appendChild(el('div', { className: 'bar' }, reload, el('span', { className: 'muted small', text: 'A dash means the current sign-in or token cannot read that number.' })));
+    } else if (T.tab === 'clusters') {
+      var bad = d.clusters.filter(function (c) { return !c.healthy; }).length;
+      w.appendChild(el('div', { className: 'banner ' + (bad ? 'bad' : 'ok') }, el('b', { text: bad ? bad + ' cluster' + (bad > 1 ? 's' : '') + ' need attention' : 'All clusters normal' }), el('span', { text: d.clusters.length + ' clusters' }), el('span', { style: 'flex:1' }), reload));
+      d.clusters.forEach(function (c) {
+        w.appendChild(section(c.name, c.clients.length, el('div', {},
+          el('div', { className: 'kv', style: 'margin-bottom:10px' }, el('span', {}, el('span', { className: 'chg ' + (c.healthy ? 'gain' : 'lose'), text: c.status || (c.healthy ? 'NORMAL' : '?') })), c.type ? el('span', { text: 'Type: ' + c.type }) : null, c.alert ? el('span', { text: 'Alert: ' + c.alert }) : null, c.operational === false ? el('span', { text: 'Not operational' }) : null),
+          simpleTable(['Appliance', 'Status', 'Last seen', 'Version', 'IP address'], c.clients.map(function (v) {
+            return [v.name, el('span', { className: 'chg ' + (v.healthy ? 'gain' : 'lose'), text: v.status || '?' }), v.sinceLastSeen ? v.sinceLastSeen + ' ago' : when(v.lastSeen), v.version, v.ip];
+          })))));
+      });
+    } else if (T.tab === 'workflows') {
+      var daysSel = el('select', { className: 'input', style: 'width:auto' }, [1, 7, 30].map(function (n) { return el('option', { value: String(n), text: 'Last ' + (n === 1 ? 'day' : n + ' days') }); }));
+      daysSel.value = String(T.days);
+      daysSel.addEventListener('change', function () { T.days = Number(daysSel.value); renderTenant(); });
+      w.appendChild(el('div', { className: 'banner ' + (d.failed.length ? 'bad' : 'ok') }, el('b', { text: d.failed.length ? d.failed.length + ' failed run' + (d.failed.length > 1 ? 's' : '') : 'No failed runs' }), daysSel, el('span', { style: 'flex:1' }), reload));
+      if (d.failed.length) w.appendChild(section('Failed runs', d.failed.length, simpleTable(['Workflow', 'Started', 'Status', 'Run ID'], d.failed.map(function (r) { return [r.workflow, when(r.started), el('span', { className: 'chg lose', text: r.status }), r.id]; }))));
+      w.appendChild(section('Workflows', d.workflows.length, simpleTable(['Workflow', 'Enabled', 'Trigger', 'Owner', 'Runs in period', 'Failed in period', 'Last run', 'All-time failures'], d.workflows.map(function (x) {
+        return [x.name, yesNo(x.enabled), x.trigger, x.owner, x.enabled ? x.runsRecently : null, x.failedRecently ? el('span', { className: 'chg lose', text: String(x.failedRecently) }) : (x.enabled ? 0 : null), x.lastRun ? (x.lastRun.status + ', ' + ago(x.lastRun.started)) : null, x.failureCount];
+      }))));
+    } else {
+      var f = el('input', { className: 'input', placeholder: 'Filter transforms...', value: T.filter, style: 'max-width:300px' });
+      var box = el('div');
+      var draw = function () {
+        var q = T.filter.toLowerCase();
+        var list = d.transforms.filter(function (x) { return !q || (x.name + ' ' + (x.type || '')).toLowerCase().indexOf(q) >= 0; });
+        box.textContent = '';
+        box.appendChild(simpleTable(['Transform', 'Type', 'Used by identity profiles', 'Used by transforms'], list.map(function (x) {
+          var unused = !x.usedByProfiles.length && !x.usedByTransforms.length;
+          return [x.name, x.type, unused ? el('span', { className: 'chg keep-other', text: 'not referenced' }) : x.usedByProfiles.join(', ') || null, x.usedByTransforms.join(', ') || null];
+        })));
+      };
+      f.addEventListener('input', function () { T.filter = f.value; draw(); });
+      var unusedN = d.transforms.filter(function (x) { return !x.usedByProfiles.length && !x.usedByTransforms.length; }).length;
+      w.appendChild(section('Transforms', d.transforms.length, el('div', {}, el('div', { className: 'bar', style: 'margin-bottom:10px' }, f, el('span', { className: 'muted small', text: unusedN + ' not referenced by an identity profile or another transform' }), el('span', { style: 'flex:1' }), reload), box)));
+      draw();
+    }
+  }
+
+  // ---------- source configuration and diagnostics (used by the source page) ----------
+  function openInIsc(path, unverified) {
+    if (!state.consoleUrl) return null;
+    return el('a', { className: 'btn sm', href: state.consoleUrl + path, target: '_blank', rel: 'noopener', title: unverified ? 'Opens the ISC admin console. If the page is not found, tell us the right address.' : 'Opens the ISC admin console' }, icon('eye'), 'Open in ISC');
+  }
+  function sourceConfigCard(id) {
+    var pre = el('pre', { className: 'json' });
+    var det = el('details', { className: 'adv' }, el('summary', { text: 'Configuration (secrets hidden)' }), el('div', { className: 'bar', style: 'margin:10px 0' },
+      el('button', { className: 'btn sm', onclick: function () { navigator.clipboard.writeText(pre.textContent).then(function () { toast('Copied'); }); } }, icon('copy'), 'Copy')), pre);
+    det.addEventListener('toggle', function () {
+      if (!det.open || pre.textContent) return;
+      pre.textContent = 'Loading...';
+      api('/api/sources/' + id + '/config').then(function (r) { pre.textContent = JSON.stringify(r.config, null, 2); }).catch(function (e) { pre.textContent = errorText(e); });
+    });
+    return el('section', { className: 'card' }, det);
+  }
+  function diagnosticsCard(s) {
+    var card = el('section', { className: 'card' }, el('div', { className: 'card-h' }, el('h3', {}, icon('pulse'), 'Connector diagnostics'), el('span', { className: 'pill ' + (state.diagnostics ? 'on' : 'off'), text: state.diagnostics ? 'on' : 'off' })));
+    if (!state.diagnostics) {
+      card.appendChild(el('p', { className: 'muted', style: 'margin-top:0', text: 'Test connection, ping cluster and peek change nothing in ISC or in the application, but they make the Virtual Appliance contact the application, and peek shows live data from it. They are off unless you turn them on. Every use is written to logs/diagnostics.log.' }));
+      card.appendChild(el('button', { className: 'btn', onclick: function () {
+        if (!confirm('Turn on connector diagnostics on this computer? Each action still asks before it runs.')) return;
+        api('/api/settings/diagnostics', 'PUT', { enabled: true }).then(function (r) { state.diagnostics = r.diagnostics; renderLookup(); });
+      } }, 'Turn on diagnostics'));
+      return card;
+    }
+    var out = el('div', { style: 'margin-top:12px' });
+    var run = function (action, extra) {
+      var label = { test: 'Test the connection to', ping: 'Ping the VA cluster of', peek: 'Read live objects from' }[action];
+      if (!confirm(label + ' "' + s.name + '"?')) return;
+      out.textContent = '';
+      out.appendChild(el('div', { className: 'progress' }, el('span', { className: 'spinner' }), 'Waiting for the Virtual Appliance...'));
+      api('/api/sources/' + s.id + '/diagnostics', 'POST', Object.assign({ action: action, confirm: true }, extra || {})).then(function (r) {
+        out.textContent = '';
+        var res = r.result || {};
+        if (action === 'peek') {
+          var objs = res.resourceObjects || [];
+          out.appendChild(el('div', { className: 'muted small', text: objs.length + ' object(s) in ' + (res.elapsedMillis || '?') + ' ms. Shown here only, not saved.' }));
+          objs.forEach(function (o) {
+            var attrs = o.attributes || {};
+            out.appendChild(el('details', { className: 'adv', style: 'margin-top:8px' }, el('summary', { text: (o.name || o.identity || '?') + (o.identity && o.identity !== o.name ? '  (' + o.identity + ')' : '') }),
+              simpleTable(['Attribute', 'Value'], Object.keys(attrs).sort().map(function (k) { var v = attrs[k]; return [k, typeof v === 'object' ? JSON.stringify(v) : String(v)]; }))));
+          });
+        } else {
+          var good = /success/i.test(res.status || '');
+          out.appendChild(el('div', { className: good ? 'success' : 'error', text: (good ? 'Succeeded' : 'Result: ' + (res.status || 'unknown')) + (res.elapsedMillis ? ' in ' + res.elapsedMillis + ' ms' : '') + '.' }));
+          if (res.details && Object.keys(res.details).length) out.appendChild(el('pre', { className: 'json', text: JSON.stringify(res.details, null, 2) }));
+        }
+      }).catch(function (e) { out.textContent = ''; out.appendChild(el('div', { className: 'error', text: errorText(e) })); });
+    };
+    var objType = el('select', { className: 'input', style: 'width:auto' }, el('option', { value: 'account', text: 'accounts' }), el('option', { value: 'group', text: 'groups' }));
+    var count = el('select', { className: 'input', style: 'width:auto' }, [5, 10, 25].map(function (n) { return el('option', { value: String(n), text: String(n) }); }));
+    count.value = '10';
+    card.appendChild(el('div', { className: 'bar' },
+      el('button', { className: 'btn', onclick: function () { run('test'); } }, 'Test connection'),
+      el('button', { className: 'btn', onclick: function () { run('ping'); } }, 'Ping VA cluster'),
+      el('span', { className: 'muted', style: 'margin-left:10px', text: 'Peek' }), count, objType,
+      el('button', { className: 'btn', onclick: function () { run('peek', { objectType: objType.value, maxCount: Number(count.value) }); } }, 'Peek live objects'),
+      el('span', { style: 'flex:1' }),
+      el('button', { className: 'btn ghost sm', onclick: function () { api('/api/settings/diagnostics', 'PUT', { enabled: false }).then(function (r) { state.diagnostics = r.diagnostics; renderLookup(); }); } }, 'Turn off')));
+    card.appendChild(out);
+    return card;
   }
 
   // ---------- role tools ----------
