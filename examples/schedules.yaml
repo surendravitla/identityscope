@@ -63,6 +63,15 @@ jobs:
       kind: slack
 
   # A quiet daily alert: the instant check, sent only when something got worse or is new.
+  # Partners: one summary of every customer tenant in the partner overview (tenants.json).
+  - name: daily-all-tenants
+    report: "@all-tenants-check"
+    schedule: "15 7 * * 1-5"
+    sendWhen: new
+    webhook:
+      url: env:TEAMS_WEBHOOK_URL
+      kind: teams
+
   - name: daily-instant-check
     report: "@instant-check"
     schedule: "45 7 * * 1-5"

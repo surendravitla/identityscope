@@ -2,6 +2,14 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.9.0
+
+- **All tenants (partner overview)**: add customer tenants with their own read-only credentials,
+  run the instant check across all of them, see one row per customer with problems first, open any
+  tenant with every page, and schedule one daily summary (`@all-tenants-check`).
+- Fixed: the "Share reports" button on the Reports page was white on white.
+- The header no longer wraps at common laptop widths.
+
 ## 0.8.0
 
 - **Insights**: license reclaim (enabled accounts of people who left and accounts without a sign-in

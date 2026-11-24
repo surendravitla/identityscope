@@ -1,7 +1,7 @@
 import { appendFileSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { Cron } from 'croner';
-import { checkLines, checksHeadline, checksTable, gotWorse, runChecks, type CheckSetting } from '../core/checks.js';
+import { CHECKS, checkLines, checksHeadline, checksTable, gotWorse, runChecks, type CheckSetting } from '../core/checks.js';
 import { runReport } from '../core/engine.js';
 import type { Transport } from '../core/transport.js';
 import type { ReportResult } from '../core/types.js';
@@ -10,6 +10,7 @@ import { transportFor } from './credentials.js';
 import { createMailer, sendEmail, sendWebhook, type Mailer } from './delivery.js';
 import { ChangeHistory, takeSnapshot } from './changes.js';
 import { History } from './history.js';
+import { checkAllTenants, overviewHeadline, overviewLines, overviewTable, TenantRegistry } from './tenants.js';
 import { loadReport } from './loader.js';
 import { checkRecipients } from './recipients.js';
 import { writeOutputs } from './write.js';
@@ -31,10 +32,16 @@ export interface RunnerDeps {
   fetch?: typeof fetch;
   log?: (line: string) => void;
   now?: () => Date;
+  /** For the all-tenants check: makes the connection of each tenant (tests). */
+  tenantTransport?: (c: { baseUrl: string; clientId: string; clientSecret: string }) => Transport;
 }
 
 /** The report name scheduled jobs use to run the instant check. */
 export const INSTANT_CHECK = '@instant-check';
+/** The instant check across every tenant of the partner overview, in one summary. */
+export const ALL_TENANTS_CHECK = '@all-tenants-check';
+/** Jobs that are not a report. */
+export const isSpecialJob = (report: string) => report === INSTANT_CHECK || report === ALL_TENANTS_CHECK;
 
 /** Limits for the instant check, as saved from the screen (settings.json next to the schedules). */
 export function readCheckSettings(dir: string): Record<string, CheckSetting> {
@@ -65,7 +72,28 @@ export async function runJob(config: RunnerConfig, job: Job, deps: RunnerDeps = 
     let send = true;
     let why = '';
     let def: { id: string; name: string };
-    if (job.report === INSTANT_CHECK) {
+    if (job.report === ALL_TENANTS_CHECK) {
+      def = { id: ALL_TENANTS_CHECK, name: 'All tenants' };
+      const registry = new TenantRegistry(dirname(config.file));
+      log(`[${job.name}] checking ${registry.list().length} tenants`);
+      const all = await checkAllTenants({
+        registry,
+        makeTransport: deps.tenantTransport ?? ((c) => transportFor(c, (ms, reason) => log(`[${job.name}] waiting ${Math.round(ms / 1000)}s (${reason})`))),
+        loadReport: (id) => loadReport(id, dirs),
+        settings: readCheckSettings(dirname(config.file)),
+        history,
+        now: deps.now?.(),
+        onProgress: (m) => log(`[${job.name}] ${m}`),
+      });
+      result = overviewTable(all, CHECKS.map((c) => ({ id: c.id, label: c.label })), started);
+      extra = overviewLines(all);
+      headline = overviewHeadline(all);
+      const attention = all.filter((t) => t.status !== 'ok' && t.status !== 'off');
+      outcome.rows = attention.length;
+      if (sendWhen === 'rows') [send, why] = [attention.length > 0, 'all tenants OK'];
+      if (sendWhen === 'new') [send, why] = [all.some((t) => t.worse.length > 0 || (t.first && t.status !== 'ok' && t.status !== 'off') || (t.status === 'error' && !!t.error)), 'nothing new or worse in any tenant'];
+      log(`[${job.name}] ${headline}`);
+    } else if (job.report === INSTANT_CHECK) {
       def = { id: INSTANT_CHECK, name: 'Instant check' };
       log(`[${job.name}] running the instant check`);
       const previous = history.previousChecks(tenantKey);
@@ -144,7 +172,7 @@ export async function runJob(config: RunnerConfig, job: Job, deps: RunnerDeps = 
         }
         if (email.to.length + (email.cc?.length ?? 0) > 0) {
           const mailer = deps.mailer ?? createMailer(config.email);
-          const subject = email.subject ?? (headline ? `Instant check: ${headline} ({date})` : undefined);
+          const subject = email.subject ?? (headline ? `${job.report === ALL_TENANTS_CHECK ? 'All tenants' : 'Instant check'}: ${headline} ({date})` : undefined);
           outcome.delivered.push(await sendEmail(mailer, config.email, { ...email, subject, to: email.to.length ? email.to : email.cc!, cc: email.to.length ? email.cc : [] }, result, job.formats, job.name, extra));
           audit(config, { job: job.name, report: def.id, rows: result.stats.rows, to: [...email.to, ...(email.cc ?? [])], formats: job.formats });
         }

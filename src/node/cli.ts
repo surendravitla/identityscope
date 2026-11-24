@@ -27,7 +27,7 @@ function openBrowser(url: string): void {
 }
 import { credentialsFromEnv, transportFor } from './credentials.js';
 import { listCustom, loadReport } from './loader.js';
-import { INSTANT_CHECK, runOnce, startScheduler } from './runner.js';
+import { isSpecialJob, runOnce, startScheduler } from './runner.js';
 import { EXE_VERSION, IS_EXE } from './runtime.js';
 import { FORMATS, writeOutputs, type Format } from './write.js';
 
@@ -217,7 +217,7 @@ async function main(argv: string[]): Promise<number> {
       const config = loadConfig(rest[0], mergedEnv(process.env));
       for (const w of config.warnings) console.log(`warning: ${w}`);
       for (const j of config.jobs) {
-        if (j.report !== INSTANT_CHECK) loadReport(j.report, config.reportsDir ? [config.reportsDir] : []);
+        if (!isSpecialJob(j.report)) loadReport(j.report, config.reportsDir ? [config.reportsDir] : []);
         const to = [j.email ? `email ${j.email.to.join(', ')}` : '', j.webhook ? `${j.webhook.kind} webhook` : ''].filter(Boolean).join(' + ');
         console.log(`ok  ${j.name}: ${j.report} ${j.schedule ? `at "${j.schedule}"` : '(manual)'} -> ${j.formats.join(', ')}${to ? `, ${to}` : ''}${j.scope ? ', restricted' : ''}`);
       }

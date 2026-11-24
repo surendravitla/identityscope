@@ -154,6 +154,17 @@ in ISC is easy to spot.
   hold, marking those an existing role already gives. Groups with access no role gives yet are
   candidates for a birthright role.
 
+**All tenants** (for partners): look after several customer tenants in one place. Open it from the
+sign-in page (**Open the partner overview**) or with **All tenants** in the header. Add each customer
+tenant with a read-only personal access token or API client from that tenant; IdentityScope tests it
+before saving. **Check all tenants** runs the instant check on every tenant (three at a time) and shows
+one row per customer and one column per check, problems first. Click a number for the cause and how to
+fix it, or **Open** to switch to that tenant with every page. A tenant that cannot be checked (for
+example an expired token) shows why and does not stop the others. Schedule **All tenants** on the
+Schedules page for one daily summary by email, Teams or Slack, sent only when something is new or worse
+in any tenant. The list (`tenants.json`) holds names, addresses and client IDs; each tenant's secret
+is kept in the owner-only secrets file and never reaches the screen.
+
 **Share reports** (Reports page): export your own reports to one `.json` pack and import packs from
 colleagues or other companies. You see each report before it is added; ready-made reports are never
 replaced. A pack holds report definitions only, never data or credentials.

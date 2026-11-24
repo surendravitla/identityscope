@@ -15,6 +15,7 @@ import { reclaimOverview, requestInsights, roleMining, sodOverview, validateSodR
 import { ChangeHistory, diffSnapshots, takeSnapshot } from './changes.js';
 import { buildEvidencePack, EVIDENCE_SECTIONS, type EvidencePack } from './evidence.js';
 import { makePack, readPack } from './packs.js';
+import { checkAllTenants, lastKnown, overviewHeadline, overviewTable, TenantRegistry, type TenantCheck } from './tenants.js';
 import { monthlyData, monthlyHtml } from './monthly.js';
 import { clusterHealth, consoleUrl, sourceConfiguration, sourceDiagnostic, tenantOverview, transformsOverview, workflowsOverview, type DiagnosticAction, type TenantCounts } from '../core/tenant.js';
 import { History } from './history.js';
@@ -28,7 +29,7 @@ import { builtinReports, builtinSource } from '../reports/library.js';
 import { parseConfig } from './config.js';
 import { createMailer, type Mailer } from './delivery.js';
 import { runDoctor } from './doctor.js';
-import { INSTANT_CHECK, readCheckSettings, runJob, type JobOutcome } from './runner.js';
+import { ALL_TENANTS_CHECK, INSTANT_CHECK, isSpecialJob, readCheckSettings, runJob, type JobOutcome } from './runner.js';
 import {
   cronToWhen,
   describeWhen,
@@ -133,6 +134,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
   const scheduleRuns = new Map<string, { state: 'running' | 'done'; outcome?: JobOutcome }>();
   const jobs = new Map<string, Job>();
   const evidencePacks = new Map<string, EvidencePack>();
+  let partnerLast: { at: string; headline: string; results: TenantCheck[] } | undefined;
   let transport: Transport | undefined;
   let tenant: string | undefined;
   // A second tenant, only for comparing configuration (in memory only).
@@ -583,6 +585,110 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         }),
       });
     }
+    // ---------- partner overview: many customer tenants ----------
+    const registry = () => new TenantRegistry(home);
+    const testTenant = async (c: { baseUrl: string; clientId: string; clientSecret: string }) => {
+      let t: Transport;
+      try {
+        t = makeTransport(c);
+      } catch (e) {
+        throw new HttpProblem(400, (e as Error).message);
+      }
+      try {
+        await t.request({ method: 'GET', path: '/sources/v1', query: { limit: 1 } });
+      } catch (e) {
+        if (e instanceof HttpError && e.status === 403) return 'Connected, but this token cannot read sources; some checks will show "no permission".';
+        if (e instanceof HttpError && e.status === 401) throw new HttpProblem(400, 'Sign-in failed. Check the client ID and secret, and that the token has not expired.');
+        throw new HttpProblem(400, `Could not reach the tenant: ${(e as Error).message.split('\n')[0]}`);
+      }
+      return undefined;
+    };
+    if (route === 'GET /api/tenants') {
+      const r = registry();
+      const history = new History(join(home, 'history.json'));
+      return send(res, 200, {
+        tenants: r.list().map((t) => ({ ...t, hasSecret: r.hasSecret(t.id) })),
+        lastKnown: lastKnown(r, history),
+        lastRun: partnerLast,
+        checks: CHECKS.map((c) => ({ id: c.id, label: c.label, unit: c.unit })),
+        connectedTo: tenant ?? null,
+      });
+    }
+    if (route === 'POST /api/tenants') {
+      const b = await readJson(req);
+      const input = { name: String(b['name'] ?? ''), baseUrl: String(b['baseUrl'] ?? '').trim(), clientId: String(b['clientId'] ?? '').trim(), clientSecret: String(b['clientSecret'] ?? '').trim(), notes: b['notes'] === undefined ? undefined : String(b['notes']) };
+      if (!input.baseUrl || !input.clientId || !input.clientSecret) throw new HttpProblem(400, 'Enter the tenant, client ID and client secret.');
+      const note = await testTenant(input);
+      try {
+        const entry = registry().add(input);
+        log(`partner overview: added tenant ${entry.name}`);
+        return send(res, 200, { tenant: entry, note });
+      } catch (e) {
+        throw new HttpProblem(400, (e as Error).message);
+      }
+    }
+    const partnerRoute = /^(PUT|DELETE|POST) \/api\/tenants\/([A-Z0-9]{8})(\/open)?$/.exec(route);
+    if (partnerRoute && !(partnerRoute[1] === 'POST' && !partnerRoute[3])) {
+      const [, method, id, open] = partnerRoute;
+      const r = registry();
+      if (!r.get(id!)) throw new HttpProblem(404, 'Unknown tenant.');
+      if (method === 'DELETE') {
+        r.remove(id!);
+        if (partnerLast) partnerLast = { ...partnerLast, results: partnerLast.results.filter((x) => x.id !== id) };
+        return send(res, 200, { removed: true });
+      }
+      if (method === 'POST' && open) {
+        const c = r.credentials(id!);
+        if (!c) throw new HttpProblem(400, 'No client secret saved for this tenant. Edit it and enter the secret.');
+        await connect(c);
+        return send(res, 200, { connected: true, tenant, name: r.get(id!)!.name });
+      }
+      if (method === 'PUT') {
+        const b = await readJson(req);
+        const cur = r.credentials(id!);
+        const secret = String(b['clientSecret'] ?? '').trim();
+        const next = { baseUrl: String(b['baseUrl'] ?? r.get(id!)!.baseUrl).trim(), clientId: String(b['clientId'] ?? r.get(id!)!.clientId).trim(), clientSecret: secret || cur?.clientSecret || '' };
+        let note: string | undefined;
+        if (secret || next.baseUrl !== r.get(id!)!.baseUrl || next.clientId !== r.get(id!)!.clientId) {
+          if (!next.clientSecret) throw new HttpProblem(400, 'Enter the client secret.');
+          note = await testTenant(next);
+        }
+        try {
+          const entry = r.update(id!, { name: b['name'] === undefined ? undefined : String(b['name']), baseUrl: next.baseUrl, clientId: next.clientId, clientSecret: secret || undefined, notes: b['notes'] === undefined ? undefined : String(b['notes']) });
+          return send(res, 200, { tenant: entry, note });
+        } catch (e) {
+          throw new HttpProblem(400, (e as Error).message);
+        }
+      }
+    }
+    if (route === 'POST /api/tenants/run') {
+      const b = await readJson(req);
+      const ids = Array.isArray(b['ids']) ? (b['ids'] as unknown[]).map(String) : undefined;
+      if (!registry().list().length) throw new HttpProblem(400, 'Add a tenant first.');
+      return send(res, 202, {
+        job: background('checking all tenants', async (progress) => {
+          const started = Date.now();
+          const history = new History(join(home, 'history.json'));
+          const results = await checkAllTenants({
+            registry: registry(),
+            makeTransport: (c) => makeTransport(c),
+            loadReport: (rid) => {
+              const f = findReport(rid);
+              if (!f) throw new Error(`Report ${rid} is missing`);
+              return f.definition;
+            },
+            settings: readCheckSettings(home),
+            history,
+            ids,
+            onProgress: progress,
+          });
+          const fresh = ids && partnerLast ? [...partnerLast.results.filter((x) => !ids.includes(x.id)), ...results] : results;
+          partnerLast = { at: new Date().toISOString(), headline: overviewHeadline(fresh), results: fresh };
+          log(`partner overview: ${partnerLast.headline}`);
+          return { extra: partnerLast, table: overviewTable(fresh, CHECKS.map((c) => ({ id: c.id, label: c.label })), started) };
+        }),
+      });
+    }
     // ---------- insights: license reclaim, separation of duties, requests, role mining ----------
     const extraSettings = () => readSettings() as { reclaim?: ReclaimSettings; sod?: SodRule[] };
     if (route === 'GET /api/insights/settings') {
@@ -978,7 +1084,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     return {
       name: j.name,
       report: j.report,
-      reportName: j.report === INSTANT_CHECK ? 'Instant check (all checks)' : findReport(j.report)?.definition.name ?? j.report,
+      reportName: j.report === INSTANT_CHECK ? 'Instant check (all checks)' : j.report === ALL_TENANTS_CHECK ? 'All tenants (partner overview)' : findReport(j.report)?.definition.name ?? j.report,
       params: j.params ?? {},
       formats: j.formats ?? ['xlsx'],
       skipWhenEmpty: j.skipWhenEmpty === true,
@@ -1053,7 +1159,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       const name = String(b['name'] ?? '').trim();
       if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,60}$/.test(name)) throw new HttpProblem(400, 'Name: letters, digits, dot, dash or underscore, no spaces.');
       const report = String(b['report'] ?? '');
-      if (report !== INSTANT_CHECK && !findReport(report)) throw new HttpProblem(400, 'Choose a report.');
+      if (!isSpecialJob(report) && !findReport(report)) throw new HttpProblem(400, 'Choose a report.');
       const when = b['when'] as When;
       const problems = when ? validateWhen(when) : ['Choose when it runs.'];
       if (problems.length) throw new HttpProblem(400, problems.join(' '));

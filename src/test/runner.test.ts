@@ -328,8 +328,8 @@ describe('examples', () => {
       ISC_BASE_URL: 'acme', ISC_CLIENT_ID: 'a', ISC_CLIENT_SECRET: 'b', SMTP_USER: 'u', SMTP_PASSWORD: 'p',
       TEAMS_WEBHOOK_URL: 'https://example.com/t', SLACK_WEBHOOK_URL: 'https://example.com/s',
     });
-    assert.equal(c.jobs.length, 5);
-    for (const j of c.jobs) if (j.report !== '@instant-check') loadReport(j.report, [join(root, 'examples', 'reports')]);
+    assert.equal(c.jobs.length, 6);
+    for (const j of c.jobs) if (!j.report.startsWith('@')) loadReport(j.report, [join(root, 'examples', 'reports')]);
     const custom = loadReport('contractors-ending-soon', [join(root, 'examples', 'reports')]);
     assert.equal(custom.name, 'Contractors ending in the next 30 days');
   });
