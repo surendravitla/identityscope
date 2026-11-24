@@ -1,6 +1,6 @@
 # Design notes
 
-Why isc-reports is built the way it is. Read this before changing the engine.
+Why identityscope is built the way it is. Read this before changing the engine.
 
 ## Goals
 

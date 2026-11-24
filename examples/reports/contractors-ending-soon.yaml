@@ -1,5 +1,5 @@
 # Example custom report: contractors whose end date is within the next 30 days.
-# Copy a built-in with "isc-reports show <id>" and adapt it the same way.
+# Copy a built-in with "identityscope show <id>" and adapt it the same way.
 id: contractors-ending-soon
 name: Contractors ending in the next 30 days
 description: Contractors with an end date in the next 30 days, and how many accounts they hold.

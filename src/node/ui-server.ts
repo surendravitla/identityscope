@@ -53,11 +53,11 @@ import { fileName, MIME, render, type Format } from './write.js';
 
 export interface UiServerOptions {
   port?: number;
-  /** Folder for reports saved from the screen. Default ~/.isc-reports/reports */
+  /** Folder for reports saved from the screen. Default ~/.identityscope/reports */
   reportsDir?: string;
   env?: NodeJS.ProcessEnv;
   version?: string;
-  /** Folder for schedules, saved secrets, output and logs. Default ~/.isc-reports */
+  /** Folder for schedules, saved secrets, output and logs. Default ~/.identityscope */
   home?: string;
   /** For tests: replaces schtasks. */
   exec?: Exec;
@@ -837,8 +837,8 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         await (opts.mailer ?? createMailer(server)).sendMail({
           from: server.from,
           to,
-          subject: 'isc-reports test email',
-          text: 'Email delivery from isc-reports works.',
+          subject: 'identityscope test email',
+          text: 'Email delivery from identityscope works.',
         });
       } catch (e) {
         throw new HttpProblem(502, `The mail server refused: ${(e as Error).message}`);
@@ -981,7 +981,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     const pending = pendingLogins.get(state);
     pendingLogins.delete(state);
     if (!pending || Date.now() - pending.created > 10 * 60_000) {
-      return page(res, 400, 'Sign-in not completed', 'This sign-in link is unknown or expired. Go back to ISC Reports and click "Sign in with SailPoint" again.');
+      return page(res, 400, 'Sign-in not completed', 'This sign-in link is unknown or expired. Go back to IdentityScope and click "Sign in with SailPoint" again.');
     }
     const error = url.searchParams.get('error');
     if (error) return page(res, 400, 'Sign-in not completed', `ISC answered: ${url.searchParams.get('error_description') ?? error}`);
@@ -1000,7 +1000,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       signedInAs = session.user ?? '';
       lookups.clear();
       log(`signed in to ${tenant}${signedInAs ? ` as ${signedInAs}` : ''}`);
-      return page(res, 200, 'Signed in', 'You are signed in to ISC Reports. This tab closes by itself; if it does not, close it and go back to the ISC Reports tab.');
+      return page(res, 200, 'Signed in', 'You are signed in to IdentityScope. This tab closes by itself; if it does not, close it and go back to the IdentityScope tab.');
     } catch (e) {
       return page(res, 400, 'Sign-in not completed', (e as Error).message);
     }
@@ -1033,7 +1033,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         }
         if (!url.pathname.startsWith('/api/')) throw new HttpProblem(404, 'Not found');
         const key = (req.headers['x-isc-reports-key'] as string | undefined) ?? (url.pathname.endsWith('/download') ? url.searchParams.get('k') ?? undefined : undefined);
-        if (!keyOk(key)) throw new HttpProblem(401, 'This page is out of date. Open the address printed by "isc-reports ui" again.');
+        if (!keyOk(key)) throw new HttpProblem(401, 'This page is out of date. Open the address printed by "identityscope ui" again.');
         await api(req, res, url);
       } catch (e) {
         const err = e as Error & { problems?: string[] };

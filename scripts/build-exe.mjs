@@ -1,4 +1,4 @@
-// Builds "ISC Reports.exe": one file with Node.js and isc-reports inside
+// Builds "IdentityScope.exe": one file with Node.js and identityscope inside
 // (Node.js single executable application, https://nodejs.org/api/single-executable-applications.html).
 //
 //   node scripts/build-exe.mjs --target <node or node.exe to embed into> --blob-node <node of the same version> --out <file>
@@ -21,7 +21,7 @@ const work = join(root, 'build', 'exe');
 mkdirSync(work, { recursive: true });
 
 // 1. One CommonJS file with the program and its three dependencies.
-const bundle = join(work, 'isc-reports.cjs');
+const bundle = join(work, 'identityscope.cjs');
 await build({
   entryPoints: [join(root, 'dist', 'node', 'cli.js')],
   bundle: true,
@@ -52,7 +52,7 @@ execFileSync(process.execPath, [
   join(root, 'node_modules', 'postject', 'dist', 'cli.js'), out, 'NODE_SEA_BLOB', blob,
   '--sentinel-fuse', 'NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2', '--overwrite',
 ], { stdio: 'inherit' });
-console.log(`built ${out} (${(statSync(out).size / 1048576).toFixed(1)} MB, isc-reports ${version})`);
+console.log(`built ${out} (${(statSync(out).size / 1048576).toFixed(1)} MB, identityscope ${version})`);
 
 /**
  * Node's own signature no longer matches once the program is injected, so it is

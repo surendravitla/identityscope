@@ -428,7 +428,7 @@ export async function roleImpact(t: Transport, input: { roleId?: string; criteri
   });
   for (const c of conditions) {
     if (c.type === 'IDENTITY' && c.withValue === 0) {
-      warnings.push(`No identity has a value for "${c.text.split(' ')[0]}" in ISC search. Check the attribute's exact name (upper and lower case matter), and that it is marked searchable in ISC (Admin > Identity Management > Identity Attributes); attributes that are not searchable cannot be checked here.`);
+      warnings.push(`No identity has a value for "${c.text.split(' ')[0]}" in ISC search. Check the attribute's exact name (upper and lower case matter), and that it is marked searchable in ISC (on the Identity Attributes page of the ISC admin console); attributes that are not searchable cannot be checked here.`);
     } else if (c.matches === 0 && c.topValues.length) {
       warnings.push(`Nobody matches ${c.text}. Most common values in your tenant: ${c.topValues.slice(0, 5).map((v) => `"${v.value}" (${v.count.toLocaleString('en-US')})`).join(', ')}.`);
     }

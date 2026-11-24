@@ -52,7 +52,7 @@ describe('report screen server', () => {
   it('serves the page with a strict content security policy', async () => {
     const r = await call('/', 'GET', undefined, null);
     assert.equal(r.status, 200);
-    assert.match(r.text, /<title>ISC Reports<\/title>/);
+    assert.match(r.text, /<title>IdentityScope<\/title>/);
     assert.match(r.res.headers.get('content-security-policy') ?? '', /default-src 'none'/);
     assert.equal(r.res.headers.get('x-frame-options'), 'DENY');
   });

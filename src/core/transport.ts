@@ -64,7 +64,7 @@ export function assertReadOnly(req: Request): void {
   const ok =
     READ_ONLY.some((r) => r.method === req.method && r.pattern.test(req.path)) ||
     (req.diagnostic === true && DIAGNOSTICS.some((r) => r.method === req.method && r.pattern.test(req.path)));
-  if (!ok) throw new Error(`Refusing ${req.method} ${req.path}: isc-reports only performs the read-only calls it needs`);
+  if (!ok) throw new Error(`Refusing ${req.method} ${req.path}: identityscope only performs the read-only calls it needs`);
 }
 
 export const PAGE_SIZE = 250;

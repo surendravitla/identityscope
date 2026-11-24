@@ -1,40 +1,40 @@
-# isc-reports
+# identityscope
 
 Custom reports for **SailPoint Identity Security Cloud (ISC)**: build them, run them, export them to
 Excel, CSV or HTML, and deliver them on a schedule by email, Teams or Slack.
 
 ISC ships a handful of fixed reports, its saved-search emails stop at 20 rows, and the export columns
 cannot be rearranged. Everyone ends up writing their own PowerShell scripts for the same audit
-questions. isc-reports answers those questions with declarative report definitions that anyone can
+questions. identityscope answers those questions with declarative report definitions that anyone can
 read, share and review, and it is **read-only by design**: it cannot change a tenant.
 
 It has four parts that share one engine:
 
 | Part | For | What it does |
 | --- | --- | --- |
-| Report screen (`isc-reports ui`, or double-click `launcher/ISC Reports.cmd` on Windows) | Everyone | Connect, pick a report, run it, see the table, download Excel/CSV/HTML, design your own, health check |
+| Report screen (`identityscope ui`, or double-click `launcher/IdentityScope.cmd` on Windows) | Everyone | Connect, pick a report, run it, see the table, download Excel/CSV/HTML, design your own, health check |
 | Report library | Everyone | 14 ready-made audit reports |
-| `isc-reports` command line and scheduler | Admins, ops | Run reports, save files, email them or post to Teams or Slack on a schedule (Docker, cron, GitHub Actions) |
+| `identityscope` command line and scheduler | Admins, ops | Run reports, save files, email them or post to Teams or Slack on a schedule (Docker, cron, GitHub Actions) |
 | Report Builder in the SailPoint UI Development Kit | Admins, auditors | Pick or design a report on screen, preview it, export it |
 
 ## Windows: one file, nothing to install
 
-Download **ISC Reports.exe** and double-click it. It contains Node.js and isc-reports, so no
+Download **IdentityScope.exe** and double-click it. It contains Node.js and identityscope, so no
 installation or admin rights are needed. A black window opens (keep it open while you work) and the
 report screen opens in your browser. Windows may say "Windows protected your PC" because the file is
 not code-signed: click **More info** → **Run anyway**, or ask IT to allow or sign it. The same file
-also works from a command prompt with every command below, for example `"ISC Reports.exe" doctor`.
+also works from a command prompt with every command below, for example `"IdentityScope.exe" doctor`.
 Automatic schedules created from the screen run this file, so keep it in a permanent folder
-(for example `C:\Tools\ISC Reports`) before turning schedules on.
+(for example `C:\Tools\IdentityScope`) before turning schedules on.
 
 To build it yourself: `npm run build`, then
-`node scripts/build-exe.mjs --target <node.exe> --blob-node <node of the same version> --out "ISC Reports.exe"`
+`node scripts/build-exe.mjs --target <node.exe> --blob-node <node of the same version> --out "IdentityScope.exe"`
 (the Windows `node.exe` can come from the `node-win-x64` npm package).
 
 ## Report screen
 
 ```bash
-isc-reports ui
+identityscope ui
 ```
 
 Opens the report screen in your browser (http://localhost:4317). It runs only on your computer
@@ -140,19 +140,19 @@ Connect in one of two ways:
 
 The screen finds the sign-in page from the tenant's `/oauth/info`, uses PKCE (S256) and a single-use
 `state` that expires after 10 minutes, and only accepts the answer at `localhost:4317/callback`. If
-port 4317 is busy the screen starts on another port and sign-in is unavailable until 4317 is free. Reports you design are saved in `~/.isc-reports/reports`. Close the window
+port 4317 is busy the screen starts on another port and sign-in is unavailable until 4317 is free. Reports you design are saved in `~/.identityscope/reports`. Close the window
 that runs it to stop.
 
 The **Schedules** page sends reports by email and/or Teams/Slack: pick a report, daily/weekly/monthly
 and a time, recipients, and file types; set the mail server once (with a test email); **Run now** to try
 it. **Turn on** creates a Windows Task Scheduler entry that runs the report while the computer is on,
 even with the screen closed. Automatic runs need the tenant saved on the computer ("Remember my
-tenant"); it and the mail password are kept in `~/.isc-reports/secrets.json`, readable only by you.
+tenant"); it and the mail password are kept in `~/.identityscope/secrets.json`, readable only by you.
 Email recipients must be **active identities in ISC** whose email matches exactly; people who have
 left are refused, and shared mailboxes or distribution lists must be allowed one by one (an allowed
 address can never belong to a person who has left). The check runs when a schedule is saved and again
 before every send. Mail is only sent over TLS, and every delivery is recorded in
-`~/.isc-reports/logs/deliveries.log`. Schedules are stored in `~/.isc-reports/schedules.yaml`, the same format `isc-reports schedule` reads,
+`~/.identityscope/logs/deliveries.log`. Schedules are stored in `~/.identityscope/schedules.yaml`, the same format `identityscope schedule` reads,
 so they can move to a server later.
 
 ## Ready-made reports
@@ -192,23 +192,23 @@ several); on the command line give IDs, for example `--param sources=2c91...,2c9
 | Access model (counts) | `role-membership-counts`, `access-profile-membership-counts` | How many people hold each role or access profile |
 | Configuration | `identity-attribute-mappings` | Where each identity attribute comes from, per identity profile |
 
-`isc-reports show <id>` prints any of them as YAML to copy and adapt.
+`identityscope show <id>` prints any of them as YAML to copy and adapt.
 
 ## Quick start
 
 ```bash
-npm install -g isc-reports
+npm install -g identityscope
 
 export ISC_BASE_URL=https://acme.api.identitynow.com   # or just: acme
 export ISC_CLIENT_ID=...       # personal access token of a read-only reporting identity
 export ISC_CLIENT_SECRET=...
 
-isc-reports doctor           # checks sign-in, permissions and your tenant's data in one go
-isc-reports list
-isc-reports run terminated-users-with-active-accounts --format xlsx,csv --out ./reports
-isc-reports run application-accounts --param sourceName="Active Directory"
-isc-reports run uncorrelated-accounts --preview 200     # quick check on the first 200 records
-isc-reports run privileged-access --group-by access.source.name   # count per source instead of listing
+identityscope doctor           # checks sign-in, permissions and your tenant's data in one go
+identityscope list
+identityscope run terminated-users-with-active-accounts --format xlsx,csv --out ./reports
+identityscope run application-accounts --param sourceName="Active Directory"
+identityscope run uncorrelated-accounts --preview 200     # quick check on the first 200 records
+identityscope run privileged-access --group-by access.source.name   # count per source instead of listing
 ```
 
 The SailPoint CLI variables (`SAIL_BASE_URL`, `SAIL_CLIENT_ID`, `SAIL_CLIENT_SECRET`) work too.
@@ -246,7 +246,7 @@ sort: [identity.displayName]
 ```
 
 - **Datasets**: `identities`, `accounts`, `entitlements`, `sources`, `roles`, `accessProfiles`, `events`,
-  `accountActivities`, `campaigns`, `certificationItems`, `accessRequests`. Run `isc-reports fields`
+  `accountActivities`, `campaigns`, `certificationItems`, `accessRequests`. Run `identityscope fields`
   for every field and its alias.
 - **Filters**: `eq`, `ne`, `in`, `notIn`, `contains`, `notContains`, `startsWith`, `endsWith`, `matches`,
   `exists`, `missing`, `isTrue`, `isFalse`, `gt`, `gte`, `lt`, `lte`, `olderThanDays`, `newerThanDays`,
@@ -265,7 +265,7 @@ sort: [identity.displayName]
 - **Columns**: `format` is `text`, `date`, `datetime`, `number`, `boolean`, `list`, `count` or `json`;
   `default` fills empty cells.
 
-`isc-reports validate my-report.yaml` checks a definition and lists every problem at once.
+`identityscope validate my-report.yaml` checks a definition and lists every problem at once.
 
 ## Scheduling
 
@@ -294,9 +294,9 @@ jobs:
 ```
 
 ```bash
-isc-reports check schedules.yaml          # validate, list jobs
-isc-reports schedule schedules.yaml       # keep running (Docker, a VM, a service)
-isc-reports schedule schedules.yaml --once [--job leavers-weekly]   # for cron, Task Scheduler, CI
+identityscope check schedules.yaml          # validate, list jobs
+identityscope schedule schedules.yaml       # keep running (Docker, a VM, a service)
+identityscope schedule schedules.yaml --once [--job leavers-weekly]   # for cron, Task Scheduler, CI
 ```
 
 - Files are saved per job under `output.dir`; `output.keepDays` deletes the tool's own old files.
@@ -352,7 +352,7 @@ See [SECURITY.md](SECURITY.md).
 
 ## Limits
 
-- ISC search returns at most 10,000 results per window; isc-reports pages past that with `searchAfter`,
+- ISC search returns at most 10,000 results per window; identityscope pages past that with `searchAfter`,
   so there is no row limit, but very large tenants take a few minutes per report.
 - Rate limits (HTTP 429) are handled by waiting as long as ISC's `Retry-After` says.
 - List APIs are read 250 records per call. Where ISC reports a total (accounts, access requests),
@@ -364,7 +364,7 @@ See [SECURITY.md](SECURITY.md).
 ## Using the engine in your own code
 
 ```ts
-import { HttpTransport, findBuiltin, runReport, toXlsx } from 'isc-reports';
+import { HttpTransport, findBuiltin, runReport, toXlsx } from 'identityscope';
 
 const transport = new HttpTransport({ baseUrl: 'acme', clientId, clientSecret });
 const result = await runReport(findBuiltin('uncorrelated-accounts')!, { transport });

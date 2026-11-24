@@ -7,7 +7,7 @@ import { IS_EXE } from './runtime.js';
 import { appHome } from './secrets.js';
 
 /**
- * The schedules the screen manages live in ~/.isc-reports/schedules.yaml, the
+ * The schedules the screen manages live in ~/.identityscope/schedules.yaml, the
  * same format the "schedule" command reads, so they can also run on a server.
  */
 
@@ -59,7 +59,7 @@ export function readSchedules(home = appHome()): RawConfig {
 
 export function writeSchedules(cfg: RawConfig, home = appHome()): void {
   mkdirSync(home, { recursive: true });
-  const header = '# Managed by the isc-reports screen (Schedules). Secrets are kept in secrets.json, not here.\n';
+  const header = '# Managed by the identityscope screen (Schedules). Secrets are kept in secrets.json, not here.\n';
   writeFileSync(schedulesPath(home), header + stringifyYaml(cfg, { lineWidth: 0 }));
 }
 
@@ -105,7 +105,7 @@ export function describeWhen(w: When | null, cron?: string): string {
 
 // ---------- Windows Task Scheduler ----------
 
-export const taskName = (job: string) => `ISC Reports\\${job}`;
+export const taskName = (job: string) => `IdentityScope\\${job}`;
 
 export interface TaskPlan {
   wrapperPath: string;
@@ -124,7 +124,7 @@ export function planTask(job: string, w: When, home = appHome(), node = process.
   const log = join(home, 'logs', `${job}.log`);
   const wrapper = [
     '@echo off',
-    `rem Runs the "${job}" report schedule. Created by the isc-reports screen.`,
+    `rem Runs the "${job}" report schedule. Created by the identityscope screen.`,
     `cd /d "${home}"`,
     `if not exist "${join(home, 'logs')}" mkdir "${join(home, 'logs')}"`,
     `"${node}"${cli ? ` "${cli}"` : ''} schedule "${schedulesPath(home)}" --once --job "${job}" >> "${log}" 2>&1`,
@@ -148,7 +148,7 @@ export const realExec: Exec = (cmd, args) =>
   });
 
 export async function enableTask(job: string, w: When, exec: Exec = realExec, home = appHome()): Promise<void> {
-  if (process.platform !== 'win32' && exec === realExec) throw new Error('Automatic runs from this screen use Windows Task Scheduler. On other systems, run "isc-reports schedule" as a service.');
+  if (process.platform !== 'win32' && exec === realExec) throw new Error('Automatic runs from this screen use Windows Task Scheduler. On other systems, run "identityscope schedule" as a service.');
   const plan = planTask(job, w, home);
   mkdirSync(join(home, 'tasks'), { recursive: true });
   writeFileSync(plan.wrapperPath, plan.wrapper);

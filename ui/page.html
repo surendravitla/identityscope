@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ISC Reports</title>
+<title>IdentityScope</title>
 <style>
 :root{
   --bg:#f3f5f9;--panel:#fff;--sunken:#f7f8fb;--text:#0f172a;--text2:#334155;--muted:#64748b;--faint:#94a3b8;
@@ -30,7 +30,7 @@ nav{display:flex;gap:2px;margin-left:10px}
 .navbtn{display:flex;align-items:center;gap:7px;background:transparent;border:none;color:rgba(255,255,255,.7);padding:7px 13px;border-radius:8px;cursor:pointer}
 .navbtn:hover{color:#fff;background:rgba(255,255,255,.07)}
 .navbtn.active{background:var(--nav2);color:#fff;font-weight:600}
-@media (max-width:1680px){.navbtn{padding:7px 9px;gap:5px}.navbtn svg.i{display:none}.tenant{max-width:260px}}
+@media (max-width:1680px){.navbtn{padding:7px 9px;gap:5px}.navbtn svg.i{display:none}.tenant{max-width:260px}.tagline{display:none}}
 @media (max-width:1280px){.calls{display:none}.brand{font-size:0}.brand .logo{font-size:12px}}
 .spacer{flex:1}
 .tenant{display:flex;align-items:center;gap:8px;font-size:12.5px;color:rgba(255,255,255,.82);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:4px 12px 4px 10px;max-width:420px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -223,6 +223,7 @@ textarea.yaml:focus{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
 
 /* schedules */
 #schedules,#roles,#checks,#lookup,#tenant-page,#certs,#monthly{height:calc(100vh - 56px);overflow-y:auto}
+.tagline{font-size:10.5px;font-weight:500;color:rgba(255,255,255,.55);letter-spacing:.01em}
 .calls{font-size:12px;color:rgba(255,255,255,.65);white-space:nowrap}
 pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0;border-radius:10px;padding:14px;font:12.5px/1.55 ui-monospace,"Cascadia Mono",Consolas,monospace;white-space:pre-wrap;word-break:break-word}
 .banner{display:flex;align-items:center;gap:14px;border-radius:12px;padding:14px 18px;margin-bottom:16px;border:1px solid var(--line);background:#fff}
@@ -294,7 +295,7 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
 </head>
 <body>
 <header>
-  <div class="brand"><div class="logo">IR</div>ISC Reports</div>
+  <div class="brand"><div class="logo">IS</div><div style="display:flex;flex-direction:column;line-height:1.1">IdentityScope<span class="tagline">for SailPoint Identity Security Cloud</span></div></div>
   <nav id="nav" class="hidden"><button id="nav-reports" class="navbtn active"></button><button id="nav-checks" class="navbtn"></button><button id="nav-lookup" class="navbtn"></button><button id="nav-tenant" class="navbtn"></button><button id="nav-certs" class="navbtn"></button><button id="nav-roles" class="navbtn"></button><button id="nav-monthly" class="navbtn"></button><button id="nav-schedules" class="navbtn"></button></nav>
   <span class="spacer"></span>
   <span class="tenant hidden" id="tenant-chip"><span class="dot"></span><span id="tenant"></span></span>
@@ -305,7 +306,7 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
 
 <div id="connect" class="hidden">
   <div class="connect-hero">
-    <div class="logo" style="width:46px;height:46px;border-radius:12px;font-size:16px;margin:0 auto;color:#fff">IR</div>
+    <div class="logo" style="width:46px;height:46px;border-radius:12px;font-size:16px;margin:0 auto;color:#fff">IS</div>
     <h2>Connect to your tenant</h2>
     <p>Reports only read data. Nothing you enter leaves this computer except to sign in to your tenant.</p>
   </div>
@@ -329,9 +330,9 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
       <details class="help"><summary>Set up once (ISC admin)</summary>
         <ol>
           <li>In ISC: <b>Admin</b> &rarr; <b>Global</b> &rarr; <b>Security Settings</b> &rarr; <b>API Management</b> &rarr; <b>New</b>.</li>
-          <li>Description: <i>isc-reports</i>. Grant types: <b>Authorization Code</b> and <b>Refresh Token</b>.</li>
+          <li>Description: <i>identityscope</i>. Grant types: <b>Authorization Code</b> and <b>Refresh Token</b>.</li>
           <li>Redirect URL: <code id="redirect-uri">http://localhost:4317/callback</code></li>
-          <li>Scopes: the read scopes in the isc-reports README, or <code>sp:scopes:all</code>. Each user still only gets what their own ISC access allows.</li>
+          <li>Scopes: the read scopes in the identityscope README, or <code>sp:scopes:all</code>. Each user still only gets what their own ISC access allows.</li>
           <li>Share the <b>client ID</b> with report users. Everyone uses the same client ID.</li>
         </ol>
       </details>

@@ -33,16 +33,16 @@ import { FORMATS, writeOutputs, type Format } from './write.js';
 
 const VERSION = EXE_VERSION ?? (JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }).version;
 
-const HELP = `isc-reports ${VERSION} - custom reports for SailPoint Identity Security Cloud (read-only)
+const HELP = `identityscope ${VERSION} - custom reports for SailPoint Identity Security Cloud (read-only)
 
 Usage:
-  isc-reports ui [--port <n>] [--no-open]      Open the report screen in your browser
-  isc-reports doctor [--out <folder>]          Check the connection, permissions and data; prints a summary safe to share
-  isc-reports list [--dir <folder>]            Built-in and custom reports
-  isc-reports show <report>                    Print a report definition (YAML), to copy and customize
-  isc-reports fields [dataset]                 Datasets and the fields you can use
-  isc-reports validate <file...>               Check report definition files
-  isc-reports run <report> [options]           Run a report and save it
+  identityscope ui [--port <n>] [--no-open]      Open the report screen in your browser
+  identityscope doctor [--out <folder>]          Check the connection, permissions and data; prints a summary safe to share
+  identityscope list [--dir <folder>]            Built-in and custom reports
+  identityscope show <report>                    Print a report definition (YAML), to copy and customize
+  identityscope fields [dataset]                 Datasets and the fields you can use
+  identityscope validate <file...>               Check report definition files
+  identityscope run <report> [options]           Run a report and save it
       --param name=value     Report parameter (repeatable)
       --format xlsx,csv      Output formats: ${FORMATS.join(', ')} (default xlsx)
       --out <path>           Folder, or a file name when there is one format (default .)
@@ -50,10 +50,10 @@ Usage:
       --group-by <field>     Count rows per value instead of listing them (repeatable)
       --dir <folder>         Folder with custom report definitions
       --tenant <url|name>    Overrides ISC_BASE_URL
-  isc-reports schedule <config.yaml>           Run the scheduler (keeps running)
+  identityscope schedule <config.yaml>           Run the scheduler (keeps running)
       --once                 Run the jobs now and exit (for cron, CI, Task Scheduler)
       --job <name>           Only this job (repeatable, with --once)
-  isc-reports check <config.yaml>              Check a scheduler configuration
+  identityscope check <config.yaml>              Check a scheduler configuration
 
 Credentials (environment): ISC_BASE_URL (https://<tenant>.api.identitynow.com or the tenant name),
 ISC_CLIENT_ID, ISC_CLIENT_SECRET. Use a personal access token of a read-only reporting identity.
@@ -102,10 +102,10 @@ async function main(argv: string[]): Promise<number> {
         ui = await startUiServer({ ...uiOpts, port });
       } catch (e) {
         if ((e as { code?: string }).code !== 'EADDRINUSE') throw e;
-        console.log(`Port ${port} is in use (is ISC Reports already open?). Using another port; "Sign in with SailPoint" needs port ${port}.`);
+        console.log(`Port ${port} is in use (is IdentityScope already open?). Using another port; "Sign in with SailPoint" needs port ${port}.`);
         ui = await startUiServer({ ...uiOpts, port: 0 });
       }
-      console.log(`ISC Reports is running at:\n  ${ui.url}\n`);
+      console.log(`IdentityScope is running at:\n  ${ui.url}\n`);
       console.log('Keep this window open while you use it. Close it (or press Ctrl+C) to stop.');
       if (!values['no-open']) openBrowser(ui.url);
       const stop = () => {
@@ -146,7 +146,7 @@ async function main(argv: string[]): Promise<number> {
       return 0;
     }
     case 'show': {
-      if (!rest[0]) throw new Error('Which report? See "isc-reports list".');
+      if (!rest[0]) throw new Error('Which report? See "identityscope list".');
       const source = builtinSource(rest[0]);
       console.log(source ?? toYaml(loadReport(rest[0], dirs)));
       return 0;
@@ -183,7 +183,7 @@ async function main(argv: string[]): Promise<number> {
       return bad ? 1 : 0;
     }
     case 'run': {
-      if (!rest[0]) throw new Error('Which report? See "isc-reports list".');
+      if (!rest[0]) throw new Error('Which report? See "identityscope list".');
       const def = loadReport(rest[0], dirs);
       const params: Record<string, string> = {};
       for (const p of values.param ?? []) {
@@ -245,11 +245,11 @@ async function main(argv: string[]): Promise<number> {
       });
     }
     default:
-      throw new Error(`Unknown command "${cmd}". Run "isc-reports --help".`);
+      throw new Error(`Unknown command "${cmd}". Run "identityscope --help".`);
   }
 }
 
-/** Double-clicked ISC Reports.exe: keep the window open so the message can be read. */
+/** Double-clicked IdentityScope.exe: keep the window open so the message can be read. */
 function waitForEnter(): Promise<void> {
   if (!IS_EXE || !process.stdin.isTTY) return Promise.resolve();
   console.error('\nPress Enter to close this window.');
@@ -259,7 +259,7 @@ function waitForEnter(): Promise<void> {
   });
 }
 
-// Double-clicking ISC Reports.exe passes no arguments: open the report screen.
+// Double-clicking IdentityScope.exe passes no arguments: open the report screen.
 const argv = process.argv.slice(2);
 main(IS_EXE && argv.length === 0 ? ['ui'] : argv).then(
   (code) => process.exit(code),

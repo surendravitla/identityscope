@@ -57,7 +57,7 @@ export async function discoverAuthorizeEndpoint(baseUrl: string, f: typeof fetch
 }
 
 export async function startLogin(req: LoginRequest, f: typeof fetch = fetch): Promise<PendingLogin> {
-  if (!req.clientId) throw new Error('Enter the OAuth client ID your ISC admin created for isc-reports.');
+  if (!req.clientId) throw new Error('Enter the OAuth client ID your ISC admin created for identityscope.');
   const endpoint = await discoverAuthorizeEndpoint(req.baseUrl, f);
   const { verifier, challenge } = pkce();
   const state = b64url(randomBytes(24));

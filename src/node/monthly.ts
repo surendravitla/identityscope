@@ -121,11 +121,11 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.u{co
 .foot{color:#94a3b8;font-size:12px;margin-top:28px}@media print{body{margin:0}}
 </style></head><body>
 <h1>Identity operations report: ${escapeHtml(d.monthLabel)}</h1>
-<p class="sub">${escapeHtml(d.tenant)} · generated ${escapeHtml(d.generatedAt.slice(0, 16).replace('T', ' '))} UTC by isc-reports</p>
+<p class="sub">${escapeHtml(d.tenant)} · generated ${escapeHtml(d.generatedAt.slice(0, 16).replace('T', ' '))} UTC by identityscope</p>
 <h2>Highlights</h2><ul class="h">${d.highlights.map((h) => `<li>${escapeHtml(h)}</li>`).join('')}</ul>
 <h2>Daily checks during the month</h2>
 <table><thead><tr><th>Check</th><th>First day</th><th>Last day</th><th>Change</th><th>Days checked</th><th>Days red / amber</th><th>Trend</th></tr></thead><tbody>${rows}</tbody></table>
 ${snap}
-<p class="foot">Lower is better for every check. Numbers come from the instant checks recorded on the computer that runs isc-reports (one value per day: the last check of the day). Read-only: nothing was changed in the tenant.</p>
+<p class="foot">Lower is better for every check. Numbers come from the instant checks recorded on the computer that runs identityscope (one value per day: the last check of the day). Read-only: nothing was changed in the tenant.</p>
 </body></html>`;
 }

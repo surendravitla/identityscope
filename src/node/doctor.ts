@@ -137,7 +137,7 @@ export async function runDoctor(t: Transport, version: string): Promise<string> 
 function render(lines: Line[], version: string, tenant?: string): string {
   const mark = { ok: 'OK  ', warn: 'WARN', fail: 'FAIL', info: '    ' } as const;
   return [
-    `isc-reports ${version} doctor${tenant ? ` - ${tenant}` : ''} - ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`,
+    `identityscope ${version} doctor${tenant ? ` - ${tenant}` : ''} - ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`,
     'Counts, field names and status values only; safe to share.',
     '',
     ...lines.map((l) => `${mark[l.level]} ${l.text}`),

@@ -55,7 +55,7 @@ export async function sendEmail(
   const notes = skipped.length
     ? [`The ${skipped.join(', ')} file was too large to attach; it is saved in the report output folder.`]
     : [];
-  const text = [summaryText(result), ...extra, ...notes, '', 'Sent by isc-reports.'].join('\n');
+  const text = [summaryText(result), ...extra, ...notes, '', 'Sent by identityscope.'].join('\n');
   const preview =
     email.previewRows && email.previewRows > 0
       ? toHtml(result, { maxRows: email.previewRows }).replace('<body>', `<body>${extra.length ? `<ul>${extra.map((l) => `<li>${escapeHtml(l)}</li>`).join('')}</ul>` : ''}`)
@@ -66,7 +66,7 @@ export async function sendEmail(
       `<p>${escapeHtml(summaryText(result)).replace(/\n/g, '<br>')}</p>` +
       (extra.length ? `<ul>${extra.map((l) => `<li>${escapeHtml(l)}</li>`).join('')}</ul>` : '') +
       notes.map((n) => `<p>${escapeHtml(n)}</p>`).join('') +
-      '<p style="color:#6b7280;font-size:12px">The data is in the attachment. Sent by isc-reports.</p>';
+      '<p style="color:#6b7280;font-size:12px">The data is in the attachment. Sent by identityscope.</p>';
   await mailer.sendMail({
     from: server.from,
     to: email.to,

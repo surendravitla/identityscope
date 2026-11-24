@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npx --yes isc-reports schedule schedules.yaml --once
+      - run: npx --yes identityscope schedule schedules.yaml --once
         env:
           ISC_BASE_URL: ${{ vars.ISC_BASE_URL }}
           ISC_CLIENT_ID: ${{ secrets.ISC_CLIENT_ID }}

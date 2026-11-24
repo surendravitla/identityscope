@@ -1,6 +1,6 @@
 /**
  * A small fake ISC tenant for tests. It implements only the read-only
- * endpoints isc-reports uses, with the same paging rules as ISC: list APIs
+ * endpoints identityscope uses, with the same paging rules as ISC: list APIs
  * page with limit (max 250) and offset; search pages with limit (max 10,000),
  * sort and searchAfter.
  */
@@ -372,7 +372,7 @@ export interface MockIsc {
 
 function matchFilter(doc: Record<string, unknown>, filters: string | undefined): boolean {
   if (!filters) return true;
-  // Supports the "field eq value" filters isc-reports and the tests send.
+  // Supports the "field eq value" filters identityscope and the tests send.
   for (const raw0 of filters.split(/\s+and\s+/i)) {
     const part = raw0.trim().replace(/^\((.*)\)$/, '$1');
     const inList = /^([\w.]+)\s+in\s+\((.*)\)$/.exec(part.trim());

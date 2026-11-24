@@ -4,7 +4,7 @@ import { BUILTIN_SOURCES } from './builtin.generated.js';
 
 let cache: ReportDefinition[] | undefined;
 
-/** The reports that ship with isc-reports, parsed and validated. */
+/** The reports that ship with identityscope, parsed and validated. */
 export function builtinReports(): ReportDefinition[] {
   if (!cache) cache = Object.entries(BUILTIN_SOURCES).map(([file, text]) => parseDefinition(text, `built-in ${file}`));
   return cache.map((d) => structuredClone(d));

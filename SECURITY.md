@@ -1,6 +1,6 @@
 # Security
 
-isc-reports reads identity data, which is sensitive. This page explains how the tool handles it and
+identityscope reads identity data, which is sensitive. This page explains how the tool handles it and
 how to report a problem.
 
 ## Threat model
@@ -16,7 +16,7 @@ how to report a problem.
 | Source configuration | Shown with every value under a password, secret, token, key or credential field hidden, and encrypted values hidden. |
 | Local history | `history.json` (next to the schedules, owner-only) keeps, per tenant and check, the numbers and status of past checks and the identifiers of rows already seen (for example a source name, or a time, action and person of a failed change), so it can tell what is new. It holds no full report data and is never sent anywhere. Delete it to start over. |
 | Alerts | Chat messages (Teams, Slack, JSON) carry counts, check statuses and error causes with names, emails and IDs removed, never rows. Emails go only to active ISC identities, as before. |
-| Saved secrets | The token, mail password and webhook addresses the screen saves for automatic runs are kept in `~/.isc-reports/secrets.json` with owner-only permissions, never in the schedules file and never sent to the page. Environment variables take precedence. |
+| Saved secrets | The token, mail password and webhook addresses the screen saves for automatic runs are kept in `~/.identityscope/secrets.json` with owner-only permissions, never in the schedules file and never sent to the page. Environment variables take precedence. |
 | Sign in with SailPoint | Authorization code flow with PKCE (S256) and a random single-use `state` (expires after 10 minutes), so a sign-in started elsewhere or replayed is refused. The sign-in page address comes from the tenant's own `/oauth/info`. Tokens live only in memory, are refreshed while the screen runs and are never written to disk; only the tenant address and client ID are saved (`settings.json`). A sign-in cannot be saved for automatic runs. The user works with their own ISC permissions. |
 | The local report screen | Listens on 127.0.0.1 only; every API call needs a random key from the address; other host names and origins are refused; strict content security policy; no secrets returned to the page. |
 | Malicious values from source systems | HTML output escapes every value. Excel cells are written as inline text, never formulas. CSV cells that start with `=`, `+`, `-`, `@`, tab or carriage return get a leading apostrophe. Control characters that break XML are removed. |

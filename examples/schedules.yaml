@@ -1,4 +1,4 @@
-# isc-reports scheduler configuration.
+# identityscope scheduler configuration.
 # Secrets are never written here: "env:NAME" reads them from the environment.
 
 tenant:

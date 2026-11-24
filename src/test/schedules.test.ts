@@ -25,12 +25,12 @@ describe('schedule times', () => {
 
   it('plans a Windows task that runs one job through a short .cmd file', () => {
     const p = planTask('weekly-leavers', { every: 'week', time: '08:00', weekday: 1 }, 'C:\\Users\\Surendra Vitla\\.isc-reports', 'C:\\Program Files\\nodejs\\node.exe', 'C:\\npm\\cli.js');
-    assert.deepEqual(p.create, ['/Create', '/F', '/TN', 'ISC Reports\\weekly-leavers', '/TR', `"${p.wrapperPath}"`, '/SC', 'WEEKLY', '/ST', '08:00', '/D', 'MON']);
+    assert.deepEqual(p.create, ['/Create', '/F', '/TN', 'IdentityScope\\weekly-leavers', '/TR', `"${p.wrapperPath}"`, '/SC', 'WEEKLY', '/ST', '08:00', '/D', 'MON']);
     assert.match(p.wrapper, /"C:\\Program Files\\nodejs\\node\.exe" "C:\\npm\\cli\.js" schedule ".*schedules\.yaml" --once --job "weekly-leavers" >> ".*weekly-leavers\.log" 2>&1/);
     assert.ok(p.wrapper.includes('\r\n'), 'Windows line endings');
     assert.ok(`"${p.wrapperPath}"`.length < 261, 'fits Task Scheduler\'s command limit');
-    const exe = planTask('daily', { every: 'day', time: '07:00' }, 'C:\\h', 'C:\\Tools\\ISC Reports.exe', null);
-    assert.match(exe.wrapper, /"C:\\Tools\\ISC Reports\.exe" schedule "C:\\h.schedules\.yaml" --once --job "daily"/);
+    const exe = planTask('daily', { every: 'day', time: '07:00' }, 'C:\\h', 'C:\\Tools\\IdentityScope.exe', null);
+    assert.match(exe.wrapper, /"C:\\Tools\\IdentityScope\.exe" schedule "C:\\h.schedules\.yaml" --once --job "daily"/);
     const monthly = planTask('m', { every: 'month', time: '06:00', day: 1 }, 'C:\\h');
     assert.deepEqual(monthly.create.slice(-4), ['MONTHLY', '/ST', '06:00', '/D', '1'].slice(-4));
   });
@@ -192,7 +192,7 @@ describe('Schedules page API', () => {
     assert.equal(on.status, 200, JSON.stringify(on.data));
     assert.deepEqual(on.data['automatic'], { next: '11/30/2026 8:00:00 AM' });
     const create = tasks.find((a) => a[0] === '/Create')!;
-    assert.deepEqual(create.slice(0, 4), ['/Create', '/F', '/TN', 'ISC Reports\\weekly-orphans']);
+    assert.deepEqual(create.slice(0, 4), ['/Create', '/F', '/TN', 'IdentityScope\\weekly-orphans']);
     assert.ok(existsSync(join(home, 'tasks', 'weekly-orphans.cmd')));
     const list = (await call('/api/schedules')).data['jobs'] as any[];
     assert.equal(list[0].automatic.next, '11/30/2026 8:00:00 AM');

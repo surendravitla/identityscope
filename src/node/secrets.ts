@@ -5,12 +5,17 @@ import { dirname, join } from 'node:path';
 /**
  * Values the scheduled runs need when nobody is signed in to the screen:
  * the tenant token, the mail password and webhook addresses. Stored in the
- * user's own profile folder (~/.isc-reports/secrets.json) with owner-only
+ * user's own profile folder (~/.identityscope/secrets.json; installs from before the rename keep ~/.isc-reports) with owner-only
  * permissions, like other command-line tools keep their tokens. Environment
  * variables always take precedence.
  */
 export function appHome(): string {
-  return process.env['ISC_REPORTS_HOME'] ?? join(homedir(), '.isc-reports');
+  const set = process.env['IDENTITYSCOPE_HOME'] ?? process.env['ISC_REPORTS_HOME'];
+  if (set) return set;
+  // Installs from before the rename keep their folder, so saved tenants and schedules stay.
+  const now = join(homedir(), '.identityscope');
+  const before = join(homedir(), '.isc-reports');
+  return !existsSync(now) && existsSync(before) ? before : now;
 }
 
 export function secretsPath(home = appHome()): string {
