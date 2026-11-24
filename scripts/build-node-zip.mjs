@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { build } from 'esbuild';
 
-const { values } = parseArgs({ options: { out: { type: 'string' } } });
+const { values } = parseArgs({ options: { out: { type: 'string' }, 'update-url': { type: 'string' } } });
 if (!values.out) {
   console.error('usage: node scripts/build-node-zip.mjs --out <folder>');
   process.exit(2);
@@ -26,7 +26,7 @@ await build({
   format: 'cjs',
   target: 'node22',
   outfile: join(out, 'identityscope.cjs'),
-  define: { ISC_REPORTS_BUNDLE_VERSION: JSON.stringify(version) },
+  define: { ISC_REPORTS_BUNDLE_VERSION: JSON.stringify(version), ...(values['update-url'] ? { ISC_REPORTS_UPDATE_URL: JSON.stringify(values['update-url']) } : {}) },
   logLevel: 'warning',
   logOverride: { 'empty-import-meta': 'silent' },
   legalComments: 'eof',

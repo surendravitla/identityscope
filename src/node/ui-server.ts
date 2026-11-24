@@ -16,6 +16,8 @@ import { reclaimOverview, requestInsights, roleMining, sodOverview, validateSodR
 import { ChangeHistory, diffSnapshots, takeSnapshot } from './changes.js';
 import { buildEvidencePack, EVIDENCE_SECTIONS, type EvidencePack } from './evidence.js';
 import { makePack, readPack } from './packs.js';
+import { supportFile } from './support.js';
+import { IS_EXE, IS_NODE_BUNDLE, UPDATE_URL } from './runtime.js';
 import { checkAllTenants, lastKnown, overviewHeadline, overviewTable, TenantRegistry, type TenantCheck } from './tenants.js';
 import { monthlyData, monthlyHtml } from './monthly.js';
 import { clusterHealth, consoleUrl, sourceConfiguration, sourceDiagnostic, tenantOverview, transformsOverview, workflowsOverview, type DiagnosticAction, type TenantCounts } from '../core/tenant.js';
@@ -71,6 +73,8 @@ export interface UiServerOptions {
   mailer?: Mailer;
   /** For tests: replaces webhook calls. */
   fetch?: typeof fetch;
+  /** For tests: the address to ask for the latest release (normally set when the program is built). */
+  updateUrl?: string;
   /** For tests: build the transport differently. */
   transportFactory?: (c: { baseUrl: string; clientId: string; clientSecret: string }) => Transport;
   log?: (line: string) => void;
@@ -93,6 +97,8 @@ interface Job {
   extra?: unknown;
   /** Set by the Stop button: the job ends at its next request to ISC. */
   stopped?: boolean;
+  /** Its error was added to the support file's list. */
+  noted?: boolean;
 }
 
 /** The job a piece of work belongs to, so every ISC request can see whether it was stopped. */
@@ -103,6 +109,15 @@ class Stopped extends Error {
     this.name = 'Stopped';
   }
 }
+/** True when version a is newer than b (both x.y.z). */
+export function newerVersion(a: string, b: string): boolean {
+  const pa = a.split('.').map(Number);
+  const pb = b.split('.').map(Number);
+  for (let i = 0; i < 3; i++) if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) > (pb[i] ?? 0);
+  return false;
+}
+const reqWantsNow = (req: IncomingMessage) => /[?&]now=1\b/.test(req.url ?? '');
+
 /** Ends the current job's work at its next request once it was stopped. */
 const stoppable = (t: Transport): Transport => ({
   label: t.label,
@@ -138,6 +153,12 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
   const env = () => mergedEnv(baseEnv, home);
   const exec = opts.exec ?? realExec;
   const log = opts.log ?? (() => {});
+  // The last errors, for the support file (redacted there).
+  const recentErrors: string[] = [];
+  const noteError = (m: string) => {
+    recentErrors.push(`${new Date().toISOString().slice(11, 19)} ${m}`);
+    if (recentErrors.length > 50) recentErrors.shift();
+  };
   const token = randomBytes(24).toString('base64url');
   const reportsDir = opts.reportsDir ?? join(home, 'reports');
   let creds: { baseUrl: string; clientId: string; clientSecret: string } | undefined;
@@ -1065,6 +1086,49 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       );
       return send(res, 202, { job: id });
     }
+    if (route === 'GET /api/support/download') {
+      const text = supportFile({
+        home,
+        version: opts.version ?? '',
+        edition: IS_EXE ? 'Windows program' : IS_NODE_BUNDLE ? 'Node.js edition' : 'npm install',
+        connected: Boolean(transport),
+        signedIn: signedInAs !== undefined,
+        apiCalls,
+        tenantHosts: [tenant ?? '', tenantB ?? '', apiBase ? new URL(apiBase).host : ''].filter(Boolean),
+        recentErrors,
+      });
+      res.writeHead(200, {
+        'content-type': 'text/plain; charset=utf-8',
+        'content-disposition': `attachment; filename="identityscope-support-${new Date().toISOString().slice(0, 10)}.txt"`,
+        'cache-control': 'no-store',
+        'x-content-type-options': 'nosniff',
+      });
+      res.end(text);
+      return;
+    }
+    // ---------- new version notice (off unless turned on, and only where the build names a release address) ----------
+    if (route === 'GET /api/updates') {
+      const url = opts.updateUrl ?? UPDATE_URL;
+      const on = (readSettings() as { updateCheck?: boolean }).updateCheck === true;
+      if (!url) return send(res, 200, { available: false, enabled: false, current: opts.version });
+      if (!on && !reqWantsNow(req)) return send(res, 200, { available: true, enabled: false, current: opts.version });
+      try {
+        const r = await (opts.fetch ?? fetch)(url, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'IdentityScope' }, signal: AbortSignal.timeout(5000) });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const d = (await r.json()) as { tag_name?: string; html_url?: string; version?: string; url?: string };
+        const latest = String(d.tag_name ?? d.version ?? '').replace(/^v/i, '');
+        const page = String(d.html_url ?? d.url ?? '');
+        if (!/^\d+\.\d+\.\d+$/.test(latest)) throw new Error('unexpected answer');
+        return send(res, 200, { available: true, enabled: on, current: opts.version, latest, newer: newerVersion(latest, opts.version ?? '0.0.0'), page: /^https:\/\//.test(page) ? page : undefined });
+      } catch (e) {
+        return send(res, 200, { available: true, enabled: on, current: opts.version, error: `Could not check for a new version (${(e as Error).message}).` });
+      }
+    }
+    if (route === 'PUT /api/updates') {
+      const b = await readJson(req);
+      writeFileSync(settingsFile, JSON.stringify({ ...readSettings(), updateCheck: b['enabled'] === true }, null, 2));
+      return send(res, 200, { enabled: b['enabled'] === true });
+    }
     const stopRoute = /^POST \/api\/jobs\/([a-f0-9]+)\/stop$/.exec(route);
     if (stopRoute) {
       const job = jobs.get(stopRoute[1]!);
@@ -1080,6 +1144,10 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     if (jobRoute) {
       const job = jobs.get(jobRoute[1]!);
       if (!job) throw new HttpProblem(404, 'Unknown run');
+      if (job.state === 'error' && !job.noted) {
+        job.noted = true;
+        noteError(`a job ended with: ${job.error ?? '?'}`);
+      }
       const r = job.result;
       return send(res, 200, {
         state: job.state,
@@ -1395,6 +1463,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       } catch (e) {
         const err = e as Error & { problems?: string[] };
         const status = e instanceof HttpProblem ? e.status : e instanceof DefinitionError ? 400 : 500;
+        if (status !== 401 && status !== 404) noteError(`${status} ${url.pathname}: ${err.message.split('\n')[0]}`);
         if (!res.headersSent) send(res, status, { error: err.message.split('\n')[0], problems: err.problems ?? [] });
       }
     })();

@@ -10,7 +10,7 @@ import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { build } from 'esbuild';
 
-const { values } = parseArgs({ options: { target: { type: 'string' }, 'blob-node': { type: 'string' }, out: { type: 'string' } } });
+const { values } = parseArgs({ options: { target: { type: 'string' }, 'blob-node': { type: 'string' }, out: { type: 'string' }, 'update-url': { type: 'string' } } });
 if (!values.target || !values['blob-node'] || !values.out) {
   console.error('usage: node scripts/build-exe.mjs --target <node binary> --blob-node <node binary> --out <file>');
   process.exit(2);
@@ -29,7 +29,7 @@ await build({
   format: 'cjs',
   target: 'node24',
   outfile: bundle,
-  define: { ISC_REPORTS_EXE_VERSION: JSON.stringify(version) },
+  define: { ISC_REPORTS_EXE_VERSION: JSON.stringify(version), ...(values['update-url'] ? { ISC_REPORTS_UPDATE_URL: JSON.stringify(values['update-url']) } : {}) },
   logLevel: 'warning',
   logOverride: { 'empty-import-meta': 'silent' },
   legalComments: 'eof',

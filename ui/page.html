@@ -587,6 +587,7 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
     loadLibrary();
     state.pt.data = null;
     loadPartner().catch(function () {});
+    if (!state.updateNoticed) { state.updateNoticed = true; noticeNewVersion(); }
   }
   function showPage(name) {
     state.page = name;
@@ -2814,8 +2815,32 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
     var checklist = el('div');
     drawer.appendChild(el('div', {}, el('h4', { text: 'Getting started' }), checklist));
     renderChecklist(checklist);
+    drawer.appendChild(el('div', {}, el('h4', { text: 'Getting help' }),
+      el('p', { className: 'small', text: 'A support file lists versions, settings, schedules, recent errors and log lines, with secrets, names, email addresses, tenant addresses and IDs removed. Read it before you send it to whoever helps you.' }),
+      el('a', { className: 'btn sm', href: '/api/support/download?k=' + encodeURIComponent(KEY), download: '' }, icon('download'), 'Download a support file')));
+    var upd = el('div');
+    drawer.appendChild(upd);
+    renderUpdates(upd);
     drawer.appendChild(el('p', { className: 'muted small', style: 'margin-top:18px', text: 'IdentityScope only reads from ISC. Nothing on these pages changes your tenant (connector diagnostics excepted, which are off unless you turn them on).' }));
     document.body.appendChild(back);
+  }
+  function renderUpdates(box, now) {
+    api('/api/updates' + (now ? '?now=1' : '')).then(function (u) {
+      box.textContent = '';
+      if (!u.available) return;
+      var on = el('input', { type: 'checkbox', checked: u.enabled });
+      on.addEventListener('change', function () { api('/api/updates', 'PUT', { enabled: on.checked }).then(function () { renderUpdates(box); }); });
+      var line = u.error ? el('p', { className: 'small error', text: u.error })
+        : u.latest ? el('p', { className: 'small', text: u.newer ? 'Version ' + u.latest + ' is available (you have ' + u.current + ').' : 'You have the latest version (' + u.current + ').' }, u.newer && u.page ? el('a', { href: u.page, target: '_blank', rel: 'noopener', text: ' Open the release page' }) : null)
+        : el('p', { className: 'small muted', text: 'You have version ' + u.current + '.' });
+      box.appendChild(el('div', {}, el('h4', { text: 'New versions' }), line,
+        el('div', { className: 'bar' }, el('button', { className: 'btn sm', onclick: function () { renderUpdates(box, true); } }, 'Check now'),
+          el('label', { className: 'inline small' }, on, 'Check when the screen opens')),
+        el('p', { className: 'muted small', text: 'Checking asks the release page for the latest version number. Nothing about you or your tenant is sent.' })));
+    }).catch(function () { box.textContent = ''; });
+  }
+  function noticeNewVersion() {
+    api('/api/updates').then(function (u) { if (u.enabled && u.newer) toast('IdentityScope ' + u.latest + ' is available. See Help for the release page.'); }).catch(function () {});
   }
   function renderChecklist(box) {
     box.textContent = '';
