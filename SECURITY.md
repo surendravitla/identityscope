@@ -1,6 +1,6 @@
 # Security
 
-identityscope reads identity data, which is sensitive. This page explains how the tool handles it and
+IdentityScope reads identity data, which is sensitive. This page explains how the tool handles it and
 how to report a problem.
 
 ## Threat model
@@ -15,6 +15,9 @@ how to report a problem.
 | Connector diagnostics | Test connection, ping cluster and peek (`POST /sources/v1/{id}/connector/...`) change nothing, but make the Virtual Appliance contact the application, and peek returns live objects. They are refused by the allow-list unless the request is marked as a diagnostic, which the screen does only when diagnostics are switched on (off by default) and the user confirms each action. Peek is limited to 25 objects, password-like attributes are hidden, results are shown and not saved, and every use is written to `logs/diagnostics.log`. |
 | Source configuration | Shown with every value under a password, secret, token, key or credential field hidden, and encrypted values hidden. |
 | Local history | `history.json` (next to the schedules, owner-only) keeps, per tenant and check, the numbers and status of past checks and the identifiers of rows already seen (for example a source name, or a time, action and person of a failed change), so it can tell what is new. It holds no full report data and is never sent anywhere. Delete it to start over. |
+| Configuration snapshots | The change history keeps, per tenant and day, the configuration of sources, transforms, identity profiles, roles, access profiles and workflows in `changes/` next to the schedules (owner-only files, at most 400 days). Values under password, secret, token, key or credential fields and encrypted values are removed before saving. They contain host names and settings, so keep the folder as restricted as the tenant's configuration. |
+| Audit evidence pack | Built in memory and downloaded by the user; nothing is sent anywhere. The last three packs stay in the screen's memory until it closes. SHA-256 fingerprints let auditors detect changes; they are not a signature, so hand the zip over through a channel you trust. |
+| Report packs | A pack contains report definitions only (no data, no credentials). Imports are validated, shown before they are added, never replace ready-made reports and only write to the reports folder. |
 | Alerts | Chat messages (Teams, Slack, JSON) carry counts, check statuses and error causes with names, emails and IDs removed, never rows. Emails go only to active ISC identities, as before. |
 | Saved secrets | The token, mail password and webhook addresses the screen saves for automatic runs are kept in `~/.identityscope/secrets.json` with owner-only permissions, never in the schedules file and never sent to the page. Environment variables take precedence. |
 | Sign in with SailPoint | Authorization code flow with PKCE (S256) and a random single-use `state` (expires after 10 minutes), so a sign-in started elsewhere or replayed is refused. The sign-in page address comes from the tenant's own `/oauth/info`. Tokens live only in memory, are refreshed while the screen runs and are never written to disk; only the tenant address and client ID are saved (`settings.json`). A sign-in cannot be saved for automatic runs. The user works with their own ISC permissions. |

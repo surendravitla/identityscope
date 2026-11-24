@@ -73,16 +73,41 @@ their failed runs in the last day, week or month; and transforms with the identi
 transforms that use them (to find ones nobody uses). The instant check also has tiles for VA
 problems and failed workflow runs. The header shows how many API calls the screen has made.
 
-**Certifications** (top menu): every active and recent campaign with its progress, deadline and
+**Audit** (top menu) has four tabs. **Certifications**: every active and recent campaign with its progress, deadline and
 "at risk" or "overdue" flags; every reviewer with decisions made, approvals, revokes, approve rate
 and overdue reviews; and reviews that may be rubber-stamped (everything approved and signed off
 within minutes, or a large review without a single revoke). Excel download of the reviewer table.
 
-**Monthly report** (top menu): how every daily check moved during a month (first and last day,
+- **Separation of duties**: write rules for access one person should not hold together ("SF Admin
+  (Salesforce)" on one side, "Approve Payments" on the other; entitlements, access profiles or roles,
+  with or without the source). IdentityScope lists everyone who holds both sides, however they got the
+  access. Rules are kept on this computer (`settings.json`); they work without ISC's own SOD policies.
+- **Change history**: a daily snapshot of the configuration of sources, transforms, identity
+  profiles, roles, access profiles and workflows (secrets hidden, IDs and timestamps removed), kept on
+  this computer in the `changes` folder for up to 400 days. Pick two days to see what was added,
+  removed or changed: the quickest answer to "something broke yesterday". Scheduled instant checks
+  save one snapshot a day by themselves (`configSnapshot: false` on the job turns that off).
+- **Evidence pack**: one zip for auditors with an Excel file per part (accounts per application,
+  leavers with enabled accounts, leavers in the period, privileged access, orphan accounts,
+  certification campaigns and decisions, access requests, separation of duties violations), a README
+  saying which tenant, when, by whom and with which version, and `SHA256SUMS.txt` so an auditor can
+  check that no file was changed afterwards (`sha256sum -c SHA256SUMS.txt`).
+
+**Insights** (top menu) has three tabs. **Monthly report**: how every daily check moved during a month (first and last day,
 change, days red or amber, a trend line), automatic highlights such as "Provisioning errors went
 down from 40 to 4 (-90%)", and the tenant's size today. Download it as a standalone page to send or
 print to PDF. It is built from the instant checks recorded on this computer, so schedule the instant
 check daily.
+
+- **License reclaim**: enabled accounts of people who left (authoritative sources and disabled
+  accounts are skipped) and accounts nobody signed in with for 90 days or more, per application, with
+  the possible saving per month and per year. Enter a monthly cost per account for paid applications
+  and, per source, the account attribute that holds the last sign-in (for example
+  `lastLogonTimestamp` for Active Directory; it must be in the source's account schema). ISO dates,
+  Active Directory FILETIME, LDAP time and Unix times are understood.
+- **Access requests**: how many requests, the typical (median) wait for an approval and for the
+  access, approvers with their decisions, speed and requests waiting now, and the most requested
+  and most rejected access, with a weekly trend.
 
 **Compare tenants** (Tenant tab): connect a second tenant with a personal access token (kept in
 memory only) and compare sources, transforms, identity profiles, roles, access profiles and
@@ -124,6 +149,14 @@ in ISC is easy to spot.
   who would gain or lose the role, before anyone saves it in ISC. Criteria are evaluated the way ISC
   does, ignoring case; people who hold the role by request or assignment are listed separately.
   "Show JSON" gives the criteria in the format of the ISC role API.
+- **Find candidate roles** (role mining): group active people by an identity attribute (department,
+  job title, location...) and list the entitlements at least 80% (adjustable) of each group already
+  hold, marking those an existing role already gives. Groups with access no role gives yet are
+  candidates for a birthright role.
+
+**Share reports** (Reports page): export your own reports to one `.json` pack and import packs from
+colleagues or other companies. You see each report before it is added; ready-made reports are never
+replaced. A pack holds report definitions only, never data or credentials.
 
 **Help and guidance**: the **? Help** button explains the page you are on (how to read it, what to
 do next, which ISC permissions it needs) and has a **Getting started** checklist that ticks itself off
@@ -345,6 +378,11 @@ only accept user tokens). Give that identity the least access that covers your r
 | Tenant page (clusters, workflows, transforms) | `idn:remote-client:read`, `sp:workflow:read`, `sp:workflow-execution:read`, `idn:transform:read` | Org admin |
 | Certifications page | `idn:campaign:read`, `idn:certification:read` (a certification admin sees every reviewer) | Org admin, Certification admin |
 | Connector diagnostics (opt-in) | `idn:sources:manage` or source admin rights | Org admin, Source admin |
+| License reclaim | `sp:search:read`, `idn:sources:read`, `idn:accounts:read` | Org admin, Source admin |
+| Separation of duties, Find candidate roles | `sp:search:read` | Org admin, Report admin |
+| Access requests insights | `idn:access-request-status:read` (an admin sees everyone's requests) | Org admin |
+| Change history | the scopes of the Tenant page plus `sp:search:read` | Org admin |
+| Evidence pack | the scopes of the parts you include | Org admin, Cert admin |
 | Role tools (role details and criteria) | `idn:role-unchecked:read` or `idn:role-checked:read`, plus `sp:search:read` | Org admin, Role admin |
 
 A custom user level with these read permissions is the cleanest choice. `certificationItems` only

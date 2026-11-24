@@ -8,6 +8,7 @@ import type { ReportResult } from '../core/types.js';
 import type { Job, RunnerConfig } from './config.js';
 import { transportFor } from './credentials.js';
 import { createMailer, sendEmail, sendWebhook, type Mailer } from './delivery.js';
+import { ChangeHistory, takeSnapshot } from './changes.js';
 import { History } from './history.js';
 import { loadReport } from './loader.js';
 import { checkRecipients } from './recipients.js';
@@ -77,6 +78,19 @@ export async function runJob(config: RunnerConfig, job: Job, deps: RunnerDeps = 
         onProgress: (m) => log(`[${job.name}] ${m}`),
       });
       history.recordChecks(tenantKey, checks);
+      // Once a day, also keep a configuration snapshot for the change history.
+      if (job.configSnapshot !== false) {
+        try {
+          const changes = new ChangeHistory(join(dirname(config.file), 'changes'));
+          const at = deps.now?.() ?? new Date();
+          if (!changes.list(tenantKey).includes(at.toISOString().slice(0, 10))) {
+            changes.save(await takeSnapshot(transport, tenantKey, at));
+            log(`[${job.name}] saved today's configuration snapshot`);
+          }
+        } catch (e) {
+          log(`[${job.name}] note: no configuration snapshot (${(e as Error).message})`);
+        }
+      }
       result = checksTable(checks, started, tenantKey) as ReportResult;
       extra = checkLines(checks);
       headline = checksHeadline(checks);

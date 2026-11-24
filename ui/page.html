@@ -522,8 +522,8 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
   add($('nav-checks'), [icon('pulse'), 'Instant check']);
   add($('nav-lookup'), [icon('search'), 'Lookup']);
   add($('nav-tenant'), [icon('db'), 'Tenant']);
-  add($('nav-certs'), [icon('cert'), 'Certifications']);
-  add($('nav-monthly'), [icon('file'), 'Monthly report']);
+  add($('nav-certs'), [icon('cert'), 'Audit']);
+  add($('nav-monthly'), [icon('sigma'), 'Insights']);
   add($('btn-doctor'), [icon('heart'), 'Health check']);
   add($('btn-help'), ['?  Help']);
   $('btn-help').addEventListener('click', function () { openHelp(); });
@@ -551,6 +551,7 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
     ['btn-doctor', 'btn-disconnect', 'nav', 'tenant-chip', 'calls-chip', 'btn-help'].forEach(function (id) { $(id).classList.remove('hidden'); });
     api('/api/state').then(function (st) { state.consoleUrl = st.consoleUrl; state.diagnostics = st.diagnostics; });
     state.tn.data = {};
+    state.ins = null; state.sd = {}; state.ch = {}; state.rc = {}; state.rq = { days: 90 }; state.mn.data = null; state.ev = { days: 365 };
     state.ct.data = null; state.ow.data = null; state.cp.info = null; state.cp.data = null; state.mr.data = null;
     $('tenant').textContent = (tenant || '') + (user ? ' · ' + user : '');
     state.picks = {};
@@ -572,8 +573,8 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
     $('nav-monthly').classList.toggle('active', name === 'monthly');
     $('app').classList.toggle('hidden', name !== 'reports');
     ['schedules', 'roles', 'checks', 'lookup', 'certs', 'monthly'].forEach(function (p) { $(p).classList.toggle('hidden', name !== p); });
-    if (name === 'certs') renderCerts();
-    if (name === 'monthly') { state.mr.data = null; renderMonthly(); }
+    if (name === 'certs') renderAudit();
+    if (name === 'monthly') { state.mr.data = null; renderInsights(); }
     $('tenant-page').classList.toggle('hidden', name !== 'tenant');
     if (name === 'tenant') renderTenant();
     if (name === 'schedules') loadSchedules();
@@ -724,7 +725,8 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
       el('div', { className: 'hero-stats' },
         el('div', {}, el('b', { text: String(builtins) }), 'ready-made reports'),
         el('div', {}, el('b', { text: String(mine) }), 'my reports'),
-        el('div', {}, el('b', { text: String((state.catalog.datasets || []).length) }), 'kinds of data'))));
+        el('div', {}, el('b', { text: String((state.catalog.datasets || []).length) }), 'kinds of data'),
+        el('button', { className: 'btn sm', style: 'align-self:center;margin-left:auto', onclick: sharePanel }, icon('copy'), 'Share reports: import / export'))));
     var chips = el('div', { className: 'chips' });
     var cards = el('div');
     var glanceBox = el('div');
@@ -1114,7 +1116,7 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
     state.disc[dataset] = { loading: true };
     api('/api/discover/' + dataset).then(function (r) { state.disc[dataset] = r; }, function (e) { state.disc[dataset] = { error: errorText(e) }; })
       .then(function () {
-        if (!$('roles').classList.contains('hidden')) { if (dataset === 'identities' && state.roleTab === 'impact' && !state.imp.busy) renderRoles(); return; }
+        if (!$('roles').classList.contains('hidden')) { if (dataset === 'identities' && ((state.roleTab === 'impact' && !state.imp.busy) || (state.roleTab === 'mining' && !state.mn.busy))) renderRoles(); return; }
         if (state.current && !state.running && state.tab !== 'yaml' && state.current.def.from.dataset === dataset) renderMain();
       });
   }
@@ -2052,19 +2054,15 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
   function progressBar(pct, warn) {
     return el('div', { style: 'display:flex;align-items:center;gap:8px;min-width:140px' }, el('div', { className: 'meter', style: 'flex:1;margin:0' }, el('span', { style: 'width:' + Math.min(100, pct) + '%;' + (warn ? 'background:linear-gradient(90deg,#f59e0b,#d97706)' : '') })), el('span', { className: 'small', text: pct + '%' }));
   }
-  function renderCerts() {
+  function renderCerts() { renderAudit(); }
+  function certsTab(w) {
     var C = state.ct;
-    var outer = $('certs');
-    outer.textContent = '';
-    var w = el('div', { className: 'wrap', style: 'max-width:1240px' });
-    outer.appendChild(w);
     var period = el('select', { className: 'input', style: 'width:auto' }, [[90, 'Last 90 days'], [180, 'Last 180 days'], [365, 'Last year']].map(function (o) { return el('option', { value: String(o[0]), text: o[1] }); }));
     period.value = String(C.days);
     period.addEventListener('change', function () { C.days = Number(period.value); });
     var items = el('input', { type: 'checkbox', checked: C.items });
     items.addEventListener('change', function () { C.items = items.checked; });
-    pageHead(w, 'cert', '#be185d', '#fce8f1', 'Certifications', 'Campaign progress, reviewers who are behind, and reviews that look rubber-stamped. Read-only.',
-      el('div', { className: 'bar' }, period, el('label', { className: 'check', title: 'Reads every review item: slower on big campaigns' }, items, 'Approve/revoke counts'),
+    w.appendChild(el('div', { className: 'bar', style: 'margin-bottom:14px' }, el('span', { className: 'muted', style: 'flex:1', text: 'Campaign progress, reviewers who are behind, and reviews that look rubber-stamped.' }), period, el('label', { className: 'check', title: 'Reads every review item: slower on big campaigns' }, items, 'Approve/revoke counts'),
         el('button', { className: 'btn primary', disabled: !!C.busy, onclick: function () { runJobInto(C, '/api/certifications/run', { days: C.days, items: C.items }, renderCerts); } }, icon('play'), C.data ? 'Read again' : 'Read certifications')));
     if (C.busy) { w.appendChild(busyBox(C.busy)); return; }
     if (C.error) { w.appendChild(el('div', { className: 'error', text: C.error })); return; }
@@ -2094,14 +2092,10 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
 
   // ---------- monthly report ----------
   state.mr = { month: '' };
-  function renderMonthly() {
+  function renderMonthly() { renderInsights(); }
+  function monthlyTab(w) {
     var M = state.mr;
-    var outer = $('monthly');
-    outer.textContent = '';
-    var w = el('div', { className: 'wrap', style: 'max-width:1100px' });
-    outer.appendChild(w);
     if (!M.data) {
-      pageHead(w, 'file', '#334155', '#eef1f5', 'Monthly report', 'How the daily checks moved during a month, for management.');
       w.appendChild(el('div', { className: 'progress' }, el('span', { className: 'spinner' }), 'Building the report...'));
       api('/api/monthly' + (M.month ? '?month=' + M.month : '')).then(function (d) { M.data = d; M.month = d.month; renderMonthly(); }).catch(function (e) { w.appendChild(el('div', { className: 'error', text: errorText(e) })); });
       return;
@@ -2110,8 +2104,7 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
     var sel = el('select', { className: 'input', style: 'width:auto' }, (d.months.length ? d.months : [d.month]).map(function (m) { return el('option', { value: m, text: m }); }));
     sel.value = d.month;
     sel.addEventListener('change', function () { M.month = sel.value; M.data = null; renderMonthly(); });
-    pageHead(w, 'file', '#334155', '#eef1f5', 'Monthly report: ' + d.monthLabel, 'From the instant checks recorded on this computer. Lower is better for every check.',
-      el('div', { className: 'bar' }, sel, el('a', { className: 'btn primary', href: '/api/monthly/download?month=' + d.month + '&k=' + encodeURIComponent(KEY), download: '' }, icon('download'), 'Download (open and print to PDF)')));
+    w.appendChild(el('div', { className: 'bar', style: 'margin-bottom:14px' }, el('span', { style: 'flex:1' }, el('b', { text: 'Monthly report: ' + d.monthLabel }), el('span', { className: 'muted', text: ' — from the instant checks recorded on this computer. Lower is better for every check.' })), sel, el('a', { className: 'btn primary', href: '/api/monthly/download?month=' + d.month + '&k=' + encodeURIComponent(KEY), download: '' }, icon('download'), 'Download (open and print to PDF)')));
     w.appendChild(section('Highlights', null, el('ul', { style: 'margin:0;padding-left:20px' }, d.highlights.map(function (h) { return el('li', { style: 'margin:4px 0', text: h }); }))));
     w.appendChild(section('Daily checks during the month', null, simpleTable(['Check', 'First day', 'Last day', 'Change', 'Days checked', 'Days red / amber', 'Trend'], d.checks.map(function (c) {
       var ch = c.change === null ? null : el('span', { style: 'font-weight:600;color:' + (c.change < 0 ? 'var(--ok)' : c.change > 0 ? 'var(--danger)' : 'var(--text2)'), text: c.change === 0 ? 'no change' : (c.change > 0 ? '+' : '−') + fmtNum(Math.abs(c.change)) + (c.changePercent !== null ? ' (' + (c.changePercent > 0 ? '+' : '') + c.changePercent + '%)' : '') });
@@ -2211,6 +2204,357 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
     });
   }
 
+  // ---------- Audit (Certifications, Separation of duties, Change history, Evidence pack) ----------
+  state.au = { tab: 'certs' };
+  function renderAudit() {
+    var outer = $('certs');
+    outer.textContent = '';
+    var w = el('div', { className: 'wrap', style: 'max-width:1240px' });
+    outer.appendChild(w);
+    w.appendChild(el('div', { className: 'rhead', style: 'margin-bottom:4px' }, el('span', { className: 'cat-ico', style: 'color:#be185d;background:#fce8f1' }, icon('cert')),
+      el('div', {}, el('h2', { text: 'Audit' }), el('p', { className: 'desc', text: 'Certifications, separation of duties, configuration changes and a ready-made evidence pack for auditors. Read-only.' }))));
+    var tabs = el('div', { className: 'tabs' });
+    [['certs', 'Certifications', 'cert'], ['sod', 'Separation of duties', 'shield'], ['changes', 'Change history', 'clock'], ['evidence', 'Evidence pack', 'download']].forEach(function (t) {
+      tabs.appendChild(el('button', { className: 'tab' + (state.au.tab === t[0] ? ' active' : ''), onclick: function () { state.au.tab = t[0]; renderAudit(); } }, icon(t[2]), t[1]));
+    });
+    w.appendChild(tabs);
+    if (state.au.tab === 'sod') renderSod(w);
+    else if (state.au.tab === 'changes') renderChanges(w);
+    else if (state.au.tab === 'evidence') renderEvidence(w);
+    else certsTab(w);
+  }
+  function moneyText(n, cur) { return n === null || n === undefined ? '—' : (cur ? cur + ' ' : '') + Number(n).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }
+  function loadInsightSettings(then) {
+    api('/api/insights/settings').then(function (s) { state.ins = s; then(); }).catch(function (e) { toast(errorText(e)); });
+  }
+
+  // separation of duties
+  state.sd = {};
+  function renderSod(w) {
+    var S = state.sd;
+    if (!state.ins) { w.appendChild(el('div', { className: 'progress' }, el('span', { className: 'spinner' }), 'Loading...')); loadInsightSettings(renderAudit); return; }
+    if (!S.rules) S.rules = clone(state.ins.sod || []);
+    var msg = el('div');
+    var list = el('div');
+    var draw = function () {
+      list.textContent = '';
+      if (!S.rules.length) list.appendChild(el('div', { className: 'muted', style: 'margin-bottom:10px', text: 'No rules yet. Example: "Create vendor" and "Approve payment" should not be held by the same person.' }));
+      S.rules.forEach(function (r, i) {
+        var name = el('input', { className: 'input', value: r.name || '', placeholder: 'Rule name, e.g. Create and approve payments' });
+        name.addEventListener('input', function () { r.name = name.value; });
+        var desc = el('input', { className: 'input', value: r.description || '', placeholder: 'Why (optional), e.g. SOX control FIN-07' });
+        desc.addEventListener('input', function () { r.description = desc.value; });
+        list.appendChild(el('div', { className: 'card', style: 'margin-bottom:10px;padding:14px' },
+          el('div', { className: 'grid', style: 'grid-template-columns:1fr 1fr auto;align-items:end' },
+            el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'Rule' }), name),
+            el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'Reason' }), desc),
+            el('button', { className: 'btn ghost sm', title: 'Remove rule', onclick: function () { S.rules.splice(i, 1); draw(); } }, icon('trash'))),
+          el('div', { className: 'grid', style: 'grid-template-columns:1fr 1fr;margin-top:10px' },
+            el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'Side A: any of' }), tokenInput({ value: r.sideA || [], placeholder: 'Access name, e.g. SF Admin (Salesforce)', onChange: function (v) { r.sideA = v; } })),
+            el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'Side B: any of' }), tokenInput({ value: r.sideB || [], placeholder: 'Access name, e.g. Approve Payments', onChange: function (v) { r.sideB = v; } })))));
+      });
+    };
+    draw();
+    w.appendChild(section('Rules', S.rules.length, el('div', {},
+      el('p', { className: 'muted small', style: 'margin-top:0', text: 'A person breaks a rule when they hold at least one item of side A and one of side B. Use the name of an entitlement, access profile or role as ISC shows it; add the source in brackets to be exact: "Domain Admins (Active Directory)". Matching ignores case.' }),
+      list,
+      el('div', { className: 'bar' },
+        el('button', { className: 'btn', onclick: function () { S.rules.push({ name: '', sideA: [], sideB: [] }); draw(); } }, icon('plus'), 'Add rule'),
+        el('button', { className: 'btn', onclick: function () {
+          msg.textContent = '';
+          api('/api/sod/rules', 'PUT', { rules: S.rules }).then(function () { state.ins.sod = clone(S.rules); toast('Rules saved'); }).catch(function (e) { msg.appendChild(el('div', { className: 'error', text: errorText(e) })); });
+        } }, icon('save'), 'Save rules'),
+        el('span', { style: 'flex:1' }),
+        el('button', { className: 'btn primary', disabled: !!S.busy, onclick: function () {
+          msg.textContent = '';
+          api('/api/sod/rules', 'PUT', { rules: S.rules }).then(function () { state.ins.sod = clone(S.rules); runJobInto(S, '/api/sod/run', {}, renderAudit); }).catch(function (e) { msg.appendChild(el('div', { className: 'error', text: errorText(e) })); });
+        } }, icon('play'), S.data ? 'Check again' : 'Save and check')),
+      msg)));
+    if (S.busy) { w.appendChild(busyBox(S.busy)); return; }
+    if (S.error) { w.appendChild(el('div', { className: 'error', text: S.error })); return; }
+    var d = S.data;
+    if (!d) return;
+    d.notes.forEach(function (n) { w.appendChild(el('div', { className: 'note', text: n })); });
+    w.appendChild(el('div', { className: 'banner ' + (d.violations.length ? 'bad' : 'ok') }, el('b', { text: d.violations.length ? fmtNum(d.violations.length) + ' violation' + (d.violations.length > 1 ? 's' : '') : 'No violations' }), el('span', { className: 'muted', text: fmtNum(d.peopleChecked) + ' people checked' }), el('span', { style: 'flex:1' }), downloads(S.job)));
+    w.appendChild(section('Per rule', null, simpleTable(['Rule', 'Reason', 'People'], d.rules.map(function (r) { return [r.name, r.description, r.violations ? el('span', { className: 'chg lose', text: String(r.violations) }) : 0]; }))));
+    if (d.violations.length) w.appendChild(section('People who break a rule', d.violations.length, simpleTable(['Rule', 'Person', 'Username', 'Lifecycle state', 'Holds (side A)', 'Holds (side B)'], d.violations.slice(0, 2000).map(function (v) {
+      return [v.rule, el('button', { className: 'btn link', style: 'padding:0', text: v.person, onclick: function () { openPerson(v.personId); } }), v.username, v.lifecycleState, v.heldA.join(', '), v.heldB.join(', ')];
+    }))));
+  }
+
+  // configuration change history
+  state.ch = {};
+  function changeTable(d, labels) {
+    var box = el('div');
+    box.appendChild(simpleTable(['Type', labels[1], labels[0], 'Changed', 'Unchanged'], d.kinds.map(function (k) {
+      return [k.label, k.error ? el('span', { className: 'chg lose', text: k.error }) : (k.onlyB.length ? el('span', { className: 'chg gain', text: String(k.onlyB.length) }) : 0), k.error ? null : (k.onlyA.length ? el('span', { className: 'chg lose', text: String(k.onlyA.length) }) : 0), k.error ? null : (k.different.length ? el('span', { className: 'chg lose', text: String(k.different.length) }) : 0), k.error ? null : k.same];
+    })));
+    d.kinds.forEach(function (k) {
+      if (k.error || (!k.onlyA.length && !k.onlyB.length && !k.different.length)) return;
+      var body = el('div');
+      if (k.onlyB.length) body.appendChild(el('p', {}, el('b', { text: labels[1] + ': ' }), k.onlyB.join(', ')));
+      if (k.onlyA.length) body.appendChild(el('p', {}, el('b', { text: labels[0] + ': ' }), k.onlyA.join(', ')));
+      k.different.forEach(function (x) {
+        body.appendChild(el('details', { className: 'adv', style: 'margin:8px 0' }, el('summary', { text: x.name + ' (' + x.differences.length + ' change' + (x.differences.length > 1 ? 's' : '') + ')' }),
+          simpleTable(['Setting', labels[2], labels[3]], x.differences.map(function (y) { return [y.path, y.a, y.b]; }))));
+      });
+      box.appendChild(section(k.label, null, body));
+    });
+    return box;
+  }
+  function renderChanges(w) {
+    var H = state.ch;
+    if (!H.days) {
+      w.appendChild(el('div', { className: 'progress' }, el('span', { className: 'spinner' }), 'Loading...'));
+      api('/api/changes').then(function (r) { H.days = r.days; H.from = r.days[1] || r.days[0] || ''; H.to = r.days[0] || ''; renderAudit(); }).catch(function (e) { w.appendChild(el('div', { className: 'error', text: errorText(e) })); });
+      return;
+    }
+    var snapBtn = el('button', { className: 'btn' + (H.days.length ? '' : ' primary'), disabled: !!H.busy, onclick: function () {
+      runJobInto(H, '/api/changes/snapshot', {}, function () { if (!H.busy && !H.error) { H.days = null; H.diff = null; } renderAudit(); });
+    } }, icon('save'), 'Take a snapshot now');
+    w.appendChild(el('div', { className: 'bar', style: 'margin-bottom:14px' }, el('span', { className: 'muted', style: 'flex:1', text: 'A snapshot keeps the settings of sources, transforms, identity profiles, roles, access profiles and workflows on this computer (secrets hidden). Scheduled instant checks save one every day by themselves. Compare two days to see what changed.' }), snapBtn));
+    if (H.busy) { w.appendChild(busyBox(H.busy)); return; }
+    if (H.error) w.appendChild(el('div', { className: 'error', text: H.error }));
+    if (H.days.length < 2) {
+      w.appendChild(el('div', { className: 'empty' }, el('b', { text: H.days.length ? 'One snapshot so far (' + H.days[0] + ')' : 'No snapshots yet' }), 'Take a snapshot now and another one later (or schedule the instant check daily); then pick two days to compare.'));
+      return;
+    }
+    var mk = function (v, set) { var s = el('select', { className: 'input', style: 'width:auto' }, H.days.map(function (d) { return el('option', { value: d, text: d }); })); s.value = v; s.addEventListener('change', function () { set(s.value); }); return s; };
+    w.appendChild(el('section', { className: 'card' }, el('div', { className: 'bar' }, el('span', { text: 'What changed from' }), mk(H.from, function (v) { H.from = v; }), el('span', { text: 'to' }), mk(H.to, function (v) { H.to = v; }),
+      el('button', { className: 'btn primary', onclick: function () {
+        H.diff = 'loading'; renderAudit();
+        api('/api/changes/diff?from=' + H.from + '&to=' + H.to).then(function (r) { H.diff = r; renderAudit(); }).catch(function (e) { H.diff = null; H.error = errorText(e); renderAudit(); });
+      } }, icon('cols'), 'Show changes'),
+      el('span', { className: 'muted small', text: H.days.length + ' snapshots kept' }))));
+    if (H.diff === 'loading') { w.appendChild(busyBox('Comparing...')); return; }
+    if (H.diff) {
+      var n = H.diff.kinds.reduce(function (s, k) { return s + k.onlyA.length + k.onlyB.length + k.different.length; }, 0);
+      w.appendChild(el('div', { className: 'banner ' + (n ? 'warn' : 'ok') }, el('b', { text: n ? fmtNum(n) + ' change' + (n > 1 ? 's' : '') + ' from ' + H.diff.from + ' to ' + H.diff.to : 'Nothing changed from ' + H.diff.from + ' to ' + H.diff.to })));
+      w.appendChild(changeTable(H.diff, ['Removed', 'Added', H.diff.from, H.diff.to]));
+    }
+  }
+
+  // evidence pack
+  state.ev = { days: 365 };
+  function renderEvidence(w) {
+    var E = state.ev;
+    if (!E.sections) {
+      w.appendChild(el('div', { className: 'progress' }, el('span', { className: 'spinner' }), 'Loading...'));
+      api('/api/evidence').then(function (r) { E.sections = r.sections; E.chosen = r.sections.map(function (s) { return s.id; }); renderAudit(); });
+      return;
+    }
+    var period = el('select', { className: 'input', style: 'width:auto' }, [[90, 'Last 90 days'], [180, 'Last 180 days'], [365, 'Last year'], [730, 'Last 2 years']].map(function (o) { return el('option', { value: String(o[0]), text: o[1] }); }));
+    period.value = String(E.days);
+    period.addEventListener('change', function () { E.days = Number(period.value); });
+    w.appendChild(section('What goes into the pack', null, el('div', {},
+      el('p', { className: 'muted small', style: 'margin-top:0', text: 'One zip for your auditors: an Excel file per part, a README saying when, by whom and from which tenant it was produced, and SHA-256 fingerprints (SHA256SUMS.txt) so they can check nothing was changed afterwards. Nothing is sent anywhere; you download it.' }),
+      el('div', { className: 'checklist' }, E.sections.map(function (s) {
+        var c = el('input', { type: 'checkbox', checked: E.chosen.indexOf(s.id) >= 0 });
+        c.addEventListener('change', function () { E.chosen = E.chosen.filter(function (x) { return x !== s.id; }); if (c.checked) E.chosen.push(s.id); });
+        return el('label', { className: 'cl-item' }, c, el('span', {}, el('b', { text: s.label }), el('span', { className: 'muted small', text: ' — ' + s.description })));
+      })),
+      el('div', { className: 'bar', style: 'margin-top:12px' }, el('span', { text: 'Period for leavers and requests' }), period, el('span', { style: 'flex:1' }),
+        el('button', { className: 'btn primary', disabled: !!E.busy, onclick: function () { runJobInto(E, '/api/evidence/run', { sections: E.chosen, days: E.days }, renderAudit); } }, icon('play'), 'Build the pack')))));
+    if (E.busy) { w.appendChild(busyBox(E.busy)); return; }
+    if (E.error) { w.appendChild(el('div', { className: 'error', text: E.error })); return; }
+    var d = E.data;
+    if (!d) return;
+    var bad = d.files.filter(function (f) { return f.error; }).length;
+    w.appendChild(el('div', { className: 'banner ' + (bad ? 'warn' : 'ok') }, el('b', { text: (d.files.length - bad) + ' of ' + d.files.length + ' parts ready' }), el('span', { className: 'muted', text: d.fileName }), el('span', { style: 'flex:1' }),
+      el('a', { className: 'btn primary sm', href: '/api/evidence/' + E.job + '/download?k=' + encodeURIComponent(KEY), download: '' }, icon('download'), 'Download zip')));
+    w.appendChild(section('Contents', d.files.length, simpleTable(['Part', 'File', 'Rows', 'SHA-256 fingerprint'], d.files.map(function (f) {
+      return [f.section, f.error ? el('span', { className: 'chg lose', text: 'not included' }) : f.name, f.rows === null ? null : fmtNum(f.rows), f.error ? f.error : el('code', { className: 'small', text: f.sha256.slice(0, 16) + '…' })];
+    }))));
+  }
+
+  // ---------- Insights (Monthly report, License reclaim, Access requests) ----------
+  state.inz = { tab: 'monthly' };
+  function renderInsights() {
+    var outer = $('monthly');
+    outer.textContent = '';
+    var w = el('div', { className: 'wrap', style: 'max-width:1240px' });
+    outer.appendChild(w);
+    w.appendChild(el('div', { className: 'rhead', style: 'margin-bottom:4px' }, el('span', { className: 'cat-ico', style: 'color:#0e7c66;background:#e3f5f0' }, icon('sigma')),
+      el('div', {}, el('h2', { text: 'Insights' }), el('p', { className: 'desc', text: 'The monthly report for management, licenses you could reclaim, and how access requests flow. Read-only.' }))));
+    var tabs = el('div', { className: 'tabs' });
+    [['monthly', 'Monthly report', 'file'], ['reclaim', 'License reclaim', 'down'], ['requests', 'Access requests', 'inbox']].forEach(function (t) {
+      tabs.appendChild(el('button', { className: 'tab' + (state.inz.tab === t[0] ? ' active' : ''), onclick: function () { state.inz.tab = t[0]; if (t[0] === 'monthly') state.mr.data = null; renderInsights(); } }, icon(t[2]), t[1]));
+    });
+    w.appendChild(tabs);
+    if (state.inz.tab === 'reclaim') renderReclaim(w);
+    else if (state.inz.tab === 'requests') renderRequests(w);
+    else monthlyTab(w);
+  }
+
+  // license reclaim
+  state.rc = {};
+  function renderReclaim(w) {
+    var R = state.rc;
+    if (!state.ins) { w.appendChild(el('div', { className: 'progress' }, el('span', { className: 'spinner' }), 'Loading...')); loadInsightSettings(renderInsights); return; }
+    var cfg = state.ins.reclaim || {};
+    if (!R.form) R.form = { dormantDays: cfg.dormantDays || 90, currency: cfg.currency || '', leaverStates: (cfg.leaverStates || ['inactive', 'terminated']).slice(), sources: clone(cfg.sources || {}) };
+    var F = R.form;
+    var sources = R.sources;
+    if (!sources) loadPick('sources').then(function (list) { R.sources = list; if (state.page === 'monthly' && state.inz.tab === 'reclaim') renderInsights(); }).catch(function (e) { toast(errorText(e)); });
+    var msg = el('div');
+    var days = el('input', { className: 'input', type: 'number', min: '7', value: String(F.dormantDays), style: 'width:100px' });
+    days.addEventListener('input', function () { F.dormantDays = Number(days.value); });
+    var cur = el('input', { className: 'input', value: F.currency, placeholder: 'USD', style: 'width:90px' });
+    cur.addEventListener('input', function () { F.currency = cur.value; });
+    var rows = (sources || []).map(function (s) {
+      var one = F.sources[s.label] || {};
+      var cost = el('input', { className: 'input', type: 'number', min: '0', step: '0.01', value: one.cost === undefined ? '' : String(one.cost), placeholder: 'e.g. 12.50', style: 'width:120px' });
+      cost.addEventListener('input', function () { F.sources[s.label] = F.sources[s.label] || {}; F.sources[s.label].cost = cost.value === '' ? undefined : Number(cost.value); });
+      var ll = el('input', { className: 'input', value: one.lastLogin || '', placeholder: s.hint && /active directory/i.test(s.hint) ? 'lastLogonTimestamp' : 'attribute name', style: 'width:220px' });
+      ll.addEventListener('input', function () { F.sources[s.label] = F.sources[s.label] || {}; F.sources[s.label].lastLogin = ll.value; });
+      return [s.label, s.hint, cost, ll];
+    });
+    w.appendChild(el('details', { className: 'card adv', open: !Object.keys(cfg.sources || {}).length || null }, el('summary', { style: 'font-weight:600', text: 'Settings: cost per account and sign-in dates' }),
+      el('p', { className: 'muted small', text: 'Cost: what one account on the application costs per month (license or subscription), to estimate savings. Sign-in attribute: the account attribute that holds the last sign-in date, for example lastLogonTimestamp for Active Directory. It must be in the source’s account schema in ISC. Leave both empty for sources you do not pay for.' }),
+      el('div', { className: 'bar', style: 'margin-bottom:10px' }, el('span', { text: 'Dormant after' }), days, el('span', { text: 'days without sign-in. Currency' }), cur,
+        el('span', { text: 'People have left when lifecycle state is' }), tokenInput({ value: F.leaverStates, onChange: function (v) { F.leaverStates = v; } })),
+      sources ? simpleTable(['Source', 'Type', 'Monthly cost per account', 'Sign-in date attribute'], rows) : el('div', { className: 'progress' }, el('span', { className: 'spinner' }), 'Loading sources...'),
+      el('div', { className: 'bar', style: 'margin-top:10px' }, el('button', { className: 'btn', onclick: function () {
+        msg.textContent = '';
+        api('/api/reclaim/settings', 'PUT', F).then(function () { return loadInsightSettings(function () { R.form = null; toast('Settings saved'); renderInsights(); }); }).catch(function (e) { msg.appendChild(el('div', { className: 'error', text: errorText(e) })); });
+      } }, icon('save'), 'Save settings')), msg));
+    w.appendChild(el('div', { className: 'bar', style: 'margin:14px 0' }, el('span', { className: 'muted', style: 'flex:1', text: 'Finds enabled accounts of people who left and accounts nobody signed in with for a long time, so licenses can be taken back. Disabling them is up to you in ISC.' }),
+      el('button', { className: 'btn primary', disabled: !!R.busy, onclick: function () { runJobInto(R, '/api/reclaim/run', {}, renderInsights); } }, icon('play'), R.data ? 'Look again' : 'Find licenses to reclaim')));
+    if (R.busy) { w.appendChild(busyBox(R.busy)); return; }
+    if (R.error) { w.appendChild(el('div', { className: 'error', text: R.error })); return; }
+    var d = R.data;
+    if (!d) return;
+    d.notes.forEach(function (n) { w.appendChild(el('div', { className: 'note', text: n })); });
+    var T = d.totals;
+    w.appendChild(el('div', { className: 'bigstats' },
+      el('div', { className: 'bigstat' + (T.accounts ? ' lose' : '') }, el('b', { text: fmtNum(T.accounts) }), el('span', { text: 'accounts to reclaim' })),
+      el('div', { className: 'bigstat' }, el('b', { text: fmtNum(T.leaver) }), el('span', { text: 'held by people who left' })),
+      el('div', { className: 'bigstat' }, el('b', { text: fmtNum(T.dormant) }), el('span', { text: 'no sign-in for ' + d.dormantDays + '+ days' })),
+      el('div', { className: 'bigstat' + (T.monthly ? ' gain' : '') }, el('b', { text: T.priced ? moneyText(T.monthly, d.currency) : '—' }), el('span', { text: 'possible saving per month' })),
+      el('div', { className: 'bigstat' + (T.yearly ? ' gain' : '') }, el('b', { text: T.priced ? moneyText(T.yearly, d.currency) : '—' }), el('span', { text: 'per year' }))));
+    w.appendChild(section('By application', d.sources.length, simpleTable(['Source', 'People who left', 'Dormant', 'Cost per account', 'Per month', 'Per year'], d.sources.map(function (s) {
+      return [el('button', { className: 'btn link', style: 'padding:0', text: s.source, onclick: function () { R.only = R.only === s.source ? null : s.source; renderInsights(); } }), s.leaver, s.dormant, moneyText(s.costPerAccount, d.currency), moneyText(s.monthly, d.currency), moneyText(s.yearly, d.currency)];
+    }))));
+    var list = d.rows.filter(function (r) { return !R.only || r.source === R.only; });
+    w.appendChild(section(R.only ? 'Accounts on ' + R.only : 'Accounts', list.length, el('div', {}, el('div', { className: 'bar', style: 'justify-content:flex-end;margin-bottom:8px' }, R.only ? el('button', { className: 'btn ghost sm', onclick: function () { R.only = null; renderInsights(); } }, 'Show all') : null, downloads(R.job)),
+      simpleTable(['Source', 'Account', 'Person', 'Why', 'Last sign-in', 'Privileged'], list.slice(0, 2000).map(function (r) {
+        return [r.source, r.account, r.person, el('span', { className: 'chg ' + (r.reason === 'Person has left' ? 'lose' : 'off'), text: r.reason + (r.lifecycleState && r.reason === 'Person has left' ? ' (' + r.lifecycleState + ')' : '') }), r.lastLogin ? r.lastLogin.slice(0, 10) + ' (' + r.daysSince + ' days)' : null, yesNo(r.privileged, true)];
+      })))));
+  }
+
+  // access requests
+  state.rq = { days: 90 };
+  function renderRequests(w) {
+    var Q = state.rq;
+    var period = el('select', { className: 'input', style: 'width:auto' }, [[30, 'Last 30 days'], [90, 'Last 90 days'], [180, 'Last 180 days'], [365, 'Last year']].map(function (o) { return el('option', { value: String(o[0]), text: o[1] }); }));
+    period.value = String(Q.days);
+    period.addEventListener('change', function () { Q.days = Number(period.value); });
+    w.appendChild(el('div', { className: 'bar', style: 'margin-bottom:14px' }, el('span', { className: 'muted', style: 'flex:1', text: 'How long requests wait for approval, which approvers are slow or have requests waiting, and which access is requested and rejected most. An admin sign-in sees everyone’s requests.' }), period,
+      el('button', { className: 'btn primary', disabled: !!Q.busy, onclick: function () { runJobInto(Q, '/api/requests/run', { days: Q.days }, renderInsights); } }, icon('play'), Q.data ? 'Read again' : 'Read requests')));
+    if (Q.busy) { w.appendChild(busyBox(Q.busy)); return; }
+    if (Q.error) { w.appendChild(el('div', { className: 'error', text: Q.error })); return; }
+    var d = Q.data;
+    if (!d) return;
+    d.notes.forEach(function (n) { w.appendChild(el('div', { className: 'note', text: n })); });
+    var T = d.totals;
+    var hrs = function (h) { return h === null ? '—' : h < 48 ? h + ' h' : Math.round(h / 24 * 10) / 10 + ' days'; };
+    w.appendChild(el('div', { className: 'bigstats' },
+      el('div', { className: 'bigstat' }, el('b', { text: fmtNum(T.requests) }), el('span', { text: 'requests in ' + d.days + ' days' })),
+      el('div', { className: 'bigstat' }, el('b', { text: hrs(T.medianHoursToApprove) }), el('span', { text: 'typical wait for an approval' })),
+      el('div', { className: 'bigstat' }, el('b', { text: hrs(T.medianHoursToComplete) }), el('span', { text: 'typical time to get the access' })),
+      el('div', { className: 'bigstat' }, el('b', { text: fmtNum(T.rejected) }), el('span', { text: 'rejected' })),
+      el('div', { className: 'bigstat' + (T.open ? ' lose' : '') }, el('b', { text: fmtNum(T.open) }), el('span', { text: 'still open' })),
+      el('div', { className: 'bigstat' + (T.failed ? ' lose' : '') }, el('b', { text: fmtNum(T.failed) }), el('span', { text: 'failed' }))));
+    if (d.weekly.length > 1) w.appendChild(section('Requests per week', null, el('div', { style: 'color:var(--accent)' }, sparkline(d.weekly.map(function (x) { return { value: x.requests }; }), 900, 60), el('div', { className: 'muted small', text: d.weekly[0].week + ' to ' + d.weekly[d.weekly.length - 1].week }))));
+    w.appendChild(section('Approvers', d.approvers.length, el('div', {}, el('div', { className: 'bar', style: 'justify-content:flex-end;margin-bottom:8px' }, downloads(Q.job)),
+      simpleTable(['Approver', 'Decisions', 'Approved', 'Rejected', 'Typical time to decide', 'Waiting now', 'Oldest waiting'], d.approvers.map(function (a) {
+        return [a.name, a.decisions, a.approved, a.rejected, hrs(a.medianHours), a.pending ? el('span', { className: 'chg lose', text: String(a.pending) }) : 0, a.oldestPendingDays === null ? null : a.oldestPendingDays + ' days'];
+      })))));
+    w.appendChild(section('Most requested access', d.items.length, simpleTable(['Access', 'Type', 'Requests', 'Completed', 'Rejected', 'Reject rate'], d.items.slice(0, 100).map(function (i) {
+      return [i.name, i.type, i.requests, i.completed, i.rejected, i.rejectRate === null ? null : (i.rejectRate >= 50 && i.rejected > 1 ? el('span', { className: 'chg lose', text: i.rejectRate + '%' }) : i.rejectRate + '%')];
+    }))));
+  }
+
+  // ---------- role mining (a Role tools tab) ----------
+  state.mn = { attribute: 'department', minGroup: 5, minShare: 80 };
+  function renderMining(w) {
+    var M = state.mn;
+    var attrs = identityAttrs();
+    var names = attrs.map(function (a) { return a.name; });
+    if (names.indexOf(M.attribute) < 0) names.unshift(M.attribute);
+    var attr = el('select', { className: 'input', style: 'width:auto' }, names.map(function (n) { return el('option', { value: n, text: n }); }));
+    attr.value = M.attribute;
+    attr.addEventListener('change', function () { M.attribute = attr.value; });
+    var minG = el('input', { className: 'input', type: 'number', min: '1', value: String(M.minGroup), style: 'width:80px' });
+    minG.addEventListener('input', function () { M.minGroup = Number(minG.value); });
+    var share = el('select', { className: 'input', style: 'width:auto' }, [60, 70, 80, 90, 100].map(function (n) { return el('option', { value: String(n), text: n + '%' }); }));
+    share.value = String(M.minShare);
+    share.addEventListener('change', function () { M.minShare = Number(share.value); });
+    w.appendChild(el('section', { className: 'card' },
+      el('p', { className: 'muted', style: 'margin-top:0', text: 'Groups people by an identity attribute (department, job title, location...) and lists the entitlements most of each group already hold. Those are candidates for a birthright role with that attribute as membership criteria. Items an existing role already gives are marked.' }),
+      el('div', { className: 'bar' }, el('span', { text: 'Group people by' }), attr, el('span', { text: 'groups of at least' }), minG, el('span', { text: 'people, access held by at least' }), share,
+        el('button', { className: 'btn primary', disabled: !!M.busy, onclick: function () { runJobInto(M, '/api/mining/run', { attribute: M.attribute, minGroup: M.minGroup, minShare: M.minShare }, renderRoles); } }, icon('play'), 'Find candidate roles'))));
+    if (M.busy) { w.appendChild(busyBox(M.busy)); return; }
+    if (M.error) { w.appendChild(el('div', { className: 'error', text: M.error })); return; }
+    var d = M.data;
+    if (!d) return;
+    d.notes.forEach(function (n) { w.appendChild(el('div', { className: 'note', text: n })); });
+    var fresh = d.candidates.filter(function (c) { return c.newItems > 0; }).length;
+    w.appendChild(el('div', { className: 'banner ' + (fresh ? 'warn' : 'ok') }, el('b', { text: fresh ? fresh + ' group' + (fresh > 1 ? 's have' : ' has') + ' common access no role gives yet' : 'No new candidate roles' }), el('span', { className: 'muted', text: fmtNum(d.peopleChecked) + ' active people in ' + fmtNum(d.groups) + ' groups' }), el('span', { style: 'flex:1' }), downloads(M.job)));
+    d.candidates.slice(0, 60).forEach(function (c) {
+      w.appendChild(section(d.attribute + ' = ' + c.value, fmtNum(c.members) + (c.members === 1 ? ' person' : ' people'), el('div', {},
+        simpleTable(['Entitlement', 'Source', 'Held by', 'Already in a role'], c.items.map(function (i) {
+          return [i.name, i.source, i.holders + ' (' + i.share + '%)', i.covered ? el('span', { className: 'chg gain', text: 'Yes' }) : el('span', { className: 'chg lose', text: 'No' })];
+        })),
+        c.newItems ? el('p', { className: 'muted small', text: 'Candidate role: members where ' + d.attribute + ' is "' + c.value + '", with the ' + c.newItems + ' item' + (c.newItems > 1 ? 's' : '') + ' marked No. Check it first with "Preview a role change".' }) : null)));
+    });
+  }
+
+  // ---------- share reports (report packs) ----------
+  function sharePanel() {
+    var m = $('main');
+    m.textContent = '';
+    var w = el('div', { className: 'wrap', style: 'max-width:980px' });
+    m.appendChild(w);
+    pageHead(w, 'copy', '#334155', '#eef1f5', 'Share reports', 'Export reports to one file and import packs from colleagues or other companies. A pack holds report definitions only, never data or credentials.');
+    var mine = state.reports.filter(function (r) { return r.custom; });
+    var chosen = mine.map(function (r) { return r.definition.id; });
+    var exportList = el('div', { className: 'checklist' }, (mine.length ? mine : state.reports.slice(0, 0)).map(function (r) {
+      var c = el('input', { type: 'checkbox', checked: true });
+      c.addEventListener('change', function () { chosen = chosen.filter(function (x) { return x !== r.definition.id; }); if (c.checked) chosen.push(r.definition.id); });
+      return el('label', { className: 'cl-item' }, c, el('span', { text: r.definition.name + ' (' + r.definition.id + ')' }));
+    }));
+    w.appendChild(section('Export my reports', mine.length, mine.length ? el('div', {}, exportList, el('button', { className: 'btn primary', style: 'margin-top:12px', onclick: function () {
+      if (!chosen.length) { toast('Choose at least one report'); return; }
+      var a = el('a', { href: '/api/packs/download?ids=' + encodeURIComponent(chosen.join(',')) + '&k=' + encodeURIComponent(KEY), download: '' });
+      document.body.appendChild(a); a.click(); a.remove();
+    } }, icon('download'), 'Download pack')) : el('div', { className: 'muted', text: 'You have no reports of your own yet. Use New report or Customize on a ready-made report.' })));
+    var box = el('div');
+    var file = el('input', { type: 'file', accept: '.json,application/json' });
+    file.addEventListener('change', function () {
+      var f = file.files && file.files[0];
+      if (!f) return;
+      if (f.size > 1500000) { box.textContent = ''; box.appendChild(el('div', { className: 'error', text: 'The file is too large for a report pack.' })); return; }
+      f.text().then(function (text) {
+        return api('/api/packs/preview', 'POST', { text: text }).then(function (p) {
+          box.textContent = '';
+          var pick = p.entries.filter(function (e) { return e.status === 'new' || e.status === 'replaces yours'; }).map(function (e) { return e.id; });
+          box.appendChild(simpleTable(['', 'Report', 'ID', 'What happens'], p.entries.map(function (e) {
+            var ok = e.status === 'new' || e.status === 'replaces yours';
+            var c = el('input', { type: 'checkbox', checked: ok, disabled: !ok });
+            c.addEventListener('change', function () { pick = pick.filter(function (x) { return x !== e.id; }); if (c.checked) pick.push(e.id); });
+            var what = e.status === 'new' ? el('span', { className: 'chg gain', text: 'Added' }) : e.status === 'replaces yours' ? el('span', { className: 'chg lose', text: 'Replaces your report with this ID' }) : e.status === 'built in' ? el('span', { className: 'chg off', text: 'Skipped: same ID as a ready-made report' }) : el('span', { className: 'chg lose', text: 'Skipped: ' + e.problems.join('; ') });
+            return [c, e.name, e.id, what];
+          })));
+          box.appendChild(el('button', { className: 'btn primary', style: 'margin-top:12px', onclick: function () {
+            api('/api/packs/import', 'POST', { text: text, ids: pick }).then(function (r) { toast(r.saved.length + ' report' + (r.saved.length === 1 ? '' : 's') + ' added'); loadLibrary(); }).catch(function (e) { box.appendChild(el('div', { className: 'error', text: errorText(e) })); });
+          } }, icon('plus'), 'Add the chosen reports'));
+        });
+      }).catch(function (e) { box.textContent = ''; box.appendChild(el('div', { className: 'error', text: errorText(e) })); });
+    });
+    w.appendChild(section('Import a pack', null, el('div', {}, el('p', { className: 'muted small', style: 'margin-top:0', text: 'Choose a .json pack file. You see every report before anything is added. Ready-made reports are never replaced.' }), file, box)));
+  }
+
   // ---------- in-app guidance ----------
   var HELP = {
     reports: { title: 'Reports', what: 'Ready-made reports and the ones you build. Pick a report, fill in its options and press Preview (first 500 records, quick) or Run report (everything).', read: ['"Show: Count by" turns any report into a summary: one row per value with how many.', 'Click a column heading to sort; type in "Filter these rows" to search what is shown.', 'Downloads (Excel, CSV, HTML) always contain every row, also when the screen shows only the first part.'], act: ['Customize makes your own copy you can change with drop-downs.', 'New report: pick what a row is (people, accounts, access...), add filters, choose columns, save.', 'Schedule this report sends it by email or Teams on a schedule.'], perms: 'Depends on the data: search needs sp:search:read; accounts, entitlements and sources need their read permissions. The Health check shows what your sign-in can read.' },
@@ -2219,6 +2563,12 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
     'lookup-source': { title: 'Source lookup', what: 'Every source with its connection status and last aggregation; click one for counts, aggregations, errors, configuration and what depends on it.', read: ['"Last successful aggregation" comes from audit events, so it only reaches back as far as ISC keeps them.', '"Used by" lists the identity profiles that read this source; a failing authoritative source affects every identity in that profile.', 'The configuration hides passwords, secrets, keys and encrypted values.'], act: ['Open in ISC goes to the source’s configuration (Admin > Connections > Sources).', 'Connector diagnostics (test connection, ping VA cluster, peek) are off until you turn them on, and ask before every action.'], perms: 'Sources, accounts and entitlements read; diagnostics need source admin rights.' },
     ownership: { title: 'Ownership', what: 'Who owns every source, role, access profile, entitlement, workflow and identity profile, what has no owner, and what is owned by people who left.', read: ['Owners who left or no longer exist cannot approve requests or review access, so those requests and reviews get stuck.', '"Not found" means the owner identity no longer exists.'], act: ['Hand over the objects listed under "Owned by people who left" (Excel download for the handover).', 'Click an owner to see everything they own before they change jobs.'], perms: 'Read access to sources, roles, access profiles, entitlements, workflows and identity profiles.' },
     tenant: { title: 'Tenant', what: 'The size and health of the setup: counts, Virtual Appliances, workflows, transforms, and a comparison with another tenant.', read: ['A dash in the overview means the sign-in or token cannot read that number.', 'Virtual Appliances: anything not NORMAL is listed first. A VA in error stops aggregation and provisioning for its sources.', 'Transforms "not referenced" are not used by an identity profile or another transform; they may still be used in provisioning policies or rules.'], act: ['Compare tenants: connect production with a token (kept in memory only) to see what differs from sandbox before you move changes.'], perms: 'idn:remote-client:read, sp:workflow:read, sp:workflow-execution:read, idn:transform:read.' },
+    sod: { title: 'Separation of duties', what: 'Rules for access one person should not hold together, and everyone who breaks them.', read: ['A person breaks a rule when they hold any item of side A and any item of side B, however they got it (role, access profile, request).', 'Write items as ISC shows them; add the source in brackets to be exact, e.g. "Domain Admins (Active Directory)". Case is ignored.', 'Some ISC editions have their own SOD policies; these rules work without them and stay on this computer.'], act: ['Remove one side, or record an approved exception (mitigating control) for the auditors.', 'The Evidence pack can include the violations list.'], perms: 'Search on identities (sp:search:read).' },
+    changes: { title: 'Change history', what: 'What changed in the configuration between two days: sources, transforms, identity profiles, roles, access profiles and workflows.', read: ['Added and Removed are by name; a renamed object shows as one removed and one added.', 'Snapshots hide secrets and ignore IDs and timestamps, so only real setting changes show.', 'Snapshots are kept on this computer (the "changes" folder), one per day, at most 400 days.'], act: ['Schedule the instant check daily: it saves a snapshot every day by itself.', 'Use it after "something broke yesterday": compare yesterday with today.'], perms: 'Read on sources, transforms, identity profiles, workflows; search on roles and access profiles.' },
+    evidence: { title: 'Evidence pack', what: 'One zip with the reports auditors ask for, a README and SHA-256 fingerprints of every file.', read: ['README.txt says which tenant, when, by whom and with which version it was produced.', 'SHA256SUMS.txt lets an auditor check that no file was changed afterwards (sha256sum -c SHA256SUMS.txt).', 'A part the sign-in cannot read is listed as NOT INCLUDED, with the reason.'], act: ['Build it at the start of the audit and hand the zip over as is.', 'Keep a copy: rebuilding later gives today’s data, not the data of that day.'], perms: 'Whatever each part reads: search, sources, campaigns and certifications, access requests.' },
+    reclaim: { title: 'License reclaim', what: 'Enabled accounts of people who left, and accounts nobody signed in with for a long time, with what they cost.', read: ['Authoritative sources (HR) and disabled accounts are skipped.', 'Dormant accounts need a sign-in date attribute per source; without one only leavers are listed.', 'Savings are an estimate: accounts times the monthly cost you entered.'], act: ['Download the list and agree with the application owners which accounts to disable or delete in ISC.', 'Check service and shared accounts before removing them.'], perms: 'Search on identities, accounts and sources read.' },
+    requests: { title: 'Access requests', what: 'How fast access requests are approved and fulfilled, who approves slowly, and what is requested and rejected most.', read: ['"Typical" is the median: half of the requests were faster.', 'Waiting now counts approvals that are still open, per approver.', 'A high reject rate on an item often means it is requestable by the wrong people or badly described.'], act: ['Remind or replace slow approvers; add a backup approver.', 'Make often-approved items part of a role so nobody has to request them.'], perms: 'Access request status read; an admin sees everyone’s requests.' },
+    mining: { title: 'Find candidate roles', what: 'Entitlements most people with the same attribute value (for example the same department) already hold: candidates for a birthright role.', read: ['"Held by" shows how many people of the group hold the item.', '"Already in a role" means an existing role gives it, directly or through an access profile.'], act: ['Try the candidate in "Preview a role change" with the attribute as criteria, then create the role in ISC.'], perms: 'Search on identities, roles and access profiles.' },
     certs: { title: 'Certifications', what: 'Campaign progress, every reviewer’s progress and decisions, and reviews that may be rubber-stamped.', read: ['At risk: due within 7 days and under 80% complete. Overdue: past the deadline and not complete.', 'Approve % close to 100 on large reviews, or a sign-off minutes after the review opened, are signals worth a conversation, not proof.', 'A high share of revokes is usually healthy: reviewers are actually removing access.'], act: ['Download the reviewer list and send reminders to the reviewers who are behind.', 'Reassign reviews of reviewers who are absent, or extend the deadline in ISC.'], perms: 'A certification admin’s sign-in or token sees every reviewer; others may see only their own reviews.' },
     roles: { title: 'Role tools', what: 'Compare roles side by side, and preview who would gain or lose a role before you change its membership criteria in ISC.', read: ['The preview evaluates the criteria like ISC does, ignoring upper and lower case in values.', '"Each condition on its own" shows how many people match each condition, how many have the attribute at all, and its most common values: the quickest way to spot a typo.', 'Only attributes that are searchable in ISC can be checked.', '"Keeps it (other way)" are people who hold the role by request or assignment, not by the criteria.'], act: ['Show JSON gives the criteria in the format of the ISC role API.', 'Download the list of people affected for the change approval.'], perms: 'Role read (idn:role-unchecked:read or idn:role-checked:read) and search.' },
     monthly: { title: 'Monthly report', what: 'How every daily check moved during a month, with highlights and the tenant’s size, for management.', read: ['Each day counts once: the last check of that day.', 'Lower is better for every check; green change is an improvement.'], act: ['Download it and open it in a browser, then print to PDF to send.', 'Schedule the instant check daily so every month has data.'], perms: 'None beyond the checks themselves; built from this computer’s history.' },
@@ -2239,13 +2589,18 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
   };
   function currentHelpKey() {
     var p = state.page || 'reports';
+    if (p === 'certs') return state.au.tab === 'certs' ? 'certs' : state.au.tab;
+    if (p === 'monthly') return state.inz.tab;
+    if (p === 'roles' && state.roleTab === 'mining') return 'mining';
     if (p === 'lookup') return state.lk.tab === 'ownership' ? 'ownership' : state.lk.tab === 'source' ? 'lookup-source' : 'lookup-person';
     return p;
   }
   function openHelp() {
     var h = HELP[currentHelpKey()] || HELP.reports;
     var drawer = el('aside', { className: 'drawer' });
-    var close = function () { back.remove(); };
+    var onKey = function (e) { if (e.key === 'Escape') close(); };
+    var close = function () { back.remove(); document.removeEventListener('keydown', onKey); };
+    document.addEventListener('keydown', onKey);
     var back = el('div', { className: 'drawer-back', onclick: function (e) { if (e.target === back) close(); } }, drawer);
     var list = function (title, items) { return items && items.length ? el('div', {}, el('h4', { text: title }), el('ul', {}, items.map(function (x) { return el('li', { text: x }); }))) : null; };
     drawer.appendChild(el('div', { className: 'bar', style: 'margin-bottom:6px' }, el('h3', { style: 'margin:0;flex:1', text: h.title }), el('button', { className: 'btn icon ghost', title: 'Close', onclick: close }, icon('x'))));
@@ -2332,11 +2687,11 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
     w.appendChild(el('div', { className: 'rhead', style: 'margin-bottom:4px' }, catIcon('Access model'),
       el('div', {}, el('h2', { text: 'Role tools' }), el('p', { className: 'desc', text: 'Understand roles before you change them. Read-only: nothing is changed in ISC.' }))));
     var tabs = el('div', { className: 'tabs' });
-    [['compare', 'Compare roles', 'cols'], ['impact', 'Preview a role change', 'eye']].forEach(function (t) {
+    [['compare', 'Compare roles', 'cols'], ['impact', 'Preview a role change', 'eye'], ['mining', 'Find candidate roles', 'search']].forEach(function (t) {
       tabs.appendChild(el('button', { className: 'tab' + (state.roleTab === t[0] ? ' active' : ''), onclick: function () { state.roleTab = t[0]; renderRoles(); } }, icon(t[2]), t[1]));
     });
     w.appendChild(tabs);
-    if (state.roleTab === 'compare') renderCompare(w); else renderImpact(w);
+    if (state.roleTab === 'compare') renderCompare(w); else if (state.roleTab === 'mining') renderMining(w); else renderImpact(w);
   }
 
   function renderCompare(w) {

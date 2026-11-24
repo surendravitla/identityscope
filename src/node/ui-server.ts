@@ -11,6 +11,10 @@ import { findPeople, personDetail, sourceDetail, sourcesOverview } from '../core
 import { certificationsOverview } from '../core/certs.js';
 import { COMPARE_KINDS, compareTenants, type CompareKind } from '../core/compare.js';
 import { ownershipOverview } from '../core/ownership.js';
+import { reclaimOverview, requestInsights, roleMining, sodOverview, validateSodRules, type ReclaimSettings, type SodRule } from '../core/insights.js';
+import { ChangeHistory, diffSnapshots, takeSnapshot } from './changes.js';
+import { buildEvidencePack, EVIDENCE_SECTIONS, type EvidencePack } from './evidence.js';
+import { makePack, readPack } from './packs.js';
 import { monthlyData, monthlyHtml } from './monthly.js';
 import { clusterHealth, consoleUrl, sourceConfiguration, sourceDiagnostic, tenantOverview, transformsOverview, workflowsOverview, type DiagnosticAction, type TenantCounts } from '../core/tenant.js';
 import { History } from './history.js';
@@ -128,6 +132,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
   };
   const scheduleRuns = new Map<string, { state: 'running' | 'done'; outcome?: JobOutcome }>();
   const jobs = new Map<string, Job>();
+  const evidencePacks = new Map<string, EvidencePack>();
   let transport: Transport | undefined;
   let tenant: string | undefined;
   // A second tenant, only for comparing configuration (in memory only).
@@ -577,6 +582,204 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
           return { extra: { a: la, b: lb, kinds: r }, table: tableResult(`Tenant comparison: ${la} vs ${lb}`, ['Type', 'Object', 'Result', 'Setting', la, lb], rows, Date.now()) };
         }),
       });
+    }
+    // ---------- insights: license reclaim, separation of duties, requests, role mining ----------
+    const extraSettings = () => readSettings() as { reclaim?: ReclaimSettings; sod?: SodRule[] };
+    if (route === 'GET /api/insights/settings') {
+      const st = extraSettings();
+      return send(res, 200, { reclaim: st.reclaim ?? {}, sod: st.sod ?? [] });
+    }
+    if (route === 'PUT /api/reclaim/settings') {
+      const b = await readJson(req);
+      const problems: string[] = [];
+      const out: ReclaimSettings = {};
+      if (b['dormantDays'] !== undefined) {
+        const d = Number(b['dormantDays']);
+        Number.isInteger(d) && d >= 7 && d <= 3650 ? (out.dormantDays = d) : problems.push('Days without sign-in must be a whole number from 7 to 3650');
+      }
+      if (Array.isArray(b['leaverStates'])) out.leaverStates = (b['leaverStates'] as unknown[]).map((x) => String(x).trim()).filter(Boolean).slice(0, 20);
+      if (typeof b['currency'] === 'string') out.currency = b['currency'].trim().slice(0, 8);
+      const srcs = (b['sources'] && typeof b['sources'] === 'object' ? b['sources'] : {}) as Record<string, Record<string, unknown>>;
+      out.sources = {};
+      for (const [name, v] of Object.entries(srcs).slice(0, 2000)) {
+        const one: { cost?: number; lastLogin?: string } = {};
+        if (v['cost'] !== undefined && v['cost'] !== null && v['cost'] !== '') {
+          const c = Number(v['cost']);
+          Number.isFinite(c) && c >= 0 && c <= 1e6 ? (one.cost = c) : problems.push(`${name}: the cost must be a number of 0 or more`);
+        }
+        if (typeof v['lastLogin'] === 'string' && v['lastLogin'].trim()) {
+          /^[A-Za-z0-9_.:-]{1,100}$/.test(v['lastLogin'].trim()) ? (one.lastLogin = v['lastLogin'].trim()) : problems.push(`${name}: the sign-in attribute name has characters that are not allowed`);
+        }
+        if (one.cost !== undefined || one.lastLogin) out.sources[name] = one;
+      }
+      if (problems.length) throw new DefinitionError('Some settings are not valid', problems);
+      writeFileSync(settingsFile, JSON.stringify({ ...readSettings(), reclaim: out }, null, 2));
+      return send(res, 200, { saved: true });
+    }
+    if (route === 'POST /api/reclaim/run') {
+      const t = need();
+      const st = extraSettings().reclaim ?? {};
+      return send(res, 202, {
+        job: background('looking for licenses to reclaim', async (progress) => {
+          const o = await reclaimOverview(t, st, { onProgress: progress });
+          const rows = o.rows.map((r) => [r.source, r.account, r.person ?? null, r.lifecycleState ?? null, r.reason, r.lastLogin ? r.lastLogin.slice(0, 10) : null, r.daysSince, r.privileged, r.monthlyCost] as Cell[]);
+          return { extra: o, table: tableResult('Accounts to reclaim', ['Source', 'Account', 'Person', 'Lifecycle state', 'Why', 'Last sign-in', 'Days since sign-in', 'Privileged', 'Monthly cost'], rows, Date.now(), o.notes) };
+        }),
+      });
+    }
+    if (route === 'PUT /api/sod/rules') {
+      const b = await readJson(req);
+      const { rules, problems } = validateSodRules(b['rules']);
+      if (problems.length) throw new DefinitionError('Some rules are not valid', problems);
+      writeFileSync(settingsFile, JSON.stringify({ ...readSettings(), sod: rules }, null, 2));
+      return send(res, 200, { saved: rules.length });
+    }
+    if (route === 'POST /api/sod/run') {
+      const t = need();
+      const rules = extraSettings().sod ?? [];
+      if (!rules.length) throw new HttpProblem(400, 'Add a rule first.');
+      return send(res, 202, {
+        job: background('checking separation of duties', async (progress) => {
+          const o = await sodOverview(t, rules, { onProgress: progress });
+          const rows = o.violations.map((v) => [v.rule, v.person, v.username ?? null, v.email ?? null, v.lifecycleState ?? null, v.heldA.join('; '), v.heldB.join('; ')] as Cell[]);
+          return { extra: o, table: tableResult('Separation of duties violations', ['Rule', 'Person', 'Username', 'Email', 'Lifecycle state', 'Holds (side A)', 'Holds (side B)'], rows, Date.now()) };
+        }),
+      });
+    }
+    if (route === 'POST /api/requests/run') {
+      const t = need();
+      const b = await readJson(req);
+      const days = Math.min(365, Math.max(7, Number(b['days']) || 90));
+      return send(res, 202, {
+        job: background('reading access requests', async (progress) => {
+          const o = await requestInsights(t, { days, onProgress: progress });
+          const rows = o.approvers.map((a) => [a.name, a.decisions, a.approved, a.rejected, a.medianHours, a.pending, a.oldestPendingDays] as Cell[]);
+          return { extra: o, table: tableResult('Access request approvers', ['Approver', 'Decisions', 'Approved', 'Rejected', 'Median hours to decide', 'Waiting now', 'Oldest waiting (days)'], rows, Date.now(), o.notes) };
+        }),
+      });
+    }
+    if (route === 'POST /api/mining/run') {
+      const t = need();
+      const b = await readJson(req);
+      const attribute = String(b['attribute'] ?? 'department').trim();
+      if (!/^[A-Za-z0-9_.-]{1,100}$/.test(attribute)) throw new HttpProblem(400, 'Pick an identity attribute.');
+      const minGroup = Math.min(10_000, Math.max(1, Math.floor(Number(b['minGroup']) || 5)));
+      const minShare = Math.min(100, Math.max(50, Math.floor(Number(b['minShare']) || 80)));
+      return send(res, 202, {
+        job: background('looking for candidate roles', async (progress) => {
+          const o = await roleMining(t, { attribute, minGroup, minShare, onProgress: progress });
+          const rows: Cell[][] = [];
+          for (const c of o.candidates) for (const i of c.items) rows.push([c.value, c.members, i.name, i.source ?? null, i.holders, i.share, i.covered]);
+          return { extra: o, table: tableResult(`Candidate roles by ${attribute}`, [attribute, 'People in group', 'Entitlement', 'Source', 'Holders', 'Share %', 'Already in a role'], rows, Date.now(), o.notes) };
+        }),
+      });
+    }
+    // ---------- configuration change history ----------
+    const changeHistory = () => new ChangeHistory(join(home, 'changes'));
+    if (route === 'GET /api/changes') {
+      if (!tenant) throw new HttpProblem(400, 'Connect to a tenant first.');
+      return send(res, 200, { tenant, days: changeHistory().list(tenant) });
+    }
+    if (route === 'POST /api/changes/snapshot') {
+      const t = need();
+      const tk = tenant ?? 'tenant';
+      return send(res, 202, {
+        job: background('taking a configuration snapshot', async (progress) => {
+          const snap = await takeSnapshot(t, tk, new Date(), progress);
+          const day = changeHistory().save(snap);
+          const rows = Object.entries(snap.kinds).map(([k, v]) => [k, Object.keys(v ?? {}).length] as Cell[]);
+          return { extra: { day, errors: snap.errors }, table: tableResult('Configuration snapshot', ['Type', 'Objects'], rows, Date.now()) };
+        }),
+      });
+    }
+    if (route === 'GET /api/changes/diff') {
+      if (!tenant) throw new HttpProblem(400, 'Connect to a tenant first.');
+      const h = changeHistory();
+      const [from, to] = [url.searchParams.get('from') ?? '', url.searchParams.get('to') ?? ''];
+      const a = h.load(tenant, from);
+      const b2 = h.load(tenant, to);
+      if (!a || !b2) throw new HttpProblem(404, 'Pick two days that have a snapshot.');
+      const [older, newer] = a.taken <= b2.taken ? [a, b2] : [b2, a];
+      return send(res, 200, { from: older.taken.slice(0, 10), to: newer.taken.slice(0, 10), kinds: diffSnapshots(older, newer) });
+    }
+    // ---------- audit evidence pack ----------
+    if (route === 'GET /api/evidence') return send(res, 200, { sections: EVIDENCE_SECTIONS.map(({ id, label, description }) => ({ id, label, description })) });
+    if (route === 'POST /api/evidence/run') {
+      const t = need();
+      const b = await readJson(req);
+      const sections = Array.isArray(b['sections']) ? (b['sections'] as unknown[]).map(String) : [];
+      const days = Math.min(730, Math.max(7, Number(b['days']) || 365));
+      const tk = tenant ?? 'tenant';
+      const by = signedInAs;
+      let jobId = '';
+      jobId = background('building the audit evidence pack', async (progress) => {
+        const pack = await buildEvidencePack({
+          transport: t,
+          tenant: tk,
+          loadReport: (rid) => {
+            const r = findReport(rid);
+            if (!r) throw new Error(`Report ${rid} is missing`);
+            return r.definition;
+          },
+          sections,
+          days,
+          sodRules: extraSettings().sod ?? [],
+          version: opts.version ?? '',
+          generatedBy: by,
+          onProgress: progress,
+        });
+        evidencePacks.set(jobId, pack);
+        while (evidencePacks.size > 3) evidencePacks.delete(evidencePacks.keys().next().value as string);
+        const rows = pack.files.map((f) => [f.section, f.error ? 'not included' : f.name, f.rows, f.error ?? f.sha256] as Cell[]);
+        return { extra: { files: pack.files, fileName: pack.fileName }, table: tableResult('Audit evidence pack', ['Part', 'File', 'Rows', 'SHA-256 or problem'], rows, Date.now()) };
+      });
+      return send(res, 202, { job: jobId });
+    }
+    const evDl = /^GET \/api\/evidence\/([0-9a-f]{16})\/download$/.exec(route);
+    if (evDl) {
+      const pack = evidencePacks.get(evDl[1]!);
+      if (!pack) throw new HttpProblem(404, 'The pack is no longer available. Build it again.');
+      res.writeHead(200, {
+        'content-type': 'application/zip',
+        'content-disposition': `attachment; filename="${pack.fileName}"`,
+        'cache-control': 'no-store',
+        'x-content-type-options': 'nosniff',
+      });
+      res.end(Buffer.from(pack.zip));
+      return;
+    }
+    // ---------- report packs ----------
+    if (route === 'GET /api/packs/download') {
+      const ids = (url.searchParams.get('ids') ?? '').split(',').filter(Boolean);
+      const chosen = allReports().filter((r) => ids.includes(r.definition.id));
+      if (!chosen.length) throw new HttpProblem(400, 'Choose at least one report.');
+      const pack = makePack(chosen.map((r) => ({ id: r.definition.id, name: r.definition.name, yaml: r.yaml })), url.searchParams.get('name') ?? undefined);
+      res.writeHead(200, {
+        'content-type': 'application/json; charset=utf-8',
+        'content-disposition': `attachment; filename="identityscope-reports-${new Date().toISOString().slice(0, 10)}.json"`,
+        'cache-control': 'no-store',
+        'x-content-type-options': 'nosniff',
+      });
+      res.end(JSON.stringify(pack, null, 2));
+      return;
+    }
+    const packExisting = () => ({ builtin: new Set(builtinReports().map((d) => d.id)), custom: new Set(listCustom(reportsDir).map((r) => r.definition.id)) });
+    if (route === 'POST /api/packs/preview') {
+      const b = await readJson(req);
+      return send(res, 200, readPack(String(b['text'] ?? ''), packExisting()));
+    }
+    if (route === 'POST /api/packs/import') {
+      const b = await readJson(req);
+      const wanted = new Set(Array.isArray(b['ids']) ? (b['ids'] as unknown[]).map(String) : []);
+      const p = readPack(String(b['text'] ?? ''), packExisting());
+      const saved: string[] = [];
+      mkdirSync(reportsDir, { recursive: true });
+      for (const e of p.entries) {
+        if (!wanted.has(e.id) || e.status === 'built in' || e.status === 'problem') continue;
+        writeFileSync(join(reportsDir, `${e.id}.yaml`), e.yaml);
+        saved.push(e.id);
+      }
+      return send(res, 200, { saved });
     }
     if (route === 'GET /api/monthly' || route === 'GET /api/monthly/download') {
       if (!tenant) throw new HttpProblem(400, 'Connect to a tenant first.');

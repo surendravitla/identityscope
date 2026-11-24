@@ -1,0 +1,131 @@
+/**
+ * Audit evidence pack: one zip with the reports auditors ask for every year
+ * (access per application, leavers, privileged access, certifications,
+ * requests, separation of duties), a README and SHA-256 fingerprints, so an
+ * auditor can check that no file was changed after it was produced.
+ * Read-only on the tenant.
+ */
+import { createHash } from 'node:crypto';
+import { runReport } from '../core/engine.js';
+import { sodOverview, type SodRule } from '../core/insights.js';
+import { toXlsx } from '../core/output/xlsx.js';
+import { zip } from '../core/output/zip.js';
+import { tableResult } from '../core/roles.js';
+import { pageList, type Transport } from '../core/transport.js';
+import type { Cell, ReportDefinition, ReportResult } from '../core/types.js';
+
+export interface EvidenceSection {
+  id: string;
+  label: string;
+  description: string;
+  report?: string;
+  params?: (ctx: { days: number; sourceIds: string[] }) => Record<string, unknown>;
+}
+
+export const EVIDENCE_SECTIONS: EvidenceSection[] = [
+  { id: 'access-by-application', label: 'Who has an account on each application', description: 'Every account on every source with the person behind it.', report: 'application-accounts', params: (c) => ({ sources: c.sourceIds }) },
+  { id: 'leavers-active', label: 'Leavers with enabled accounts', description: 'People who left but still have enabled accounts (should be empty).', report: 'terminated-users-with-active-accounts' },
+  { id: 'recent-leavers', label: 'Leavers in the period and their remaining access', description: 'Shows that leavers were processed.', report: 'recent-leavers', params: (c) => ({ days: c.days }) },
+  { id: 'privileged', label: 'Privileged access by person', description: 'Everyone holding privileged access.', report: 'privileged-access' },
+  { id: 'orphans', label: 'Accounts not linked to any person', description: 'Orphan and service accounts.', report: 'uncorrelated-accounts' },
+  { id: 'cert-progress', label: 'Certification campaigns', description: 'Campaigns with their status and progress.', report: 'campaign-progress', params: () => ({ statuses: ['ACTIVE', 'STAGED', 'COMPLETED'] }) },
+  { id: 'cert-decisions', label: 'Certification decisions', description: 'Every decision of completed campaigns, with reviewer and comment.', report: 'certification-decisions' },
+  { id: 'requests', label: 'Access requests in the period', description: 'Who requested what, for whom, and the outcome.', report: 'recent-access-requests', params: (c) => ({ days: c.days }) },
+  { id: 'sod', label: 'Separation of duties violations', description: 'People holding both sides of a rule you defined.' },
+];
+
+export interface EvidenceFile {
+  name: string;
+  section: string;
+  rows: number | null;
+  sha256: string;
+  error?: string;
+}
+
+export interface EvidencePack {
+  zip: Uint8Array;
+  fileName: string;
+  files: EvidenceFile[];
+  generated: string;
+}
+
+const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
+const enc = new TextEncoder();
+
+export async function buildEvidencePack(o: {
+  transport: Transport;
+  tenant: string;
+  loadReport: (id: string) => ReportDefinition;
+  sections: string[];
+  days: number;
+  sodRules: SodRule[];
+  version: string;
+  generatedBy?: string;
+  now?: Date;
+  onProgress?: (m: string) => void;
+}): Promise<EvidencePack> {
+  const now = o.now ?? new Date();
+  const chosen = EVIDENCE_SECTIONS.filter((s) => o.sections.includes(s.id));
+  if (!chosen.length) throw Object.assign(new Error('Choose at least one part of the pack.'), { status: 400 });
+  let sourceIds: string[] = [];
+  if (chosen.some((s) => s.id === 'access-by-application')) {
+    for await (const s of pageList(o.transport, '/sources/v1', {})) sourceIds.push(String(s['id']));
+    sourceIds = sourceIds.slice(0, 500);
+  }
+  const entries: { name: string; data: Uint8Array }[] = [];
+  const files: EvidenceFile[] = [];
+  let n = 0;
+  for (const s of chosen) {
+    n++;
+    const name = `${String(n).padStart(2, '0')}-${s.id}.xlsx`;
+    o.onProgress?.(`${n}/${chosen.length}: ${s.label}...`);
+    try {
+      let result: ReportResult;
+      if (s.id === 'sod') {
+        if (!o.sodRules.length) throw new Error('No separation of duties rules are defined yet.');
+        const sod = await sodOverview(o.transport, o.sodRules);
+        result = tableResult('Separation of duties violations', ['Rule', 'Person', 'Username', 'Email', 'Lifecycle state', 'Holds (side A)', 'Holds (side B)'], sod.violations.map((v) => [v.rule, v.person, v.username ?? null, v.email ?? null, v.lifecycleState ?? null, v.heldA.join('; '), v.heldB.join('; ')] as Cell[]), now.getTime());
+      } else {
+        result = await runReport(o.loadReport(s.report!), { transport: o.transport, params: s.params?.({ days: o.days, sourceIds }) ?? {}, now });
+      }
+      const data = toXlsx(result);
+      entries.push({ name, data });
+      files.push({ name, section: s.label, rows: result.stats.rows, sha256: sha(data) });
+    } catch (e) {
+      const st = (e as { status?: number }).status;
+      files.push({ name: '', section: s.label, rows: null, sha256: '', error: st === 403 ? 'No permission with this sign-in or token' : (e as Error).message.split('\n')[0]! });
+    }
+  }
+  const stamp = now.toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+  const readme = [
+    'Audit evidence pack',
+    '===================',
+    '',
+    `Tenant:        ${o.tenant}`,
+    `Produced:      ${stamp}`,
+    o.generatedBy ? `Produced by:   ${o.generatedBy}` : undefined,
+    `Period:        last ${o.days} days (where a part has a period)`,
+    `Tool:          IdentityScope ${o.version} (read-only: it cannot change the tenant)`,
+    '',
+    'Contents',
+    '--------',
+    ...files.map((f) => (f.error ? `- ${f.section}: NOT INCLUDED (${f.error})` : `- ${f.name}: ${f.section} (${f.rows ?? 0} rows)`)),
+    '',
+    'Checking the files',
+    '------------------',
+    'SHA256SUMS.txt lists a SHA-256 fingerprint of every file, taken when the pack was produced.',
+    'To check them:  sha256sum -c SHA256SUMS.txt   (Linux/macOS)',
+    '                Get-FileHash <file> -Algorithm SHA256   (Windows PowerShell)',
+    'A different fingerprint means the file was changed after it was produced.',
+    '',
+  ]
+    .filter((l) => l !== undefined)
+    .join('\r\n');
+  const manifest = { tenant: o.tenant, produced: now.toISOString(), producedBy: o.generatedBy ?? null, periodDays: o.days, tool: `IdentityScope ${o.version}`, files };
+  const readmeBytes = enc.encode(readme);
+  const manifestBytes = enc.encode(JSON.stringify(manifest, null, 2));
+  const sums = [...entries.map((e) => `${sha(e.data)}  ${e.name}`), `${sha(readmeBytes)}  README.txt`, `${sha(manifestBytes)}  manifest.json`].join('\n') + '\n';
+  const all = [{ name: 'README.txt', data: readmeBytes }, { name: 'manifest.json', data: manifestBytes }, ...entries, { name: 'SHA256SUMS.txt', data: enc.encode(sums) }];
+  const safe = o.tenant.replace(/[^A-Za-z0-9._-]/g, '_');
+  return { zip: zip(all, now), fileName: `audit-evidence-${safe}-${now.toISOString().slice(0, 10)}.zip`, files, generated: now.toISOString() };
+}

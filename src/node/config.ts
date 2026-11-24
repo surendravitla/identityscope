@@ -44,6 +44,8 @@ export interface Job {
    * attention); or only when there are rows not sent before (instant check: a check got worse).
    */
   sendWhen?: 'always' | 'rows' | 'new';
+  /** Instant check only: keep a daily configuration snapshot for the change history. Default true. */
+  configSnapshot?: boolean;
   /** Restriction that always applies to this job's rows, e.g. one application owner's source. */
   scope?: Condition;
   email?: JobEmail;
@@ -175,6 +177,7 @@ export function parseConfig(raw: unknown, path: string, env: NodeJS.ProcessEnv =
         p.push(`${at}.schedule: use a cron expression such as "0 8 * * 1" (Mondays 08:00)`);
       }
       if (j['scope'] !== undefined) p.push(...validateCondition(j['scope'], `${at}.scope`));
+      if (j['configSnapshot'] !== undefined && typeof j['configSnapshot'] !== 'boolean') p.push(`${at}.configSnapshot: true or false`);
       if (j['sendWhen'] !== undefined && !['always', 'rows', 'new'].includes(j['sendWhen'] as string)) p.push(`${at}.sendWhen: always, rows or new`);
       if (j['params'] !== undefined && (typeof j['params'] !== 'object' || j['params'] === null)) p.push(`${at}.params: must be an object`);
 
@@ -213,6 +216,7 @@ export function parseConfig(raw: unknown, path: string, env: NodeJS.ProcessEnv =
           formats,
           skipWhenEmpty: j['skipWhenEmpty'] === true,
           sendWhen: (j['sendWhen'] as Job['sendWhen']) ?? (j['skipWhenEmpty'] === true ? 'rows' : 'always'),
+          ...(j['configSnapshot'] === false ? { configSnapshot: false } : {}),
           scope: j['scope'] as Condition | undefined,
           email: jobEmail,
           webhook,

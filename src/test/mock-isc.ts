@@ -165,6 +165,10 @@ export const CORRELATED_ACCOUNTS = Array.from({ length: 300 }, (_, i) => ({
   uncorrelated: false,
   disabled: false,
   ...(i === 0 ? { name: 'alice', identityId: 'id-alice', attributes: { title: 'Controller' } } : {}),
+  // Sign-in dates for license reclaim: AD FILETIME 200 days ago, ISO 10 days ago, never.
+  ...(i === 1 ? { created: daysAgo(400), identity: { id: 'id-u0001', name: 'User 0001' }, attributes: { lastLogonTimestamp: String((Date.parse(daysAgo(200)) + 11_644_473_600_000) * 10_000) } } : {}),
+  ...(i === 2 ? { created: daysAgo(400), attributes: { lastLogonTimestamp: daysAgo(10) } } : {}),
+  ...(i === 3 ? { created: daysAgo(400), attributes: { lastLogonTimestamp: '0' } } : {}),
 }));
 
 export const ENTITLEMENTS = [
@@ -213,9 +217,12 @@ export const REVIEW_ITEMS: Record<string, unknown[]> = {
 
 export const ACCESS_REQUESTS = [
   { id: 'ar1', accessRequestId: 'req-1', name: 'SF Admin', type: 'ENTITLEMENT', requestType: 'GRANT_ACCESS', state: 'EXECUTING', requester: { type: 'IDENTITY', id: 'id-alice', name: 'Alice Ng' }, requestedFor: { type: 'IDENTITY', id: 'id-eve', name: 'Eve Ward' }, created: daysAgo(10), modified: daysAgo(9), approvalDetails: [{ status: 'PENDING', currentOwner: { name: 'Bob Stone' } }], errorMessages: [] },
-  { id: 'ar2', accessRequestId: 'req-2', name: 'VPN Users', type: 'ENTITLEMENT', requestType: 'GRANT_ACCESS', state: 'REQUEST_COMPLETED', requester: { name: 'Dana Fox' }, requestedFor: { name: 'Dana Fox' }, created: daysAgo(20), modified: daysAgo(19) },
+  { id: 'ar2', accessRequestId: 'req-2', name: 'VPN Users', type: 'ENTITLEMENT', requestType: 'GRANT_ACCESS', state: 'REQUEST_COMPLETED', requester: { name: 'Dana Fox' }, requestedFor: { name: 'Dana Fox' }, created: daysAgo(20), modified: daysAgo(19), approvalDetails: [{ status: 'APPROVED', currentOwner: { name: 'Bob Stone' }, modified: daysAgo(19.75) }] },
   { id: 'ar3', accessRequestId: 'req-3', name: 'Finance', type: 'ROLE', requestType: 'GRANT_ACCESS', state: 'PROVISIONING_VERIFICATION_PENDING', requester: { name: 'Alice Ng' }, requestedFor: { name: 'Alice Ng' }, created: daysAgo(1), modified: daysAgo(1) },
   { id: 'ar4', accessRequestId: 'req-4', name: 'Domain Admins', type: 'ENTITLEMENT', requestType: 'GRANT_ACCESS', state: 'PROVISIONING_VERIFICATION_PENDING', requester: { name: 'Alice Ng' }, requestedFor: { name: 'Carl Diaz' }, created: daysAgo(6), modified: daysAgo(6), errorMessages: [{ locale: 'en-US', text: 'Timed out waiting for AD' }] },
+  { id: 'ar5', accessRequestId: 'req-5', name: 'SF Admin', type: 'ENTITLEMENT', requestType: 'GRANT_ACCESS', state: 'REJECTED', requester: { name: 'Dana Fox' }, requestedFor: { name: 'Dana Fox' }, created: daysAgo(30), modified: daysAgo(28), approvalDetails: [{ status: 'REJECTED', currentOwner: { name: 'Frank Ito' }, modified: daysAgo(28) }] },
+  { id: 'ar6', accessRequestId: 'req-6', name: 'VPN Users', type: 'ENTITLEMENT', requestType: 'GRANT_ACCESS', state: 'REQUEST_COMPLETED', requester: { name: 'Eve Ward' }, requestedFor: { name: 'Eve Ward' }, created: daysAgo(40), modified: daysAgo(39.5), approvalDetails: [{ status: 'APPROVED', currentOwner: { name: 'Bob Stone' }, modified: daysAgo(39.875) }] },
+  { id: 'ar7', accessRequestId: 'req-7', name: 'Old Request', type: 'ROLE', requestType: 'GRANT_ACCESS', state: 'REQUEST_COMPLETED', requester: { name: 'Eve Ward' }, requestedFor: { name: 'Eve Ward' }, created: daysAgo(200), modified: daysAgo(199) },
 ];
 
 export const ROLE_DEFINITIONS: Record<string, Record<string, unknown>> = {
@@ -310,8 +317,8 @@ export const SEARCH_INDEXES: Record<string, Record<string, unknown>[]> = {
   identities: IDENTITIES,
   entitlements: [],
   roles: [
-    { id: 'r-fin', name: 'Finance', enabled: true, requestable: true, owner: { name: 'Bob Stone' }, accessProfileCount: 1, entitlementCount: 2 },
-    { id: 'r-ops', name: 'Operations', enabled: true, requestable: false, owner: null, accessProfileCount: 0, entitlementCount: 1, modified: daysAgo(50) },
+    { id: 'r-fin', name: 'Finance', enabled: true, requestable: true, owner: { name: 'Bob Stone' }, accessProfileCount: 1, entitlementCount: 2, accessProfiles: [{ id: 'ap-fin', name: 'Finance Apps' }] },
+    { id: 'r-ops', name: 'Operations', enabled: true, requestable: false, owner: null, accessProfileCount: 0, entitlementCount: 1, modified: daysAgo(50), accessProfiles: [{ id: 'ap-vpn', name: 'VPN' }] },
   ],
   accessprofiles: [
     { id: 'ap-fin', name: 'Finance Apps', enabled: true, requestable: true, owner: { name: 'Bob Stone' }, source: src('src-sf'), entitlementCount: 1, entitlements: [{ id: 'ent-x3', name: 'SF User', source: src('src-sf') }] },

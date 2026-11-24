@@ -116,23 +116,28 @@ export interface KindComparison {
   error?: string;
 }
 
+/** Compares two sets of objects of one kind by name. */
+export function compareMaps(kind: CompareKind, label: string, sa: Map<string, unknown>, sb: Map<string, unknown>): KindComparison {
+  const onlyA = [...sa.keys()].filter((k) => !sb.has(k)).sort();
+  const onlyB = [...sb.keys()].filter((k) => !sa.has(k)).sort();
+  const different: KindComparison['different'] = [];
+  let same = 0;
+  for (const [name, va] of [...sa.entries()].sort((x, y) => x[0].localeCompare(y[0]))) {
+    if (!sb.has(name)) continue;
+    const d = differences(va, sb.get(name));
+    if (d.length) different.push({ name, differences: d });
+    else same++;
+  }
+  return { kind, label, onlyA, onlyB, different, same };
+}
+
 export async function compareTenants(a: Transport, b: Transport, kinds: CompareKind[], onProgress?: (m: string) => void): Promise<KindComparison[]> {
   const out: KindComparison[] = [];
   for (const { kind, label } of COMPARE_KINDS.filter((k) => kinds.includes(k.kind))) {
     onProgress?.(`Comparing ${label.toLowerCase()}...`);
     try {
       const [sa, sb] = await Promise.all([snapshot(a, kind), snapshot(b, kind)]);
-      const onlyA = [...sa.keys()].filter((k) => !sb.has(k)).sort();
-      const onlyB = [...sb.keys()].filter((k) => !sa.has(k)).sort();
-      const different: KindComparison['different'] = [];
-      let same = 0;
-      for (const [name, va] of [...sa.entries()].sort((x, y) => x[0].localeCompare(y[0]))) {
-        if (!sb.has(name)) continue;
-        const d = differences(va, sb.get(name));
-        if (d.length) different.push({ name, differences: d });
-        else same++;
-      }
-      out.push({ kind, label, onlyA, onlyB, different, same });
+      out.push(compareMaps(kind, label, sa, sb));
     } catch (e) {
       const st = (e as { status?: number }).status;
       out.push({ kind, label, onlyA: [], onlyB: [], different: [], same: 0, error: st === 403 ? 'No permission on one of the tenants.' : (e as Error).message });
