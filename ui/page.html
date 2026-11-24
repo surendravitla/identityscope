@@ -1060,6 +1060,7 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
     }).catch(function (e) { state.running = false; state.runError = errorText(e); renderResult(); });
   }
   function poll(job) {
+    state.activeJob = job;
     api('/api/jobs/' + job).then(function (s) {
       if (state.job !== job) return;
       if (s.state === 'running') {
@@ -1080,7 +1081,7 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
     if (!out) return;
     out.textContent = '';
     if (state.running) {
-      out.appendChild(el('section', { className: 'card' }, el('div', { className: 'progress', style: 'margin:0' }, el('span', { className: 'spinner' }), el('span', { text: state.progress }))));
+      out.appendChild(el('section', { className: 'card' }, el('div', { className: 'progress', style: 'margin:0' }, el('span', { className: 'spinner' }), el('span', { text: state.progress, style: 'flex:1' }), stopButton())));
       return;
     }
     if (state.runError) { out.appendChild(el('div', { className: 'error', text: state.runError })); return; }
@@ -1677,7 +1678,7 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
     var results = c.results;
     var bad = 0, warn = 0, err = 0;
     (results || []).forEach(function (r) { if (r.status === 'bad') bad++; else if (r.status === 'warn') warn++; else if (r.status === 'error') err++; });
-    if (c.busy) w.appendChild(el('div', { className: 'banner run' }, el('span', { className: 'spinner' }), el('span', { id: 'chk-progress', text: c.busy })));
+    if (c.busy) w.appendChild(el('div', { className: 'banner run' }, el('span', { className: 'spinner' }), el('span', { id: 'chk-progress', text: c.busy, style: 'flex:1' }), stopButton()));
     else if (results) {
       var level = bad ? 'bad' : warn || err ? 'warn' : 'ok';
       w.appendChild(el('div', { className: 'banner ' + level },
@@ -2074,7 +2075,15 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
         function (e) { holder.busy = null; holder.error = e; rerender(); });
     }).catch(function (e) { holder.busy = null; holder.error = errorText(e); rerender(); });
   }
-  function busyBox(text) { return el('section', { className: 'card' }, el('div', { className: 'progress', style: 'margin:0' }, el('span', { className: 'spinner' }), el('span', { 'data-progress': '1', text: text }))); }
+  function stopButton() {
+    var b = el('button', { className: 'btn sm ghost', title: 'Stop this job. Nothing is changed in ISC; a partly done check is not saved.', onclick: function () {
+      if (!state.activeJob) return;
+      b.disabled = true; b.textContent = 'Stopping...';
+      api('/api/jobs/' + state.activeJob + '/stop', 'POST', {}).catch(function (e) { toast(errorText(e)); });
+    } }, icon('x'), 'Stop');
+    return b;
+  }
+  function busyBox(text) { return el('section', { className: 'card' }, el('div', { className: 'progress', style: 'margin:0', role: 'status', 'aria-live': 'polite' }, el('span', { className: 'spinner' }), el('span', { 'data-progress': '1', text: text, style: 'flex:1' }), stopButton())); }
   function pageHead(w, iconName, color, bg, title, desc, right) {
     w.appendChild(el('div', { className: 'rhead', style: 'margin-bottom:16px;align-items:center' }, el('span', { className: 'cat-ico', style: 'color:' + color + ';background:' + bg }, icon(iconName)),
       el('div', { style: 'flex:1' }, el('h2', { text: title }), el('p', { className: 'desc', text: desc })), right || null));
@@ -2859,6 +2868,7 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
 
   // ---------- role tools ----------
   function pollJob(id, onProgress, onDone, onError) {
+    state.activeJob = id;
     api('/api/jobs/' + id).then(function (s) {
       if (s.state === 'running') { onProgress(s.progress + ' · ' + s.seconds + 's'); setTimeout(function () { pollJob(id, onProgress, onDone, onError); }, 800); }
       else if (s.state === 'error') onError(s.error);
@@ -2901,7 +2911,7 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
         }).catch(function (e) { c.busy = null; c.error = errorText(e); renderRoles(); });
       } }, icon('cols'), 'Compare')));
     w.appendChild(card);
-    if (c.busy) { w.appendChild(el('section', { className: 'card' }, el('div', { className: 'progress', style: 'margin:0' }, el('span', { className: 'spinner' }), el('span', { id: 'cmp-progress', text: c.busy })))); return; }
+    if (c.busy) { w.appendChild(el('section', { className: 'card' }, el('div', { className: 'progress', style: 'margin:0' }, el('span', { className: 'spinner' }), el('span', { id: 'cmp-progress', text: c.busy, style: 'flex:1' }), stopButton()))); return; }
     if (c.error) { w.appendChild(el('div', { className: 'error', text: c.error })); return; }
     var d = c.data;
     if (!d) { w.appendChild(el('div', { className: 'empty' }, el('b', { text: 'Which roles overlap?' }), 'Compare roles to find duplicates to merge, or to explain how two job roles differ.')); return; }
@@ -3026,7 +3036,7 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
         }).catch(function (e) { im.busy = null; im.error = errorText(e); renderRoles(); });
       } }, icon('eye'), 'Preview who is affected')));
     w.appendChild(ed);
-    if (im.busy) { w.appendChild(el('section', { className: 'card' }, el('div', { className: 'progress', style: 'margin:0' }, el('span', { className: 'spinner' }), el('span', { id: 'imp-progress', text: im.busy })))); return; }
+    if (im.busy) { w.appendChild(el('section', { className: 'card' }, el('div', { className: 'progress', style: 'margin:0' }, el('span', { className: 'spinner' }), el('span', { id: 'imp-progress', text: im.busy, style: 'flex:1' }), stopButton()))); return; }
     if (im.error) { w.appendChild(el('div', { className: 'error', text: im.error })); return; }
     var d = im.data;
     if (!d) return;

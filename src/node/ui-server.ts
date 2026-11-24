@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
@@ -90,7 +91,26 @@ interface Job {
   error?: string;
   /** Structured output of the role tools, next to the table in `result`. */
   extra?: unknown;
+  /** Set by the Stop button: the job ends at its next request to ISC. */
+  stopped?: boolean;
 }
+
+/** The job a piece of work belongs to, so every ISC request can see whether it was stopped. */
+const jobContext = new AsyncLocalStorage<Job>();
+class Stopped extends Error {
+  constructor() {
+    super('Stopped.');
+    this.name = 'Stopped';
+  }
+}
+/** Ends the current job's work at its next request once it was stopped. */
+const stoppable = (t: Transport): Transport => ({
+  label: t.label,
+  request: (r) => {
+    if (jobContext.getStore()?.stopped) return Promise.reject(new Stopped());
+    return t.request(r);
+  },
+});
 
 const SHOWN_ROWS = 500;
 const MAX_BODY = 2 * 1024 * 1024;
@@ -179,6 +199,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
   const counted = (t: Transport): Transport => ({
     label: t.label,
     request: (r) => {
+      if (jobContext.getStore()?.stopped) return Promise.reject(new Stopped());
       apiCalls++;
       return t.request(r);
     },
@@ -415,13 +436,13 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       jobs.set(id, job);
       while (jobs.size > 20) jobs.delete(jobs.keys().next().value as string);
       log(`running ${def.id}`);
-      runReport(def, {
+      jobContext.run(job, () => runReport(def, {
         transport: t,
         params,
         previewLimit: preview,
         groupBy: groupBy && groupBy.length ? groupBy : undefined,
         onProgress: (m) => (job.progress = m),
-      }).then(
+      })).then(
         (result) => {
           job.result = result;
           job.state = 'done';
@@ -473,7 +494,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       while (jobs.size > 20) jobs.delete(jobs.keys().next().value as string);
       const only = Array.isArray(b['only']) ? (b['only'] as unknown[]).map(String) : undefined;
       log('running the instant check');
-      runChecks({
+      jobContext.run(job, () => runChecks({
         transport: t,
         loadReport: (rid) => {
           const r = findReport(rid);
@@ -484,8 +505,13 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         previous: history.previousChecks(tenantKey),
         only,
         onProgress: (m) => (job.progress = m),
-      }).then(
+      })).then(
         (results) => {
+          if (job.stopped) {
+            job.error = 'Stopped. Nothing was saved from this check.';
+            job.state = 'error';
+            return;
+          }
           history.recordChecks(tenantKey, results);
           job.result = checksTable(results, job.started, tenantKey) as ReportResult;
           job.extra = { results: results.map(({ keys: _k, ...r }) => r), headline: checksHeadline(results) };
@@ -505,8 +531,13 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       jobs.set(id, job);
       while (jobs.size > 20) jobs.delete(jobs.keys().next().value as string);
       log(label);
-      work((m) => (job.progress = m)).then(
+      jobContext.run(job, () => work((m) => (job.progress = m))).then(
         (r) => {
+          if (job.stopped) {
+            job.error = 'Stopped.';
+            job.state = 'error';
+            return;
+          }
           job.result = r.table;
           job.extra = r.extra;
           job.state = 'done';
@@ -671,7 +702,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
           const history = new History(join(home, 'history.json'));
           const results = await checkAllTenants({
             registry: registry(),
-            makeTransport: (c) => makeTransport(c),
+            makeTransport: (c) => stoppable(makeTransport(c)),
             loadReport: (rid) => {
               const f = findReport(rid);
               if (!f) throw new Error(`Report ${rid} is missing`);
@@ -682,6 +713,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
             ids,
             onProgress: progress,
           });
+          if (jobContext.getStore()?.stopped) throw new Stopped();
           const fresh = ids && partnerLast ? [...partnerLast.results.filter((x) => !ids.includes(x.id)), ...results] : results;
           partnerLast = { at: new Date().toISOString(), headline: overviewHeadline(fresh), results: fresh };
           log(`partner overview: ${partnerLast.headline}`);
@@ -1013,9 +1045,11 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       jobs.set(id, job);
       while (jobs.size > 20) jobs.delete(jobs.keys().next().value as string);
       const onProgress = (m: string) => (job.progress = m);
-      const work: Promise<{ table: ReportResult }> = compare
-        ? compareRoles(t, (Array.isArray(b['roles']) ? b['roles'] : []).map(String), onProgress)
-        : roleImpact(t, { roleId: typeof b['roleId'] === 'string' && b['roleId'] ? b['roleId'] : undefined, criteria: b['criteria'] as Criteria }, onProgress);
+      const work: Promise<{ table: ReportResult }> = jobContext.run(job, () =>
+        compare
+          ? compareRoles(t, (Array.isArray(b['roles']) ? b['roles'] : []).map(String), onProgress)
+          : roleImpact(t, { roleId: typeof b['roleId'] === 'string' && b['roleId'] ? b['roleId'] : undefined, criteria: b['criteria'] as Criteria }, onProgress),
+      );
       log(compare ? 'comparing roles' : 'previewing a role change');
       work.then(
         (out) => {
@@ -1030,6 +1064,17 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         },
       );
       return send(res, 202, { job: id });
+    }
+    const stopRoute = /^POST \/api\/jobs\/([a-f0-9]+)\/stop$/.exec(route);
+    if (stopRoute) {
+      const job = jobs.get(stopRoute[1]!);
+      if (!job) throw new HttpProblem(404, 'Unknown job');
+      if (job.state === 'running') {
+        job.stopped = true;
+        job.progress = 'Stopping after the current request...';
+        log('a job was stopped from the screen');
+      }
+      return send(res, 200, { stopping: job.state === 'running' });
     }
     const jobRoute = /^GET \/api\/jobs\/([a-f0-9]+)$/.exec(route);
     if (jobRoute) {
