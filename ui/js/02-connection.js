@@ -1,0 +1,112 @@
+  // ---------- connection ----------
+  function showConnect(st) {
+    $('connect').classList.remove('hidden');
+    $('app').classList.add('hidden');
+    $('partner').classList.add('hidden');
+    $('btn-partner-nav').classList.add('hidden');
+    ['btn-doctor', 'btn-disconnect', 'nav', 'schedules', 'roles', 'checks', 'lookup', 'tenant-page', 'certs', 'monthly', 'tenant-chip', 'calls-chip', 'btn-help'].forEach(function (id) { $(id).classList.add('hidden'); });
+    if (st && st.signIn) {
+      if (st.signIn.baseUrl && !$('si-base').value) $('si-base').value = st.signIn.baseUrl;
+      if (st.signIn.clientId && !$('si-client').value) $('si-client').value = st.signIn.clientId;
+      $('redirect-uri').textContent = st.signIn.redirectUri;
+    }
+    if (st && st.saved && st.saved.hasCredentials) {
+      $('saved-box').classList.remove('hidden');
+      $('saved-url').textContent = st.saved.baseUrl;
+    } else $('saved-box').classList.add('hidden');
+  }
+  function showApp(tenant, user) {
+    $('connect').classList.add('hidden');
+    ['btn-doctor', 'btn-disconnect', 'nav', 'tenant-chip', 'calls-chip', 'btn-help'].forEach(function (id) { $(id).classList.remove('hidden'); });
+    api('/api/state').then(function (st) { state.consoleUrl = st.consoleUrl; state.diagnostics = st.diagnostics; });
+    state.tn.data = {};
+    state.ins = null; state.sd = {}; state.ch = {}; state.rc = {}; state.rq = { days: 90 }; state.mn.data = null; state.ev = { days: 365 };
+    state.ct.data = null; state.ow.data = null; state.cp.info = null; state.cp.data = null; state.mr.data = null;
+    $('tenant').textContent = (tenant || '') + (user ? ' · ' + user : '');
+    state.picks = {};
+    state.disc = {};
+    state.chk.meta = null; state.chk.results = null; state.chk.selected = null;
+    state.lk.sources = null; state.lk.person = null; state.lk.source = null; state.lk.matches = null;
+    showPage('reports');
+    loadLibrary();
+    state.pt.data = null;
+    loadPartner().catch(function () {});
+    if (!state.updateNoticed) { state.updateNoticed = true; noticeNewVersion(); }
+  }
+  function showPage(name) {
+    state.page = name;
+    $('partner').classList.add('hidden');
+    $('nav-reports').classList.toggle('active', name === 'reports');
+    $('nav-schedules').classList.toggle('active', name === 'schedules');
+    $('nav-roles').classList.toggle('active', name === 'roles');
+    $('nav-checks').classList.toggle('active', name === 'checks');
+    $('nav-lookup').classList.toggle('active', name === 'lookup');
+    $('nav-tenant').classList.toggle('active', name === 'tenant');
+    $('nav-certs').classList.toggle('active', name === 'certs');
+    $('nav-monthly').classList.toggle('active', name === 'monthly');
+    $('app').classList.toggle('hidden', name !== 'reports');
+    ['schedules', 'roles', 'checks', 'lookup', 'certs', 'monthly'].forEach(function (p) { $(p).classList.toggle('hidden', name !== p); });
+    if (name === 'certs') renderAudit();
+    if (name === 'monthly') { state.mr.data = null; renderInsights(); }
+    $('tenant-page').classList.toggle('hidden', name !== 'tenant');
+    if (name === 'tenant') renderTenant();
+    if (name === 'schedules') loadSchedules();
+    if (name === 'roles') renderRoles();
+    if (name === 'checks') renderChecks();
+    if (name === 'lookup') renderLookup();
+  }
+  $('nav-checks').addEventListener('click', function () { showPage('checks'); });
+  $('nav-lookup').addEventListener('click', function () { showPage('lookup'); });
+  $('nav-tenant').addEventListener('click', function () { showPage('tenant'); });
+  $('nav-certs').addEventListener('click', function () { showPage('certs'); });
+  $('nav-monthly').addEventListener('click', function () { showPage('monthly'); });
+  $('nav-roles').addEventListener('click', function () { showPage('roles'); });
+  $('nav-reports').addEventListener('click', function () { showPage('reports'); });
+  $('nav-schedules').addEventListener('click', function () { state.editing = null; showPage('schedules'); });
+  function doConnect(body, button) {
+    var err = $('connect-error');
+    err.classList.add('hidden');
+    button.disabled = true;
+    var label = button.textContent;
+    button.textContent = 'Connecting...';
+    api('/api/connect', 'POST', body).then(function (r) {
+      $('in-secret').value = '';
+      state.signedIn = false;
+      showApp(r.tenant);
+    }).catch(function (e) {
+      err.textContent = errorText(e);
+      err.classList.remove('hidden');
+    }).then(function () { button.disabled = false; button.textContent = label; });
+  }
+  $('btn-connect').addEventListener('click', function () {
+    doConnect({ baseUrl: $('in-base').value, clientId: $('in-id').value, clientSecret: $('in-secret').value }, $('btn-connect'));
+  });
+  $('in-secret').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('btn-connect').click(); });
+  $('btn-signin').addEventListener('click', function () {
+    var err = $('signin-error');
+    err.classList.add('hidden');
+    var win = window.open('about:blank', '_blank');
+    api('/api/login/start', 'POST', { baseUrl: $('si-base').value, clientId: $('si-client').value, clientSecret: $('si-secret').value }).then(function (r) {
+      $('si-secret').value = '';
+      if (win) win.location.href = r.authorizeUrl;
+      $('signin-link').href = r.authorizeUrl;
+      $('signin-wait').classList.remove('hidden');
+      var waitUntil = Date.now() + 10 * 60 * 1000;
+      (function check() {
+        api('/api/state').then(function (st) {
+          if (st.connected) { $('signin-wait').classList.add('hidden'); state.signedIn = true; showApp(st.tenant, st.signedInAs); }
+          else if (Date.now() < waitUntil) setTimeout(check, 1500);
+          else { $('signin-wait').classList.add('hidden'); err.textContent = 'Sign-in timed out. Try again.'; err.classList.remove('hidden'); }
+        });
+      })();
+    }).catch(function (e) {
+      if (win) win.close();
+      err.textContent = errorText(e);
+      err.classList.remove('hidden');
+    });
+  });
+  $('btn-use-saved').addEventListener('click', function () { doConnect({ useSaved: true }, $('btn-use-saved')); });
+  $('btn-disconnect').addEventListener('click', function () {
+    api('/api/disconnect', 'POST', {}).then(function () { return api('/api/state'); }).then(showConnect);
+  });
+

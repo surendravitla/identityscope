@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IdentityScope</title>
+<style>
+/*@style*/
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo">IS</div><div style="display:flex;flex-direction:column;line-height:1.1">IdentityScope<span class="tagline">for SailPoint Identity Security Cloud</span></div></div>
+  <nav id="nav" class="hidden"><button id="nav-reports" class="navbtn active"></button><button id="nav-checks" class="navbtn"></button><button id="nav-lookup" class="navbtn"></button><button id="nav-tenant" class="navbtn"></button><button id="nav-certs" class="navbtn"></button><button id="nav-roles" class="navbtn"></button><button id="nav-monthly" class="navbtn"></button><button id="nav-schedules" class="navbtn"></button></nav>
+  <span class="spacer"></span>
+  <span class="tenant hidden" id="tenant-chip"><span class="dot"></span><span id="tenant"></span></span>
+  <span class="calls hidden" id="calls-chip" title="Calls this screen made to ISC since it started"><span id="calls">0</span> API calls</span>
+  <button id="btn-partner-nav" class="hbtn hidden" title="The instant check of every customer tenant"></button>
+  <button id="btn-help" class="hbtn hidden" title="What this page shows and how to use it"></button>
+  <button id="btn-doctor" class="hbtn hidden" title="Check permissions and data"></button>
+  <button id="btn-disconnect" class="hbtn hidden" title="Disconnect"></button>
+</header>
+
+<div id="connect" class="hidden">
+  <div class="connect-hero">
+    <div class="logo" style="width:46px;height:46px;border-radius:12px;font-size:16px;margin:0 auto;color:#fff">IS</div>
+    <h2>Connect to your tenant</h2>
+    <p>Reports only read data. Nothing you enter leaves this computer except to sign in to your tenant.</p>
+  </div>
+  <div class="saved partner-strip"><span style="flex:1"><b>Partner?</b> Look after several customer tenants in one place.</span><button class="btn" id="btn-partner">Open the partner overview</button></div>
+  <div id="saved-box" class="saved hidden">
+    <span class="dot" style="background:var(--accent);box-shadow:0 0 0 3px var(--accent-ring)"></span>
+    <span style="flex:1">Saved tenant <b id="saved-url"></b></span>
+    <button class="btn primary" id="btn-use-saved">Use saved tenant</button>
+  </div>
+  <div class="connect-cols">
+    <section class="card">
+      <h3>Sign in with SailPoint <span class="pill on">recommended</span></h3>
+      <p class="lead">Uses your normal ISC sign-in (SSO, MFA). You see only what your own ISC access allows.</p>
+      <label class="field"><span class="lbl">Tenant</span><input id="si-base" placeholder="yourtenant  or  https://yourtenant.api.identitynow.com" autocomplete="off"></label>
+      <label class="field"><span class="lbl">OAuth client ID</span><input id="si-client" autocomplete="off"><span class="hint">Your ISC admin creates it once for everyone (see below).</span></label>
+      <details class="adv" style="margin:-4px 0 16px"><summary>Client secret (only if your admin says so)</summary>
+        <input id="si-secret" class="input" type="password" autocomplete="off" style="margin-top:8px">
+      </details>
+      <button class="btn primary" id="btn-signin" style="width:100%;padding:10px">Sign in with SailPoint</button>
+      <div id="signin-wait" class="hidden progress"><span class="spinner"></span><span>Finish signing in on the SailPoint tab that opened. This page continues by itself. <a id="signin-link" target="_blank" rel="noopener">Open sign-in page</a></span></div>
+      <div id="signin-error" class="error hidden"></div>
+      <details class="help"><summary>Set up once (ISC admin)</summary>
+        <ol>
+          <li>In ISC: <b>Admin</b> &rarr; <b>Global</b> &rarr; <b>Security Settings</b> &rarr; <b>API Management</b> &rarr; <b>New</b>.</li>
+          <li>Description: <i>identityscope</i>. Grant types: <b>Authorization Code</b> and <b>Refresh Token</b>.</li>
+          <li>Redirect URL: <code id="redirect-uri">http://localhost:4317/callback</code></li>
+          <li>Scopes: the read scopes in the identityscope README, or <code>sp:scopes:all</code>. Each user still only gets what their own ISC access allows.</li>
+          <li>Share the <b>client ID</b> with report users. Everyone uses the same client ID.</li>
+        </ol>
+      </details>
+    </section>
+    <section class="card">
+      <h3>Personal access token</h3>
+      <p class="lead">Needed for automatic (scheduled) runs. Best with a dedicated read-only reporting identity.</p>
+      <label class="field"><span class="lbl">Tenant</span><input id="in-base" placeholder="yourtenant  or  https://yourtenant.api.identitynow.com" autocomplete="off"></label>
+      <label class="field"><span class="lbl">Client ID</span><input id="in-id" autocomplete="off"></label>
+      <label class="field"><span class="lbl">Client secret</span><input id="in-secret" type="password" autocomplete="off"></label>
+      <button class="btn" id="btn-connect" style="width:100%;padding:10px">Connect with token</button>
+      <div id="connect-error" class="error hidden"></div>
+      <details class="help"><summary>Where do I get one?</summary>In ISC: your name (top right) &rarr; <b>Preferences</b> &rarr; <b>Personal Access Tokens</b> &rarr; <b>New Token</b>.</details>
+    </section>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <aside>
+    <div class="aside-top">
+      <button class="btn primary" id="btn-new"></button>
+      <div class="searchbox"><span id="search-ico"></span><input id="search" class="input" placeholder="Find a report"></div>
+    </div>
+    <div id="library"></div>
+  </aside>
+  <main id="main"></main>
+</div>
+<div id="schedules" class="hidden"></div>
+<div id="roles" class="hidden"></div>
+<div id="checks" class="hidden"></div>
+<div id="lookup" class="hidden"></div>
+<div id="tenant-page" class="hidden"></div>
+<div id="certs" class="hidden"></div>
+<div id="monthly" class="hidden"></div>
+<div id="partner" class="hidden"></div>
+
+<div id="modal" class="modal hidden">
+  <div class="box">
+    <div class="head"><h3 id="modal-title"></h3><button class="btn sm" id="modal-copy">Copy</button><button class="btn sm" id="modal-close">Close</button></div>
+    <pre id="modal-text"></pre>
+  </div>
+</div>
+<div id="toast" class="hidden"></div>
+<script>
+/*@script*/
+</script>
+</body>
+</html>

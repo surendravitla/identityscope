@@ -39,7 +39,8 @@
     "build": "npm run gen && tsc -p tsconfig.json",
     "clean": "rm -rf dist",
     "test": "npm run clean && npm run build && node --test --test-reporter=spec \"dist/test/**/*.test.js\"",
-    "prepack": "npm run build"
+    "prepack": "npm run build",
+    "check-ui": "node scripts/embed-reports.mjs && node --check build/page.js"
   },
   "keywords": [
     "sailpoint",
