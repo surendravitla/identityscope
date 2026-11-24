@@ -40,7 +40,7 @@
     <section class="card">
       <h3>Sign in with SailPoint <span class="pill on">recommended</span></h3>
       <p class="lead">Uses your normal ISC sign-in (SSO, MFA). You see only what your own ISC access allows.</p>
-      <label class="field"><span class="lbl">Tenant</span><input id="si-base" placeholder="yourtenant  or  https://yourtenant.api.identitynow.com" autocomplete="off"></label>
+      <label class="field"><span class="lbl">Tenant</span><input id="si-base" placeholder="yourtenant, or paste the ISC address from your browser" autocomplete="off"></label>
       <label class="field"><span class="lbl">OAuth client ID</span><input id="si-client" autocomplete="off"><span class="hint">Your ISC admin creates it once for everyone (see below).</span></label>
       <details class="adv" style="margin:-4px 0 16px"><summary>Client secret (only if your admin says so)</summary>
         <input id="si-secret" class="input" type="password" autocomplete="off" style="margin-top:8px">
@@ -61,7 +61,7 @@
     <section class="card">
       <h3>Personal access token</h3>
       <p class="lead">Needed for automatic (scheduled) runs. Best with a dedicated read-only reporting identity.</p>
-      <label class="field"><span class="lbl">Tenant</span><input id="in-base" placeholder="yourtenant  or  https://yourtenant.api.identitynow.com" autocomplete="off"></label>
+      <label class="field"><span class="lbl">Tenant</span><input id="in-base" placeholder="yourtenant, or paste the ISC address from your browser" autocomplete="off"></label>
       <label class="field"><span class="lbl">Client ID</span><input id="in-id" autocomplete="off"></label>
       <label class="field"><span class="lbl">Client secret</span><input id="in-secret" type="password" autocomplete="off"></label>
       <button class="btn" id="btn-connect" style="width:100%;padding:10px">Connect with token</button>

@@ -2,6 +2,13 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.10.1
+
+- The tenant field accepts the address of the ISC screen copied from the browser, and demo and
+  partner tenants (`yourtenant.identitynow-demo.com`).
+- README: the exact list of read scopes for tokens, from SailPoint's API specification; connector
+  diagnostics need `idn:source-connector:manage`.
+
 ## 0.10.0
 
 - **Saved secrets are encrypted** (AES-256-GCM). On Windows the key is protected for the signed-in

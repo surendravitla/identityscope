@@ -153,7 +153,7 @@
       el('h3', { style: 'margin-top:0', text: F.isNew ? 'Add a customer tenant' : 'Edit ' + F.name }),
       el('div', { className: 'grid', style: 'grid-template-columns:1fr 1fr' },
         el('label', { className: 'field' }, el('span', { className: 'lbl', text: 'Customer name' }), inp('name', 'e.g. Acme Corp')),
-        el('label', { className: 'field' }, el('span', { className: 'lbl', text: 'Tenant' }), inp('baseUrl', 'acme  or  https://acme.api.identitynow.com')),
+        el('label', { className: 'field' }, el('span', { className: 'lbl', text: 'Tenant' }), inp('baseUrl', 'acme, or paste the ISC address from your browser')),
         el('label', { className: 'field' }, el('span', { className: 'lbl', text: 'Client ID' }), inp('clientId')),
         el('label', { className: 'field' }, el('span', { className: 'lbl', text: F.isNew ? 'Client secret' : 'Client secret (leave empty to keep the saved one)' }), inp('clientSecret', '', 'password'))),
       el('label', { className: 'field' }, el('span', { className: 'lbl', text: 'Notes (optional)' }), inp('notes', 'e.g. contract ends June, contact: J. Smith')),

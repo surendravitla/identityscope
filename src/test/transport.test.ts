@@ -11,6 +11,11 @@ describe('HttpTransport', () => {
     assert.equal(normalizeBaseUrl('acme'), 'https://acme.api.identitynow.com');
     assert.equal(normalizeBaseUrl('https://acme.api.identitynow.com/v3/'), 'https://acme.api.identitynow.com');
     assert.equal(normalizeBaseUrl('acme.api.identitynow-demo.com'), 'https://acme.api.identitynow-demo.com');
+    assert.equal(normalizeBaseUrl('https://partner12345.identitynow-demo.com/ui/d/mysailpoint'), 'https://partner12345.api.identitynow-demo.com', 'the browser address of a demo tenant');
+    assert.equal(normalizeBaseUrl('partner12345.identitynow-demo.com'), 'https://partner12345.api.identitynow-demo.com');
+    assert.equal(normalizeBaseUrl('https://acme.identitynow.com/ui/a/admin/dashboard'), 'https://acme.api.identitynow.com');
+    assert.equal(normalizeBaseUrl('  https://acme.api.identitynow.com/beta  '), 'https://acme.api.identitynow.com');
+    assert.equal(normalizeBaseUrl('http://127.0.0.1:4000'), 'http://127.0.0.1:4000', 'test servers stay as they are');
   });
 
   it('signs in once and reuses the token', async () => {

@@ -24,11 +24,31 @@ export interface HttpTransportOptions {
   sleep?: (ms: number) => Promise<void>;
 }
 
+/**
+ * Turns what people type or copy into the tenant's API address:
+ * - a short name: acme -> https://acme.api.identitynow.com
+ * - the address of the ISC screen, as copied from the browser:
+ *   https://acme.identitynow-demo.com/ui/d/mysailpoint -> https://acme.api.identitynow-demo.com
+ * - an API address, with or without a version: https://acme.api.identitynow.com/v3 -> unchanged base
+ */
 export function normalizeBaseUrl(input: string): string {
-  const v = input.trim().replace(/\/+$/, '');
-  if (/^https?:\/\//i.test(v)) return v.replace(/\/(v3|beta|v20\d\d)$/i, '');
+  let v = input.trim();
   if (/^[a-z0-9-]+$/i.test(v)) return `https://${v}.api.identitynow.com`;
-  return `https://${v}`;
+  if (!/^https?:\/\//i.test(v)) v = `https://${v}`;
+  let u: URL;
+  try {
+    u = new URL(v);
+  } catch {
+    return v.replace(/\/+$/, '');
+  }
+  // The ISC screen's address: insert ".api" for SailPoint's own domains.
+  const m = /^([a-z0-9-]+)\.(identitynow(?:-demo)?\.com)$/i.exec(u.hostname);
+  if (m) {
+    u.hostname = `${m[1]}.api.${m[2]}`;
+    u.pathname = '/';
+  }
+  const path = u.pathname.replace(/\/+$/, '').replace(/\/(v3|beta|v20\d\d)$/i, '');
+  return `${u.protocol}//${u.host}${/\/(ui|oauth)\b/i.test(path) ? '' : path}`;
 }
 
 export class HttpError extends Error {
@@ -114,7 +134,7 @@ export class HttpTransport implements Transport {
     } catch (e) {
       const cause = (e as { cause?: { code?: string } }).cause?.code;
       throw new Error(
-        `Cannot reach ${this.label}${cause ? ` (${cause})` : ''}. Check the tenant address, for example https://yourtenant.api.identitynow.com, and your network or proxy.`,
+        `Cannot reach ${this.label}${cause ? ` (${cause})` : ''}. Check the tenant address, for example https://yourtenant.api.identitynow.com (demo and partner tenants: https://yourtenant.api.identitynow-demo.com; you can also paste the address of the ISC screen from your browser), and your network or proxy.`,
       );
     }
     if (!res.ok) {
