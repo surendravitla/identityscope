@@ -220,7 +220,44 @@ textarea.yaml:focus{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
 .modal pre{margin:0;padding:16px 18px;overflow:auto;font:12.5px/1.55 ui-monospace,"Cascadia Mono",Consolas,monospace;white-space:pre-wrap}
 
 /* schedules */
-#schedules,#roles{height:calc(100vh - 56px);overflow-y:auto}
+#schedules,#roles,#checks,#lookup{height:calc(100vh - 56px);overflow-y:auto}
+.banner{display:flex;align-items:center;gap:14px;border-radius:12px;padding:14px 18px;margin-bottom:16px;border:1px solid var(--line);background:#fff}
+.banner b{font-size:17px}
+.banner.ok{background:var(--ok-soft);border-color:#b9e5c8;color:var(--ok)}
+.banner.warn{background:var(--warn-soft);border-color:#f3dd9f;color:var(--warn)}
+.banner.bad{background:var(--danger-soft);border-color:#f6c9c5;color:var(--danger)}
+.banner.idle,.banner.run{color:var(--text2)}
+.banner span{font-size:13px;opacity:.9}
+.tiles-chk{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.chk{--c:#94a3b8;position:relative;display:flex;flex-direction:column;gap:6px;text-align:left;background:#fff;border:1px solid var(--line);border-left:4px solid var(--c);border-radius:12px;padding:12px 14px;cursor:pointer;box-shadow:var(--shadow);transition:box-shadow .12s,transform .12s}
+.chk:hover{box-shadow:0 8px 22px rgba(15,23,42,.1);transform:translateY(-1px)}
+.chk.sel{outline:2px solid var(--accent);outline-offset:1px}
+.chk.ok{--c:#16a34a}.chk.warn{--c:#d97706}.chk.bad{--c:#dc2626}.chk.err{--c:#64748b}.chk.off{--c:#cbd5e1;opacity:.65}
+.chk.stale{background:#fbfcfe}
+.chk-top{display:flex;align-items:center;gap:8px}
+.chk-dot{width:9px;height:9px;border-radius:50%;background:var(--c);flex-shrink:0}
+.chk-label{font-weight:650;font-size:13.5px;flex:1}
+.chk-st{font-size:11.5px;font-weight:650;color:var(--c)}
+.chk-mid{display:flex;align-items:baseline;gap:6px}
+.chk-mid b{font-size:28px;letter-spacing:-.02em;line-height:1}
+.chk-mid svg.spark{color:var(--c);align-self:center}
+.chk-sum{font-size:12.5px;color:var(--muted);line-height:1.4}
+.chk .pill{align-self:flex-start}
+.chk-top3{border-top:1px solid #eef1f5;padding-top:6px;font-size:12px;display:flex;flex-direction:column;gap:2px}
+.chk-top3 div{display:flex;gap:8px;justify-content:space-between}
+.chk-top3 span{color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trend{color:var(--accent);margin:4px 0 14px}
+.trend svg{width:100%;max-width:640px;height:90px}
+.matches{display:flex;flex-direction:column;gap:4px;margin-top:10px}
+.match{display:flex;flex-direction:column;align-items:flex-start;text-align:left;border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 12px;cursor:pointer}
+.match:hover,.match.sel{border-color:var(--accent);background:var(--accent-soft)}
+.match span{font-size:12.5px}
+.avatar{width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#3d7bff,#1d47b3);color:#fff;display:grid;place-items:center;font-weight:700;flex-shrink:0}
+.flags{display:flex;flex-direction:column;gap:6px;margin-top:14px}
+.flag{border-radius:8px;padding:8px 12px;font-size:13.5px;border-left:4px solid}
+.flag.bad{background:var(--danger-soft);border-color:#dc2626;color:#7a1a12}
+.flag.warn{background:var(--warn-soft);border-color:#d97706;color:#6b4500}
+.flag.info{background:var(--sunken);border-color:#94a3b8;color:var(--text2)}
 .rolecards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-bottom:14px}
 .rolecard{border:1px solid var(--line);border-radius:10px;padding:14px;background:#fff}
 .rolecard h4{margin:0 0 6px;font-size:15px}
@@ -254,7 +291,7 @@ textarea.yaml:focus{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
 <body>
 <header>
   <div class="brand"><div class="logo">IR</div>ISC Reports</div>
-  <nav id="nav" class="hidden"><button id="nav-reports" class="navbtn active"></button><button id="nav-roles" class="navbtn"></button><button id="nav-schedules" class="navbtn"></button></nav>
+  <nav id="nav" class="hidden"><button id="nav-reports" class="navbtn active"></button><button id="nav-checks" class="navbtn"></button><button id="nav-lookup" class="navbtn"></button><button id="nav-roles" class="navbtn"></button><button id="nav-schedules" class="navbtn"></button></nav>
   <span class="spacer"></span>
   <span class="tenant hidden" id="tenant-chip"><span class="dot"></span><span id="tenant"></span></span>
   <button id="btn-doctor" class="hbtn hidden" title="Check permissions and data"></button>
@@ -319,6 +356,8 @@ textarea.yaml:focus{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
 </div>
 <div id="schedules" class="hidden"></div>
 <div id="roles" class="hidden"></div>
+<div id="checks" class="hidden"></div>
+<div id="lookup" class="hidden"></div>
 
 <div id="modal" class="modal hidden">
   <div class="box">
@@ -457,6 +496,8 @@ textarea.yaml:focus{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
   add($('nav-reports'), [icon('grid'), 'Reports']);
   add($('nav-schedules'), [icon('clock'), 'Schedules']);
   add($('nav-roles'), [icon('layers'), 'Role tools']);
+  add($('nav-checks'), [icon('pulse'), 'Instant check']);
+  add($('nav-lookup'), [icon('search'), 'Lookup']);
   add($('btn-doctor'), [icon('heart'), 'Health check']);
   add($('btn-disconnect'), [icon('logout'), 'Disconnect']);
   add($('btn-new'), [icon('plus'), 'New report']);
@@ -466,7 +507,7 @@ textarea.yaml:focus{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
   function showConnect(st) {
     $('connect').classList.remove('hidden');
     $('app').classList.add('hidden');
-    ['btn-doctor', 'btn-disconnect', 'nav', 'schedules', 'roles', 'tenant-chip'].forEach(function (id) { $(id).classList.add('hidden'); });
+    ['btn-doctor', 'btn-disconnect', 'nav', 'schedules', 'roles', 'checks', 'lookup', 'tenant-chip'].forEach(function (id) { $(id).classList.add('hidden'); });
     if (st && st.signIn) {
       if (st.signIn.baseUrl && !$('si-base').value) $('si-base').value = st.signIn.baseUrl;
       if (st.signIn.clientId && !$('si-client').value) $('si-client').value = st.signIn.clientId;
@@ -483,6 +524,8 @@ textarea.yaml:focus{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
     $('tenant').textContent = (tenant || '') + (user ? ' · ' + user : '');
     state.picks = {};
     state.disc = {};
+    state.chk.meta = null; state.chk.results = null; state.chk.selected = null;
+    state.lk.sources = null; state.lk.person = null; state.lk.source = null; state.lk.matches = null;
     showPage('reports');
     loadLibrary();
   }
@@ -490,12 +533,17 @@ textarea.yaml:focus{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
     $('nav-reports').classList.toggle('active', name === 'reports');
     $('nav-schedules').classList.toggle('active', name === 'schedules');
     $('nav-roles').classList.toggle('active', name === 'roles');
+    $('nav-checks').classList.toggle('active', name === 'checks');
+    $('nav-lookup').classList.toggle('active', name === 'lookup');
     $('app').classList.toggle('hidden', name !== 'reports');
-    $('schedules').classList.toggle('hidden', name !== 'schedules');
-    $('roles').classList.toggle('hidden', name !== 'roles');
+    ['schedules', 'roles', 'checks', 'lookup'].forEach(function (p) { $(p).classList.toggle('hidden', name !== p); });
     if (name === 'schedules') loadSchedules();
     if (name === 'roles') renderRoles();
+    if (name === 'checks') renderChecks();
+    if (name === 'lookup') renderLookup();
   }
+  $('nav-checks').addEventListener('click', function () { showPage('checks'); });
+  $('nav-lookup').addEventListener('click', function () { showPage('lookup'); });
   $('nav-roles').addEventListener('click', function () { showPage('roles'); });
   $('nav-reports').addEventListener('click', function () { showPage('reports'); });
   $('nav-schedules').addEventListener('click', function () { state.editing = null; showPage('schedules'); });
@@ -638,6 +686,10 @@ textarea.yaml:focus{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
     var chips = el('div', { className: 'chips' });
     var cards = el('div');
     w.appendChild(el('div', { className: 'cards', style: 'margin-bottom:18px' },
+      el('button', { className: 'rcard', style: 'min-height:0', onclick: function () { showPage('checks'); } },
+        el('div', { className: 'top' }, catIcon('Operations'), el('h4', { text: 'Instant check' })), el('p', { text: 'Provisioning errors, failed aggregations, sources, leavers and more: every daily check in one click.' })),
+      el('button', { className: 'rcard', style: 'min-height:0', onclick: function () { state.lk.tab = 'person'; showPage('lookup'); } },
+        el('div', { className: 'top' }, catIcon('People'), el('h4', { text: 'Look up a person or source' })), el('p', { text: 'Accounts, access, recent failures and hints on one page: "why can\u2019t this person log in?"' })),
       el('button', { className: 'rcard', style: 'min-height:0', onclick: function () { state.roleTab = 'compare'; showPage('roles'); } },
         el('div', { className: 'top' }, catIcon('Access model'), el('h4', { text: 'Compare roles' })), el('p', { text: 'Side by side: shared and different access, overlap of members, how similar they are.' })),
       el('button', { className: 'rcard', style: 'min-height:0', onclick: function () { state.roleTab = 'impact'; showPage('roles'); } },
@@ -1475,6 +1527,315 @@ textarea.yaml:focus{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
     });
   }
 
+  // ---------- instant check ----------
+  state.chk = { results: null, meta: null, selected: null, auto: 0, timer: null, busy: null };
+  var STATUS = { ok: ['OK', 'ok'], warn: ['Attention', 'warn'], bad: ['Problem', 'bad'], error: ['Could not check', 'err'], off: ['Off', 'off'] };
+  function ago(iso) {
+    if (!iso) return '';
+    var s = Math.round((Date.now() - Date.parse(iso)) / 1000);
+    if (s < 60) return 'just now';
+    if (s < 3600) return Math.round(s / 60) + ' min ago';
+    if (s < 86400) return Math.round(s / 3600) + ' h ago';
+    return Math.round(s / 86400) + ' days ago';
+  }
+  function when(iso) { return iso ? iso.replace('T', ' ').slice(0, 16) : '—'; }
+  function sparkline(points, w, h) {
+    var NS = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+    svg.setAttribute('width', w); svg.setAttribute('height', h);
+    svg.setAttribute('class', 'spark');
+    var vals = (points || []).filter(function (p) { return p.value !== null && p.value !== undefined; }).slice(-30);
+    if (vals.length < 2) return svg;
+    var max = Math.max.apply(null, vals.map(function (p) { return p.value; })), min = Math.min.apply(null, vals.map(function (p) { return p.value; }));
+    var span = max - min || 1;
+    var pts = vals.map(function (p, i) { return (i * (w - 4) / (vals.length - 1) + 2).toFixed(1) + ',' + (h - 3 - ((p.value - min) / span) * (h - 6)).toFixed(1); });
+    var line = document.createElementNS(NS, 'polyline');
+    line.setAttribute('points', pts.join(' '));
+    line.setAttribute('fill', 'none'); line.setAttribute('stroke', 'currentColor'); line.setAttribute('stroke-width', '1.8'); line.setAttribute('stroke-linejoin', 'round');
+    svg.appendChild(line);
+    var last = pts[pts.length - 1].split(',');
+    var dot = document.createElementNS(NS, 'circle');
+    dot.setAttribute('cx', last[0]); dot.setAttribute('cy', last[1]); dot.setAttribute('r', '2.6'); dot.setAttribute('fill', 'currentColor');
+    svg.appendChild(dot);
+    var t = document.createElementNS(NS, 'title');
+    t.textContent = vals.length + ' checks, from ' + fmtNum(min) + ' to ' + fmtNum(max);
+    svg.appendChild(t);
+    return svg;
+  }
+  function loadCheckMeta() { return api('/api/checks').then(function (m) { state.chk.meta = m; return m; }); }
+  function runAllChecks() {
+    var c = state.chk;
+    if (c.busy) return;
+    c.busy = 'Starting the checks...'; c.error = null; renderChecks();
+    api('/api/checks/run', 'POST', {}).then(function (r) {
+      c.job = r.job;
+      pollJob(r.job, function (m) { c.busy = m; var p = $('chk-progress'); if (p) p.textContent = m; },
+        function (s) { c.busy = null; c.results = s.extra.results; c.headline = s.extra.headline; c.at = new Date().toISOString(); loadCheckMeta().then(renderChecks, renderChecks); },
+        function (e) { c.busy = null; c.error = e; renderChecks(); });
+    }).catch(function (e) { c.busy = null; c.error = errorText(e); renderChecks(); });
+  }
+  function setAuto(min) {
+    var c = state.chk;
+    c.auto = min;
+    if (c.timer) clearInterval(c.timer);
+    c.timer = min ? setInterval(function () { if (!$('checks').classList.contains('hidden')) runAllChecks(); }, min * 60000) : null;
+  }
+  function renderChecks() {
+    var c = state.chk;
+    var outer = $('checks');
+    outer.textContent = '';
+    var w = el('div', { className: 'wrap', style: 'max-width:1240px' });
+    outer.appendChild(w);
+    if (!c.meta) { w.appendChild(el('div', { className: 'progress' }, el('span', { className: 'spinner' }), 'Loading...')); loadCheckMeta().then(renderChecks, function (e) { w.appendChild(el('div', { className: 'error', text: errorText(e) })); }); return; }
+    var autoSel = el('select', { className: 'input', style: 'width:auto' }, [[0, 'Refresh: off'], [5, 'Every 5 min'], [15, 'Every 15 min'], [30, 'Every 30 min'], [60, 'Every hour']].map(function (o) { return el('option', { value: String(o[0]), text: o[1] }); }));
+    autoSel.value = String(c.auto || 0);
+    autoSel.addEventListener('change', function () { setAuto(Number(autoSel.value)); });
+    w.appendChild(el('div', { className: 'rhead', style: 'margin-bottom:16px;align-items:center' }, el('span', { className: 'cat-ico', style: 'color:#b91c1c;background:#fdeaea' }, icon('pulse')),
+      el('div', { style: 'flex:1' }, el('h2', { text: 'Instant check' }), el('p', { className: 'desc', text: 'Every daily check in one click: provisioning, aggregations, sources, identities, requests, leavers, campaigns. Read-only.' })),
+      autoSel,
+      el('button', { className: 'btn', onclick: function () { c.showLimits = !c.showLimits; renderChecks(); } }, icon('sliders'), 'Limits'),
+      el('button', { className: 'btn primary', disabled: !!c.busy, onclick: runAllChecks }, icon('play'), c.results ? 'Check again' : 'Run all checks')));
+    if (c.showLimits) w.appendChild(limitsCard());
+    if (c.error) w.appendChild(el('div', { className: 'error', text: c.error }));
+    var trends = c.meta.trends || {};
+    var results = c.results;
+    var bad = 0, warn = 0, err = 0;
+    (results || []).forEach(function (r) { if (r.status === 'bad') bad++; else if (r.status === 'warn') warn++; else if (r.status === 'error') err++; });
+    if (c.busy) w.appendChild(el('div', { className: 'banner run' }, el('span', { className: 'spinner' }), el('span', { id: 'chk-progress', text: c.busy })));
+    else if (results) {
+      var level = bad ? 'bad' : warn || err ? 'warn' : 'ok';
+      w.appendChild(el('div', { className: 'banner ' + level },
+        el('b', { text: level === 'ok' ? 'All checks OK' : c.headline.charAt(0).toUpperCase() + c.headline.slice(1) }),
+        el('span', { text: 'Checked ' + ago(c.at) + (c.auto ? ' · refreshes every ' + c.auto + ' min' : '') }),
+        el('span', { style: 'flex:1' }),
+        c.job ? el('a', { className: 'btn sm', href: '/api/jobs/' + c.job + '/download?format=xlsx&k=' + encodeURIComponent(KEY), download: '' }, icon('download'), 'Summary in Excel') : null));
+    } else {
+      var lastAt = null;
+      Object.keys(trends).forEach(function (k) { var p = trends[k].points; if (p && p.length && (!lastAt || p[p.length - 1].at > lastAt)) lastAt = p[p.length - 1].at; });
+      w.appendChild(el('div', { className: 'banner idle' }, el('b', { text: lastAt ? 'Last checked ' + ago(lastAt) : 'Not checked yet' }), el('span', { text: 'Press "Run all checks". A full check takes from a few seconds to a few minutes on large tenants.' })));
+    }
+    var grid = el('div', { className: 'tiles-chk' });
+    var byId = {};
+    (results || []).forEach(function (r) { byId[r.id] = r; });
+    c.meta.checks.forEach(function (m) {
+      var r = byId[m.id];
+      var tr = trends[m.id] || {};
+      var off = m.settings && m.settings.enabled === false;
+      var st = off ? 'off' : r ? r.status : (tr.status || null);
+      var stale = !r && st;
+      var tile = el('button', { className: 'chk ' + (st ? STATUS[st][1] : 'none') + (c.selected === m.id ? ' sel' : '') + (stale ? ' stale' : ''), onclick: function () { c.selected = c.selected === m.id ? null : m.id; renderChecks(); } });
+      tile.appendChild(el('div', { className: 'chk-top' }, el('span', { className: 'chk-dot' }), el('span', { className: 'chk-label', text: m.label }), st ? el('span', { className: 'chk-st', text: STATUS[st][0] + (stale ? ' (last time)' : '') }) : null));
+      var value = r ? r.value : (tr.points && tr.points.length ? tr.points[tr.points.length - 1].value : null);
+      tile.appendChild(el('div', { className: 'chk-mid' }, el('b', { text: value === null || value === undefined ? '—' : fmtNum(value) }), el('span', { className: 'muted', text: value === 1 ? m.unit.replace(/ies$/, 'y').replace(/s$/, '') : m.unit }),
+        el('span', { style: 'flex:1' }), sparkline(tr.points, 92, 30)));
+      tile.appendChild(el('div', { className: 'chk-sum', text: off ? 'Switched off in Limits.' : r ? r.summary : (tr.summary || m.description) }));
+      if (r && r.newCount && !m.growth) tile.appendChild(el('span', { className: 'pill blue', text: r.newCount + ' new' }));
+      if (r && r.top && r.top.length) tile.appendChild(el('div', { className: 'chk-top3' }, r.top.map(function (x) { return el('div', {}, el('span', { text: x.label }), el('b', { text: fmtNum(x.count) })); })));
+      grid.appendChild(tile);
+    });
+    w.appendChild(grid);
+    if (c.selected) w.appendChild(checkDetail(c.meta.checks.filter(function (m) { return m.id === c.selected; })[0], byId[c.selected], trends[c.selected]));
+  }
+  function checkDetail(m, r, tr) {
+    var card = el('section', { className: 'card', style: 'margin-top:16px' });
+    card.appendChild(el('div', { className: 'card-h' }, el('h3', { text: m.label }),
+      m.report ? el('button', { className: 'btn sm', onclick: function () {
+        var rep = state.reports.filter(function (x) { return x.definition.id === m.report; })[0];
+        if (!rep) return;
+        showPage('reports'); select(rep);
+        if (r && r.params) Object.keys(r.params).forEach(function (k) { state.paramValues[k] = r.params[k]; });
+        renderMain();
+      } }, icon('file'), 'Open the full report') : null));
+    card.appendChild(el('p', { className: 'muted', style: 'margin-top:0', text: m.description + ' Amber from ' + fmtNum((m.settings.warn || m.defaults.warn)) + ', red from ' + fmtNum((m.settings.bad || m.defaults.bad)) + (m.growth ? ' more than the previous check.' : '.') }));
+    var pts = (tr && tr.points) || [];
+    if (pts.length >= 2) {
+      card.appendChild(el('div', { className: 'trend' }, el('div', { className: 'muted small', text: 'Trend (' + pts.length + ' checks since ' + when(pts[0].at).slice(0, 10) + ')' }), sparkline(pts, 640, 90)));
+    }
+    if (!r) { card.appendChild(el('div', { className: 'muted', text: 'Run the checks to see the details.' })); return card; }
+    if (r.newItems && r.newItems.length) card.appendChild(el('div', { className: 'note', text: 'New since the previous check: ' + r.newItems.join('; ') + (r.newCount > r.newItems.length ? ' and ' + (r.newCount - r.newItems.length) + ' more' : '') }));
+    if (r.status === 'error') { card.appendChild(el('div', { className: 'error', text: r.error })); return card; }
+    if (!r.rows.length) { card.appendChild(el('div', { className: 'empty', text: 'Nothing found. Good.' })); return card; }
+    card.appendChild(el('div', { className: 'table-wrap', style: 'max-height:50vh' }, el('table', {},
+      el('thead', {}, el('tr', {}, r.columns.map(function (h) { return el('th', { text: h, style: 'cursor:default' }); }))),
+      el('tbody', {}, r.rows.map(function (row) { return el('tr', {}, row.map(function (v) { return el('td', { className: typeof v === 'number' ? 'num' : v === null || v === '' ? 'empty-cell' : '', text: v === null || v === '' ? '—' : cellText(v) }); })); })))));
+    if (r.value > r.rows.length) card.appendChild(el('div', { className: 'note', text: 'Showing ' + r.rows.length + ' of ' + fmtNum(r.value) + '. Open the full report for everything.' }));
+    return card;
+  }
+  function limitsCard() {
+    var c = state.chk;
+    var edits = {};
+    var rows = c.meta.checks.map(function (m) {
+      var s = m.settings || {};
+      var e = edits[m.id] = { enabled: s.enabled !== false, warn: s.warn, bad: s.bad, days: s.days };
+      var on = el('input', { type: 'checkbox', checked: e.enabled });
+      on.addEventListener('change', function () { e.enabled = on.checked; });
+      var num = function (key, ph) {
+        var i = el('input', { className: 'input', type: 'number', min: '1', value: e[key] === undefined ? '' : String(e[key]), placeholder: String(ph), style: 'width:110px;padding:5px 8px' });
+        i.addEventListener('input', function () { e[key] = i.value === '' ? undefined : Number(i.value); });
+        return i;
+      };
+      return el('tr', {}, el('td', {}, el('label', { className: 'check' }, on, m.label)),
+        el('td', {}, num('warn', m.defaults.warn)), el('td', {}, num('bad', m.defaults.bad)),
+        el('td', {}, m.defaults.days !== undefined ? num('days', m.defaults.days) : el('span', { className: 'muted', text: '—' })),
+        el('td', { className: 'muted small', text: m.growth ? 'limits apply to the increase' : '' }));
+    });
+    var msg = el('span');
+    return el('section', { className: 'card' }, el('div', { className: 'card-h' }, el('h3', { text: 'Limits' }), el('span', { className: 'muted small', text: 'empty = default (shown in grey). Also used by scheduled instant checks.' })),
+      el('div', { className: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Check', 'Amber from', 'Red from', 'Days', ''].map(function (h) { return el('th', { text: h, style: 'cursor:default' }); }))), el('tbody', {}, rows))),
+      el('div', { className: 'bar', style: 'margin-top:12px' }, el('button', { className: 'btn primary', onclick: function () {
+        var out = {};
+        Object.keys(edits).forEach(function (k) { var e = edits[k]; var o = {}; if (!e.enabled) o.enabled = false; ['warn', 'bad', 'days'].forEach(function (x) { if (e[x] !== undefined && !isNaN(e[x])) o[x] = e[x]; }); out[k] = o; });
+        msg.textContent = '';
+        api('/api/checks/settings', 'PUT', { checks: out }).then(function () { toast('Limits saved'); c.showLimits = false; return loadCheckMeta(); }).then(renderChecks).catch(function (e) { msg.appendChild(el('span', { className: 'error', text: errorText(e) })); });
+      } }, icon('save'), 'Save limits'), msg));
+  }
+
+  // ---------- lookup ----------
+  state.lk = { tab: 'person', q: '', matches: null, person: null, sources: null, source: null, filter: '' };
+  function renderLookup() {
+    var L = state.lk;
+    var outer = $('lookup');
+    outer.textContent = '';
+    var w = el('div', { className: 'wrap', style: 'max-width:1240px' });
+    outer.appendChild(w);
+    w.appendChild(el('div', { className: 'rhead', style: 'margin-bottom:4px' }, el('span', { className: 'cat-ico', style: 'color:#2457d6;background:#eaf0fd' }, icon('search')),
+      el('div', {}, el('h2', { text: 'Lookup' }), el('p', { className: 'desc', text: 'Everything about one person or one source on one page. Read-only.' }))));
+    var tabs = el('div', { className: 'tabs' });
+    [['person', 'Person', 'people'], ['source', 'Source', 'db']].forEach(function (t) {
+      tabs.appendChild(el('button', { className: 'tab' + (L.tab === t[0] ? ' active' : ''), onclick: function () { L.tab = t[0]; renderLookup(); } }, icon(t[2]), t[1]));
+    });
+    w.appendChild(tabs);
+    if (L.tab === 'person') renderPerson(w); else renderSourceLookup(w);
+  }
+  var searchTimer;
+  function renderPerson(w) {
+    var L = state.lk;
+    var input = el('input', { className: 'input', value: L.q, placeholder: 'Name, username or email (at least 2 characters)', style: 'font-size:15px;padding:11px 12px 11px 36px' });
+    var list = el('div');
+    input.addEventListener('input', function () {
+      L.q = input.value;
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(function () {
+        if (L.q.trim().length < 2) { L.matches = null; drawMatches(); return; }
+        list.textContent = ''; list.appendChild(el('div', { className: 'progress' }, el('span', { className: 'spinner' }), 'Searching...'));
+        var asked = L.q;
+        api('/api/people?q=' + encodeURIComponent(asked)).then(function (r) { if (asked === L.q) { L.matches = r.people; drawMatches(); } }).catch(function (e) { list.textContent = ''; list.appendChild(el('div', { className: 'error', text: errorText(e) })); });
+      }, 300);
+    });
+    function drawMatches() {
+      list.textContent = '';
+      if (!L.matches) return;
+      if (!L.matches.length) { list.appendChild(el('div', { className: 'muted', style: 'padding:10px', text: 'Nobody found.' })); return; }
+      list.appendChild(el('div', { className: 'matches' }, L.matches.map(function (m) {
+        return el('button', { className: 'match' + (L.person && L.person.id === m.id ? ' sel' : ''), onclick: function () { openPerson(m.id); } },
+          el('b', { text: m.name }), el('span', { className: 'muted', text: [m.username, m.email, m.department, m.lifecycleState].filter(Boolean).join(' · ') }));
+      })));
+    }
+    w.appendChild(el('section', { className: 'card' }, el('div', { className: 'searchbox' }, icon('search'), input), list));
+    drawMatches();
+    setTimeout(function () { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }, 0);
+    if (L.loading) w.appendChild(el('div', { className: 'progress' }, el('span', { className: 'spinner' }), 'Reading accounts, access and recent activity...'));
+    else if (L.personError) w.appendChild(el('div', { className: 'error', text: L.personError }));
+    else if (L.person) w.appendChild(personView(L.person));
+  }
+  function openPerson(id) {
+    var L = state.lk;
+    L.loading = true; L.personError = null; renderLookup();
+    api('/api/people/' + id).then(function (p) { L.person = p; L.loading = false; L.matches = null; renderLookup(); }).catch(function (e) { L.loading = false; L.personError = errorText(e); renderLookup(); });
+  }
+  function section(title, count, body) {
+    return el('section', { className: 'card' }, el('div', { className: 'card-h' }, el('h3', {}, title, count !== null && count !== undefined ? el('span', { className: 'pill off', text: String(count) }) : null)), body);
+  }
+  function simpleTable(headers, rows) {
+    if (!rows.length) return el('div', { className: 'muted', text: 'None.' });
+    return el('div', { className: 'table-wrap', style: 'max-height:46vh' }, el('table', {},
+      el('thead', {}, el('tr', {}, headers.map(function (h) { return el('th', { text: h, style: 'cursor:default' }); }))),
+      el('tbody', {}, rows.map(function (r) { return el('tr', {}, r.map(function (v) {
+        if (v && v.nodeType) return el('td', {}, v);
+        return el('td', { className: v === null || v === undefined || v === '' ? 'empty-cell' : '', text: v === null || v === undefined || v === '' ? '—' : String(v) });
+      })); }))));
+  }
+  function yesNo(v, badWhenYes) { return el('span', { className: v ? (badWhenYes ? 'chg lose' : 'yes') : 'no', text: v ? 'Yes' : 'No' }); }
+  function personView(p) {
+    var box = el('div');
+    var lcBad = p.inactive || /inactive|terminat|disabled|leaver/i.test(p.lifecycleState || '');
+    box.appendChild(el('section', { className: 'card' },
+      el('div', { className: 'bar', style: 'align-items:flex-start' }, el('div', { className: 'avatar', text: (p.name || '?').split(/\s+/).map(function (x) { return x.charAt(0); }).slice(0, 2).join('').toUpperCase() }),
+        el('div', { style: 'flex:1' }, el('h2', { style: 'margin:0;font-size:20px', text: p.name }),
+          el('div', { className: 'kv', style: 'margin-top:4px' }, el('span', { text: p.username || '' }), el('span', { text: p.email || 'no email' }), el('span', { text: 'Manager: ' + (p.manager || 'none') }), el('span', { text: 'Profile: ' + (p.identityProfile || '?') }))),
+        el('span', { className: 'pill ' + (lcBad ? 'off' : 'on'), text: p.lifecycleState || 'no lifecycle state' })),
+      el('div', { className: 'flags' }, p.flags.map(function (f) { return el('div', { className: 'flag ' + f.level, text: f.text }); }))));
+    p.notes.forEach(function (n) { box.appendChild(el('div', { className: 'note', text: n })); });
+    box.appendChild(section('Accounts', p.accounts.length, simpleTable(['Source', 'Account', 'Disabled', 'Locked', 'Privileged', 'Password set'],
+      p.accounts.map(function (a) { return [a.source, a.name, yesNo(a.disabled, true), yesNo(a.locked, true), yesNo(a.privileged), (a.passwordLastSet || '').slice(0, 10)]; }))));
+    box.appendChild(section('Recent provisioning (30 days)', p.activities.length, simpleTable(['Time', 'Action', 'Sources', 'Status', 'Errors'],
+      p.activities.map(function (a) { return [when(a.created), a.action, a.sources, a.status, a.errors.join('; ')]; }))));
+    box.appendChild(section('Access', p.access.length, simpleTable(['Type', 'Access', 'Source', 'Privileged', 'Assigned directly'],
+      p.access.map(function (a) { return [a.type, a.name, a.source, yesNo(a.privileged), a.type === 'ENTITLEMENT' ? (a.direct ? 'Yes' : 'Through a role or access profile') : 'Yes']; }))));
+    box.appendChild(section('Access requests', p.requests.length, simpleTable(['Submitted', 'Access', 'Type', 'State'], p.requests.map(function (r) { return [when(r.created), r.name, r.type, r.state]; }))));
+    box.appendChild(section('Audit events about this person (30 days)', p.events.length, simpleTable(['Time', 'Event', 'Status', 'By'], p.events.map(function (e) { return [when(e.created), e.name, e.status, e.actor]; }))));
+    box.appendChild(section('Identity attributes', p.attributes.length, simpleTable(['Attribute', 'Value'], p.attributes.map(function (a) { return [a.name, a.value]; }))));
+    return box;
+  }
+  function renderSourceLookup(w) {
+    var L = state.lk;
+    if (L.source || L.sourceLoading || L.sourceError) {
+      w.appendChild(el('button', { className: 'btn ghost', style: 'margin-bottom:10px', onclick: function () { L.source = null; L.sourceError = null; renderLookup(); } }, '← All sources'));
+      if (L.sourceLoading) w.appendChild(el('div', { className: 'progress' }, el('span', { className: 'spinner' }), 'Reading counts, aggregations and errors for this source...'));
+      else if (L.sourceError) w.appendChild(el('div', { className: 'error', text: L.sourceError }));
+      else w.appendChild(sourceView(L.source));
+      return;
+    }
+    if (!L.sources) {
+      w.appendChild(el('div', { className: 'progress' }, el('span', { className: 'spinner' }), 'Reading sources and their recent aggregations...'));
+      api('/api/sources').then(function (r) { L.sources = r; renderLookup(); }).catch(function (e) { L.sources = { sources: [], notes: [errorText(e)] }; renderLookup(); });
+      return;
+    }
+    var f = el('input', { className: 'input', placeholder: 'Filter sources...', value: L.filter, style: 'max-width:320px' });
+    var tableBox = el('div');
+    function draw() {
+      var q = L.filter.toLowerCase();
+      var list = L.sources.sources.filter(function (s) { return !q || (s.name + ' ' + (s.type || '') + ' ' + (s.owner || '')).toLowerCase().indexOf(q) >= 0; });
+      tableBox.textContent = '';
+      tableBox.appendChild(simpleTable(['Source', 'Connection', 'Last aggregation', 'Last success', 'Owner', 'Type'], list.map(function (s) {
+        var agg = s.lastAggregation ? el('span', {}, el('span', { className: 'chg ' + (s.lastAggregation.status === 'PASSED' ? 'gain' : 'lose'), text: s.lastAggregation.status === 'PASSED' ? 'Passed' : 'Failed' }), ' ' + ago(s.lastAggregation.created)) : el('span', { className: 'muted', text: 'none in 7 days' });
+        return [el('button', { className: 'btn link', style: 'padding:0', text: s.name, onclick: function () { openSource(s.id); } }), el('span', { className: 'chg ' + (s.healthy ? 'gain' : 'lose'), text: s.healthy ? 'OK' : (s.status || '').replace('SOURCE_STATE_', '').replace(/_/g, ' ').toLowerCase() }), agg, s.lastSuccess ? ago(s.lastSuccess) : null, s.owner || null, s.type || null];
+      })));
+    }
+    f.addEventListener('input', function () { L.filter = f.value; draw(); });
+    var bad = L.sources.sources.filter(function (s) { return !s.healthy; }).length;
+    w.appendChild(el('section', { className: 'card' }, el('div', { className: 'card-h' }, el('h3', { text: 'Sources' }), el('span', { className: 'muted small', text: L.sources.sources.length + ' sources, ' + bad + ' with a connection problem' }), f), tableBox));
+    L.sources.notes.forEach(function (n) { w.appendChild(el('div', { className: 'note', text: n })); });
+    draw();
+  }
+  function openSource(id) {
+    var L = state.lk;
+    L.sourceLoading = true; L.sourceError = null; renderLookup();
+    api('/api/sources/' + id).then(function (d) { L.source = d; L.sourceLoading = false; renderLookup(); }).catch(function (e) { L.sourceLoading = false; L.sourceError = errorText(e); renderLookup(); });
+  }
+  function sourceView(d) {
+    var s = d.source, box = el('div');
+    box.appendChild(el('section', { className: 'card' },
+      el('div', { className: 'bar' }, el('h2', { style: 'margin:0;font-size:20px;flex:1', text: s.name }), el('span', { className: 'pill ' + (s.healthy ? 'on' : 'off'), text: s.healthy ? 'Connection OK' : (s.status || '').replace('SOURCE_STATE_', '').replace(/_/g, ' ').toLowerCase() })),
+      el('div', { className: 'kv', style: 'margin-top:6px' }, el('span', { text: s.type || '' }), el('span', { text: 'Owner: ' + (s.owner || 'none') }), el('span', { text: s.authoritative ? 'Authoritative' : 'Not authoritative' }), s.description ? el('span', { text: s.description }) : null)));
+    var cnt = d.counts;
+    var stat = function (v, label, cls) { return el('div', { className: 'bigstat' + (cls ? ' ' + cls : '') }, el('b', { text: v === null ? '—' : fmtNum(v) }), el('span', { text: label })); };
+    box.appendChild(el('div', { className: 'bigstats' }, stat(cnt.accounts, 'accounts'), stat(cnt.uncorrelated, 'not linked to a person', cnt.uncorrelated ? 'lose' : ''), stat(cnt.entitlements, 'entitlements'), stat(cnt.entitlementsWithoutOwner, 'entitlements without owner', cnt.entitlementsWithoutOwner ? 'lose' : ''),
+      el('div', { className: 'bigstat' }, el('b', { text: s.lastSuccess ? ago(s.lastSuccess) : 'none' }), el('span', { text: 'last successful aggregation (30 days)' }))));
+    var open = function (id, params) { return el('button', { className: 'btn sm', onclick: function () {
+      var rep = state.reports.filter(function (x) { return x.definition.id === id; })[0];
+      showPage('reports'); select(rep); Object.keys(params).forEach(function (k) { state.paramValues[k] = params[k]; }); renderMain();
+    } }, icon('file'), 'Open report'); };
+    box.appendChild(el('div', { className: 'bar', style: 'margin-bottom:16px' }, el('span', { className: 'muted', text: 'Reports for this source:' }),
+      el('span', {}, 'Unlinked accounts ', open('uncorrelated-accounts', { sources: [s.id] })), el('span', {}, 'Everyone with an account ', open('application-accounts', { sources: [s.id] })), el('span', {}, 'Entitlements without owner ', open('entitlements-without-owner', { sources: [s.id] }))));
+    d.notes.forEach(function (n) { box.appendChild(el('div', { className: 'note', text: n })); });
+    box.appendChild(section('Provisioning errors by cause (7 days)', d.causes.length, simpleTable(['Cause', 'Errors'], d.causes.map(function (c) { return [c.cause, c.count]; }))));
+    box.appendChild(section('Aggregations (30 days)', d.aggregations.length, simpleTable(['Time', 'Event', 'Status', 'Errors'], d.aggregations.map(function (a) { return [when(a.created), a.name, el('span', { className: 'chg ' + (a.status === 'PASSED' ? 'gain' : 'lose'), text: a.status || '?' }), a.errors]; }))));
+    box.appendChild(section('Latest provisioning errors (7 days)', d.errors.length, simpleTable(['Time', 'Action', 'For', 'Error'], d.errors.map(function (e) { return [when(e.created), e.action, e.person, e.error]; }))));
+    return box;
+  }
+
   // ---------- role tools ----------
   function pollJob(id, onProgress, onDone, onError) {
     api('/api/jobs/' + id).then(function (s) {
@@ -1829,7 +2190,7 @@ textarea.yaml:focus{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
     var editing = !j.isNew;
     var reports = state.reports.map(function (r) { return r.definition; });
     var name = el('input', { className: 'input', value: j.name || '', placeholder: 'weekly-leavers' });
-    var reportSel = el('select', { className: 'input' }, el('option', { value: '', text: 'Choose a report' }), reports.map(function (d) { return el('option', { value: d.id, text: d.name }); }));
+    var reportSel = el('select', { className: 'input' }, el('option', { value: '', text: 'Choose a report' }), el('option', { value: '@instant-check', text: 'Instant check (all checks, a summary)' }), reports.map(function (d) { return el('option', { value: d.id, text: d.name }); }));
     reportSel.value = j.report || '';
     var paramsBox = el('div');
     var paramValues = Object.assign({}, j.params || {});
@@ -1840,9 +2201,10 @@ textarea.yaml:focus{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
       var g = paramsGrid(d.params, paramValues);
       if (g) { g.style.marginBottom = '14px'; paramsBox.appendChild(g); }
     }
-    reportSel.addEventListener('change', function () { paramValues = {}; drawParams(); if (!name.value && reportSel.value) name.value = reportSel.value; });
+    var nameFor = function (r) { return r === '@instant-check' ? 'daily-instant-check' : r; };
+    reportSel.addEventListener('change', function () { paramValues = {}; drawParams(); if ((!name.value || name.value === '@instant-check') && reportSel.value) name.value = nameFor(reportSel.value); });
     drawParams();
-    if (!name.value && j.report) name.value = j.report;
+    if (!name.value && j.report) name.value = nameFor(j.report);
 
     var w = j.when || { every: 'week', time: '08:00', weekday: 1, day: 1 };
     var every = el('select', { className: 'input' }, el('option', { value: 'day', text: 'Every day' }), el('option', { value: 'week', text: 'Every week' }), el('option', { value: 'month', text: 'Every month' }));
@@ -1894,8 +2256,12 @@ textarea.yaml:focus{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
     kind.value = j.webhookKind || '';
     var hook = el('input', { className: 'input', placeholder: j.webhookSaved ? 'saved (leave empty to keep)' : 'https://...' });
     var syncHook = function () { hook.parentNode.style.display = kind.value ? '' : 'none'; };
-    var skip = el('input', { type: 'checkbox' });
-    skip.checked = j.skipWhenEmpty === true;
+    var sendWhen = el('select', { className: 'input', style: 'width:auto' },
+      el('option', { value: 'always', text: 'every time it runs' }),
+      el('option', { value: 'rows', text: 'only when there is something (rows, or a check that is not OK)' }),
+      el('option', { value: 'new', text: 'only when something is new or got worse since the last run' }));
+    sendWhen.value = j.sendWhen || (j.skipWhenEmpty ? 'rows' : (j.isNew && j.report === '@instant-check' ? 'new' : 'always'));
+    reportSel.addEventListener('change', function () { if (reportSel.value === '@instant-check' && sendWhen.value === 'always') sendWhen.value = 'new'; });
     var msg = el('div');
     var hookLabel = el('label', { className: 'field' }, el('span', { className: 'lbl', text: 'Webhook address (Teams: channel > Workflows > "Send webhook alerts to a channel")' }), hook);
     var form = el('section', { className: 'card' }, el('div', { className: 'card-h' }, el('h3', { text: editing ? 'Edit schedule' : 'New schedule' })),
@@ -1903,13 +2269,13 @@ textarea.yaml:focus{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
       paramsBox,
       el('div', { className: 'inline', style: 'margin-bottom:14px' }, el('span', { className: 'muted', text: 'Runs' }), every, weekday, day, el('span', { className: 'muted', text: 'at' }), time),
       el('div', { className: 'bar', style: 'margin-bottom:12px' }, el('span', { className: 'muted', text: 'Files:' }), checks.map(function (x) { return el('label', { className: 'check' }, x.c, x.f === 'xlsx' ? 'Excel' : x.f.toUpperCase()); }),
-        el('label', { className: 'check' }, skip, 'Send nothing when there are no rows')),
+        el('span', { className: 'muted', style: 'margin-left:12px', text: 'Send' }), sendWhen),
       el('div', { className: 'inline', style: 'align-items:flex-start;margin:6px 0 16px' },
         el('label', { className: 'field', style: 'flex:1;min-width:300px;margin:0' }, el('span', { className: 'lbl', text: 'Email to' }), emailTo, el('span', { className: 'hint', text: 'Comma separated. Each address must belong to an active identity in ISC.' })),
         el('div', { style: 'padding-top:23px' }, checkBtn)),
       recipientsBox,
       el('div', { className: 'grid' }, el('label', { className: 'field' }, el('span', { className: 'lbl', text: 'Also post a summary to' }), kind), hookLabel),
-      el('p', { className: 'muted', text: 'Chat messages only say the report name and row count; the data goes by email or stays in the saved files.' }),
+      el('p', { className: 'muted', text: 'Chat messages carry only counts and check results, never names; the data goes by email or stays in the saved files.' }),
       msg,
       el('div', { className: 'bar' },
         el('button', { className: 'btn primary', text: 'Save schedule', onclick: function () {
@@ -1919,7 +2285,7 @@ textarea.yaml:focus{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
             name: name.value.trim(), report: reportSel.value, params: paramValues,
             when: { every: every.value, time: time.value, weekday: Number(weekday.value), day: Number(day.value) },
             formats: checks.filter(function (x) { return x.c.checked; }).map(function (x) { return x.f; }),
-            emailTo: emailTo.value, allowUnverified: Object.keys(allow), webhookKind: kind.value || undefined, webhookUrl: hook.value, skipWhenEmpty: skip.checked
+            emailTo: emailTo.value, allowUnverified: Object.keys(allow), webhookKind: kind.value || undefined, webhookUrl: hook.value, sendWhen: sendWhen.value
           };
           api('/api/schedules/jobs', 'POST', body).then(function (r) {
             state.editing = null;

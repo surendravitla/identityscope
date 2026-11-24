@@ -38,6 +38,7 @@ export async function sendEmail(
   result: ReportResult,
   formats: Format[],
   base: string,
+  extra: string[] = [],
 ): Promise<string> {
   const attachments: { filename: string; content: Buffer; contentType: string }[] = [];
   let size = 0;
@@ -54,12 +55,16 @@ export async function sendEmail(
   const notes = skipped.length
     ? [`The ${skipped.join(', ')} file was too large to attach; it is saved in the report output folder.`]
     : [];
-  const text = [summaryText(result), ...notes, '', 'Sent by isc-reports.'].join('\n');
-  const preview = email.previewRows && email.previewRows > 0 ? toHtml(result, { maxRows: email.previewRows }) : undefined;
+  const text = [summaryText(result), ...extra, ...notes, '', 'Sent by isc-reports.'].join('\n');
+  const preview =
+    email.previewRows && email.previewRows > 0
+      ? toHtml(result, { maxRows: email.previewRows }).replace('<body>', `<body>${extra.length ? `<ul>${extra.map((l) => `<li>${escapeHtml(l)}</li>`).join('')}</ul>` : ''}`)
+      : undefined;
   const html =
     preview ??
     `<p><strong>${escapeHtml(result.definition.name)}</strong></p>` +
       `<p>${escapeHtml(summaryText(result)).replace(/\n/g, '<br>')}</p>` +
+      (extra.length ? `<ul>${extra.map((l) => `<li>${escapeHtml(l)}</li>`).join('')}</ul>` : '') +
       notes.map((n) => `<p>${escapeHtml(n)}</p>`).join('') +
       '<p style="color:#6b7280;font-size:12px">The data is in the attachment. Sent by isc-reports.</p>';
   await mailer.sendMail({
@@ -75,12 +80,12 @@ export async function sendEmail(
 }
 
 /** Posts a summary (counts only, never rows) to Teams, Slack or any JSON endpoint. */
-export async function sendWebhook(hook: JobWebhook, result: ReportResult, fetchImpl: typeof fetch = fetch): Promise<string> {
+export async function sendWebhook(hook: JobWebhook, result: ReportResult, fetchImpl: typeof fetch = fetch, extra: string[] = [], headline?: string): Promise<string> {
   const title = result.definition.name;
-  const line = `${result.stats.rows.toLocaleString('en-US')} rows${result.tenant ? ` from ${result.tenant}` : ''}, generated ${result.generatedAt.replace('T', ' ').slice(0, 16)} UTC`;
+  const line = `${headline ?? `${result.stats.rows.toLocaleString('en-US')} rows`}${result.tenant ? ` from ${result.tenant}` : ''}, generated ${result.generatedAt.replace('T', ' ').slice(0, 16)} UTC`;
   let body: unknown;
   if (hook.kind === 'slack') {
-    body = { text: `*${title}*\n${line}${result.warnings.length ? `\n${result.warnings.join('\n')}` : ''}` };
+    body = { text: `*${title}*\n${line}${extra.length ? `\n${extra.join('\n')}` : ''}${result.warnings.length ? `\n${result.warnings.join('\n')}` : ''}` };
   } else if (hook.kind === 'teams') {
     body = {
       type: 'message',
@@ -94,6 +99,7 @@ export async function sendWebhook(hook: JobWebhook, result: ReportResult, fetchI
             body: [
               { type: 'TextBlock', text: title, weight: 'Bolder', size: 'Medium', wrap: true },
               { type: 'TextBlock', text: line, wrap: true },
+              ...extra.map((l) => ({ type: 'TextBlock', text: l, wrap: true, spacing: 'Small' })),
               ...result.warnings.map((w) => ({ type: 'TextBlock', text: w, wrap: true, isSubtle: true })),
             ],
           },
@@ -104,6 +110,7 @@ export async function sendWebhook(hook: JobWebhook, result: ReportResult, fetchI
     body = {
       report: { id: result.definition.id, name: title },
       rows: result.stats.rows,
+      summary: extra,
       tenant: result.tenant,
       generatedAt: result.generatedAt,
       warnings: result.warnings,

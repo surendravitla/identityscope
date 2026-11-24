@@ -12,18 +12,17 @@ params:
     default: 1
 from:
   dataset: events
-  query: "created:>=${daysAgo:days}"
+  query: "operation:AGGREGATE AND created:>=${daysAgo:days}"
 where:
   all:
     - { field: event.created, op: newerThanDays, value: "${days}" }
     - { field: event.status, op: eq, value: FAILED }
-    - any:
-        - { field: event.name, op: contains, value: aggregat }
-        - { field: event.technicalName, op: contains, value: aggregat }
+    - { field: event.technicalName, op: contains, value: _AGGREGATE_ }
 columns:
   - { field: event.created, label: Time, format: datetime }
-  - { field: event.target.name, label: Source }
+  - { field: event.attributes.sourceName, label: Source }
   - { field: event.name, label: Event }
+  - { field: event.attributes.errors, label: Errors }
   - { field: event.technicalName, label: Technical name }
   - { field: event.actor.name, label: Started by }
   - { field: event.attributes, label: Details, format: json }

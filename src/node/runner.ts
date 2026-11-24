@@ -1,12 +1,14 @@
-import { appendFileSync, mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { Cron } from 'croner';
+import { checkLines, checksHeadline, checksTable, gotWorse, runChecks, type CheckSetting } from '../core/checks.js';
 import { runReport } from '../core/engine.js';
 import type { Transport } from '../core/transport.js';
 import type { ReportResult } from '../core/types.js';
 import type { Job, RunnerConfig } from './config.js';
 import { transportFor } from './credentials.js';
 import { createMailer, sendEmail, sendWebhook, type Mailer } from './delivery.js';
+import { History } from './history.js';
 import { loadReport } from './loader.js';
 import { checkRecipients } from './recipients.js';
 import { writeOutputs } from './write.js';
@@ -30,6 +32,19 @@ export interface RunnerDeps {
   now?: () => Date;
 }
 
+/** The report name scheduled jobs use to run the instant check. */
+export const INSTANT_CHECK = '@instant-check';
+
+/** Limits for the instant check, as saved from the screen (settings.json next to the schedules). */
+export function readCheckSettings(dir: string): Record<string, CheckSetting> {
+  try {
+    const s = JSON.parse(readFileSync(join(dir, 'settings.json'), 'utf8')) as { checks?: Record<string, CheckSetting> };
+    return s.checks ?? {};
+  } catch {
+    return {};
+  }
+}
+
 const defaultLog = (line: string) => console.log(`${new Date().toISOString()} ${line}`);
 
 export async function runJob(config: RunnerConfig, job: Job, deps: RunnerDeps = {}): Promise<JobOutcome> {
@@ -37,23 +52,65 @@ export async function runJob(config: RunnerConfig, job: Job, deps: RunnerDeps = 
   const started = Date.now();
   const outcome: JobOutcome = { job: job.name, ok: false, files: [], delivered: [], durationMs: 0 };
   try {
-    const def = loadReport(job.report, config.reportsDir ? [config.reportsDir] : []);
+    const dirs = config.reportsDir ? [config.reportsDir] : [];
     const transport =
       deps.transport ?? transportFor(config.tenant, (ms, reason) => log(`[${job.name}] waiting ${Math.round(ms / 1000)}s (${reason})`));
-    log(`[${job.name}] running "${def.name}"${job.scope ? ' (restricted)' : ''}`);
-    const result: ReportResult = await runReport(def, {
-      transport,
-      params: job.params,
-      scope: job.scope,
-      now: deps.now?.(),
-      onProgress: (m) => log(`[${job.name}] ${m}`),
-    });
-    outcome.rows = result.stats.rows;
-    for (const w of result.warnings) log(`[${job.name}] note: ${w}`);
-    if (result.stats.rows === 0 && job.skipWhenEmpty) {
-      outcome.skipped = 'no rows';
+    const tenantKey = (transport as { label?: string }).label ?? config.tenant.baseUrl;
+    const history = new History(join(dirname(config.file), 'history.json'));
+    const sendWhen = job.sendWhen ?? (job.skipWhenEmpty ? 'rows' : 'always');
+    let result: ReportResult;
+    let extra: string[] = [];
+    let headline: string | undefined;
+    let send = true;
+    let why = '';
+    let def: { id: string; name: string };
+    if (job.report === INSTANT_CHECK) {
+      def = { id: INSTANT_CHECK, name: 'Instant check' };
+      log(`[${job.name}] running the instant check`);
+      const previous = history.previousChecks(tenantKey);
+      const checks = await runChecks({
+        transport,
+        loadReport: (id) => loadReport(id, dirs),
+        settings: readCheckSettings(dirname(config.file)),
+        previous,
+        now: deps.now?.(),
+        onProgress: (m) => log(`[${job.name}] ${m}`),
+      });
+      history.recordChecks(tenantKey, checks);
+      result = checksTable(checks, started, tenantKey) as ReportResult;
+      extra = checkLines(checks);
+      headline = checksHeadline(checks);
+      const attention = checks.filter((c) => c.status === 'warn' || c.status === 'bad' || c.status === 'error');
+      outcome.rows = attention.length;
+      if (sendWhen === 'rows') [send, why] = [attention.length > 0, 'all checks OK'];
+      if (sendWhen === 'new') [send, why] = [checks.some((c) => gotWorse(c, previous[c.id]?.status)), 'nothing new or worse since the previous check'];
+      log(`[${job.name}] ${headline}`);
+    } else {
+      const d = loadReport(job.report, dirs);
+      def = d;
+      log(`[${job.name}] running "${d.name}"${job.scope ? ' (restricted)' : ''}`);
+      result = await runReport(d, {
+        transport,
+        params: job.params,
+        scope: job.scope,
+        now: deps.now?.(),
+        onProgress: (m) => log(`[${job.name}] ${m}`),
+      });
+      outcome.rows = result.stats.rows;
+      for (const w of result.warnings) log(`[${job.name}] note: ${w}`);
+      const keys = result.rows.map((r) => r.slice(0, 3).map((c) => (c === null ? '' : String(c))).join(' | '));
+      const before = history.jobMemory(tenantKey, job.name);
+      const seen = new Set(before?.keys ?? []);
+      const fresh = keys.filter((k) => !seen.has(k)).length;
+      history.rememberJob(tenantKey, job.name, keys);
+      if (before) extra = [`${fresh.toLocaleString('en-US')} new since the previous run (${before.at.replace('T', ' ').slice(0, 16)} UTC).`];
+      if (sendWhen === 'rows') [send, why] = [result.stats.rows > 0, 'no rows'];
+      if (sendWhen === 'new') [send, why] = [fresh > 0, 'nothing new since the previous run'];
+    }
+    if (!send) {
+      outcome.skipped = why;
       outcome.ok = true;
-      log(`[${job.name}] no rows; nothing sent`);
+      log(`[${job.name}] ${why}; nothing sent`);
       return outcome;
     }
     outcome.files = writeOutputs(result, job.formats, join(config.output.dir, job.name), job.name);
@@ -73,7 +130,8 @@ export async function runJob(config: RunnerConfig, job: Job, deps: RunnerDeps = 
         }
         if (email.to.length + (email.cc?.length ?? 0) > 0) {
           const mailer = deps.mailer ?? createMailer(config.email);
-          outcome.delivered.push(await sendEmail(mailer, config.email, { ...email, to: email.to.length ? email.to : email.cc!, cc: email.to.length ? email.cc : [] }, result, job.formats, job.name));
+          const subject = email.subject ?? (headline ? `Instant check: ${headline} ({date})` : undefined);
+          outcome.delivered.push(await sendEmail(mailer, config.email, { ...email, subject, to: email.to.length ? email.to : email.cc!, cc: email.to.length ? email.cc : [] }, result, job.formats, job.name, extra));
           audit(config, { job: job.name, report: def.id, rows: result.stats.rows, to: [...email.to, ...(email.cc ?? [])], formats: job.formats });
         }
       } catch (e) {
@@ -82,7 +140,7 @@ export async function runJob(config: RunnerConfig, job: Job, deps: RunnerDeps = 
     }
     if (job.webhook) {
       try {
-        outcome.delivered.push(await sendWebhook(job.webhook, result, deps.fetch));
+        outcome.delivered.push(await sendWebhook(job.webhook, result, deps.fetch, extra, headline));
       } catch (e) {
         failures.push(`webhook failed: ${(e as Error).message}`);
       }

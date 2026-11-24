@@ -5,7 +5,10 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { OPERATORS } from '../core/conditions.js';
 import { DATASETS } from '../core/datasets.js';
+import { CHECKS, checksHeadline, checksTable, runChecks, type CheckSetting } from '../core/checks.js';
 import { discoverFields, pickOptions } from '../core/discover.js';
+import { findPeople, personDetail, sourceDetail, sourcesOverview } from '../core/lookup.js';
+import { History } from './history.js';
 import { compareRoles, criteriaProblems, getRole, roleImpact, sourceNameMap, type Criteria } from '../core/roles.js';
 import { DefinitionError, parseDefinition, toYaml, validateDefinition } from '../core/definition.js';
 import { runReport } from '../core/engine.js';
@@ -16,7 +19,7 @@ import { builtinReports, builtinSource } from '../reports/library.js';
 import { parseConfig } from './config.js';
 import { createMailer, type Mailer } from './delivery.js';
 import { runDoctor } from './doctor.js';
-import { runJob, type JobOutcome } from './runner.js';
+import { INSTANT_CHECK, readCheckSettings, runJob, type JobOutcome } from './runner.js';
 import {
   cronToWhen,
   describeWhen,
@@ -111,9 +114,9 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
   let signedInAs: string | undefined;
   const pendingLogins = new Map<string, PendingLogin>();
   const settingsFile = join(home, 'settings.json');
-  const readSettings = (): { signIn?: { baseUrl?: string; clientId?: string } } => {
+  const readSettings = (): { signIn?: { baseUrl?: string; clientId?: string }; checks?: Record<string, CheckSetting> } => {
     try {
-      return JSON.parse(readFileSync(settingsFile, 'utf8')) as { signIn?: { baseUrl?: string; clientId?: string } };
+      return JSON.parse(readFileSync(settingsFile, 'utf8')) as { signIn?: { baseUrl?: string; clientId?: string }; checks?: Record<string, CheckSetting> };
     } catch {
       return {};
     }
@@ -396,6 +399,100 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       );
       return send(res, 202, { job: id });
     }
+    // ---------- instant check ----------
+    if (route === 'GET /api/checks') {
+      const settings = readCheckSettings(home);
+      return send(res, 200, {
+        checks: CHECKS.map((c) => ({ id: c.id, label: c.label, description: c.description, unit: c.unit, report: c.report, growth: c.growth === true, defaults: c.defaults, settings: settings[c.id] ?? {} })),
+        trends: transport && tenant ? new History(join(home, 'history.json')).trends(tenant) : {},
+      });
+    }
+    if (route === 'PUT /api/checks/settings') {
+      const b = await readJson(req);
+      const input = (b['checks'] && typeof b['checks'] === 'object' ? b['checks'] : {}) as Record<string, Record<string, unknown>>;
+      const problems: string[] = [];
+      const out: Record<string, CheckSetting> = {};
+      const whole = (v: unknown, min: number, max: number) => typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
+      for (const c of CHECKS) {
+        const v = input[c.id];
+        if (!v) continue;
+        const one: CheckSetting = {};
+        if (v['enabled'] === false) one.enabled = false;
+        if (v['warn'] !== undefined) whole(v['warn'], 1, 1e9) ? (one.warn = v['warn'] as number) : problems.push(`${c.label}: the amber limit must be a whole number of at least 1`);
+        if (v['bad'] !== undefined) whole(v['bad'], 1, 1e9) ? (one.bad = v['bad'] as number) : problems.push(`${c.label}: the red limit must be a whole number of at least 1`);
+        if ((one.bad ?? c.defaults.bad) < (one.warn ?? c.defaults.warn)) problems.push(`${c.label}: the red limit must not be lower than the amber limit`);
+        if (v['days'] !== undefined && c.defaults.days !== undefined) whole(v['days'], 1, 365) ? (one.days = v['days'] as number) : problems.push(`${c.label}: days must be 1 to 365`);
+        out[c.id] = one;
+      }
+      if (problems.length) throw new DefinitionError('Some limits are not valid', problems);
+      writeFileSync(settingsFile, JSON.stringify({ ...readSettings(), checks: out }, null, 2));
+      return send(res, 200, { saved: true });
+    }
+    if (route === 'POST /api/checks/run') {
+      const t = need();
+      const b = await readJson(req);
+      const tenantKey = tenant ?? 'tenant';
+      const history = new History(join(home, 'history.json'));
+      const id = randomBytes(8).toString('hex');
+      const job: Job = { id, state: 'running', progress: 'Starting the checks...', started: Date.now() };
+      jobs.set(id, job);
+      while (jobs.size > 20) jobs.delete(jobs.keys().next().value as string);
+      const only = Array.isArray(b['only']) ? (b['only'] as unknown[]).map(String) : undefined;
+      log('running the instant check');
+      runChecks({
+        transport: t,
+        loadReport: (rid) => {
+          const r = findReport(rid);
+          if (!r) throw new Error(`Report ${rid} is missing`);
+          return r.definition;
+        },
+        settings: readCheckSettings(home),
+        previous: history.previousChecks(tenantKey),
+        only,
+        onProgress: (m) => (job.progress = m),
+      }).then(
+        (results) => {
+          history.recordChecks(tenantKey, results);
+          job.result = checksTable(results, job.started, tenantKey) as ReportResult;
+          job.extra = { results: results.map(({ keys: _k, ...r }) => r), headline: checksHeadline(results) };
+          job.state = 'done';
+        },
+        (e: Error) => {
+          job.error = e.message;
+          job.state = 'error';
+        },
+      );
+      return send(res, 202, { job: id });
+    }
+    // ---------- lookups ----------
+    if (route === 'GET /api/people') {
+      const t = need();
+      return send(res, 200, { people: await findPeople(t, url.searchParams.get('q') ?? '') });
+    }
+    const personRoute = /^GET \/api\/people\/([A-Za-z0-9-]+)$/.exec(route);
+    if (personRoute) {
+      const t = need();
+      try {
+        return send(res, 200, await personDetail(t, personRoute[1]!));
+      } catch (e) {
+        const st = (e as { status?: number }).status;
+        throw new HttpProblem(st === 404 ? 404 : st === 403 ? 403 : 502, `Could not read this person: ${(e as Error).message}`);
+      }
+    }
+    if (route === 'GET /api/sources') {
+      const t = need();
+      return send(res, 200, await sourcesOverview(t));
+    }
+    const sourceRoute = /^GET \/api\/sources\/([A-Za-z0-9-]+)$/.exec(route);
+    if (sourceRoute) {
+      const t = need();
+      try {
+        return send(res, 200, await sourceDetail(t, sourceRoute[1]!));
+      } catch (e) {
+        const st = (e as { status?: number }).status;
+        throw new HttpProblem(st === 404 ? 404 : st === 403 ? 403 : 502, `Could not read this source: ${(e as Error).message}`);
+      }
+    }
     const roleGet = /^GET \/api\/roles\/([A-Za-z0-9-]+)$/.exec(route);
     if (roleGet) {
       const t = need();
@@ -490,10 +587,11 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     return {
       name: j.name,
       report: j.report,
-      reportName: findReport(j.report)?.definition.name ?? j.report,
+      reportName: j.report === INSTANT_CHECK ? 'Instant check (all checks)' : findReport(j.report)?.definition.name ?? j.report,
       params: j.params ?? {},
       formats: j.formats ?? ['xlsx'],
       skipWhenEmpty: j.skipWhenEmpty === true,
+      sendWhen: j.sendWhen ?? (j.skipWhenEmpty ? 'rows' : 'always'),
       when,
       whenText: describeWhen(when, j.schedule),
       emailTo: j.email?.to ?? [],
@@ -564,7 +662,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       const name = String(b['name'] ?? '').trim();
       if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,60}$/.test(name)) throw new HttpProblem(400, 'Name: letters, digits, dot, dash or underscore, no spaces.');
       const report = String(b['report'] ?? '');
-      if (!findReport(report)) throw new HttpProblem(400, 'Choose a report.');
+      if (report !== INSTANT_CHECK && !findReport(report)) throw new HttpProblem(400, 'Choose a report.');
       const when = b['when'] as When;
       const problems = when ? validateWhen(when) : ['Choose when it runs.'];
       if (problems.length) throw new HttpProblem(400, problems.join(' '));
@@ -602,7 +700,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         schedule: whenToCron(when),
         ...(Object.keys(params).length ? { params } : {}),
         formats,
-        ...(b['skipWhenEmpty'] === true ? { skipWhenEmpty: true } : {}),
+        ...(['rows', 'new'].includes(b['sendWhen'] as string) ? { sendWhen: b['sendWhen'] as 'rows' | 'new' } : b['skipWhenEmpty'] === true ? { sendWhen: 'rows' as const } : {}),
         ...(to.length ? { email: { to, ...(allowUnverified.length ? { allowUnverified } : {}) } } : {}),
         ...(kind ? { webhook: { url: `env:${webhookSecret(name)}`, kind: kind as 'teams' | 'slack' | 'json' } } : {}),
       };

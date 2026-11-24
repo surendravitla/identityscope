@@ -1,3 +1,4 @@
+import { errorItems } from './patterns.js';
 import { pageList, pageSearch, type Transport } from './transport.js';
 import type { DatasetName, SourceSpec } from './types.js';
 
@@ -319,11 +320,15 @@ export const DATASETS: Record<DatasetName, DatasetInfo> = {
       f('created', 'Created', 'date'),
       f('modified', 'Modified', 'date'),
       f('errors', 'Errors', 'list'),
+      f('errorItems', 'Errors with their cause', 'list', { expandable: true, itemAlias: 'error' }),
       f('warnings', 'Warnings', 'list'),
       f('sources', 'Sources'),
       f('originalRequests', 'Original requests', 'list', { expandable: true, itemAlias: 'request' }),
       f('approvals', 'Approvals', 'list', { expandable: true, itemAlias: 'approval' }),
     ],
+    itemFields: {
+      errorItems: [f('message', 'Error'), f('pattern', 'Cause (names and IDs removed)')],
+    },
   },
   campaigns: {
     name: 'campaigns',
@@ -504,7 +509,7 @@ export async function* fetchDataset(spec: SourceSpec, ctx: FetchContext): AsyncG
     for await (const doc of pageSearch(ctx.transport, [index], q ?? '*', { max: ctx.max })) {
       count++;
       tick();
-      yield doc;
+      yield name === 'accountActivities' ? { ...doc, errorItems: errorItems(doc['errors']) } : doc;
     }
     done();
     return;

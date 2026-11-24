@@ -38,7 +38,7 @@ jobs:
     report: uncorrelated-accounts
     schedule: "0 7 1 * *"            # 1st of the month, 07:00
     formats: [xlsx, csv]
-    skipWhenEmpty: true
+    sendWhen: rows
     email:
       to: [iam-team@example.com]
 
@@ -57,7 +57,16 @@ jobs:
     params: { olderThanDays: 2 }
     schedule: "30 7 * * 1-5"         # weekdays 07:30
     formats: [html]
-    skipWhenEmpty: true
+    sendWhen: rows
     webhook:
       url: env:SLACK_WEBHOOK_URL
       kind: slack
+
+  # A quiet daily alert: the instant check, sent only when something got worse or is new.
+  - name: daily-instant-check
+    report: "@instant-check"
+    schedule: "45 7 * * 1-5"
+    sendWhen: new
+    webhook:
+      url: env:TEAMS_WEBHOOK_URL
+      kind: teams

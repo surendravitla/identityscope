@@ -48,6 +48,32 @@ choose columns or counts, sort, preview and save. Fields and value suggestions c
 your own tenant, so custom identity attributes are offered too. Any filter can be marked **"ask each
 time the report runs"**, which turns it into an option for the people who run or schedule the report.
 
+**Instant check** (top menu) runs every daily check in one click and shows a green, amber or red
+tile for each: provisioning errors (with their top causes), failed aggregations, sources not
+aggregated, sources in error or without owner, identities with processing errors, stuck access
+requests, leavers with enabled accounts, certification campaigns at risk, and growth of uncorrelated
+accounts. Each tile shows what is new since the previous check and a trend line; click it for the
+rows and a link to the full report. **Limits** sets when a check turns amber or red, its period, or
+switches it off. The page can refresh itself every few minutes, for a team screen. The numbers and
+the identifiers of rows already seen are kept on this computer in `history.json` (no report data),
+which is what makes trends and "new since the previous check" work; scheduled instant checks add to
+the same history.
+
+**Lookup** (top menu) puts one person or one source on one page:
+
+- **Person**: search by name, username or email. Shows lifecycle state, manager and profile, every
+  account (disabled, locked, privileged, password date), all access and whether it was assigned
+  directly, provisioning of the last 30 days with errors, access requests, audit events, and plain
+  hints such as "Locked account: Active Directory" or "1 provisioning change failed: Create Account on
+  Salesforce: Duplicate username". Made for "why can't this person log in?"
+- **Source**: every source with its connection status and last aggregation, then per source: account,
+  uncorrelated and entitlement counts, entitlements without owner, the aggregations of the last 30
+  days with their errors, and provisioning errors of the last 7 days grouped by cause.
+
+**Error causes**: provisioning errors are grouped by cause by removing names, emails, DNs, IDs,
+numbers and quoted values from each message, so 200 errors about 200 people show as the two or three
+problems behind them (`provisioning-error-causes` report, the instant check and the source page).
+
 **Role tools** (top menu) answer two questions before anyone changes a role:
 
 - **Compare roles**: pick two to six roles to see their access side by side (including the
@@ -125,6 +151,7 @@ several); on the command line give IDs, for example `--param sources=2c91...,2c9
 | Requests | `stuck-access-requests`, `recent-access-requests` | Requests still running after N days; everything requested in the last N days |
 | Operations | `provisioning-errors` | Account changes that failed today (or in the last N days), with the error text |
 | | `aggregation-failures`, `aggregation-history` | Failed aggregations today; aggregations per source and their outcome |
+| | `provisioning-error-causes` | The same errors grouped by cause, with names and IDs removed |
 | | `provisioning-failures`, `recent-activity` | Failed audit events and all audit events in the last N days |
 | People (data quality) | `identities-missing-key-attributes`, `identities-with-processing-errors`, `duplicate-emails` | Missing email/manager/department/lifecycle, identities ISC could not process, shared emails |
 | Access model (counts) | `role-membership-counts`, `access-profile-membership-counts` | How many people hold each role or access profile |
@@ -240,7 +267,13 @@ isc-reports schedule schedules.yaml --once [--job leavers-weekly]   # for cron, 
 - Files are saved per job under `output.dir`; `output.keepDays` deletes the tool's own old files.
 - Emails carry the data as attachments; the body only has counts unless you set `previewRows`.
   Teams, Slack and JSON webhooks only ever receive counts, never rows.
-- `skipWhenEmpty: true` sends nothing when there are no rows.
+- `sendWhen` decides when to send: `always` (default), `rows` (only when there are rows), or `new`
+  (only when there are rows that were not in the previous run). Emails and chat messages then say how
+  many are new. `skipWhenEmpty: true` is the older spelling of `sendWhen: rows`.
+- `report: "@instant-check"` runs the **instant check** instead of one report and sends a summary:
+  one line per check that needs attention, with its top causes (no names). With `sendWhen: rows` it
+  sends only when a check is amber or red; with `sendWhen: new` only when a check got worse or found
+  something new since the previous run. This makes a quiet daily alert for Teams or email.
 - A failing job does not stop the others; `--once` exits with code 1 if any job failed.
 - Ready-made setups: [Docker Compose](docker-compose.yml), [GitHub Actions](examples/github-actions.yml),
   [full example](examples/schedules.yaml).

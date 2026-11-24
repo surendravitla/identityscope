@@ -226,3 +226,13 @@ describe('built-in library', () => {
     assert.equal(builtinSource('nope'), undefined);
   });
 });
+
+import { errorPattern } from '../core/patterns.js';
+describe('error causes', () => {
+  it('removes names, emails, IDs, numbers and quoted values', () => {
+    assert.equal(errorPattern('Duplicate username alice@corp.com'), 'Duplicate username <email>');
+    assert.equal(errorPattern("Failed to add CN=Alice Ng,OU=Users,DC=corp,DC=com to group 'Finance'"), 'Failed to add <dn> to group <value>');
+    assert.equal(errorPattern('Account 2c9180835d191a86015d28455b4b232a not found after 3 retries'), 'Account <id> not found after <n> retries');
+    assert.equal(errorPattern(errorPattern('x 12')), 'x <n>');
+  });
+});

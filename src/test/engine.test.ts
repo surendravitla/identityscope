@@ -141,7 +141,7 @@ describe('built-in reports against a simulated tenant', () => {
   });
 
   it('failed changes and audit events in the last days', async () => {
-    assert.deepEqual(col(await run('provisioning-failures', { days: 7 }), 'About'), ['Salesforce', 'alice']);
+    assert.deepEqual(col(await run('provisioning-failures', { days: 7 }), 'About'), ['Salesforce [source]', 'alice']);
     assert.deepEqual(col(await run('recent-activity', { days: 1 }), 'Event'), ['Aggregate Source Account Failed', 'Add Entitlement Passed', 'Aggregate Source Account Passed']);
     assert.equal((await run('recent-activity', { days: 30, about: 'carl' })).rows.length, 1);
   });
@@ -155,9 +155,14 @@ describe('built-in reports against a simulated tenant', () => {
 
   it('daily provisioning and aggregation failures', async () => {
     const p = await run('provisioning-errors', { days: 1 });
-    assert.deepEqual(col(p, 'For'), ['Alice Ng']);
-    assert.deepEqual(col(p, 'Errors'), ['Duplicate username alice@sf']);
-    assert.equal((await run('provisioning-errors', { days: 7 })).rows.length, 2);
+    assert.deepEqual(col(p, 'For'), ['Eve Ward', 'Alice Ng'], 'newest first');
+    assert.deepEqual(col(p, 'Errors'), ['Duplicate username eve@sf.example.com', 'Duplicate username alice@sf.example.com']);
+    assert.equal((await run('provisioning-errors', { days: 7 })).rows.length, 3);
+    const causes = await run('provisioning-error-causes', { days: 7 });
+    assert.deepEqual(causes.rows, [
+      ['Duplicate username <email>', 'Salesforce', 'Create Account', 2],
+      ['Timed out', 'Active Directory', 'Modify Account', 1],
+    ]);
     assert.deepEqual(col(await run('aggregation-failures', { days: 1 }), 'Source'), ['Salesforce']);
     assert.deepEqual((await run('aggregation-history', { days: 7 })).rows, [
       ['Active Directory', 'Aggregate Source Account Passed', 'PASSED', 2],

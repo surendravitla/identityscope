@@ -1,0 +1,383 @@
+/**
+ * The instant check: a set of daily operations checks, each with a number,
+ * limits that turn it amber or red, what is new since the previous check and,
+ * where useful, the top causes. Read-only.
+ */
+import { runReport } from './engine.js';
+import { pageList, pageSearch, type Transport } from './transport.js';
+import type { Cell, ReportDefinition } from './types.js';
+
+export type CheckStatus = 'ok' | 'warn' | 'bad' | 'error' | 'off';
+
+export interface CheckSpec {
+  id: string;
+  label: string;
+  description: string;
+  /** What one unit of the number is, e.g. "errors". */
+  unit: string;
+  /** Built-in report behind the check (opened from the check, and used to measure it). */
+  report?: string;
+  /** Parameter of the report that holds the number of days, if any. */
+  daysParam?: string;
+  defaults: { warn: number; bad: number; days?: number };
+  /** The number is a total that should not grow: limits apply to the increase since the previous check. */
+  growth?: boolean;
+  /** Columns that identify a row, for "new since the last check". Default: the first three. */
+  keyColumns?: number[];
+}
+
+export const CHECKS: CheckSpec[] = [
+  {
+    id: 'provisioning-errors',
+    label: 'Provisioning errors',
+    description: 'Account changes ISC tried to make that ended with an error.',
+    unit: 'errors',
+    report: 'provisioning-errors',
+    daysParam: 'days',
+    defaults: { warn: 1, bad: 20, days: 1 },
+    keyColumns: [0, 1, 2],
+  },
+  {
+    id: 'aggregation-failures',
+    label: 'Failed aggregations',
+    description: 'Account or entitlement aggregations that failed.',
+    unit: 'failed aggregations',
+    report: 'aggregation-failures',
+    daysParam: 'days',
+    defaults: { warn: 1, bad: 3, days: 1 },
+    keyColumns: [0, 1],
+  },
+  {
+    id: 'stale-sources',
+    label: 'Sources not aggregated',
+    description: 'Sources with no successful account aggregation in the period (file-based sources are skipped).',
+    unit: 'sources',
+    defaults: { warn: 1, bad: 5, days: 2 },
+    keyColumns: [0],
+  },
+  {
+    id: 'sources-in-error',
+    label: 'Sources in error or without owner',
+    description: 'Sources whose connection check fails, or that have no owner.',
+    unit: 'sources',
+    report: 'sources-needing-attention',
+    defaults: { warn: 1, bad: 10 },
+    keyColumns: [0],
+  },
+  {
+    id: 'identity-errors',
+    label: 'Identities with processing errors',
+    description: 'Identities ISC could not refresh cleanly.',
+    unit: 'identities',
+    report: 'identities-with-processing-errors',
+    defaults: { warn: 1, bad: 50 },
+    keyColumns: [0, 1],
+  },
+  {
+    id: 'stuck-requests',
+    label: 'Stuck access requests',
+    description: 'Access requests still in progress after some days.',
+    unit: 'requests',
+    report: 'stuck-access-requests',
+    daysParam: 'olderThanDays',
+    defaults: { warn: 1, bad: 20, days: 3 },
+  },
+  {
+    id: 'leavers-with-access',
+    label: 'Leavers with enabled accounts',
+    description: 'People who left but still have enabled accounts on non-authoritative sources.',
+    unit: 'accounts',
+    report: 'terminated-users-with-active-accounts',
+    defaults: { warn: 1, bad: 10 },
+  },
+  {
+    id: 'campaigns-at-risk',
+    label: 'Campaigns at risk',
+    description: 'Active certification campaigns due within the period and less than 80% complete.',
+    unit: 'campaigns',
+    report: 'campaign-progress',
+    defaults: { warn: 1, bad: 3, days: 7 },
+    keyColumns: [0],
+  },
+  {
+    id: 'uncorrelated-growth',
+    label: 'Uncorrelated accounts',
+    description: 'Accounts not linked to anyone. Limits apply to the increase since the previous check.',
+    unit: 'accounts',
+    report: 'accounts-by-source',
+    growth: true,
+    defaults: { warn: 1, bad: 1000 },
+  },
+];
+
+export interface CheckSetting {
+  enabled?: boolean;
+  warn?: number;
+  bad?: number;
+  days?: number;
+}
+
+export interface CheckPrevious {
+  value: number | null;
+  keys?: string[];
+}
+
+export interface CheckResult {
+  id: string;
+  label: string;
+  description: string;
+  unit: string;
+  status: CheckStatus;
+  value: number | null;
+  previous: number | null;
+  /** Rows (or units) not present in the previous check. */
+  newCount: number;
+  newItems: string[];
+  summary: string;
+  limits: { warn: number; bad: number; days?: number; growth?: boolean };
+  top: { label: string; count: number }[];
+  columns: string[];
+  rows: Cell[][];
+  keys: string[];
+  report?: string;
+  params?: Record<string, unknown>;
+  error?: string;
+  durationMs: number;
+}
+
+export interface RunChecksOptions {
+  transport: Transport;
+  loadReport: (id: string) => ReportDefinition;
+  settings?: Record<string, CheckSetting>;
+  previous?: Record<string, CheckPrevious>;
+  only?: string[];
+  now?: Date;
+  concurrency?: number;
+  onProgress?: (message: string) => void;
+}
+
+interface Measured {
+  value: number;
+  columns: string[];
+  rows: Cell[][];
+  top?: { label: string; count: number }[];
+}
+
+const MAX_ROWS = 200;
+const MAX_KEYS = 5000;
+
+function topBy(rows: Cell[][], col: number, n = 3): { label: string; count: number }[] {
+  const m = new Map<string, number>();
+  for (const r of rows) {
+    const k = r[col] === null || r[col] === undefined || r[col] === '' ? '(none)' : String(r[col]);
+    m.set(k, (m.get(k) ?? 0) + 1);
+  }
+  return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, n).map(([label, count]) => ({ label, count }));
+}
+
+async function measure(spec: CheckSpec, s: CheckSetting, o: RunChecksOptions): Promise<Measured> {
+  const t = o.transport;
+  const now = o.now ?? new Date();
+  const days = s.days;
+  const run = async (id: string, params: Record<string, unknown> = {}) => {
+    const r = await runReport(o.loadReport(id), { transport: t, params, now });
+    return { columns: r.columns.map((c) => c.label), rows: r.rows };
+  };
+  switch (spec.id) {
+    case 'provisioning-errors': {
+      const r = await run('provisioning-errors', { days });
+      const causes = await runReport(o.loadReport('provisioning-error-causes'), { transport: t, params: { days }, now });
+      return { value: r.rows.length, ...r, top: causes.rows.slice(0, 3).map((x) => ({ label: `${x[0]} (${x[1] ?? '?'})`, count: Number(x[3]) })) };
+    }
+    case 'aggregation-failures': {
+      const r = await run('aggregation-failures', { days });
+      return { value: r.rows.length, ...r, top: topBy(r.rows, 1) };
+    }
+    case 'stale-sources': {
+      const since = new Date(now.getTime() - (days ?? 2) * 86_400_000).toISOString().slice(0, 10);
+      const ok = new Set<string>();
+      for await (const e of pageSearch(t, ['events'], `operation:AGGREGATE AND status:PASSED AND created:>=${since}`, { includeNested: false, fields: ['technicalName', 'status', 'attributes', 'created'] })) {
+        const tn = String(e['technicalName'] ?? '');
+        const name = (e['attributes'] as { sourceName?: string } | undefined)?.sourceName;
+        const created = Date.parse(String(e['created'] ?? ''));
+        if (name && e['status'] === 'PASSED' && tn.includes('ACCOUNT_AGGREGATE') && !(created < Date.parse(since))) ok.add(name.toLowerCase());
+      }
+      const rows: Cell[][] = [];
+      for await (const src of pageList(t, '/sources/v1', {})) {
+        const kind = `${src['type'] ?? ''} ${src['connector'] ?? ''} ${src['connectorName'] ?? ''}`;
+        if (/delimited|flat ?file/i.test(kind)) continue;
+        const name = String(src['name'] ?? src['id']);
+        if (!ok.has(name.toLowerCase())) rows.push([name, (src['type'] as string) ?? null, (src['owner'] as { name?: string } | null)?.name ?? null, (src['status'] as string) ?? null]);
+      }
+      rows.sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+      return { value: rows.length, columns: ['Source', 'Type', 'Owner', 'Status'], rows };
+    }
+    case 'sources-in-error': {
+      const r = await run('sources-needing-attention');
+      return { value: r.rows.length, ...r };
+    }
+    case 'identity-errors': {
+      const r = await run('identities-with-processing-errors');
+      return { value: r.rows.length, ...r, top: topBy(r.rows, 4) };
+    }
+    case 'stuck-requests': {
+      const r = await run('stuck-access-requests', { olderThanDays: days });
+      return { value: r.rows.length, ...r };
+    }
+    case 'leavers-with-access': {
+      const r = await run('terminated-users-with-active-accounts');
+      const src = r.columns.findIndex((c) => /source/i.test(c));
+      return { value: r.rows.length, ...r, top: src >= 0 ? topBy(r.rows, src) : undefined };
+    }
+    case 'campaigns-at-risk': {
+      const rows: Cell[][] = [];
+      const limit = now.getTime() + (days ?? 7) * 86_400_000;
+      for await (const c of pageList(t, '/campaigns/v1', { detail: 'FULL' })) {
+        if (c['status'] !== 'ACTIVE') continue;
+        const deadline = Date.parse(String(c['deadline'] ?? ''));
+        const total = Number(c['totalCertifications'] ?? 0);
+        const done = Number(c['completedCertifications'] ?? 0);
+        const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+        if (Number.isFinite(deadline) && deadline <= limit && pct < 80) rows.push([String(c['name']), String(c['deadline']).slice(0, 10), `${pct}%`, total - done]);
+      }
+      rows.sort((a, b) => String(a[1]).localeCompare(String(b[1])));
+      return { value: rows.length, columns: ['Campaign', 'Due', 'Complete', 'Reviews open'], rows };
+    }
+    case 'uncorrelated-growth': {
+      const r = await runReport(o.loadReport('accounts-by-source'), { transport: t, now });
+      const cols = r.columns.map((c) => c.label);
+      const u = cols.findIndex((c) => /uncorrelated/i.test(c));
+      const rows = r.rows.filter((x) => Number(x[u]) > 0).sort((a, b) => Number(b[u]) - Number(a[u]));
+      const total = rows.reduce((n, x) => n + Number(x[u] ?? 0), 0);
+      return { value: total, columns: cols, rows, top: rows.slice(0, 3).map((x) => ({ label: String(x[0]), count: Number(x[u]) })) };
+    }
+  }
+  throw new Error(`Unknown check ${spec.id}`);
+}
+
+function statusFor(n: number, warn: number, bad: number): CheckStatus {
+  if (n >= bad) return 'bad';
+  if (n >= warn) return 'warn';
+  return 'ok';
+}
+
+const fmt = (n: number) => n.toLocaleString('en-US');
+/** "1 source", "2 sources", "1 identity", "1 failed aggregation". */
+export const units = (n: number, unit: string) => (n === 1 ? unit.replace(/ies$/, 'y').replace(/s$/, '') : unit);
+
+/** Runs the checks (a few at a time). A check that fails is reported as such; the others still run. */
+export async function runChecks(o: RunChecksOptions): Promise<CheckResult[]> {
+  const specs = CHECKS.filter((c) => (!o.only || o.only.includes(c.id)) && o.settings?.[c.id]?.enabled !== false);
+  const out: CheckResult[] = new Array(specs.length);
+  let next = 0;
+  let done = 0;
+  const worker = async () => {
+    while (next < specs.length) {
+      const i = next++;
+      const spec = specs[i]!;
+      const s = { ...spec.defaults, ...(o.settings?.[spec.id] ?? {}) } as Required<Pick<CheckSetting, 'warn' | 'bad'>> & CheckSetting & { days: number | undefined };
+      const prev = o.previous?.[spec.id];
+      const started = Date.now();
+      const params: Record<string, unknown> = {};
+      if (spec.daysParam && s.days !== undefined) params[spec.daysParam] = s.days;
+      const base = {
+        id: spec.id,
+        label: spec.label,
+        description: spec.description,
+        unit: spec.unit,
+        limits: { warn: s.warn, bad: s.bad, days: s.days, growth: spec.growth },
+        report: spec.report,
+        params,
+        previous: prev?.value ?? null,
+      };
+      try {
+        const m = await measure(spec, s, o);
+        const keyCols = spec.keyColumns ?? [0, 1, 2];
+        const keys = m.rows.slice(0, MAX_KEYS).map((r) => keyCols.map((k) => (r[k] === null || r[k] === undefined ? '' : String(r[k]))).join(' | '));
+        const seen = new Set(prev?.keys ?? []);
+        const fresh = prev?.keys ? keys.filter((k) => !seen.has(k)) : [];
+        let status: CheckStatus;
+        let summary: string;
+        let newCount: number;
+        if (spec.growth) {
+          const delta = prev?.value === null || prev?.value === undefined ? 0 : m.value - prev.value;
+          status = statusFor(delta, s.warn, s.bad);
+          newCount = Math.max(0, delta);
+          summary = prev?.value === null || prev?.value === undefined
+            ? `${fmt(m.value)} ${units(m.value, spec.unit)}; first measurement, the next check shows the change`
+            : `${fmt(m.value)} ${units(m.value, spec.unit)}, ${delta === 0 ? 'no change' : `${delta > 0 ? '+' : '−'}${fmt(Math.abs(delta))}`} since the previous check`;
+        } else {
+          status = statusFor(m.value, s.warn, s.bad);
+          newCount = fresh.length;
+          summary = `${fmt(m.value)} ${units(m.value, spec.unit)}${spec.daysParam && s.days !== undefined ? ` (${spec.id === 'stuck-requests' ? `older than ${s.days} days` : `last ${s.days} day${s.days === 1 ? '' : 's'}`})` : spec.id === 'stale-sources' || spec.id === 'campaigns-at-risk' ? ` (${s.days} days)` : ''}${prev?.keys && fresh.length ? `, ${fmt(fresh.length)} new since the previous check` : ''}`;
+        }
+        out[i] = { ...base, status, value: m.value, newCount, newItems: fresh.slice(0, 10), summary, top: m.top ?? [], columns: m.columns, rows: m.rows.slice(0, MAX_ROWS), keys, durationMs: Date.now() - started };
+      } catch (e) {
+        const err = e as Error & { status?: number };
+        const msg = err.status === 403 ? 'No permission for this check with the current sign-in or token.' : err.message;
+        out[i] = { ...base, status: 'error', value: null, newCount: 0, newItems: [], summary: msg, error: msg, top: [], columns: [], rows: [], keys: prev?.keys ?? [], durationMs: Date.now() - started };
+      }
+      done++;
+      o.onProgress?.(`Checked ${done} of ${specs.length}: ${spec.label}`);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(o.concurrency ?? 3, specs.length) }, worker));
+  return out;
+}
+
+const RANK: Record<CheckStatus, number> = { off: 0, ok: 0, error: 1, warn: 2, bad: 3 };
+export function worstStatus(results: CheckResult[]): CheckStatus {
+  return results.reduce<CheckStatus>((w, r) => (RANK[r.status] > RANK[w] ? r.status : w), 'ok');
+}
+
+/** True when a check got worse than in the previous run, or found new rows while not OK. */
+export function gotWorse(r: CheckResult, previousStatus?: CheckStatus): boolean {
+  if (r.status === 'ok' || r.status === 'off') return false;
+  if (previousStatus === undefined) return true;
+  return RANK[r.status] > RANK[previousStatus] || r.newCount > 0;
+}
+
+const STATUS_TEXT: Record<CheckStatus, string> = { ok: 'OK', warn: 'Attention', bad: 'Problem', error: 'Could not check', off: 'Off' };
+export const statusText = (s: CheckStatus) => STATUS_TEXT[s];
+
+/** The check results as a table, for files, emails and downloads. */
+export function checksTable(results: CheckResult[], started: number, tenant?: string) {
+  const rows: Cell[][] = results.map((r) => [
+    r.label,
+    STATUS_TEXT[r.status],
+    r.value,
+    r.limits.growth ? (r.previous === null ? null : (r.value ?? 0) - r.previous) : r.newCount,
+    r.summary,
+    r.top.map((x) => `${x.label}: ${x.count}`).join('; ') || null,
+  ]);
+  const cols = ['Check', 'Status', 'Number', 'New or change since previous check', 'Details', 'Top causes'];
+  return {
+    definition: { id: 'instant-check', name: 'Instant check', from: { dataset: 'sources' as const }, columns: cols.map((c) => ({ field: c, label: c })) },
+    params: {},
+    columns: cols.map((c) => ({ field: c, label: c, format: 'text' as const })),
+    rows,
+    generatedAt: new Date().toISOString(),
+    tenant,
+    stats: { fetched: {}, rows: rows.length, truncated: false, durationMs: Date.now() - started },
+    warnings: [] as string[],
+  };
+}
+
+/** One line per check that needs attention (counts and causes only, no names). */
+export function checkLines(results: CheckResult[]): string[] {
+  const lines = results
+    .filter((r) => r.status !== 'ok' && r.status !== 'off')
+    .sort((a, b) => RANK[b.status] - RANK[a.status])
+    .map((r) => `${STATUS_TEXT[r.status].toUpperCase()} – ${r.label}: ${r.summary}${r.top.length ? `. Top: ${r.top.map((x) => `${x.label} (${x.count})`).join(', ')}` : ''}`);
+  const ok = results.filter((r) => r.status === 'ok').length;
+  lines.push(lines.length ? `${ok} other check${ok === 1 ? '' : 's'} OK.` : `All ${ok} checks OK.`);
+  return lines;
+}
+
+export function checksHeadline(results: CheckResult[]): string {
+  const bad = results.filter((r) => r.status === 'bad').length;
+  const warn = results.filter((r) => r.status === 'warn').length;
+  const err = results.filter((r) => r.status === 'error').length;
+  const parts = [bad && `${bad} problem${bad === 1 ? '' : 's'}`, warn && `${warn} to look at`, err && `${err} could not run`].filter(Boolean);
+  return parts.length ? parts.join(', ') : 'all OK';
+}

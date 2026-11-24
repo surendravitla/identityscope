@@ -28,6 +28,7 @@ export interface RawJob {
   params?: Record<string, unknown>;
   formats?: string[];
   skipWhenEmpty?: boolean;
+  sendWhen?: 'always' | 'rows' | 'new';
   email?: { to: string[]; cc?: string[]; subject?: string; allowUnverified?: string[] };
   webhook?: { url: string; kind: 'teams' | 'slack' | 'json' };
   scope?: unknown;

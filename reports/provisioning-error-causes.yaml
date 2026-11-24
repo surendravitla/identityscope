@@ -1,0 +1,27 @@
+id: provisioning-error-causes
+name: Provisioning errors grouped by cause
+description: >-
+  The provisioning errors of the last days collapsed into their causes: names, emails, IDs and
+  numbers are removed from each message, so 200 errors about 200 people show as the few problems
+  behind them. Fix the top line first.
+category: Operations
+tags: [operations, daily, provisioning, root cause]
+params:
+  days:
+    type: number
+    description: In the last how many days
+    default: 1
+from:
+  dataset: accountActivities
+  query: "created:>=${daysAgo:days}"
+where: { field: activity.created, op: newerThanDays, value: "${days}" }
+expand:
+  path: activity.errorItems
+  as: error
+group:
+  by: [error.pattern, activity.sources, activity.action]
+  countLabel: Errors
+columns:
+  - { field: error.pattern, label: Cause }
+  - { field: activity.sources, label: Sources }
+  - { field: activity.action, label: Action }
