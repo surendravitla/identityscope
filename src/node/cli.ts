@@ -28,10 +28,10 @@ function openBrowser(url: string): void {
 import { credentialsFromEnv, transportFor } from './credentials.js';
 import { listCustom, loadReport } from './loader.js';
 import { isSpecialJob, runOnce, startScheduler } from './runner.js';
-import { EXE_VERSION, IS_EXE } from './runtime.js';
+import { BUNDLE_VERSION, EXE_VERSION, IS_EXE, IS_NODE_BUNDLE } from './runtime.js';
 import { FORMATS, writeOutputs, type Format } from './write.js';
 
-const VERSION = EXE_VERSION ?? (JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }).version;
+const VERSION = EXE_VERSION ?? BUNDLE_VERSION ?? (JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }).version;
 
 const HELP = `identityscope ${VERSION} - custom reports for SailPoint Identity Security Cloud (read-only)
 
@@ -261,7 +261,7 @@ function waitForEnter(): Promise<void> {
 
 // Double-clicking IdentityScope.exe passes no arguments: open the report screen.
 const argv = process.argv.slice(2);
-main(IS_EXE && argv.length === 0 ? ['ui'] : argv).then(
+main((IS_EXE || IS_NODE_BUNDLE) && argv.length === 0 ? ['ui'] : argv).then(
   (code) => process.exit(code),
   async (e: Error) => {
     console.error(`error: ${e.message}`);

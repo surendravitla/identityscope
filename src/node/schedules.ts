@@ -1,9 +1,9 @@
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
-import { IS_EXE } from './runtime.js';
+import { IS_EXE, IS_NODE_BUNDLE } from './runtime.js';
 import { appHome } from './secrets.js';
 
 /**
@@ -119,7 +119,7 @@ export interface TaskPlan {
  * The scheduled task runs a small .cmd file (Task Scheduler limits the
  * command to 261 characters). The .cmd runs this job once and appends to a log.
  */
-export function planTask(job: string, w: When, home = appHome(), node = process.execPath, cli: string | null = IS_EXE ? null : fileURLToPath(new URL('./cli.js', import.meta.url))): TaskPlan {
+export function planTask(job: string, w: When, home = appHome(), node = process.execPath, cli: string | null = IS_EXE ? null : IS_NODE_BUNDLE ? resolve(process.argv[1]!) : fileURLToPath(new URL('./cli.js', import.meta.url))): TaskPlan {
   const wrapperPath = join(home, 'tasks', `${job}.cmd`);
   const log = join(home, 'logs', `${job}.log`);
   const wrapper = [

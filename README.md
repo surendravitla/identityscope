@@ -38,6 +38,18 @@ To build it yourself: `npm run build`, then
 `node scripts/build-exe.mjs --target <node.exe> --blob-node <node of the same version> --out "IdentityScope.exe"`
 (the Windows `node.exe` can come from the `node-win-x64` npm package).
 
+**If your company blocks unknown .exe files**, use the **Node.js edition** instead
+(`IdentityScope-<version>-node.zip`): the same program as one script for an installed Node.js 22 or
+later. Unzip it and double-click `IdentityScope.cmd` (Windows) or run `./identityscope.sh`
+(macOS, Linux). Build it with `node scripts/build-node-zip.mjs --out <folder>`.
+
+**Signing the exe with your company's certificate** removes the "Windows protected your PC" warning
+and helps with antivirus tools that distrust unsigned programs. On Windows, with the certificate
+installed: `signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /a IdentityScope.exe`
+(signtool comes with the Windows SDK; use your certificate provider's timestamp server). Sign after
+building and do not change the file afterwards. Publishing the SHA-256 of each download (as the
+releases do in `SHA256SUMS.txt`) lets people check they have the original.
+
 ## Report screen
 
 ```bash
