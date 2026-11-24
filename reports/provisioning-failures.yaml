@@ -9,7 +9,7 @@ params:
   days:
     type: number
     description: In the last how many days
-    default: 7
+    default: 1
 from:
   dataset: events
   query: "status:FAILED AND created:>=${daysAgo:days}"

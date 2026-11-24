@@ -1,0 +1,17 @@
+id: access-profile-membership-counts
+name: Members per access profile
+description: How many people hold each access profile, by source. Access profiles nobody holds do not appear here.
+category: Access model
+tags: [overview]
+from:
+  dataset: identities
+expand:
+  path: identity.access
+  as: access
+  where: { field: access.type, op: eq, value: ACCESS_PROFILE }
+group:
+  by: [access.displayName, access.source.name]
+  countLabel: Members
+columns:
+  - { field: access.displayName, label: Access profile }
+  - { field: access.source.name, label: Source }

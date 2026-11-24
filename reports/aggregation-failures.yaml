@@ -1,0 +1,30 @@
+id: aggregation-failures
+name: Aggregation failures (daily)
+description: >-
+  Account and entitlement aggregations that failed in the last days, by source, with the details
+  ISC recorded. A failed aggregation means ISC is working with old data for that source.
+category: Operations
+tags: [operations, daily, aggregation]
+params:
+  days:
+    type: number
+    description: In the last how many days
+    default: 1
+from:
+  dataset: events
+  query: "created:>=${daysAgo:days}"
+where:
+  all:
+    - { field: event.created, op: newerThanDays, value: "${days}" }
+    - { field: event.status, op: eq, value: FAILED }
+    - any:
+        - { field: event.name, op: contains, value: aggregat }
+        - { field: event.technicalName, op: contains, value: aggregat }
+columns:
+  - { field: event.created, label: Time, format: datetime }
+  - { field: event.target.name, label: Source }
+  - { field: event.name, label: Event }
+  - { field: event.technicalName, label: Technical name }
+  - { field: event.actor.name, label: Started by }
+  - { field: event.attributes, label: Details, format: json }
+sort: [-event.created]

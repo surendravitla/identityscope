@@ -8,6 +8,7 @@
  */
 
 export type DatasetName =
+  | 'identityProfiles'
   | 'identities'
   | 'accounts'
   | 'entitlements'
@@ -102,6 +103,8 @@ export interface GroupSpec {
   by: string[];
   /** Heading of the count column. Default "Count". */
   countLabel?: string;
+  /** Only keep groups with at least this many rows (for example 2 to find duplicates). */
+  minCount?: number;
 }
 
 export type ColumnFormat = 'text' | 'date' | 'datetime' | 'boolean' | 'list' | 'count' | 'number' | 'json';

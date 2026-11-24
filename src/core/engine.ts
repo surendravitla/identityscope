@@ -142,7 +142,8 @@ export async function runReport(input: ReportDefinition, opts: RunOptions): Prom
       const path = x.replace(/^[-+]/, '');
       return { index: path === 'count' ? -1 : group.by.indexOf(path), dir };
     });
-    const list = [...groups.values()];
+    const min = group.minCount ?? 1;
+    const list = [...groups.values()].filter((g) => g.count >= min);
     list.sort((a, b) => {
       for (const o of order) {
         const r = o.index === -1 ? a.count - b.count : compareValues(a.cells[o.index], b.cells[o.index]);

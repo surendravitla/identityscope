@@ -141,8 +141,8 @@ describe('built-in reports against a simulated tenant', () => {
   });
 
   it('failed changes and audit events in the last days', async () => {
-    assert.deepEqual(col(await run('provisioning-failures', { days: 7 }), 'About'), ['alice']);
-    assert.deepEqual(col(await run('recent-activity', { days: 1 }), 'Event'), ['Add Entitlement Passed']);
+    assert.deepEqual(col(await run('provisioning-failures', { days: 7 }), 'About'), ['Salesforce', 'alice']);
+    assert.deepEqual(col(await run('recent-activity', { days: 1 }), 'Event'), ['Aggregate Source Account Failed', 'Add Entitlement Passed', 'Aggregate Source Account Passed']);
     assert.equal((await run('recent-activity', { days: 30, about: 'carl' })).rows.length, 1);
   });
 
@@ -151,6 +151,41 @@ describe('built-in reports against a simulated tenant', () => {
     assert.equal((await run('old-passwords', { days: 10 })).rows.length, FILLER_COUNT + 1);
     assert.deepEqual(col(await run('disabled-accounts-of-active-people'), 'Account'), ['alice@sf']);
     assert.deepEqual(col(await run('machine-accounts', { sources: ['src-ad'] }), 'Account'), ['svc_backup', 'svc_sql']);
+  });
+
+  it('daily provisioning and aggregation failures', async () => {
+    const p = await run('provisioning-errors', { days: 1 });
+    assert.deepEqual(col(p, 'For'), ['Alice Ng']);
+    assert.deepEqual(col(p, 'Errors'), ['Duplicate username alice@sf']);
+    assert.equal((await run('provisioning-errors', { days: 7 })).rows.length, 2);
+    assert.deepEqual(col(await run('aggregation-failures', { days: 1 }), 'Source'), ['Salesforce']);
+    assert.deepEqual((await run('aggregation-history', { days: 7 })).rows, [
+      ['Active Directory', 'Aggregate Source Account Passed', 'PASSED', 2],
+      ['Salesforce', 'Aggregate Source Account Failed', 'FAILED', 1],
+    ]);
+  });
+
+  it('identity attribute mappings from identity profiles', async () => {
+    const r = await run('identity-attribute-mappings');
+    assert.deepEqual(r.rows, [
+      ['Contractors', 'HR Extract', 'email', 'Source attribute', 'HR Extract', 'mail', null],
+      ['Employees', 'Workday', 'cloudLifecycleState', 'Rule', null, null, 'Lifecycle Rule'],
+      ['Employees', 'Workday', 'department', 'Saved transform', 'Workday', 'DEPT', 'Department Lookup'],
+      ['Employees', 'Workday', 'email', 'Source attribute', 'Workday', 'EMAIL', null],
+    ]);
+    assert.equal((await run('identity-attribute-mappings', { attribute: 'email' })).rows.length, 2);
+  });
+
+  it('identity data quality: missing attributes, processing errors, duplicate emails', async () => {
+    assert.deepEqual(col(await run('identities-missing-key-attributes'), 'Person'), ['Eve Ward']);
+    const err = await run('identities-with-processing-errors');
+    assert.deepEqual(col(err, 'Error'), ['Attribute promotion failed for manager']);
+    assert.deepEqual((await run('duplicate-emails')).rows, [['user0001@example.com', 2]]);
+  });
+
+  it('members per role and per access profile', async () => {
+    assert.deepEqual((await run('role-membership-counts')).rows, [['Finance', 1]]);
+    assert.deepEqual((await run('access-profile-membership-counts')).rows, [['Finance Apps', 'Salesforce', 1]]);
   });
 
   it('people with the most access, access requests and open reviews', async () => {

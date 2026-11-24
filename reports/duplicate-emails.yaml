@@ -1,0 +1,16 @@
+id: duplicate-emails
+name: Email addresses used by more than one identity
+description: >-
+  Email addresses shared by two or more identities: often duplicates created by a second
+  authoritative source or a re-hire. Duplicates confuse correlation, notifications and reviews.
+category: People
+tags: [data quality, duplicates]
+from:
+  dataset: identities
+where: { field: identity.email, op: exists }
+group:
+  by: [identity.email]
+  countLabel: Identities
+  minCount: 2
+columns:
+  - { field: identity.email, label: Email }

@@ -106,6 +106,8 @@ export const NAMED_IDENTITIES = [
     identityProfile: { id: 'ip1', name: 'Employees' },
     source: src('src-wd'),
     modified: daysAgo(1),
+    processingState: 'ERROR',
+    processingDetails: { message: 'Attribute promotion failed for manager', date: daysAgo(1) },
     accounts: [account('a-dana-ad', 'src-ad', 'dana')],
     access: [ent('e-vpn', 'src-ad', 'VPN Users')],
   },
@@ -134,7 +136,7 @@ export const IDENTITIES = [
       id: `id-u${n}`,
       name: `user${n}`,
       displayName: `User ${n}`,
-      email: `user${n}@example.com`,
+      email: i === 1 ? 'user0001@example.com' : `user${n}@example.com`,
       inactive: false,
       attributes: { cloudLifecycleState: 'active', department: 'Operations' },
       manager: { id: 'id-bob', name: 'bob', displayName: 'Bob Stone' },
@@ -162,6 +164,7 @@ export const CORRELATED_ACCOUNTS = Array.from({ length: 300 }, (_, i) => ({
   sourceName: 'Active Directory',
   uncorrelated: false,
   disabled: false,
+  ...(i === 0 ? { name: 'alice', identityId: 'id-alice', attributes: { title: 'Controller' } } : {}),
 }));
 
 export const ENTITLEMENTS = [
@@ -215,6 +218,60 @@ export const ACCESS_REQUESTS = [
   { id: 'ar4', accessRequestId: 'req-4', name: 'Domain Admins', type: 'ENTITLEMENT', requestType: 'GRANT_ACCESS', state: 'PROVISIONING_VERIFICATION_PENDING', requester: { name: 'Alice Ng' }, requestedFor: { name: 'Carl Diaz' }, created: daysAgo(6), modified: daysAgo(6), errorMessages: [{ locale: 'en-US', text: 'Timed out waiting for AD' }] },
 ];
 
+export const ROLE_DEFINITIONS: Record<string, Record<string, unknown>> = {
+  'r-fin': {
+    id: 'r-fin',
+    name: 'Finance',
+    owner: { type: 'IDENTITY', id: 'id-bob', name: 'Bob Stone' },
+    enabled: true,
+    requestable: true,
+    accessProfiles: [{ id: 'ap-fin', type: 'ACCESS_PROFILE', name: 'Finance Apps' }],
+    entitlements: [{ id: 'e-vpn', type: 'ENTITLEMENT', name: 'VPN Users' }],
+    membership: {
+      type: 'STANDARD',
+      criteria: { operation: 'OR', children: [{ operation: 'EQUALS', key: { type: 'IDENTITY', property: 'attribute.department' }, stringValue: 'Finance' }] },
+    },
+  },
+  'r-ops': {
+    id: 'r-ops',
+    name: 'Operations',
+    owner: null,
+    enabled: true,
+    requestable: false,
+    accessProfiles: [{ id: 'ap-vpn', type: 'ACCESS_PROFILE', name: 'VPN' }],
+    entitlements: [],
+    membership: {
+      type: 'STANDARD',
+      criteria: {
+        operation: 'AND',
+        children: [
+          { operation: 'EQUALS', key: { type: 'IDENTITY', property: 'attribute.department' }, stringValue: 'operations' },
+          { operation: 'EQUALS', key: { type: 'ENTITLEMENT', property: 'attribute.memberOf', sourceId: 'src-ad' }, stringValue: 'CN=VPN Users' },
+        ],
+      },
+    },
+  },
+};
+
+export const IDENTITY_PROFILES = [
+  {
+    id: 'ip1',
+    name: 'Employees',
+    priority: 10,
+    authoritativeSource: { type: 'SOURCE', id: 'src-wd', name: 'Workday' },
+    owner: { name: 'Bob Stone' },
+    identityAttributeConfig: {
+      enabled: true,
+      attributeTransforms: [
+        { identityAttributeName: 'email', transformDefinition: { type: 'accountAttribute', attributes: { sourceName: 'Workday', attributeName: 'EMAIL', sourceId: 'src-wd' } } },
+        { identityAttributeName: 'department', transformDefinition: { type: 'reference', attributes: { id: 'Department Lookup', input: { type: 'accountAttribute', attributes: { sourceName: 'Workday', attributeName: 'DEPT' } } } } },
+        { identityAttributeName: 'cloudLifecycleState', transformDefinition: { type: 'rule', attributes: { name: 'Lifecycle Rule' } } },
+      ],
+    },
+  },
+  { id: 'ip2', name: 'Contractors', priority: 20, authoritativeSource: { id: 'src-csv', name: 'HR Extract' }, identityAttributeConfig: { attributeTransforms: [{ identityAttributeName: 'email', transformDefinition: { type: 'accountAttribute', attributes: { attributeName: 'mail' } } }] } },
+];
+
 export const SEARCH_INDEXES: Record<string, Record<string, unknown>[]> = {
   identities: IDENTITIES,
   entitlements: [],
@@ -223,15 +280,22 @@ export const SEARCH_INDEXES: Record<string, Record<string, unknown>[]> = {
     { id: 'r-ops', name: 'Operations', enabled: true, requestable: false, owner: null, accessProfileCount: 0, entitlementCount: 1, modified: daysAgo(50) },
   ],
   accessprofiles: [
-    { id: 'ap-fin', name: 'Finance Apps', enabled: true, requestable: true, owner: { name: 'Bob Stone' }, source: src('src-sf'), entitlementCount: 1 },
-    { id: 'ap-vpn', name: 'VPN', enabled: true, requestable: true, source: src('src-ad'), entitlementCount: 1, modified: daysAgo(70) },
+    { id: 'ap-fin', name: 'Finance Apps', enabled: true, requestable: true, owner: { name: 'Bob Stone' }, source: src('src-sf'), entitlementCount: 1, entitlements: [{ id: 'ent-x3', name: 'SF User', source: src('src-sf') }] },
+    { id: 'ap-vpn', name: 'VPN', enabled: true, requestable: true, source: src('src-ad'), entitlementCount: 1, modified: daysAgo(70), entitlements: [{ id: 'e-vpn', name: 'VPN Users', source: src('src-ad') }] },
+  ],
+  accountactivities: [
+    { id: 'aa1', action: 'Create Account', status: 'FAILED', stage: 'Completed', recipient: { name: 'Alice Ng' }, requester: { name: 'System' }, sources: 'Salesforce', errors: ['Duplicate username alice@sf'], created: daysAgo(0.3), trackingNumber: 'tr1' },
+    { id: 'aa2', action: 'Disable Account', status: 'COMPLETE', stage: 'Completed', recipient: { name: 'Carl Diaz' }, sources: 'Active Directory', errors: [], created: daysAgo(0.2) },
+    { id: 'aa3', action: 'Modify Account', status: 'FAILED', stage: 'Completed', recipient: { name: 'Dana Fox' }, sources: 'Active Directory', errors: ['Timed out'], created: daysAgo(4) },
   ],
   events: [
+    { id: 'ev4', name: 'Aggregate Source Account Failed', type: 'SOURCE_MANAGEMENT', status: 'FAILED', technicalName: 'SOURCE_ACCOUNT_AGGREGATE_FAILED', actor: { name: 'Scheduler' }, target: { name: 'Salesforce' }, created: daysAgo(0.4), attributes: { errors: 'Login failed' } },
+    { id: 'ev5', name: 'Aggregate Source Account Passed', type: 'SOURCE_MANAGEMENT', status: 'PASSED', technicalName: 'SOURCE_ACCOUNT_AGGREGATE_PASSED', actor: { name: 'Scheduler' }, target: { name: 'Active Directory' }, created: daysAgo(0.6) },
+    { id: 'ev6', name: 'Aggregate Source Account Passed', type: 'SOURCE_MANAGEMENT', status: 'PASSED', technicalName: 'SOURCE_ACCOUNT_AGGREGATE_PASSED', actor: { name: 'Scheduler' }, target: { name: 'Active Directory' }, created: daysAgo(1.6) },
     { id: 'ev1', name: 'Create Account Failed', type: 'PROVISIONING', status: 'FAILED', technicalName: 'ACCOUNT_CREATE_FAILED', actor: { name: 'System' }, target: { name: 'alice' }, created: daysAgo(2), trackingNumber: 't1' },
     { id: 'ev2', name: 'Add Entitlement Passed', type: 'ACCESS_ITEM', status: 'PASSED', technicalName: 'ENTITLEMENT_ADD_PASSED', actor: { name: 'Alice Ng' }, target: { name: 'dana' }, created: daysAgo(0.5) },
     { id: 'ev3', name: 'Disable Account Failed', type: 'PROVISIONING', status: 'FAILED', technicalName: 'ACCOUNT_DISABLE_FAILED', actor: { name: 'System' }, target: { name: 'carl' }, created: daysAgo(20) },
   ],
-  accountactivities: [],
 };
 
 SEARCH_INDEXES['entitlements'] = ENTITLEMENTS as Record<string, unknown>[];
@@ -446,7 +510,11 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
           return list(CERTIFICATIONS as Record<string, unknown>[]);
         case '/access-request-status/v1':
           return list(ACCESS_REQUESTS as Record<string, unknown>[]);
+        case '/identity-profiles/v1':
+          return list(IDENTITY_PROFILES as Record<string, unknown>[]);
       }
+      const role = /^\/roles\/v1\/([^/]+)$/.exec(url.pathname);
+      if (role) return ROLE_DEFINITIONS[role[1]!] ? reply(200, ROLE_DEFINITIONS[role[1]!]) : reply(404, { messages: [{ text: 'role not found' }] });
       const m = /^\/certifications\/v1\/([^/]+)\/access-review-items$/.exec(url.pathname);
       if (m) return list((REVIEW_ITEMS[m[1]!] ?? []) as Record<string, unknown>[]);
       return reply(404, { error: 'not found' });

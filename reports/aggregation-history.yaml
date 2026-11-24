@@ -1,0 +1,29 @@
+id: aggregation-history
+name: Aggregations by source
+description: >-
+  How many aggregations ran per source in the last days and how many passed or failed. Sources that
+  are missing from the list did not aggregate at all in that time.
+category: Operations
+tags: [operations, aggregation]
+params:
+  days:
+    type: number
+    description: In the last how many days
+    default: 7
+from:
+  dataset: events
+  query: "created:>=${daysAgo:days}"
+where:
+  all:
+    - { field: event.created, op: newerThanDays, value: "${days}" }
+    - any:
+        - { field: event.name, op: contains, value: aggregat }
+        - { field: event.technicalName, op: contains, value: aggregat }
+group:
+  by: [event.target.name, event.name, event.status]
+  countLabel: Times
+columns:
+  - { field: event.target.name, label: Source }
+  - { field: event.name, label: Event }
+  - { field: event.status, label: Status }
+sort: [event.target.name, -count]

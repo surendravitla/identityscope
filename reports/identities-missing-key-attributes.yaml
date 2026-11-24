@@ -1,0 +1,27 @@
+id: identities-missing-key-attributes
+name: Active people missing key attributes
+description: >-
+  Active identities with no email, manager, department or lifecycle state. These break
+  notifications, approvals, role criteria and leaver processing, and usually point to a mapping or
+  HR data problem.
+category: People
+tags: [data quality, mapping]
+from:
+  dataset: identities
+where:
+  all:
+    - { field: identity.inactive, op: isFalse }
+    - any:
+        - { field: identity.email, op: missing }
+        - { field: identity.manager, op: missing }
+        - { field: identity.attributes.department, op: missing }
+        - { field: identity.attributes.cloudLifecycleState, op: missing }
+columns:
+  - { field: identity.displayName, label: Person }
+  - { field: identity.name, label: Username }
+  - { field: identity.identityProfile.name, label: Identity profile }
+  - { field: identity.email, label: Email }
+  - { field: identity.manager.displayName, label: Manager }
+  - { field: identity.attributes.department, label: Department }
+  - { field: identity.attributes.cloudLifecycleState, label: Lifecycle state }
+sort: [identity.identityProfile.name, identity.displayName]

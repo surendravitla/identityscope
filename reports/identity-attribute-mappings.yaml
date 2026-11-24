@@ -1,0 +1,27 @@
+id: identity-attribute-mappings
+name: Identity attribute mappings
+description: >-
+  For every identity profile, where each identity attribute comes from: the source attribute, saved
+  transform, rule or static value. Useful to document the setup or to find attributes mapped from
+  the wrong source.
+category: Configuration
+tags: [configuration, documentation, mapping]
+params:
+  attribute:
+    type: string
+    description: Only this identity attribute (optional)
+from:
+  dataset: identityProfiles
+expand:
+  path: profile.mappings
+  as: mapping
+  where: { field: mapping.attribute, op: eq, value: "${attribute}" }
+columns:
+  - { field: profile.name, label: Identity profile }
+  - { field: profile.authoritativeSource.name, label: Authoritative source }
+  - { field: mapping.attribute, label: Identity attribute }
+  - { field: mapping.kind, label: Mapped from }
+  - { field: mapping.source, label: Source }
+  - { field: mapping.sourceAttribute, label: Source attribute }
+  - { field: mapping.transform, label: Transform or rule }
+sort: [profile.name, mapping.attribute]

@@ -139,6 +139,22 @@ describe('report screen server', () => {
     assert.equal((await call('/api/discover/nothing')).status, 404);
   });
 
+  it('role tools: read a role, compare roles and preview a change as runs with downloads', async () => {
+    const r = await call('/api/roles/r-fin');
+    assert.equal(r.status, 200);
+    assert.equal(r.data['criteriaText'], 'department is "Finance"');
+    assert.equal((await call('/api/roles/missing')).status, 404);
+    const cmp = await waitFor((await call('/api/roles/compare', 'POST', { roles: ['r-fin', 'r-ops'] })).data['job'] as string);
+    assert.equal((cmp as { extra: { similarity: number } }).extra.similarity, 0.5);
+    const bad = await call('/api/roles/impact', 'POST', { criteria: { operation: 'AND', children: [] } });
+    assert.equal(bad.status, 400);
+    const startImpact = await call('/api/roles/impact', 'POST', { roleId: 'r-fin', criteria: { operation: 'OR', children: [{ operation: 'EQUALS', key: { type: 'IDENTITY', property: 'attribute.department' }, stringValue: 'Sales' }] } });
+    const imp = (await waitFor(startImpact.data['job'] as string)) as { extra: { gain: number; lose: number }; result: { total: number } };
+    assert.deepEqual([imp.extra.gain, imp.extra.lose, imp.result.total], [2, 1, 3]);
+    const csv = await fetch(`${base}/api/jobs/${startImpact.data['job']}/download?format=csv&k=${ui.token}`);
+    assert.match(await csv.text(), /Would lose the role,Alice Ng/);
+  });
+
   it('runs with parameters, previews and counts', async () => {
     const a = await waitFor((await call('/api/run', 'POST', { id: 'application-accounts', params: { sources: ['src-sf'] } })).data['job'] as string);
     assert.equal((a as { result: { total: number } }).result.total, 3);

@@ -1,0 +1,18 @@
+id: role-membership-counts
+name: Members per role
+description: >-
+  How many people hold each role. Roles nobody holds do not appear here; compare with the full
+  role list to find them.
+category: Access model
+tags: [roles, overview]
+from:
+  dataset: identities
+expand:
+  path: identity.access
+  as: access
+  where: { field: access.type, op: eq, value: ROLE }
+group:
+  by: [access.displayName]
+  countLabel: Members
+columns:
+  - { field: access.displayName, label: Role }

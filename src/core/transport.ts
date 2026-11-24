@@ -33,6 +33,8 @@ const READ_ONLY: { method: Request['method']; pattern: RegExp }[] = [
   { method: 'GET', pattern: /^\/certifications\/v1$/ },
   { method: 'GET', pattern: /^\/certifications\/v1\/[A-Za-z0-9-]+\/access-review-items$/ },
   { method: 'GET', pattern: /^\/access-request-status\/v1$/ },
+  { method: 'GET', pattern: /^\/identity-profiles\/v1$/ },
+  { method: 'GET', pattern: /^\/roles\/v1\/[A-Za-z0-9-]+$/ },
 ];
 
 export function assertReadOnly(req: Request): void {

@@ -48,6 +48,17 @@ choose columns or counts, sort, preview and save. Fields and value suggestions c
 your own tenant, so custom identity attributes are offered too. Any filter can be marked **"ask each
 time the report runs"**, which turns it into an option for the people who run or schedule the report.
 
+**Role tools** (top menu) answer two questions before anyone changes a role:
+
+- **Compare roles**: pick two to six roles to see their access side by side (including the
+  entitlements that come through access profiles), which items they share, how similar the first two
+  are, and how many people hold each, both or only one. Good for finding duplicate roles to merge.
+- **Preview a role change**: load a role's membership criteria (or start a new role), change them with
+  drop-downs (identity attributes, account attributes, entitlements; AND/OR groups as in ISC) and see
+  who would gain or lose the role, before anyone saves it in ISC. Criteria are evaluated the way ISC
+  does, ignoring case; people who hold the role by request or assignment are listed separately.
+  "Show JSON" gives the criteria in the format of the ISC role API.
+
 Connect in one of two ways:
 
 - **Sign in with SailPoint** (recommended for people running reports by hand): the normal ISC sign-in
@@ -112,7 +123,12 @@ several); on the command line give IDs, for example `--param sources=2c91...,2c9
 | Application owners | `application-accounts`, `application-entitlements` | Everyone with an account / entitlement on the sources you pick |
 | Certifications | `certification-decisions`, `campaign-progress`, `pending-reviews-by-reviewer` | Decisions, progress against deadlines, and open items per reviewer |
 | Requests | `stuck-access-requests`, `recent-access-requests` | Requests still running after N days; everything requested in the last N days |
-| Operations | `provisioning-failures`, `recent-activity` | Failed changes and all audit events in the last N days |
+| Operations | `provisioning-errors` | Account changes that failed today (or in the last N days), with the error text |
+| | `aggregation-failures`, `aggregation-history` | Failed aggregations today; aggregations per source and their outcome |
+| | `provisioning-failures`, `recent-activity` | Failed audit events and all audit events in the last N days |
+| People (data quality) | `identities-missing-key-attributes`, `identities-with-processing-errors`, `duplicate-emails` | Missing email/manager/department/lifecycle, identities ISC could not process, shared emails |
+| Access model (counts) | `role-membership-counts`, `access-profile-membership-counts` | How many people hold each role or access profile |
+| Configuration | `identity-attribute-mappings` | Where each identity attribute comes from, per identity profile |
 
 `isc-reports show <id>` prints any of them as YAML to copy and adapt.
 
@@ -183,7 +199,7 @@ sort: [identity.displayName]
   shows a drop-down of the tenant's objects on the screen, with their IDs as values; `options: [...]`
   limits a parameter to fixed values.
 - **Summaries**: `group: { by: [account.sourceName], countLabel: Accounts }` returns one row per value
-  with a count, largest first (or `--group-by <field>` on the command line for any report).
+  with a count, largest first; `minCount: 2` keeps only values that occur at least twice (duplicates) (or `--group-by <field>` on the command line for any report).
 - **Columns**: `format` is `text`, `date`, `datetime`, `number`, `boolean`, `list`, `count` or `json`;
   `default` fills empty cells.
 
@@ -243,13 +259,15 @@ only accept user tokens). Give that identity the least access that covers your r
 | sources | `idn:sources:read` | Org admin, Source admin |
 | campaigns, certificationItems | `idn:campaign:read` | Org admin, Cert admin, Report admin |
 | accessRequests | `idn:access-request-status:read` | Org admin |
+| identityProfiles | `idn:identity-profile:read` | Org admin |
+| Role tools (role details and criteria) | `idn:role-unchecked:read` or `idn:role-checked:read`, plus `sp:search:read` | Org admin, Role admin |
 
 A custom user level with these read permissions is the cleanest choice. `certificationItems` only
 returns certifications the token's identity may review, so run it with a certification admin's token.
 
 ## Security
 
-- **Read-only**: every request is checked against a fixed allow-list of eight read endpoints before it
+- **Read-only**: every request is checked against a fixed allow-list of ten read endpoints before it
   is sent; anything else is refused, including in the UI Development Kit adapter.
 - **No other servers involved**: data travels only between ISC and where you run the tool.
 - **Secrets**: read from environment variables; the config loader warns when one is written in a file.

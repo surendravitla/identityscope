@@ -1,0 +1,32 @@
+id: provisioning-errors
+name: Provisioning errors (daily)
+description: >-
+  Account changes ISC tried to make in the last days that ended with an error (create, modify,
+  enable, disable, delete), with the error text. Run it every morning or schedule it.
+category: Operations
+tags: [operations, daily, provisioning]
+params:
+  days:
+    type: number
+    description: In the last how many days
+    default: 1
+from:
+  dataset: accountActivities
+  query: "created:>=${daysAgo:days}"
+where:
+  all:
+    - { field: activity.created, op: newerThanDays, value: "${days}" }
+    - any:
+        - { field: activity.errors, op: exists }
+        - { field: activity.status, op: in, value: [FAILED, ERROR] }
+columns:
+  - { field: activity.created, label: Time, format: datetime }
+  - { field: activity.action, label: Action }
+  - { field: activity.recipient.name, label: For }
+  - { field: activity.sources, label: Sources }
+  - { field: activity.status, label: Status }
+  - { field: activity.stage, label: Stage }
+  - { field: activity.errors, label: Errors, format: list }
+  - { field: activity.requester.name, label: Requested by }
+  - { field: activity.trackingNumber, label: Tracking number }
+sort: [-activity.created]

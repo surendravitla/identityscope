@@ -86,6 +86,9 @@ export function validateDefinition(data: unknown): string[] {
     if (!g || !Array.isArray(g['by']) || g['by'].length === 0 || g['by'].some((x) => typeof x !== 'string' || x === '')) {
       p.push('group.by: a list of one or more field paths');
     }
+    if (g && g['minCount'] !== undefined && !(typeof g['minCount'] === 'number' && Number.isInteger(g['minCount']) && g['minCount'] >= 1)) {
+      p.push('group.minCount: must be a whole number of at least 1');
+    }
   }
   if (d['columns'] !== undefined && !Array.isArray(d['columns'])) p.push('columns: must be a list');
   else if (!grouped && (!Array.isArray(d['columns']) || d['columns'].length === 0)) p.push('columns: at least one column is required');

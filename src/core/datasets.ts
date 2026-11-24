@@ -71,7 +71,39 @@ const ACCESS_ITEM: FieldInfo[] = [
   f('disabled', 'Disabled', 'boolean'),
 ];
 
+const MAPPING_ITEM: FieldInfo[] = [
+  f('attribute', 'Identity attribute'),
+  f('kind', 'Mapped from (kind)'),
+  f('source', 'Source'),
+  f('sourceAttribute', 'Source attribute'),
+  f('transform', 'Transform'),
+  f('transformType', 'Transform type'),
+  f('definition', 'Mapping (raw)', 'object'),
+];
+
 export const DATASETS: Record<DatasetName, DatasetInfo> = {
+  identityProfiles: {
+    name: 'identityProfiles',
+    label: 'Identity profiles',
+    description: 'Identity profiles with their authoritative source and identity attribute mappings (Identity Profiles API).',
+    alias: 'profile',
+    kind: 'list',
+    scopes: ['idn:identity-profile:read'],
+    fields: [
+      f('id', 'ID'),
+      f('name', 'Identity profile'),
+      f('description', 'Description'),
+      f('priority', 'Priority', 'number'),
+      f('authoritativeSource.name', 'Authoritative source'),
+      f('owner.name', 'Owner'),
+      f('identityCount', 'Identities', 'number'),
+      f('identityRefreshRequired', 'Refresh required', 'boolean'),
+      f('mappings', 'Attribute mappings', 'list', { expandable: true, itemAlias: 'mapping' }),
+      f('created', 'Created', 'date'),
+      f('modified', 'Modified', 'date'),
+    ],
+    itemFields: { mappings: MAPPING_ITEM },
+  },
   identities: {
     name: 'identities',
     label: 'Identities',
@@ -399,6 +431,33 @@ export const DATASETS: Record<DatasetName, DatasetInfo> = {
   },
 };
 
+
+/** One readable row per identity attribute mapping of an identity profile. */
+export function profileMappings(profile: Record<string, unknown>): Record<string, unknown>[] {
+  const config = profile['identityAttributeConfig'] as { attributeTransforms?: { identityAttributeName?: string; transformDefinition?: { type?: string; attributes?: Record<string, unknown> } }[] } | undefined;
+  const sourceName = (profile['authoritativeSource'] as { name?: string } | undefined)?.name;
+  return (config?.attributeTransforms ?? []).map((t) => {
+    const def = t.transformDefinition ?? {};
+    const a = def.attributes ?? {};
+    const input = (a['input'] as { attributes?: Record<string, unknown>; type?: string } | undefined)?.attributes;
+    const str = (v: unknown) => (typeof v === 'string' ? v : undefined);
+    let kind = 'Transform';
+    if (def.type === 'accountAttribute') kind = 'Source attribute';
+    else if (def.type === 'reference') kind = 'Saved transform';
+    else if (def.type === 'rule') kind = 'Rule';
+    else if (def.type === 'static') kind = 'Static value';
+    return {
+      attribute: t.identityAttributeName,
+      kind,
+      source: str(a['sourceName']) ?? str(input?.['sourceName']) ?? (def.type === 'accountAttribute' ? sourceName : undefined),
+      sourceAttribute: str(a['attributeName']) ?? str(input?.['attributeName']),
+      transform: def.type === 'reference' ? str(a['id']) : def.type === 'rule' ? str(a['name']) : def.type === 'accountAttribute' ? undefined : def.type,
+      transformType: def.type,
+      definition: def,
+    };
+  });
+}
+
 const SEARCH_INDEX: Partial<Record<DatasetName, string>> = {
   identities: 'identities',
   roles: 'roles',
@@ -413,6 +472,7 @@ const LIST_PATH: Partial<Record<DatasetName, string>> = {
   sources: '/sources/v1',
   campaigns: '/campaigns/v1',
   accessRequests: '/access-request-status/v1',
+  identityProfiles: '/identity-profiles/v1',
 };
 
 /** List endpoints that document count=true / X-Total-Count. */
@@ -464,7 +524,7 @@ export async function* fetchDataset(spec: SourceSpec, ctx: FetchContext): AsyncG
     for await (const doc of pageList(ctx.transport, path, query, options)) {
       count++;
       tick();
-      yield doc;
+      yield name === 'identityProfiles' ? { ...doc, mappings: profileMappings(doc) } : doc;
     }
     done();
     return;

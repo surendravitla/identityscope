@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { OPERATORS } from '../core/conditions.js';
 import { DATASETS } from '../core/datasets.js';
 import { discoverFields, pickOptions } from '../core/discover.js';
+import { compareRoles, criteriaProblems, getRole, roleImpact, sourceNameMap, type Criteria } from '../core/roles.js';
 import { DefinitionError, parseDefinition, toYaml, validateDefinition } from '../core/definition.js';
 import { runReport } from '../core/engine.js';
 import { HttpError, HttpTransport } from '../core/http-transport.js';
@@ -74,6 +75,8 @@ interface Job {
   started: number;
   result?: ReportResult;
   error?: string;
+  /** Structured output of the role tools, next to the table in `result`. */
+  extra?: unknown;
 }
 
 const SHOWN_ROWS = 500;
@@ -393,6 +396,47 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       );
       return send(res, 202, { job: id });
     }
+    const roleGet = /^GET \/api\/roles\/([A-Za-z0-9-]+)$/.exec(route);
+    if (roleGet) {
+      const t = need();
+      try {
+        const names = await cached('sourceNames', () => sourceNameMap(t));
+        return send(res, 200, await getRole(t, roleGet[1]!, names));
+      } catch (e) {
+        throw new HttpProblem(e instanceof HttpError ? (e.status === 404 ? 404 : e.status === 403 ? 403 : 502) : 400, `Could not read the role: ${(e as Error).message}`);
+      }
+    }
+    if (route === 'POST /api/roles/compare' || route === 'POST /api/roles/impact') {
+      const t = need();
+      const b = await readJson(req);
+      const compare = route.endsWith('compare');
+      if (!compare) {
+        const problems = criteriaProblems(b['criteria']);
+        if (problems.length) throw new DefinitionError('The criteria are not complete', problems);
+      }
+      const id = randomBytes(8).toString('hex');
+      const job: Job = { id, state: 'running', progress: 'Starting...', started: Date.now() };
+      jobs.set(id, job);
+      while (jobs.size > 20) jobs.delete(jobs.keys().next().value as string);
+      const onProgress = (m: string) => (job.progress = m);
+      const work: Promise<{ table: ReportResult }> = compare
+        ? compareRoles(t, (Array.isArray(b['roles']) ? b['roles'] : []).map(String), onProgress)
+        : roleImpact(t, { roleId: typeof b['roleId'] === 'string' && b['roleId'] ? b['roleId'] : undefined, criteria: b['criteria'] as Criteria }, onProgress);
+      log(compare ? 'comparing roles' : 'previewing a role change');
+      work.then(
+        (out) => {
+          const { table, ...rest } = out;
+          job.result = table;
+          job.extra = rest;
+          job.state = 'done';
+        },
+        (e: Error & { problems?: string[] }) => {
+          job.error = e.problems ? `${e.message}\n${e.problems.join('\n')}` : e.message;
+          job.state = 'error';
+        },
+      );
+      return send(res, 202, { job: id });
+    }
     const jobRoute = /^GET \/api\/jobs\/([a-f0-9]+)$/.exec(route);
     if (jobRoute) {
       const job = jobs.get(jobRoute[1]!);
@@ -403,6 +447,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         progress: job.progress,
         error: job.error,
         seconds: Math.round((Date.now() - job.started) / 100) / 10,
+        extra: job.state === 'done' ? job.extra : undefined,
         result: r && {
           name: r.definition.name,
           columns: r.columns,
