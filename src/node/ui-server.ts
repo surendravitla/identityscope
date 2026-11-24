@@ -49,7 +49,7 @@ import {
   type RawJob,
   type When,
 } from './schedules.js';
-import { appHome, mergedEnv, readSecrets, writeSecrets } from './secrets.js';
+import { appHome, mergedEnv, readSecrets, secretsStatus, writeSecrets } from './secrets.js';
 import { checkRecipients } from './recipients.js';
 import { exchangeCode, SignInSession, startLogin, type PendingLogin } from './oauth-login.js';
 import { listCustom } from './loader.js';
@@ -1072,7 +1072,10 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     }
     if (route === 'POST /api/doctor') {
       const t = need();
-      return send(res, 200, { text: await runDoctor(t, opts.version ?? '') });
+      const sec = secretsStatus(home);
+      const how = sec.protection === 'windows-user' ? 'encrypted, key protected by Windows for this user on this computer' : sec.protection === 'file-permissions' ? 'encrypted, key protected by owner-only file permissions' : sec.protection === 'none' ? 'none saved' : 'NOT encrypted yet';
+      const secLine = `Saved secrets on this computer: ${sec.count} (${how})${sec.problem ? `\n  Problem: ${sec.problem}` : ''}`;
+      return send(res, 200, { text: `${await runDoctor(t, opts.version ?? '')}\n\n${secLine}` });
     }
     throw new HttpProblem(404, 'Not found');
   };

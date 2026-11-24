@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { cronToWhen, describeWhen, planTask, validateWhen, whenToCron, type Exec } from '../node/schedules.js';
-import { mergedEnv, readSecrets, writeSecrets } from '../node/secrets.js';
+import { mergedEnv, readSecrets, secretsStatus, setKeyProtector, writeSecrets } from '../node/secrets.js';
 import { startUiServer, type UiServer } from '../node/ui-server.js';
 import { startMockIsc, type MockIsc } from './mock-isc.js';
 
@@ -45,6 +45,56 @@ describe('saved secrets', () => {
     assert.equal(mergedEnv({}, home)['ISC_CLIENT_SECRET'], 'saved');
     writeSecrets({ SMTP: undefined }, home);
     assert.deepEqual(readSecrets(home), { ISC_CLIENT_SECRET: 'saved' });
+  });
+
+  it('are encrypted, and never readable without the key', () => {
+    const home = mkdtempSync(join(tmpdir(), 'iscr-sec-'));
+    writeSecrets({ ISC_CLIENT_SECRET: 'top-secret-value', SMTP: 'pw' }, home);
+    const file = readFileSync(join(home, 'secrets.json'), 'utf8');
+    assert.equal(file.includes('top-secret-value'), false, 'no plain value in the file');
+    assert.match(file, /identityscope-secrets/);
+    if (process.platform !== 'win32') assert.equal(statSync(join(home, 'secrets.key')).mode & 0o777, 0o600);
+    assert.equal(secretsStatus(home).protection, process.platform === 'win32' ? 'windows-user' : 'file-permissions');
+    // A changed value is detected, not silently accepted.
+    const f = JSON.parse(file) as { values: Record<string, string> };
+    const swapped = { ...f, values: { ISC_CLIENT_SECRET: f.values['SMTP']!, SMTP: f.values['ISC_CLIENT_SECRET']! } };
+    writeFileSync(join(home, 'secrets.json'), JSON.stringify(swapped));
+    setKeyProtector(undefined);
+    assert.deepEqual(readSecrets(home), {}, 'values moved between names do not open');
+    assert.match(secretsStatus(home).problem ?? '', /could not be read/);
+  });
+
+  it('encrypt the plain values of earlier versions on first use, and refuse to overwrite what cannot be opened', () => {
+    const home = mkdtempSync(join(tmpdir(), 'iscr-sec-'));
+    writeFileSync(join(home, 'secrets.json'), JSON.stringify({ ISC_CLIENT_SECRET: 'old-plain' }));
+    assert.equal(secretsStatus(home).protection, 'not encrypted');
+    assert.deepEqual(readSecrets(home), { ISC_CLIENT_SECRET: 'old-plain' });
+    assert.equal(readFileSync(join(home, 'secrets.json'), 'utf8').includes('old-plain'), false, 'encrypted on first read');
+    assert.deepEqual(readSecrets(home), { ISC_CLIENT_SECRET: 'old-plain' });
+    // Another user or computer: the key cannot be unwrapped.
+    const other = mkdtempSync(join(tmpdir(), 'iscr-sec-'));
+    writeFileSync(join(other, 'secrets.json'), readFileSync(join(home, 'secrets.json')));
+    setKeyProtector(undefined);
+    assert.deepEqual(readSecrets(other), {});
+    assert.throws(() => writeSecrets({ SMTP: 'x' }, other), /could not be read/, 'never destroys secrets it cannot open');
+  });
+
+  it('use the Windows protection for the key where it is available', () => {
+    const home = mkdtempSync(join(tmpdir(), 'iscr-sec-'));
+    const calls: string[] = [];
+    const fake = { kind: 'windows-user' as const, protect: (k: Buffer) => (calls.push('protect'), Buffer.from(k).reverse().toString('base64')), unprotect: (s: string) => (calls.push('unprotect'), Buffer.from(s, 'base64').reverse()) };
+    setKeyProtector(fake);
+    try {
+      writeSecrets({ A: '1' }, home);
+      const key = JSON.parse(readFileSync(join(home, 'secrets.key'), 'utf8')) as { protection: string };
+      assert.equal(key.protection, 'windows-user');
+      setKeyProtector(fake);
+      assert.deepEqual(readSecrets(home), { A: '1' });
+      assert.deepEqual(readSecrets(home), { A: '1' });
+      assert.deepEqual(calls, ['protect', 'unprotect'], 'the key is unwrapped once, then kept in memory');
+    } finally {
+      setKeyProtector(undefined);
+    }
   });
 });
 
