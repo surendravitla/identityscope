@@ -106,12 +106,25 @@ the hard way. Seven tabs:
   review.
 - **Access catalog**: requestable entitlements, access profiles and roles without a description or
   owner, or whose owner left, with a score per source.
+- **Identity data**: active people without a manager, email or an attribute you choose, and emails
+  used by more than one person (often duplicates or test accounts).
 - **Identity count**: identities and active identities, new identities per month for a year, and
   when you reach your licensed number at the current pace. Scheduled instant checks keep one count
   per day on this computer (`identity-counts.json`), so the pace becomes a net change after four weeks.
 
 All of it uses scopes you already have (`sp:search:read`, `idn:access-request-status:read`,
 `idn:campaign:read`).
+
+**Audit** (top menu) also answers three questions auditors ask that ISC does not answer in one place:
+
+- **Review coverage**: which sources and privileged entitlements a certification reviewed in the last
+  6, 12 or 24 months, and which none did.
+- **Access outliers**: active people with far more access items than the median of their group
+  (department by default, or any attribute), as a place to start reviews.
+- **Provisioning speed**: how long account changes take per source (median, 90%, longest), and access
+  removals (disable, delete) that took longer than your limit or are still not done.
+
+Review coverage and access removal times can also go into the evidence pack.
 
 **Tenant** (top menu): the size of the tenant at a glance (identities, accounts, sources,
 entitlements, roles, access profiles, identity profiles, transforms, workflows, VA clusters); every

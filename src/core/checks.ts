@@ -4,6 +4,7 @@
  * where useful, the top causes. Read-only.
  */
 import { credentialsOverview } from './credentials.js';
+import { provisioningSpeed } from './audit-readiness.js';
 import { runReport } from './engine.js';
 import { accessEnding, iscAdmins, levelLabel, peopleEnding, stuckOnLeavers, type PeopleEndingSettings } from './warnings.js';
 import { clusterHealth, workflowsOverview } from './tenant.js';
@@ -169,6 +170,14 @@ export const CHECKS: CheckSpec[] = [
     defaults: { warn: 1, bad: 20 },
     keyColumns: [0, 2],
     optIn: true,
+  },
+  {
+    id: 'slow-removals',
+    label: 'Slow access removals',
+    description: 'Account disables and deletes in the last days that took longer than 24 hours, or are still not done after 24 hours.',
+    unit: 'removals',
+    defaults: { warn: 1, bad: 10, days: 7 },
+    keyColumns: [0, 1, 3],
   },
 ];
 
@@ -341,6 +350,11 @@ async function measure(spec: CheckSpec, s: CheckSetting, o: RunChecksOptions): P
       if (p.checked && !p.withDate) throw new Error(`no active identity has a date in "${p.attribute}"; set the end-date attribute on the Warnings page`);
       const rows: Cell[][] = p.pastEnd.map((x) => [x.person, x.endDate.slice(0, 10), x.manager ?? null, x.lifecycle ?? null, -x.daysLeft]);
       return { value: rows.length, columns: ['Person', 'End date', 'Manager', 'Lifecycle state', 'Days past'], rows, top: topBy(rows, 2) };
+    }
+    case 'slow-removals': {
+      const p = await provisioningSpeed(t, { now, days: days ?? 7 });
+      const rows: Cell[][] = p.slow.map((x) => [x.person, x.source, x.op, x.started.slice(0, 16).replace('T', ' '), x.state, x.hours]);
+      return { value: rows.length, columns: ['Person', 'Source', 'Change', 'Started', 'State', 'Hours'], rows, top: topBy(rows, 1) };
     }
     case 'api-credentials': {
       const c = await credentialsOverview(t, { now, expiringDays: days ?? 30 });

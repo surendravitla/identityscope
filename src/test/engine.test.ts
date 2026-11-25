@@ -197,7 +197,7 @@ describe('built-in reports against a simulated tenant', () => {
   it('people with the most access, access requests and open reviews', async () => {
     const top = await run('most-access');
     assert.equal(top.rows.length, 100);
-    assert.equal(col(top, 'Person')[0], 'Alice Ng');
+    assert.deepEqual(col(top, 'Person').slice(0, 2), ['User 0003', 'Alice Ng'], 'most access first');
     assert.deepEqual(col(await run('recent-access-requests', { days: 7 }), 'Access'), ['Finance', 'Domain Admins']);
     const open = await run('pending-reviews-by-reviewer');
     assert.deepEqual(open.rows, [['Q4 SOX Review', 'Bob Stone', '2026-11-30', 1]]);

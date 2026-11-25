@@ -21,6 +21,7 @@ import { IS_EXE, IS_NODE_BUNDLE, UPDATE_URL } from './runtime.js';
 import { credentialsOverview, ownTokenExpiry } from '../core/credentials.js';
 import { accessEnding, ATTRIBUTE_NAME, catalogQuality, identityGrowth, iscAdmins, levelLabel, peopleEnding, reviewerReminders, stuckOnLeavers, type PeopleEndingSettings } from '../core/warnings.js';
 import { newAdmins, readCounts, recordCount } from './keep.js';
+import { accessOutliers, identityDataQuality, provisioningSpeed, reviewCoverage } from '../core/audit-readiness.js';
 import { checkAllTenants, lastKnown, overviewHeadline, overviewTable, TenantRegistry, type TenantCheck } from './tenants.js';
 import { monthlyData, monthlyHtml } from './monthly.js';
 import { clusterHealth, consoleUrl, sourceConfiguration, sourceDiagnostic, tenantOverview, transformsOverview, workflowsOverview, type DiagnosticAction, type TenantCounts } from '../core/tenant.js';
@@ -852,6 +853,49 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         }
       };
       return send(res, 202, { job: background('reading ' + kind.replace('-', ' '), work) });
+    }
+
+    // ---------- audit readiness ----------
+    const am = /^POST \/api\/audit\/(outliers|coverage|speed|quality)\/run$/.exec(route);
+    if (am) {
+      const t = need();
+      const b = await readJson(req);
+      const num = (k: string, min: number, max: number, dflt: number) => {
+        const v = Number(b[k]);
+        return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : dflt;
+      };
+      const attr = (k: string) => (typeof b[k] === 'string' && /^[A-Za-z0-9_]{1,100}$/.test(String(b[k])) ? String(b[k]) : undefined);
+      const now = opts.now?.() ?? new Date();
+      const kind = am[1]!;
+      const work = async (progress: (m: string) => void) => {
+        switch (kind) {
+          case 'outliers': {
+            const o = await accessOutliers(t, { groupBy: attr('groupBy'), factor: num('factor', 1.5, 20, 3), minExtra: num('minExtra', 0, 10_000, 10), minGroup: num('minGroup', 3, 1000, 5), onProgress: progress });
+            const rows = o.rows.map((x) => [x.person, x.email ?? null, x.group, x.access, x.groupMedian, x.times, x.entitlements, x.roles] as Cell[]);
+            return { extra: o, table: tableResult('Access outliers', ['Person', 'Email', `Group (${o.groupBy})`, 'Access items', 'Group median', 'Times the median', 'Entitlements', 'Roles'], rows, Date.now(), o.notes) };
+          }
+          case 'coverage': {
+            const o = await reviewCoverage(t, { now, months: num('months', 1, 36, 12), onProgress: progress });
+            const rows = [
+              ...o.notReviewedSources.map((x) => ['Source not reviewed', x, null, null] as Cell[]),
+              ...o.privileged.notReviewed.map((x) => ['Privileged entitlement not reviewed', x.name, x.source ?? null, null] as Cell[]),
+              ...o.sources.map((x) => ['Source reviewed', x.source, x.reviewedItems, x.lastReviewed ? x.lastReviewed.slice(0, 10) : null] as Cell[]),
+            ];
+            return { extra: o, table: tableResult('Certification coverage', ['Finding', 'Name', 'Source / items reviewed', 'Latest review'], rows, Date.now(), o.notes) };
+          }
+          case 'speed': {
+            const o = await provisioningSpeed(t, { now, days: num('days', 1, 90, 30), removalLimitHours: num('removalLimitHours', 1, 720, 24), otherLimitHours: num('otherLimitHours', 1, 720, 72), onProgress: progress });
+            const rows = o.slow.map((x) => [x.person, x.source, x.op, x.started.slice(0, 16).replace('T', ' '), x.state, x.hours, x.status ?? null] as Cell[]);
+            return { extra: o, table: tableResult('Slow or open access removals', ['Person', 'Source', 'Change', 'Started (UTC)', 'State', 'Hours', 'Status'], rows, Date.now(), o.notes) };
+          }
+          default: {
+            const o = await identityDataQuality(t, { attribute: attr('attribute'), onProgress: progress });
+            const rows = o.rows.map((x) => [x.person, x.email ?? null, x.lifecycle ?? null, x.issue] as Cell[]);
+            return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000), sharedEmails: o.sharedEmails.slice(0, 500) }, table: tableResult('Identity data quality', ['Person', 'Email', 'Lifecycle state', 'Issue'], rows, Date.now(), o.notes) };
+          }
+        }
+      };
+      return send(res, 202, { job: background('audit: ' + kind, work) });
     }
 
     // ---------- API credentials ----------

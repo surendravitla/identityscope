@@ -1,4 +1,4 @@
-  // ---------- Audit (Certifications, Separation of duties, Change history, Evidence pack) ----------
+  // ---------- Audit (Certifications, Separation of duties, Review coverage, Access outliers, Provisioning speed, Change history, Evidence pack) ----------
   state.au = { tab: 'certs' };
   function renderAudit() {
     var outer = $('certs');
@@ -6,15 +6,18 @@
     var w = el('div', { className: 'wrap', style: 'max-width:1240px' });
     outer.appendChild(w);
     w.appendChild(el('div', { className: 'rhead', style: 'margin-bottom:4px' }, el('span', { className: 'cat-ico', style: 'color:#be185d;background:#fce8f1' }, icon('cert')),
-      el('div', {}, el('h2', { text: 'Audit' }), el('p', { className: 'desc', text: 'Certifications, separation of duties, configuration changes and a ready-made evidence pack for auditors. Read-only.' }))));
-    var tabs = el('div', { className: 'tabs' });
-    [['certs', 'Certifications', 'cert'], ['sod', 'Separation of duties', 'shield'], ['changes', 'Change history', 'clock'], ['evidence', 'Evidence pack', 'download']].forEach(function (t) {
+      el('div', {}, el('h2', { text: 'Audit' }), el('p', { className: 'desc', text: 'Certifications, separation of duties, review coverage, access outliers, provisioning speed, configuration changes and a ready-made evidence pack for auditors. Read-only.' }))));
+    var tabs = el('div', { className: 'tabs', style: 'flex-wrap:wrap' });
+    [['certs', 'Certifications', 'cert'], ['sod', 'Separation of duties', 'shield'], ['coverage', 'Review coverage', 'eye'], ['outliers', 'Access outliers', 'people'], ['speed', 'Provisioning speed', 'pulse'], ['changes', 'Change history', 'clock'], ['evidence', 'Evidence pack', 'download']].forEach(function (t) {
       tabs.appendChild(el('button', { className: 'tab' + (state.au.tab === t[0] ? ' active' : ''), onclick: function () { state.au.tab = t[0]; renderAudit(); } }, icon(t[2]), t[1]));
     });
     w.appendChild(tabs);
     if (state.au.tab === 'sod') renderSod(w);
     else if (state.au.tab === 'changes') renderChanges(w);
     else if (state.au.tab === 'evidence') renderEvidence(w);
+    else if (state.au.tab === 'coverage') renderCoverage(w);
+    else if (state.au.tab === 'outliers') renderOutliers(w);
+    else if (state.au.tab === 'speed') renderSpeed(w);
     else certsTab(w);
   }
   function moneyText(n, cur) { return n === null || n === undefined ? '—' : (cur ? cur + ' ' : '') + Number(n).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }

@@ -62,7 +62,7 @@ describe('checking all tenants', () => {
     assert.deepEqual(res.map((t) => [t.name, t.status]), [['Broken Ltd', 'error'], ['Acme Corp', 'bad']], 'errors first, then problems');
     assert.match(res[0]!.error!, /Sign-in failed/);
     const acmeRes = res[1]!;
-    assert.equal(acmeRes.results.length, 15);
+    assert.equal(acmeRes.results.length, 16);
     assert.equal('rows' in acmeRes.results[0]!, false, 'only counts and statuses leave the check');
     assert.deepEqual([acmeRes.first, acmeRes.worse], [true, []], 'the first check marks nothing as new');
     assert.equal(acmeRes.token?.daysToExpiry, 10, 'when the token used for this tenant expires');
@@ -138,7 +138,7 @@ describe('partner screen', () => {
     assert.equal(extra.results.length, 2);
     assert.match(extra.headline, /of 2 tenants/);
     const known = (await call('/api/tenants')).data['lastKnown'] as { status: Record<string, string> }[];
-    assert.equal(Object.keys(known[0]!.status).length, 15, 'the last results are kept per tenant');
+    assert.equal(Object.keys(known[0]!.status).length, 16, 'the last results are kept per tenant');
     assert.equal((await call('/api/state')).data['connected'], false);
     const open = await call(`/api/tenants/${id}/open`, 'POST', {});
     assert.equal(open.status, 200);

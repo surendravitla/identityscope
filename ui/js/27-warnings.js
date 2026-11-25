@@ -10,7 +10,8 @@
     ['people', 'End dates', 'lifecycle', 'Active people whose end date is coming up, and people still active after their end date.'],
     ['admins', 'ISC admins', 'shield', 'Who holds a user level in ISC itself, such as Org admin, and who of them has left.'],
     ['catalog', 'Access catalog', 'apps', 'Requestable access without a description or owner: people request the wrong thing and approvals stall.'],
-    ['growth', 'Identity count', 'up', 'How many identities you have, how fast the number grows, and when you reach your licensed number.']
+    ['growth', 'Identity count', 'up', 'How many identities you have, how fast the number grows, and when you reach your licensed number.'],
+    ['quality', 'Identity data', 'people', 'Active people without a manager, email or a key attribute, and emails used by more than one person.']
   ];
   function renderWarnings() {
     var W = wnState();
@@ -30,7 +31,7 @@
       W.settings = 'loading';
       api('/api/warnings/settings').then(function (s) { W.settings = s; }, function () { W.settings = {}; }).then(function () { if (state.page === 'warnings') renderWarnings(); });
     }
-    ({ ending: wnEnding, stuck: wnStuck, reminders: wnReminders, people: wnPeople, admins: wnAdmins, catalog: wnCatalog, growth: wnGrowth })[W.tab](w, W[W.tab], spec[3]);
+    ({ ending: wnEnding, stuck: wnStuck, reminders: wnReminders, people: wnPeople, admins: wnAdmins, catalog: wnCatalog, growth: wnGrowth, quality: wnQuality })[W.tab](w, W[W.tab] || {}, spec[3]);
   }
   function wnRunBar(w, H, path, label, desc, extras, body) {
     w.appendChild(el('div', { className: 'bar', style: 'margin-bottom:14px' }, el('span', { className: 'muted', style: 'flex:1;min-width:260px', text: desc }), extras || null,

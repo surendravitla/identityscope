@@ -8,6 +8,7 @@
 import { createHash } from 'node:crypto';
 import { runReport } from '../core/engine.js';
 import { sodOverview, type SodRule } from '../core/insights.js';
+import { provisioningSpeed, reviewCoverage } from '../core/audit-readiness.js';
 import { toXlsx } from '../core/output/xlsx.js';
 import { zip } from '../core/output/zip.js';
 import { tableResult } from '../core/roles.js';
@@ -32,6 +33,8 @@ export const EVIDENCE_SECTIONS: EvidenceSection[] = [
   { id: 'cert-decisions', label: 'Certification decisions', description: 'Every decision of completed campaigns, with reviewer and comment.', report: 'certification-decisions' },
   { id: 'requests', label: 'Access requests in the period', description: 'Who requested what, for whom, and the outcome.', report: 'recent-access-requests', params: (c) => ({ days: c.days }) },
   { id: 'sod', label: 'Separation of duties violations', description: 'People holding both sides of a rule you defined.' },
+  { id: 'coverage', label: 'Certification coverage', description: 'Sources and privileged entitlements reviewed in the last 12 months, and those no campaign reviewed.' },
+  { id: 'removals', label: 'Access removal times', description: 'Account disables and deletes in the period that took more than 24 hours or are not done.' },
 ];
 
 export interface EvidenceFile {
@@ -81,7 +84,19 @@ export async function buildEvidencePack(o: {
     o.onProgress?.(`${n}/${chosen.length}: ${s.label}...`);
     try {
       let result: ReportResult;
-      if (s.id === 'sod') {
+      const step = (m: string) => o.onProgress?.(`${n}/${chosen.length}: ${s.label}: ${m}`);
+      if (s.id === 'coverage') {
+        const c = await reviewCoverage(o.transport, { now, months: 12, onProgress: step });
+        const rows: Cell[][] = [
+          ...c.notReviewedSources.map((x) => ['Source not reviewed', x, null, null] as Cell[]),
+          ...c.privileged.notReviewed.map((x) => ['Privileged entitlement not reviewed', x.name, x.source ?? null, null] as Cell[]),
+          ...c.sources.map((x) => ['Source reviewed', x.source, String(x.reviewedItems), x.lastReviewed ? x.lastReviewed.slice(0, 10) : null] as Cell[]),
+        ];
+        result = tableResult('Certification coverage (last 12 months)', ['Finding', 'Name', 'Source / items reviewed', 'Latest review'], rows, now.getTime(), c.notes);
+      } else if (s.id === 'removals') {
+        const p = await provisioningSpeed(o.transport, { now, days: o.days, onProgress: step });
+        result = tableResult(`Access removals over 24 hours (last ${o.days} days)`, ['Person', 'Source', 'Change', 'Started (UTC)', 'State', 'Hours', 'Status'], p.slow.map((x) => [x.person, x.source, x.op, x.started.slice(0, 16).replace('T', ' '), x.state, x.hours, x.status ?? null] as Cell[]), now.getTime(), [`${p.totals.removals} removals in the period; ${p.totals.slowRemovals} took over 24 hours; ${p.totals.openRemovals} not done after 24 hours.`, ...p.notes]);
+      } else if (s.id === 'sod') {
         if (!o.sodRules.length) throw new Error('No separation of duties rules are defined yet.');
         const sod = await sodOverview(o.transport, o.sodRules);
         result = tableResult('Separation of duties violations', ['Rule', 'Person', 'Username', 'Email', 'Lifecycle state', 'Holds (side A)', 'Holds (side B)'], sod.violations.map((v) => [v.rule, v.person, v.username ?? null, v.email ?? null, v.lifecycleState ?? null, v.heldA.join('; '), v.heldB.join('; ')] as Cell[]), now.getTime());

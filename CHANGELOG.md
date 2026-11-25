@@ -2,6 +2,20 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.13.0
+
+- **Audit > Review coverage**: sources and privileged entitlements reviewed by a certification in the
+  last 6, 12 or 24 months, and those no campaign reviewed.
+- **Audit > Access outliers**: people with far more access than the median of their group (department
+  or any attribute you choose).
+- **Audit > Provisioning speed**: time per source and kind of change (median, 90%, longest), and
+  access removals slower than your limit or still not done.
+- **Warnings > Identity data**: active people without a manager, email or a chosen attribute, and
+  emails shared by several people.
+- New instant check tile **Slow access removals** (last 7 days, over 24 hours or not done).
+- The evidence pack can include **Certification coverage** and **Access removal times**.
+- No new scopes.
+
 ## 0.12.1
 
 - **Excel files are compressed.** A 352,029-row sheet went from about 165 MB to under 10 MB: faster

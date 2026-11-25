@@ -145,7 +145,7 @@ export const IDENTITIES = [
       source: src('src-wd'),
       created: daysAgo(400),
       modified: daysAgo(20),
-      accessCount: 1,
+      accessCount: i === 2 ? 25 : 1,
       accounts: [account(`a-u${n}-ad`, 'src-ad', `user${n}`, { passwordLastSet: daysAgo(30) })],
       access: [ent('e-vpn', 'src-ad', 'VPN Users')],
     };
@@ -343,7 +343,9 @@ export const SEARCH_INDEXES: Record<string, Record<string, unknown>[]> = {
   accountactivities: [
     { id: 'aa1', action: 'Create Account', status: 'FAILED', stage: 'Completed', recipient: { id: 'id-alice', name: 'Alice Ng' }, requester: { name: 'System' }, sources: 'Salesforce', errors: ['Duplicate username alice@sf.example.com'], created: daysAgo(0.3), trackingNumber: 'tr1' },
     { id: 'aa4', action: 'Create Account', status: 'FAILED', stage: 'Completed', recipient: { id: 'id-eve', name: 'Eve Ward' }, requester: { name: 'System' }, sources: 'Salesforce', errors: ['Duplicate username eve@sf.example.com'], created: daysAgo(0.25), trackingNumber: 'tr4' },
-    { id: 'aa2', action: 'Disable Account', status: 'COMPLETE', stage: 'Completed', recipient: { id: 'id-carl', name: 'Carl Diaz' }, sources: 'Active Directory', errors: [], created: daysAgo(0.2) },
+    { id: 'aa2', action: 'Disable Account', status: 'COMPLETE', stage: 'Completed', recipient: { id: 'id-carl', name: 'Carl Diaz' }, sources: 'Active Directory', errors: [], created: daysAgo(0.2), modified: daysAgo(0.1), accountRequests: [{ op: 'Disable', provisioningTarget: { name: 'Active Directory' }, result: { status: 'COMMITTED' } }] },
+    { id: 'aa5', action: 'Disable Account', status: 'PENDING', stage: 'Committed', recipient: { id: 'id-dana', name: 'Dana Fox' }, sources: 'Salesforce', errors: [], created: daysAgo(2), modified: daysAgo(2), accountRequests: [{ op: 'Disable', provisioningTarget: { name: 'Salesforce' }, result: { status: 'PENDING' } }] },
+    { id: 'aa6', action: 'Delete Account', status: 'COMPLETE', stage: 'Completed', recipient: { id: 'id-carl', name: 'Carl Diaz' }, sources: 'Salesforce', errors: [], created: daysAgo(6), modified: daysAgo(3), accountRequests: [{ op: 'Delete', provisioningTarget: { name: 'Salesforce' }, result: { status: 'COMMITTED' } }] },
     { id: 'aa3', action: 'Modify Account', status: 'FAILED', stage: 'Completed', recipient: { id: 'id-dana', name: 'Dana Fox' }, sources: 'Active Directory', errors: ['Timed out'], created: daysAgo(4) },
   ],
   events: [
@@ -573,8 +575,10 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
           return list(ENTITLEMENTS as Record<string, unknown>[]);
         case '/campaigns/v1':
           return list(CAMPAIGNS as Record<string, unknown>[]);
-        case '/certifications/v1':
-          return list(CERTIFICATIONS as Record<string, unknown>[]);
+        case '/certifications/v1': {
+          const m = /campaign\.id eq "([^"]+)"/.exec(url.searchParams.get('filters') ?? '');
+          return list((m ? CERTIFICATIONS.filter((c) => c.campaign.id === m[1]) : CERTIFICATIONS) as Record<string, unknown>[]);
+        }
         case '/access-request-status/v1':
           return list(ACCESS_REQUESTS as Record<string, unknown>[]);
         case '/identity-profiles/v1':
