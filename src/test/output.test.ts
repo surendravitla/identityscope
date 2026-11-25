@@ -1,3 +1,4 @@
+import { zipText } from './unzip.js';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -97,9 +98,30 @@ print(json.dumps({"sheets": wb.sheetnames, "rows": rows, "freeze": ws.freeze_pan
   });
 
   it('stores text that looks like a formula as text, not a formula', () => {
-    const bytes = toXlsx(result);
-    const text = new TextDecoder().decode(bytes);
+    const text = zipText(toXlsx(result));
     assert.ok(!text.includes('<f>'), 'no formula elements');
     assert.match(text, /t="inlineStr"><is><t xml:space="preserve">=HYPERLINK/);
+  });
+});
+
+describe('ZIP compression', () => {
+  it('compresses large entries, keeps the content exact, and can store instead', async () => {
+    const { zip, setZipCompression } = await import('../core/output/zip.js');
+    const { unzip } = await import('./unzip.js');
+    const big = new TextEncoder().encode('<row><c t="inlineStr"><is><t>svc-account</t></is></c></row>'.repeat(20_000));
+    const tiny = new TextEncoder().encode('hi');
+    const packed = zip([{ name: 'sheet.xml', data: big }, { name: 'a.txt', data: tiny }]);
+    assert.ok(packed.length < big.length / 20, `compressed to ${packed.length} bytes`);
+    const back = unzip(packed);
+    assert.deepEqual([...back.get('sheet.xml')!], [...big]);
+    assert.equal(back.get('a.txt')!.toString(), 'hi');
+    try {
+      setZipCompression(null);
+      const stored = zip([{ name: 'sheet.xml', data: big }]);
+      assert.ok(stored.length > big.length, 'stored when compression is not available');
+      assert.deepEqual([...unzip(stored).get('sheet.xml')!], [...big]);
+    } finally {
+      setZipCompression(undefined);
+    }
   });
 });

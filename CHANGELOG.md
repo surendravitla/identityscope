@@ -2,6 +2,18 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.12.1
+
+- **Excel files are compressed.** A 352,029-row sheet went from about 165 MB to under 10 MB: faster
+  to write, fingerprint, download and open. (Node.js editions older than 22.3 keep storing them
+  uncompressed, which still works.)
+- **No more silent pauses on large parts of the evidence pack**: it says when it is writing a large
+  Excel file and when it packs the zip, and the screen keeps answering meanwhile.
+- **A request that gets no answer no longer freezes a job.** Each request has 90 seconds (answer
+  included); then it is tried again, up to 7 times, before a clear error.
+- **Stop now ends a job at once**, also while a request is waiting for ISC or waiting before a retry.
+- Waits for rate limits and retries show in the progress line; ISC can ask for at most 2 minutes.
+
 ## 0.12.0
 
 - New **Warnings** page with seven tabs:

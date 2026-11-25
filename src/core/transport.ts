@@ -14,6 +14,8 @@ export interface Request {
    * peek), after the user turned diagnostics on and confirmed the action.
    */
   diagnostic?: boolean;
+  /** Cancels the request (and any wait before a retry), e.g. when the user presses Stop. */
+  signal?: AbortSignal;
 }
 
 export interface Response {

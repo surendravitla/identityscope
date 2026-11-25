@@ -4,6 +4,7 @@ import { mkdtempSync, readdirSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
+import { unzip } from './unzip.js';
 import { HttpTransport } from '../core/http-transport.js';
 import { parseLoginDate, reclaimOverview, requestInsights, roleMining, sodOverview, validateSodRules } from '../core/insights.js';
 import { ChangeHistory, diffSnapshots, takeSnapshot } from '../node/changes.js';
@@ -22,22 +23,6 @@ before(async () => {
   t = new HttpTransport({ baseUrl: mock.url, clientId: 'test-client', clientSecret: 'test-secret' });
 });
 after(() => mock.close());
-
-/** Reads the stored (uncompressed) entries of a zip. */
-function unzip(b: Uint8Array): Map<string, Buffer> {
-  const buf = Buffer.from(b);
-  const out = new Map<string, Buffer>();
-  let i = 0;
-  while (buf.readUInt32LE(i) === 0x04034b50) {
-    const size = buf.readUInt32LE(i + 18);
-    const n = buf.readUInt16LE(i + 26);
-    const e = buf.readUInt16LE(i + 28);
-    const name = buf.subarray(i + 30, i + 30 + n).toString('utf8');
-    out.set(name, buf.subarray(i + 30 + n + e, i + 30 + n + e + size));
-    i += 30 + n + e + size;
-  }
-  return out;
-}
 
 describe('sign-in dates', () => {
   it('reads the formats applications use', () => {

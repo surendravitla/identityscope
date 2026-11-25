@@ -88,6 +88,11 @@ export async function buildEvidencePack(o: {
       } else {
         result = await runReport(o.loadReport(s.report!), { transport: o.transport, params: s.params?.({ days: o.days, sourceIds }) ?? {}, now, onProgress: (m) => o.onProgress?.(`${n}/${chosen.length}: ${s.label}: ${m}`) });
       }
+      // Large parts take a few seconds to write: say so, and let the screen answer first.
+      if (result.stats.rows > 20_000) {
+        o.onProgress?.(`${n}/${chosen.length}: ${s.label}: writing the Excel file (${result.stats.rows.toLocaleString('en-US')} rows)...`);
+        await new Promise((r) => setImmediate(r));
+      }
       const data = toXlsx(result);
       entries.push({ name, data });
       files.push({ name, section: s.label, rows: result.stats.rows, sha256: sha(data) });
@@ -96,6 +101,8 @@ export async function buildEvidencePack(o: {
       files.push({ name: '', section: s.label, rows: null, sha256: '', error: st === 403 ? 'No permission with this sign-in or token' : (e as Error).message.split('\n')[0]! });
     }
   }
+  o.onProgress?.('Packing the zip...');
+  await new Promise((r) => setImmediate(r));
   const stamp = now.toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
   const readme = [
     'Audit evidence pack',

@@ -102,6 +102,8 @@ interface Job {
   extra?: unknown;
   /** Set by the Stop button: the job ends at its next request to ISC. */
   stopped?: boolean;
+  /** Cancels the job's requests that are still waiting for ISC when Stop is pressed. */
+  abort?: AbortController;
   /** Its error was added to the support file's list. */
   noted?: boolean;
 }
@@ -123,12 +125,29 @@ export function newerVersion(a: string, b: string): boolean {
 }
 const reqWantsNow = (req: IncomingMessage) => /[?&]now=1\b/.test(req.url ?? '');
 
-/** Ends the current job's work at its next request once it was stopped. */
+/** The current job's cancel signal, made on first use. */
+function jobSignal(): AbortSignal | undefined {
+  const j = jobContext.getStore();
+  if (!j) return undefined;
+  j.abort ??= new AbortController();
+  return j.abort.signal;
+}
+const stoppedError = (e: unknown) => (jobContext.getStore()?.stopped ? new Stopped() : e);
+
+/** Shows waits (rate limits, retries) in the current job's progress line. */
+function noteWait(ms: number, reason: string): void {
+  const j = jobContext.getStore();
+  if (!j || j.state !== 'running') return;
+  const base = (j.progress ?? '').replace(/ · waiting \d+ s \(.*\)$/, '');
+  j.progress = `${base} · waiting ${Math.max(1, Math.round(ms / 1000))} s (${reason})`;
+}
+
+/** Ends the current job's work once it was stopped, including requests still waiting for ISC. */
 const stoppable = (t: Transport): Transport => ({
   label: t.label,
   request: (r) => {
     if (jobContext.getStore()?.stopped) return Promise.reject(new Stopped());
-    return t.request(r);
+    return t.request({ ...r, signal: r.signal ?? jobSignal() }).catch((e) => Promise.reject(stoppedError(e)));
   },
 });
 
@@ -201,7 +220,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
 
   const makeTransport =
     opts.transportFactory ??
-    ((c: { baseUrl: string; clientId: string; clientSecret: string }) => new HttpTransport({ ...c }));
+    ((c: { baseUrl: string; clientId: string; clientSecret: string }) => new HttpTransport({ ...c, onWait: noteWait }));
 
   const envCreds = () => {
     const e = env();
@@ -227,7 +246,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     request: (r) => {
       if (jobContext.getStore()?.stopped) return Promise.reject(new Stopped());
       apiCalls++;
-      return t.request(r);
+      return t.request({ ...r, signal: r.signal ?? jobSignal() }).catch((e) => Promise.reject(stoppedError(e)));
     },
   });
   const diagnosticsOn = () => (readSettings() as { diagnostics?: boolean }).diagnostics === true;
@@ -1254,7 +1273,8 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       if (!job) throw new HttpProblem(404, 'Unknown job');
       if (job.state === 'running') {
         job.stopped = true;
-        job.progress = 'Stopping after the current request...';
+        job.progress = 'Stopping...';
+        job.abort?.abort();
         log('a job was stopped from the screen');
       }
       return send(res, 200, { stopping: job.state === 'running' });
@@ -1536,7 +1556,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       const session = new SignInSession(pending, tokens, opts.fetch);
       const t = opts.transportFactory
         ? opts.transportFactory({ baseUrl: pending.baseUrl, clientId: '', clientSecret: '', tokenProvider: session.token } as never)
-        : new HttpTransport({ baseUrl: pending.baseUrl, tokenProvider: session.token });
+        : new HttpTransport({ baseUrl: pending.baseUrl, tokenProvider: session.token, onWait: noteWait });
       transport = counted(t);
       tenant = t.label;
       apiBase = normalizeBaseUrl(pending.baseUrl);

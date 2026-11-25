@@ -21,6 +21,8 @@ export interface HttpTransportOptions {
   fetch?: typeof fetch;
   /** Called before waiting, for progress output. */
   onWait?: (ms: number, reason: string) => void;
+  /** How long one request may take, answer included, before it is tried again. Default 90 seconds. */
+  timeoutMs?: number;
   sleep?: (ms: number) => Promise<void>;
 }
 
@@ -86,6 +88,7 @@ export class HttpTransport implements Transport {
 
   async request(req: Request): Promise<Response> {
     assertReadOnly(req);
+    if (req.signal?.aborted) throw cancelled();
     await this.acquire();
     try {
       return await this.send(req);
@@ -130,6 +133,7 @@ export class HttpTransport implements Transport {
         method: 'POST',
         headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
         body,
+        signal: AbortSignal.timeout(this.opts.timeoutMs ?? 90_000),
       });
     } catch (e) {
       const cause = (e as { cause?: { code?: string } }).cause?.code;
@@ -150,10 +154,23 @@ export class HttpTransport implements Transport {
     const url = new URL(this.base + req.path);
     for (const [k, v] of Object.entries(req.query ?? {})) if (v !== undefined) url.searchParams.set(k, String(v));
     const maxRetries = this.opts.maxRetries ?? 6;
+    const timeoutMs = this.opts.timeoutMs ?? 90_000;
     let refreshed = false;
     for (let attempt = 0; ; attempt++) {
+      if (req.signal?.aborted) throw cancelled();
       const token = await this.getToken();
+      // One limit for the whole exchange: a connection that stays open without
+      // an answer (or stops halfway through the answer) is cut and tried again.
+      const ctl = new AbortController();
+      let timedOut = false;
+      const timer = setTimeout(() => {
+        timedOut = true;
+        ctl.abort();
+      }, timeoutMs);
+      const relay = () => ctl.abort();
+      req.signal?.addEventListener('abort', relay, { once: true });
       let res: globalThis.Response;
+      let text: string;
       try {
         res = await this.f(url, {
           method: req.method,
@@ -163,11 +180,18 @@ export class HttpTransport implements Transport {
             ...(req.body !== undefined ? { 'content-type': 'application/json' } : {}),
           },
           body: req.body !== undefined ? JSON.stringify(req.body) : undefined,
+          signal: ctl.signal,
         });
+        text = await res.text();
       } catch (e) {
-        if (attempt >= maxRetries) throw new Error(`Cannot reach ${this.label}: ${(e as Error).message}`);
-        await this.wait(backoff(attempt), 'network error');
+        if (req.signal?.aborted) throw cancelled();
+        const why = timedOut ? `no answer within ${Math.round(timeoutMs / 1000)} seconds` : (e as Error).message;
+        if (attempt >= maxRetries) throw new Error(`Cannot reach ${this.label}: ${why} (${req.method} ${req.path}, tried ${attempt + 1} times).`);
+        await this.wait(backoff(attempt), timedOut ? 'no answer from ISC, trying again' : 'network error, trying again', req.signal);
         continue;
+      } finally {
+        clearTimeout(timer);
+        req.signal?.removeEventListener('abort', relay);
       }
       if (res.status === 401 && !refreshed) {
         refreshed = true;
@@ -176,18 +200,13 @@ export class HttpTransport implements Transport {
       }
       if ((res.status === 429 || res.status >= 500) && attempt < maxRetries) {
         const retryAfter = Number(res.headers.get('retry-after'));
-        const ms = res.status === 429 && retryAfter > 0 ? retryAfter * 1000 : backoff(attempt);
-        await this.wait(ms, res.status === 429 ? 'rate limit' : `HTTP ${res.status}`);
+        // Waits are capped at two minutes, whatever the server asks for.
+        const ms = res.status === 429 && retryAfter > 0 ? Math.min(retryAfter * 1000, MAX_WAIT) : backoff(attempt);
+        await this.wait(ms, res.status === 429 ? 'rate limit' : `HTTP ${res.status}`, req.signal);
         continue;
       }
       if (!res.ok) {
-        let detail = '';
-        try {
-          const text = await res.text();
-          detail = extractMessage(text);
-        } catch {
-          /* ignore */
-        }
+        const detail = extractMessage(text);
         const hint =
           res.status === 403
             ? ' The credential lacks permission for this data; see the permissions table in the README.'
@@ -196,15 +215,31 @@ export class HttpTransport implements Transport {
       }
       const headers: Record<string, string> = {};
       res.headers.forEach((v, k) => (headers[k.toLowerCase()] = v));
-      const text = await res.text();
       return { data: text === '' ? null : JSON.parse(text), headers };
     }
   }
 
-  private async wait(ms: number, reason: string): Promise<void> {
+  private async wait(ms: number, reason: string, signal?: AbortSignal): Promise<void> {
     this.opts.onWait?.(ms, reason);
-    await this.sleep(ms);
+    if (!signal) return this.sleep(ms);
+    if (signal.aborted) throw cancelled();
+    let onAbort: () => void = () => {};
+    const aborted = new Promise<void>((r) => (onAbort = r));
+    signal.addEventListener('abort', onAbort, { once: true });
+    try {
+      await Promise.race([this.sleep(ms), aborted]);
+    } finally {
+      signal.removeEventListener('abort', onAbort);
+    }
+    if (signal.aborted) throw cancelled();
   }
+}
+
+const MAX_WAIT = 120_000;
+
+/** Thrown when a request is cancelled (the Stop button). */
+function cancelled(): Error {
+  return Object.assign(new Error('Stopped.'), { name: 'Stopped' });
 }
 
 function backoff(attempt: number): number {
