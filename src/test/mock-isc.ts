@@ -336,6 +336,15 @@ export const LEAVER_DEFINITION = {
   },
 };
 /** Configuration objects compared between tenants. */
+/** Cloud rules as an SP-Config export returns them, and the exports started (to check the body). */
+export const SP_CONFIG = {
+  started: [] as unknown[],
+  polls: 0,
+  rules: [
+    { id: 'rule-bp', name: 'AD Before Provisioning', type: 'BeforeProvisioning', description: 'Sets the OU', signature: { input: [], output: null }, sourceCode: { version: '1.0', script: 'import sailpoint.object.*;\nplan.add("ou", "Users");\nreturn plan;' } },
+    { id: 'rule-cpd', name: 'Cloud Promote Department', type: 'IdentityAttribute', description: 'Department from HR', signature: { input: [], output: null }, sourceCode: { version: '1.0', script: 'return link.getAttribute("DEPT");' } },
+  ],
+};
 export const CONNECTOR_RULES = [
   { id: 'cr-1', name: 'AD After Create', type: 'ConnectorAfterCreate', signature: { input: [], output: null }, sourceCode: { version: '1.0', script: 'import java.util.*;\nlog.info("created " + plan);\nreturn null;' }, created: daysAgo(90) },
 ];
@@ -686,6 +695,14 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
         return reply(200, matched.slice(start, start + limit), headers);
       };
 
+      // SP-Config export of cloud rules: the job is in progress on the first status read, then complete.
+      if (url.pathname === '/sp-config/v1/export' && req.method === 'POST') {
+        SP_CONFIG.started.push(JSON.parse(raw || '{}'));
+        SP_CONFIG.polls = 0;
+        return reply(202, { jobId: 'exp-1', status: 'NOT_STARTED', type: 'EXPORT' });
+      }
+      if (url.pathname === '/sp-config/v1/export/exp-1') return reply(200, { jobId: 'exp-1', type: 'EXPORT', status: SP_CONFIG.polls++ ? 'COMPLETE' : 'IN_PROGRESS' });
+      if (url.pathname === '/sp-config/v1/export/exp-1/download') return reply(200, { version: 1, tenant: 'acme', objects: SP_CONFIG.rules.map((r) => ({ version: 1, self: { type: 'RULE', id: r.id, name: r.name }, object: r, jwsHeader: 'h', jwsSignature: 'sig-' + r.id })) });
       const diag = /^\/sources\/v1\/([^/]+)\/connector\/(check-connection|ping-cluster|peek-resource-objects)$/.exec(url.pathname);
       if (diag && req.method === 'POST') {
         if (diag[2] === 'peek-resource-objects') {

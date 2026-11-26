@@ -29,9 +29,16 @@
     w.appendChild(el('section', { className: 'card' }, el('div', { className: 'card-h' }, el('h3', {}, 'Compare ', el('span', { className: 'pill blue', text: P.info.tenant }), ' with ', el('span', { className: 'pill blue', text: P.info.other })),
       el('button', { className: 'btn ghost sm', onclick: function () { api('/api/compare/disconnect', 'POST', {}).then(function () { P.info.other = null; P.data = null; renderTenant(); }); } }, 'Disconnect other tenant')),
       boxes,
-      el('p', { className: 'muted small', text: 'Cloud rules cannot be read with a plain read in ISC, so "Where rules are used" compares which sources, transforms, identity profiles, identity attributes and provisioning policies use each rule: a rule used in one tenant and not the other is a deployment gap. Connector rules are compared in full, code included.' }),
+      el('p', { className: 'muted small', text: '"Where rules are used" compares which sources, transforms, identity profiles, identity attributes and provisioning policies use each rule: a rule used in one tenant and not the other is a deployment gap. Connector rules are compared in full, code included.' }),
+      (function () {
+        var c = el('input', { type: 'checkbox', checked: !!P.cloudRuleCode, 'aria-describedby': 'cloud-rule-note' });
+        c.addEventListener('change', function () { P.cloudRuleCode = c.checked; renderTenant(); });
+        return el('div', { className: 'note', style: 'margin-top:10px' },
+          el('label', { className: 'check', style: 'font-weight:600' }, c, 'Also compare cloud rule code'),
+          el('div', { id: 'cloud-rule-note', className: 'small', style: 'margin-top:4px', text: 'ISC has no plain read for cloud rules. With this on, IdentityScope starts one SP-Config export job of rules in each tenant, waits for it and compares the code. The export reads configuration and changes nothing, but it is a job you will see in the tenant, and the API client needs SP-Config access (the sp:config:read or sp:config:manage scope). Off by default; not used by change history or the drift check.' }));
+      })(),
       el('div', { className: 'bar', style: 'margin-top:12px' },
-        el('button', { className: 'btn primary', disabled: !!P.busy || !P.kinds.length, onclick: function () { runJobInto(P, '/api/compare/run', { kinds: P.kinds }, renderTenant); } }, icon('cols'), 'Compare'),
+        el('button', { className: 'btn primary', disabled: !!P.busy || (!P.kinds.length && !P.cloudRuleCode), onclick: function () { runJobInto(P, '/api/compare/run', { kinds: P.kinds, cloudRuleCode: !!P.cloudRuleCode }, renderTenant); } }, icon('cols'), 'Compare'),
         el('button', { className: 'btn ghost sm', onclick: function () { P.kinds = P.info.kinds.map(function (k) { return k.kind; }); renderTenant(); } }, 'All'),
         el('button', { className: 'btn ghost sm', onclick: function () { P.kinds = []; renderTenant(); } }, 'None'))));
     if (P.busy) { w.appendChild(busyBox(P.busy)); return; }

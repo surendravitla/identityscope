@@ -14,6 +14,12 @@ export interface Request {
    * peek), after the user turned diagnostics on and confirmed the action.
    */
   diagnostic?: boolean;
+  /**
+   * Set only when the user turned on "Compare cloud rule code": allows starting an SP-Config export
+   * job of cloud rules (RULE) and nothing else. It reads configuration and changes none of it, but it
+   * is a POST that creates a job in the tenant, so it is off unless asked for.
+   */
+  exportJob?: boolean;
   /** Cancels the request (and any wait before a retry), e.g. when the user presses Stop. */
   signal?: AbortSignal;
 }
@@ -61,6 +67,8 @@ const READ_ONLY: { method: Request['method']; pattern: RegExp }[] = [
   { method: 'GET', pattern: /^\/form-definitions\/v1$/ },
   { method: 'GET', pattern: /^\/notification-templates\/v1$/ },
   { method: 'GET', pattern: /^\/segments\/v1$/ },
+  // Status and result of the opt-in cloud rule export (reads).
+  { method: 'GET', pattern: /^\/sp-config\/v1\/export\/[A-Za-z0-9-]+(\/download)?$/ },
   { method: 'GET', pattern: /^\/personal-access-tokens\/v1$/ },
   { method: 'GET', pattern: /^\/oauth-clients\/v1$/ },
 ];
@@ -77,10 +85,20 @@ const DIAGNOSTICS: { method: Request['method']; pattern: RegExp }[] = [
   { method: 'POST', pattern: /^\/sources\/v1\/[A-Za-z0-9-]+\/connector\/peek-resource-objects$/ },
 ];
 
+/** The one export the cloud rule comparison may start: cloud rules only, no other types, no options. */
+export function isRuleExport(req: Request): boolean {
+  if (req.method !== 'POST' || req.path !== '/sp-config/v1/export') return false;
+  const b = req.body as Record<string, unknown> | undefined;
+  if (!b || typeof b !== 'object' || Array.isArray(b)) return false;
+  const keys = Object.keys(b).filter((k) => b[k] !== undefined);
+  return keys.every((k) => k === 'description' || k === 'includeTypes') && typeof b['description'] === 'string' && Array.isArray(b['includeTypes']) && b['includeTypes'].length === 1 && b['includeTypes'][0] === 'RULE';
+}
+
 export function assertReadOnly(req: Request): void {
   const ok =
     READ_ONLY.some((r) => r.method === req.method && r.pattern.test(req.path)) ||
-    (req.diagnostic === true && DIAGNOSTICS.some((r) => r.method === req.method && r.pattern.test(req.path)));
+    (req.diagnostic === true && DIAGNOSTICS.some((r) => r.method === req.method && r.pattern.test(req.path))) ||
+    (req.exportJob === true && isRuleExport(req));
   if (!ok) throw new Error(`Refusing ${req.method} ${req.path}: identityscope only performs the read-only calls it needs`);
 }
 

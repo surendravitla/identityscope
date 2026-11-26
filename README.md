@@ -190,7 +190,12 @@ subscriptions, forms and email templates. It shows what exists only in one tenan
 differ; for code and templates, the first line that differs and how many lines do. IDs, timestamps and
 secrets are ignored; lifecycle states compare access profiles and sources by name. Cloud rules cannot
 be read with a plain read in ISC (only through an SP-Config export job), so "Where rules are used"
-compares which objects use each rule instead. Role membership criteria are not compared yet.
+compares which objects use each rule instead. To compare cloud rule code too, turn on **Also compare
+cloud rule code**: IdentityScope then starts one SP-Config export job of rules (type RULE only) in each
+tenant, waits for it and compares the code. The export reads configuration and changes nothing, but it
+is a job that shows in the tenant, and the API client needs SP-Config access (sp:config:read or
+sp:config:manage). It is off by default and never used by change history or the drift check. Role
+membership criteria are not compared yet.
 
 **Build & test** (top menu): try changes before you make them in ISC. Everything on this page runs on
 this computer or only reads ISC: nothing is created, changed, tested or started in the tenant.
@@ -561,7 +566,7 @@ returns certifications the token's identity may review, so run it with a certifi
 
 ## Security
 
-- **Read-only**: every request is checked against a fixed allow-list of thirty-one read endpoints (plus three opt-in connector diagnostics, see below) before it
+- **Read-only**: every request is checked against a fixed allow-list of thirty-three read endpoints (plus three opt-in connector diagnostics, see below) before it
   is sent; anything else is refused, including in the UI Development Kit adapter.
 - **No other servers involved**: data travels only between ISC and where you run the tool.
 - **Secrets**: read from environment variables; the config loader warns when one is written in a file.

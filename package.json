@@ -1,6 +1,6 @@
 {
   "name": "identityscope",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "description": "IdentityScope: daily checks, investigations, reports, certifications and configuration insight for SailPoint Identity Security Cloud. Read-only.",
   "type": "module",
   "license": "MIT",

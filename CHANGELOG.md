@@ -2,6 +2,14 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.19.0
+
+- **Compare tenants: cloud rule code**, opt-in. With "Also compare cloud rule code" on, IdentityScope
+  starts one SP-Config export job of cloud rules in each tenant (the only way ISC offers to read them),
+  waits for it and compares the code: first differing line and how many lines differ. Off by default;
+  never used by change history or the drift check. The read-only guard allows exactly this export
+  (rules only, no other types or options) and only with the switch on.
+
 ## 0.18.0
 
 - **Compare tenants** now covers 18 kinds of configuration, up from 6: provisioning policies, connector

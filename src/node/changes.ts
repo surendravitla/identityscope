@@ -62,7 +62,7 @@ export class ChangeHistory {
 
 export async function takeSnapshot(t: Transport, tenant: string, now: Date = new Date(), onProgress?: (m: string) => void): Promise<ConfigSnapshot> {
   const out: ConfigSnapshot = { tenant, taken: now.toISOString(), kinds: {}, errors: {} };
-  for (const { kind, label } of COMPARE_KINDS) {
+  for (const { kind, label } of COMPARE_KINDS.filter((k) => !k.optIn)) {
     onProgress?.(`Reading ${label.toLowerCase()}...`);
     try {
       out.kinds[kind] = Object.fromEntries(await snapshot(t, kind));
@@ -75,7 +75,7 @@ export async function takeSnapshot(t: Transport, tenant: string, now: Date = new
 
 /** What changed from an older snapshot to a newer one: "only in A" means removed, "only in B" means added. */
 export function diffSnapshots(older: ConfigSnapshot, newer: ConfigSnapshot): KindComparison[] {
-  return COMPARE_KINDS.map(({ kind, label }) => {
+  return COMPARE_KINDS.filter((k) => !k.optIn).map(({ kind, label }) => {
     const err = newer.errors[kind] ?? older.errors[kind];
     if (err || !older.kinds[kind] || !newer.kinds[kind]) return { kind, label, onlyA: [], onlyB: [], different: [], same: 0, error: err ?? 'Not in both snapshots' };
     return compareMaps(kind, label, new Map(Object.entries(older.kinds[kind]!)), new Map(Object.entries(newer.kinds[kind]!)));

@@ -656,13 +656,16 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       tenantB = undefined;
       return send(res, 200, { ok: true });
     }
-    if (route === 'GET /api/compare') return send(res, 200, { tenant, other: tenantB ?? null, kinds: COMPARE_KINDS });
+    if (route === 'GET /api/compare') return send(res, 200, { tenant, other: tenantB ?? null, kinds: COMPARE_KINDS.filter((k) => !k.optIn) });
     if (route === 'POST /api/compare/run') {
       const t = need();
       if (!transportB) throw new HttpProblem(400, 'Connect the other tenant first.');
       const t2 = transportB;
       const b = await readJson(req);
-      const kinds = (Array.isArray(b['kinds']) ? b['kinds'] : COMPARE_KINDS.map((k) => k.kind)).map(String).filter((k) => COMPARE_KINDS.some((x) => x.kind === k)) as CompareKind[];
+      const plain = COMPARE_KINDS.filter((k) => !k.optIn);
+      const kinds = (Array.isArray(b['kinds']) ? b['kinds'] : plain.map((k) => k.kind)).map(String).filter((k) => plain.some((x) => x.kind === k)) as CompareKind[];
+      // Cloud rule code only when the user turned it on: it starts an SP-Config export job of rules in each tenant.
+      if (b['cloudRuleCode'] === true) kinds.push('cloudRules');
       const [la, lb] = [tenant ?? 'this tenant', tenantB ?? 'other tenant'];
       return send(res, 202, {
         job: background('comparing tenants', async (progress) => {

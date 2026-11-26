@@ -3,6 +3,7 @@
  * production) by object name: what exists only in one, and what differs.
  * IDs, timestamps and secrets are ignored. Read-only on both tenants.
  */
+import { exportCloudRules } from './cloud-rules.js';
 import { redactSecrets } from './tenant.js';
 import { pageList, pageSearch, type Transport } from './transport.js';
 
@@ -11,6 +12,7 @@ export type CompareKind =
   | 'provisioningPolicies'
   | 'transforms'
   | 'connectorRules'
+  | 'cloudRules'
   | 'ruleUsage'
   | 'identityProfiles'
   | 'lifecycleStates'
@@ -25,11 +27,13 @@ export type CompareKind =
   | 'triggerSubscriptions'
   | 'forms'
   | 'notificationTemplates';
-export const COMPARE_KINDS: { kind: CompareKind; label: string }[] = [
+/** optIn: not compared unless asked for (it starts a job in the tenant), and never in change history or the drift check. */
+export const COMPARE_KINDS: { kind: CompareKind; label: string; optIn?: boolean }[] = [
   { kind: 'sources', label: 'Sources' },
   { kind: 'provisioningPolicies', label: 'Provisioning policies' },
   { kind: 'transforms', label: 'Transforms' },
   { kind: 'connectorRules', label: 'Connector rules' },
+  { kind: 'cloudRules', label: 'Cloud rules (code)', optIn: true },
   { kind: 'ruleUsage', label: 'Where rules are used' },
   { kind: 'identityProfiles', label: 'Identity profiles' },
   { kind: 'lifecycleStates', label: 'Lifecycle states' },
@@ -158,6 +162,7 @@ export async function snapshot(t: Transport, kind: CompareKind): Promise<Map<str
   if (kind === 'identityProfiles') for await (const p of pageList(t, '/identity-profiles/v1', {})) put(p['name'], p);
   if (kind === 'workflows') for await (const w of pageList(t, '/workflows/v1', {})) put(w['name'], w);
   if (kind === 'connectorRules') for await (const r of pageList(t, '/connector-rules/v1', {})) put(r['name'], { type: r['type'], description: r['description'], signature: r['signature'], attributes: r['attributes'], script: (r['sourceCode'] as Record<string, unknown> | undefined)?.['script'] });
+  if (kind === 'cloudRules') for (const [name, r] of await exportCloudRules(t)) put(name, r);
   if (kind === 'identityAttributes') for await (const x of pageList(t, '/identity-attributes/v1', {})) put(x['name'], x);
   if (kind === 'governanceGroups') for await (const x of pageList(t, '/workgroups/v1', {})) put(x['name'], x);
   if (kind === 'segments') for await (const x of pageList(t, '/segments/v1', {})) put(x['name'], x);
