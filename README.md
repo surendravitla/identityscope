@@ -187,32 +187,50 @@ memory only) and compare sources, transforms, identity profiles, roles, access p
 workflows by name: what exists only in one tenant and which settings differ. IDs, timestamps and
 secrets are ignored. Role membership criteria are not compared yet.
 
-**Transform lab** (Tenant tab): run a transform on this computer and see each step, without
-saving anything to ISC. Start from one of your transforms or identity profile mappings, or paste a
-draft; give an input value, identity attributes and accounts. It supports the documented transform
-types (Velocity in static values with `$__dateTool`, `$__mathTool` and `$__numberTool`, dates in GMT,
-lookups, references to your other transforms, account selection with filters). Results are marked
-when only ISC can know them (custom rules, username uniqueness, some phone and country formats) and
-the engine lists what it assumed where SailPoint's documentation is silent. Keep **test cases** per
-transform (saved in `lab-tests.json` on this computer) and run them all at once. **Try it on real
-people** reads up to 2,000 people with their accounts and works the value out for each; with an
-attribute to compare, it shows where the result differs from what ISC holds now, which checks a
-change before you make it, and checks the engine against your own tenant. The engine matches 31 of
-the 34 runnable examples in SailPoint's transform documentation; the other three are formats only
-ISC can work out (three further examples contain errors in the documentation itself).
+**Build & test** (top menu): try changes before you make them in ISC. Everything on this page runs on
+this computer or only reads ISC: nothing is created, changed, tested or started in the tenant.
 
-**Workflow lab** (Tenant tab): walk a workflow step by step on this computer with a trigger you give
-it: which branch each comparison takes, what each Define Variable step produces and what each action
-would send (secrets hidden). Nothing is called, so the workflow does not need to be disabled. Pretend
-the output of any step. **Replay real runs** reads the history of recent executions (ISC keeps 90
-days) and runs each again: "as it ran" checks the simulator against ISC, "with my edits" shows which
-real runs would take a different path with your draft. Loops run their first five items; forms,
-external triggers and custom actions are described, not run.
-
-**Credential map** (Tenant tab): every client ID, user and endpoint used in workflow steps and source
-connections, grouped by credential, with secrets typed into a step, steps too old to use Parameter
-Storage, calls to another ISC tenant and credential providers marked: a checklist for rotating a
-secret or promoting to production. Secret values are never read; only whether a field is filled in.
+- **Transform lab**: run a transform on this computer and see each step, without
+  saving anything to ISC. Start from one of your transforms or identity profile mappings, or paste a
+  draft; give an input value, identity attributes and accounts. It supports the documented transform
+  types (Velocity in static values with `$__dateTool`, `$__mathTool` and `$__numberTool`, dates in GMT,
+  lookups, references to your other transforms, account selection with filters). Results are marked
+  when only ISC can know them (custom rules, username uniqueness, some phone and country formats) and
+  the engine lists what it assumed where SailPoint's documentation is silent. Keep **test cases** per
+  transform (saved in `lab-tests.json` on this computer) and run them all at once. **Try it on real
+  people** reads up to 2,000 people with their accounts and works the value out for each; with an
+  attribute to compare, it shows where the result differs from what ISC holds now, which checks a
+  change before you make it, and checks the engine against your own tenant. The engine matches 31 of
+  the 34 runnable examples in SailPoint's transform documentation; the other three are formats only
+  ISC can work out (three further examples contain errors in the documentation itself).
+- **Workflow lab**: walk a workflow step by step on this computer with a trigger you give
+  it: which branch each comparison takes, what each Define Variable step produces and what each action
+  would send (secrets hidden). Nothing is called, so the workflow does not need to be disabled. Pretend
+  the output of any step. **Replay real runs** reads the history of recent executions (ISC keeps 90
+  days) and runs each again: "as it ran" checks the simulator against ISC, "with my edits" shows which
+  real runs would take a different path with your draft. Loops run their first five items; forms,
+  external triggers and custom actions are described, not run.
+- **Transform impact**: before you change a transform, every identity profile mapping, other transform
+  and source provisioning policy that uses it, also through chains of transforms ("through Clean
+  Name → Build Email"), and how many people those identity profiles cover. Lists transforms nothing
+  uses. Rules run code IdentityScope cannot read, so anything a rule does is not included.
+- **Account create preview**: what a source's create (or update, enable, disable) policy would produce
+  for one person, field by field, worked out with the Transform lab engine. Required fields that would
+  be empty are flagged; password fields are never worked out or shown; generators and rules are marked
+  as only known to ISC.
+- **Workflow health**: runs and failures of every workflow per week over 7 to 90 days, flags (fails
+  every run, failing more this week, enabled but never ran, last run failed) and why runs failed,
+  read from the history of failed runs and grouped, with IDs, numbers and names taken out so the
+  same problem counts once.
+- **Role change preview**: the same tool as under Role tools, here too.
+- **Drift check**: approve a configuration snapshot from the change history as the baseline (for
+  example the day a release went to production); IdentityScope keeps a copy. **Check for drift now**
+  reads the configuration again and lists what was added, removed or changed since, setting by
+  setting.
+- **Credential map**: every client ID, user and endpoint used in workflow steps and source
+  connections, grouped by credential, with secrets typed into a step, steps too old to use Parameter
+  Storage, calls to another ISC tenant and credential providers marked: a checklist for rotating a
+  secret or promoting to production. Secret values are never read; only whether a field is filled in.
 
 **Ownership** (Lookup tab): who owns every source, role, access profile, entitlement, workflow and
 identity profile; how many have no owner; and everything owned by people who left or no longer
@@ -514,7 +532,7 @@ needs a user level that allows these calls; Org admin covers all of them.
 | accessRequests | `idn:access-request-status:read` | Org admin |
 | identityProfiles | `idn:identity-profile:read` | Org admin |
 | Tenant page (clusters, workflows, transforms) | `idn:remote-client:read`, `sp:workflow:read`, `sp:workflow-execution:read`, `idn:transform:read` | Org admin |
-| Transform lab, Workflow lab, Credential map | `idn:transform:read`, `idn:identity-profile:read`; on people also `sp:search:read`, `idn:accounts:read`; replay `sp:workflow-execution:read`; credential map `sp:workflow:read`, `idn:sources:read` | Org admin |
+| Build & test | Transform lab and impact: `idn:transform:read`, `idn:identity-profile:read`, `idn:sources:read`, `sp:search:read`; on people and account preview also `idn:accounts:read`; workflow lab, replay and health: `sp:workflow:read`, `sp:workflow-execution:read`; drift check: the scopes of Change history; role preview: those of Role tools | Org admin |
 | Certifications page | `idn:campaign:read`, `idn:certification:read` (a certification admin sees every reviewer) | Org admin, Certification admin |
 | API credentials (Tenant page) | `sp:all-personal-access-tokens:read` or `sp:my-personal-access-tokens:read`, `sp:oauth-client:read` | Any (all tokens: Org admin) |
 | Connector diagnostics (opt-in) | `idn:source-connector:manage` (only needed if you turn diagnostics on) | Org admin |
@@ -530,7 +548,7 @@ returns certifications the token's identity may review, so run it with a certifi
 
 ## Security
 
-- **Read-only**: every request is checked against a fixed allow-list of nineteen read endpoints (plus three opt-in connector diagnostics, see below) before it
+- **Read-only**: every request is checked against a fixed allow-list of twenty-one read endpoints (plus three opt-in connector diagnostics, see below) before it
   is sent; anything else is refused, including in the UI Development Kit adapter.
 - **No other servers involved**: data travels only between ISC and where you run the tool.
 - **Secrets**: read from environment variables; the config loader warns when one is written in a file.

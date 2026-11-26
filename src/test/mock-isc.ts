@@ -353,7 +353,19 @@ const historyOf = (input: Record<string, unknown>, executed: string[], status: s
     { type: 'WorkflowExecutionCompleted', timestamp: daysAgo(1), attributes: {} },
   ],
 });
+const failedHistory = (request: string, user: string) => ({
+  status: 'Failed',
+  history: [
+    { type: 'WorkflowExecutionStarted', timestamp: daysAgo(1), attributes: { input: {} } },
+    { type: 'ActivityTaskScheduled', timestamp: daysAgo(1), attributes: { displayName: 'Call ISC' } },
+    { type: 'ActivityTaskFailed', timestamp: daysAgo(1), attributes: { displayName: 'Call ISC', error: `HTTP 401 Unauthorized: token for "${user}" rejected (request ${request})` } },
+    { type: 'WorkflowExecutionFailed', timestamp: daysAgo(1), attributes: {} },
+  ],
+});
 export const WORKFLOW_HISTORY: Record<string, unknown> = {
+  'run-9': failedHistory('88421', 'isc-client-x'),
+  'run-10': failedHistory('99107', 'isc-client-y'),
+  'run-11': failedHistory('10233', 'isc-client-x'),
   'run-1': historyOf({ identity: { id: 'id-dana', name: 'dana' }, changes: [{ attribute: 'cloudLifecycleState', oldValue: 'active', newValue: 'inactive' }] }, ['Get Identity', 'Define Variable', 'Is Leaver', 'HTTP Request'], 'Completed'),
   'run-2': historyOf({ identity: { id: 'id-eve', name: 'eve' }, changes: [{ attribute: 'department', oldValue: 'Sales', newValue: 'IT' }] }, ['Get Identity', 'Define Variable', 'Is Leaver'], 'Completed'),
 };
@@ -362,6 +374,11 @@ export const WORKFLOW_RUNS: Record<string, Record<string, unknown>[]> = {
     { id: 'run-1', workflowId: 'wf-1', status: 'Failed', startTime: daysAgo(0.2), closeTime: daysAgo(0.19) },
     { id: 'run-2', workflowId: 'wf-1', status: 'Completed', startTime: daysAgo(0.5), closeTime: daysAgo(0.49) },
     { id: 'run-3', workflowId: 'wf-1', status: 'Failed', startTime: daysAgo(3), closeTime: daysAgo(3) },
+  ],
+  'wf-2': [
+    { id: 'run-9', workflowId: 'wf-2', status: 'Failed', startTime: daysAgo(1), closeTime: daysAgo(1) },
+    { id: 'run-10', workflowId: 'wf-2', status: 'Failed', startTime: daysAgo(2), closeTime: daysAgo(2) },
+    { id: 'run-11', workflowId: 'wf-2', status: 'Failed', startTime: daysAgo(9), closeTime: daysAgo(9) },
   ],
 };
 // API credentials. 'test-client' is the token the tests connect with (owned by Alice).
@@ -390,6 +407,24 @@ export const TRANSFORMS = [
   { id: 'tr-2', name: 'Email Lower', type: 'lower', internal: false, attributes: { input: { type: 'reference', attributes: { id: 'Department Lookup' } } } },
   { id: 'tr-3', name: 'Unused Trim', type: 'trim', internal: false, attributes: {} },
 ];
+/** Provisioning policies per source (account create preview, transform impact). */
+export const PROVISIONING_POLICIES: Record<string, unknown[]> = {
+  'src-ad': [
+    {
+      name: 'Account',
+      usageType: 'CREATE',
+      fields: [
+        { name: 'sAMAccountName', transform: { type: 'identityAttribute', attributes: { name: 'uid' } }, isRequired: true, type: 'string' },
+        { name: 'mail', transform: { type: 'identityAttribute', attributes: { name: 'email' } }, isRequired: true, type: 'string' },
+        { name: 'department', transform: { type: 'reference', attributes: { id: 'Email Lower', input: { type: 'identityAttribute', attributes: { name: 'department' } } } }, isRequired: false, type: 'string' },
+        { name: 'password', transform: { type: 'generator', attributes: { name: 'Create Password' } }, isRequired: true, type: 'secret' },
+        { name: 'description', isRequired: false, type: 'string' },
+        { name: 'distinguishedName', transform: { type: 'static', attributes: { cn: { type: 'identityAttribute', attributes: { name: 'displayName' } }, value: 'CN=$cn,OU=Users,DC=acme,DC=com' } }, isRequired: true, type: 'string' },
+      ],
+    },
+    { name: 'Disable', usageType: 'DISABLE', fields: [] },
+  ],
+};
 export const SOURCE_DETAILS: Record<string, Record<string, unknown>> = {
   'src-ad': {
     id: 'src-ad',
@@ -682,6 +717,8 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
       if (runs) return list(WORKFLOW_RUNS[runs[1]!] ?? []);
       const hist = /^\/workflow-executions\/v1\/([^/]+)\/history-v2$/.exec(url.pathname);
       if (hist) return WORKFLOW_HISTORY[hist[1]!] ? reply(200, WORKFLOW_HISTORY[hist[1]!]) : reply(404, { messages: [{ text: 'execution archived or not found' }] });
+      const pol = /^\/sources\/v1\/([^/]+)\/provisioning-policies$/.exec(url.pathname);
+      if (pol) return reply(200, PROVISIONING_POLICIES[pol[1]!] ?? []);
       const srcOne = /^\/sources\/v1\/([^/]+)$/.exec(url.pathname);
       if (srcOne && req.method === 'GET') return SOURCE_DETAILS[srcOne[1]!] ? reply(200, SOURCE_DETAILS[srcOne[1]!]) : reply(404, { messages: [{ text: 'not found' }] });
       const role = /^\/roles\/v1\/([^/]+)$/.exec(url.pathname);

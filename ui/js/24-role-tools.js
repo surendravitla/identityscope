@@ -16,6 +16,8 @@
   state.imp = { roleId: '', criteria: null, loaded: null };
 
   function renderRoles() {
+    // The role change preview also lives on the Build & test page: redraw that page when it is open.
+    if (state.page === 'build') { renderBuild(); return; }
     var outer = $('roles');
     outer.textContent = '';
     var w = el('div', { className: 'wrap', style: 'max-width:1180px' });
@@ -97,7 +99,7 @@
   function critRow(leaf, onRemove) {
     leaf.key = leaf.key || { type: 'IDENTITY', property: '', sourceId: null };
     var attrs = identityAttrs();
-    var type = el('select', { className: 'input' }, el('option', { value: 'IDENTITY', text: 'Identity attribute' }), el('option', { value: 'ACCOUNT', text: 'Account attribute' }), el('option', { value: 'ENTITLEMENT', text: 'Entitlement' }));
+    var type = el('select', { className: 'input', 'aria-label': 'Condition on' }, el('option', { value: 'IDENTITY', text: 'Identity attribute' }), el('option', { value: 'ACCOUNT', text: 'Account attribute' }), el('option', { value: 'ENTITLEMENT', text: 'Entitlement' }));
     type.value = leaf.key.type;
     type.addEventListener('change', function () {
       leaf.key.type = type.value;
@@ -112,7 +114,7 @@
     var prop = el('input', { className: 'input', value: name, placeholder: leaf.key.type === 'ENTITLEMENT' ? 'memberOf' : 'attribute name', list: leaf.key.type === 'IDENTITY' ? dl1 : null });
     prop.addEventListener('input', function () { leaf.key.property = 'attribute.' + prop.value.trim(); });
     prop.addEventListener('change', function () { renderRoles(); });
-    var op = el('select', { className: 'input' }, CRIT_OPS.map(function (o) { return el('option', { value: o[0], text: o[1] }); }));
+    var op = el('select', { className: 'input', 'aria-label': 'Comparison' }, CRIT_OPS.map(function (o) { return el('option', { value: o[0], text: o[1] }); }));
     op.value = leaf.operation;
     op.addEventListener('change', function () { leaf.operation = op.value; });
     var a = attrs.filter(function (x) { return x.name === name; })[0];
@@ -123,7 +125,7 @@
       el('button', { className: 'btn icon ghost', title: 'Remove', onclick: onRemove }, icon('x')));
   }
   function opSelect(node) {
-    var s = el('select', { className: 'input', style: 'width:auto;display:inline-block' }, el('option', { value: 'AND', text: 'all' }), el('option', { value: 'OR', text: 'any' }));
+    var s = el('select', { className: 'input', style: 'width:auto;display:inline-block', 'aria-label': 'All or any' }, el('option', { value: 'AND', text: 'all' }), el('option', { value: 'OR', text: 'any' }));
     s.value = node.operation;
     s.addEventListener('change', function () { node.operation = s.value; });
     return s;

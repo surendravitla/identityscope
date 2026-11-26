@@ -23,6 +23,10 @@ import { TransformEngine } from '../core/lab/transforms.js';
 import { readMappings, readTransforms, runOnPeople } from '../core/lab/transform-people.js';
 import { allStepNames, readHistory, replay, simulate, type ReplayResult } from '../core/lab/workflows.js';
 import { credentialMap } from '../core/lab/credential-map.js';
+import { transformImpact } from '../core/lab/transform-impact.js';
+import { policyPreview } from '../core/lab/policy-preview.js';
+import { workflowHealth } from '../core/lab/workflow-health.js';
+import { Baselines, drift } from './drift.js';
 import { pageList } from '../core/transport.js';
 import { accessEnding, ATTRIBUTE_NAME, catalogQuality, identityGrowth, iscAdmins, levelLabel, peopleEnding, reviewerReminders, stuckOnLeavers, type PeopleEndingSettings } from '../core/warnings.js';
 import { newAdmins, readCounts, recordCount } from './keep.js';
@@ -1255,6 +1259,88 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       if (!a || !b2) throw new HttpProblem(404, 'Pick two days that have a snapshot.');
       const [older, newer] = a.taken <= b2.taken ? [a, b2] : [b2, a];
       return send(res, 200, { from: older.taken.slice(0, 10), to: newer.taken.slice(0, 10), kinds: diffSnapshots(older, newer) });
+    }
+    // ---------- Build & test: impact, policy preview, workflow health, drift ----------
+    if (route === 'POST /api/build/impact/run') {
+      const t = need();
+      return send(res, 202, {
+        job: background('finding where transforms are used', async (progress) => {
+          const o = await transformImpact(t, progress);
+          const rows = o.transforms.flatMap((x) => (x.uses.length ? x.uses.map((u) => [x.name, u.kind, u.where, u.detail ?? null, u.via.length ? u.via.join(' → ') : 'directly'] as Cell[]) : [[x.name, 'Not used', null, null, null] as Cell[]]));
+          return { extra: o, table: tableResult('Where transforms are used', ['Transform', 'Used by', 'Where', 'Attribute or field', 'How'], rows, Date.now(), o.notes) };
+        }),
+      });
+    }
+    if (route === 'GET /api/build/sources') {
+      const t = need();
+      const list: Record<string, unknown>[] = [];
+      for await (const x of pageList(t, '/sources/v1', {})) list.push({ id: x['id'], name: x['name'], type: x['type'] ?? x['connectorName'] });
+      return send(res, 200, list);
+    }
+    if (route === 'POST /api/build/policy/run') {
+      const t = need();
+      const b = await readJson(req);
+      const sourceId = String(b['sourceId'] ?? '');
+      const person = String(b['person'] ?? '').trim();
+      if (!/^[A-Za-z0-9-]+$/.test(sourceId)) throw new HttpProblem(400, 'Pick a source.');
+      if (!person) throw new HttpProblem(400, 'Name the person (username, email or display name).');
+      const usageType = /^[A-Z_]{2,40}$/.test(String(b['usageType'] ?? '')) ? String(b['usageType']) : 'CREATE';
+      return send(res, 202, {
+        job: background('previewing an account', async (progress) => {
+          const o = await policyPreview(t, { sourceId, usageType, person, now: opts.now?.() ?? new Date(), onProgress: progress });
+          const rows = o.fields.map((f) => [f.field, f.required ? 'yes' : null, f.value === undefined || f.value === null ? null : typeof f.value === 'string' ? f.value : JSON.stringify(f.value), f.status, f.error ?? f.note ?? null] as Cell[]);
+          return { extra: o, table: tableResult(`${o.source} ${o.usageType} preview${o.person ? `: ${o.person.name}` : ''}`, ['Field', 'Required', 'Value', 'Result', 'Note'], rows, Date.now(), [...o.warnings, ...o.assumptions]) };
+        }),
+      });
+    }
+    if (route === 'POST /api/build/health/run') {
+      const t = need();
+      const b = await readJson(req);
+      return send(res, 202, {
+        job: background('reading workflow health', async (progress) => {
+          const o = await workflowHealth(t, { days: Number(b['days']) || 30, now: opts.now?.() ?? new Date(), onProgress: progress });
+          const rows = o.workflows.map((w) => [w.name, w.enabled ? 'yes' : 'no', w.runs, w.failed, w.rate, w.weeks.map((x) => `${x.failed}/${x.runs}`).join(' '), w.lastRun ?? null, w.flags.join('; ') || null, w.topCause ?? null] as Cell[]);
+          return { extra: o, table: tableResult(`Workflow health, last ${o.days} days`, ['Workflow', 'Enabled', 'Runs', 'Failed', 'Failure %', 'Failed/runs per week', 'Last run', 'Flags', 'Most common cause'], rows, Date.now(), o.notes) };
+        }),
+      });
+    }
+    const baselines = () => new Baselines(join(home, 'baselines'));
+    if (route === 'GET /api/build/drift') {
+      if (!tenant) throw new HttpProblem(400, 'Connect to a tenant first.');
+      return send(res, 200, { baseline: baselines().get(tenant)?.baseline ?? null, days: changeHistory().list(tenant) });
+    }
+    if (route === 'POST /api/build/drift/baseline') {
+      if (!tenant) throw new HttpProblem(400, 'Connect to a tenant first.');
+      const b = await readJson(req);
+      const day = String(b['day'] ?? '');
+      if (!day) {
+        baselines().clear(tenant);
+        return send(res, 200, { baseline: null });
+      }
+      const snap = changeHistory().load(tenant, day);
+      if (!snap) throw new HttpProblem(404, 'Pick a day that has a snapshot.');
+      const baseline = { day, note: String(b['note'] ?? '').slice(0, 300), by: signedInAs ?? 'this computer', approvedAt: new Date().toISOString() };
+      baselines().set(tenant, baseline, snap);
+      return send(res, 200, { baseline });
+    }
+    if (route === 'POST /api/build/drift/run') {
+      const t = need();
+      const tk = tenant ?? 'tenant';
+      const saved = baselines().get(tk);
+      if (!saved) throw new HttpProblem(400, 'Approve a baseline first.');
+      return send(res, 202, {
+        job: background('checking for drift', async (progress) => {
+          const now = await takeSnapshot(t, tk, opts.now?.() ?? new Date(), progress);
+          const d = drift(saved.baseline, saved.snapshot, now);
+          const rows: Cell[][] = d.kinds.flatMap((k) => [
+            ...k.onlyB.map((n) => [k.label, 'Added since the baseline', n, null] as Cell[]),
+            ...k.onlyA.map((n) => [k.label, 'Removed since the baseline', n, null] as Cell[]),
+            ...k.different.map((x) => [k.label, 'Changed', x.name, x.differences.slice(0, 5).map((f) => `${f.path}: ${f.a} → ${f.b}`).join('; ')] as Cell[]),
+          ]);
+          const notes = d.kinds.filter((k) => k.error).map((k) => `${k.label}: ${k.error}`);
+          return { extra: d, table: tableResult(`Drift since ${saved.baseline.day}`, ['Type', 'Change', 'Name', 'What changed'], rows, Date.now(), notes) };
+        }),
+      });
     }
     // ---------- audit evidence pack ----------
     if (route === 'GET /api/evidence') return send(res, 200, { sections: EVIDENCE_SECTIONS.map(({ id, label, description }) => ({ id, label, description })) });

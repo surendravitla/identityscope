@@ -6,6 +6,7 @@
     state.disc[dataset] = { loading: true };
     api('/api/discover/' + dataset).then(function (r) { state.disc[dataset] = r; }, function (e) { state.disc[dataset] = { error: errorText(e) }; })
       .then(function () {
+        if (state.page === 'build' && state.bt && state.bt.tab === 'roles' && dataset === 'identities' && !state.imp.busy) { renderBuild(); return; }
         if (!$('roles').classList.contains('hidden')) { if (dataset === 'identities' && ((state.roleTab === 'impact' && !state.imp.busy) || (state.roleTab === 'mining' && !state.mn.busy))) renderRoles(); return; }
         if (state.current && !state.running && state.tab !== 'yaml' && state.current.def.from.dataset === dataset) renderMain();
       });

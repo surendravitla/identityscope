@@ -24,10 +24,10 @@ nav{display:flex;gap:2px;margin-left:10px}
 .navbtn{display:flex;align-items:center;gap:7px;background:transparent;border:none;color:rgba(255,255,255,.7);padding:7px 13px;border-radius:8px;cursor:pointer}
 .navbtn:hover{color:#fff;background:rgba(255,255,255,.07)}
 .navbtn.active{background:var(--nav2);color:#fff;font-weight:600}
-@media (max-width:1680px){.navbtn{padding:7px 9px;gap:5px}.navbtn svg.i{display:none}.tenant{max-width:260px}.tagline{display:none}.hbtn{padding:6px 9px}}
-@media (max-width:1500px){.hbtn svg.i{display:none}.calls{display:none}.tenant{max-width:200px}header{gap:10px}}
+@media (max-width:2100px){.navbtn{padding:7px 9px;gap:5px}.navbtn svg.i{display:none}.tenant{max-width:260px}.tagline{display:none}.hbtn{padding:6px 9px}}
+@media (max-width:1800px){.hbtn svg.i{display:none}.calls{display:none}.tenant{max-width:200px}header{gap:10px}}
 .navbtn,.hbtn,.tenant{white-space:nowrap}
-@media (max-width:1500px){.calls{display:none}.brand{font-size:0}.brand .logo{font-size:12px}nav{margin-left:2px}}
+@media (max-width:1800px){.calls{display:none}.brand{font-size:0}.brand .logo{font-size:12px}nav{margin-left:2px}}
 .spacer{flex:1}
 .tenant{display:flex;align-items:center;gap:8px;font-size:12.5px;color:rgba(255,255,255,.82);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:4px 12px 4px 10px;max-width:420px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dot{width:8px;height:8px;border-radius:50%;background:#34d399;box-shadow:0 0 0 3px rgba(52,211,153,.18);flex-shrink:0}
@@ -320,4 +320,11 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
 #schedules .card .bar{margin-top:6px}
 .tokchip{border:0;cursor:pointer;background:#fef3c7;color:#92400e;border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:600;white-space:nowrap}
 .tokchip{flex-shrink:0}.tokchip .tk-short{display:none}
-@media (max-width:1500px){.tokchip .tk-long{display:none}.tokchip .tk-short{display:inline}.tokchip{padding:4px 9px}}
+@media (max-width:1440px){.navbtn{padding:7px 6px;font-size:13.5px}header{gap:8px}.hbtn{padding:6px 8px}}
+@media (max-width:1300px){.navbtn{padding:6px 4px;font-size:13px}}
+@media (max-width:1800px){.tokchip .tk-long{display:none}.tokchip .tk-short{display:inline}.tokchip{padding:4px 9px}}
+.wkbars{display:inline-flex;align-items:flex-end;gap:2px;height:24px;vertical-align:middle}
+.wkbar{width:9px;background:#cbd5e1;border-radius:2px 2px 0 0;display:flex;align-items:flex-end;overflow:hidden}
+.wkfail{width:100%;background:#dc2626}
+.linkbtn{background:none;border:0;padding:0;color:var(--accent,#2563eb);cursor:pointer;font:inherit;text-align:left;text-decoration:underline;text-underline-offset:2px}
+.linkbtn:focus-visible{outline:2px solid currentColor;outline-offset:2px}

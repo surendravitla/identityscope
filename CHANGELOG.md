@@ -2,6 +2,23 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.16.0
+
+- New top menu page **Build & test** with everything for trying changes before making them in ISC.
+  The Transform lab, Workflow lab and Credential map moved there from the Tenant page.
+- **Transform impact**: where each transform is used (identity profiles, other transforms, provisioning
+  policies, also through chains of transforms) and how many people that covers; transforms nothing uses.
+- **Account create preview**: a source's create (or other) policy worked out for one person, field by
+  field; empty required fields flagged; passwords never worked out or shown.
+- **Workflow health**: runs and failures per workflow per week, flags, and failure causes grouped from
+  the history of failed runs.
+- **Drift check**: approve a configuration snapshot as the baseline and list what changed since.
+- **Role change preview** is also on Build & test (same tool as under Role tools).
+- Allow-list: one new read, a source's provisioning policies.
+- Fixes: the header fits at every width from 1280 to 2200 pixels with the extra menu item; the role
+  criteria editor's drop-downs have names for screen readers; the Warnings page is hidden when the
+  All tenants overview opens.
+
 ## 0.15.0
 
 - **Tenant > Transform lab**: run a transform on this computer with a step-by-step trace (Velocity,

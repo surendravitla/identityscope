@@ -60,16 +60,18 @@
     $('nav-checks').classList.toggle('active', name === 'checks');
     $('nav-lookup').classList.toggle('active', name === 'lookup');
     $('nav-tenant').classList.toggle('active', name === 'tenant');
+    $('nav-build').classList.toggle('active', name === 'build');
     $('nav-certs').classList.toggle('active', name === 'certs');
     $('nav-monthly').classList.toggle('active', name === 'monthly');
     $('nav-warnings').classList.toggle('active', name === 'warnings');
     $('app').classList.toggle('hidden', name !== 'reports');
-    ['schedules', 'roles', 'checks', 'lookup', 'certs', 'monthly', 'warnings'].forEach(function (p) { $(p).classList.toggle('hidden', name !== p); });
+    ['schedules', 'roles', 'checks', 'lookup', 'certs', 'monthly', 'warnings', 'build'].forEach(function (p) { $(p).classList.toggle('hidden', name !== p); });
     if (name === 'certs') renderAudit();
     if (name === 'monthly') { state.mr.data = null; renderInsights(); }
     if (name === 'warnings') renderWarnings();
     $('tenant-page').classList.toggle('hidden', name !== 'tenant');
     if (name === 'tenant') renderTenant();
+    if (name === 'build') renderBuild();
     if (name === 'schedules') loadSchedules();
     if (name === 'roles') renderRoles();
     if (name === 'checks') renderChecks();
@@ -78,6 +80,7 @@
   $('nav-checks').addEventListener('click', function () { showPage('checks'); });
   $('nav-lookup').addEventListener('click', function () { showPage('lookup'); });
   $('nav-tenant').addEventListener('click', function () { showPage('tenant'); });
+  $('nav-build').addEventListener('click', function () { showPage('build'); });
   $('nav-certs').addEventListener('click', function () { showPage('certs'); });
   $('nav-monthly').addEventListener('click', function () { showPage('monthly'); });
   $('nav-warnings').addEventListener('click', function () { showPage('warnings'); });

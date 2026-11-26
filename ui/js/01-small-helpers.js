@@ -125,6 +125,7 @@
   add($('nav-warnings'), [icon('clock'), 'Warnings']);
   add($('nav-lookup'), [icon('search'), 'Lookup']);
   add($('nav-tenant'), [icon('db'), 'Tenant']);
+  add($('nav-build'), [icon('code'), 'Build & test']);
   add($('nav-certs'), [icon('cert'), 'Audit']);
   add($('nav-monthly'), [icon('sigma'), 'Insights']);
   add($('btn-doctor'), [icon('heart'), 'Health check']);

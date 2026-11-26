@@ -17,6 +17,30 @@ export interface Mapping {
   summary: string;
 }
 
+/** The transform engine's input for one person from ISC search: identity attributes and accounts. */
+export function identityInput(p: Record<string, unknown>, accounts: LabAccount[]): LabInput {
+  const attrs = (p['attributes'] ?? {}) as Record<string, unknown>;
+  return { identity: { uid: p['name'], email: p['email'], displayName: p['displayName'], ...attrs }, accounts };
+}
+
+/** Reads the accounts of up to 50 people per request, with their attributes. */
+export async function accountsOf(t: Transport, ids: string[], onProgress?: (m: string) => void): Promise<Map<string, LabAccount[]>> {
+  const accounts = new Map<string, LabAccount[]>();
+  for (let i = 0; i < ids.length; i += 50) {
+    const chunk = ids.slice(i, i + 50);
+    const filters = `identityId in (${chunk.map((x) => JSON.stringify(x)).join(',')})`;
+    for await (const a of pageList(t, '/accounts/v1', { filters })) {
+      const id = String(a['identityId'] ?? (a['identity'] as Record<string, unknown> | undefined)?.['id'] ?? '');
+      if (!chunk.includes(id)) continue;
+      const list = accounts.get(id) ?? [];
+      list.push({ source: String(a['sourceName'] ?? (a['source'] as Record<string, unknown> | undefined)?.['name'] ?? ''), sourceId: String(a['sourceId'] ?? (a['source'] as Record<string, unknown> | undefined)?.['id'] ?? ''), nativeIdentity: a['nativeIdentity'] as string | undefined, name: a['name'] as string | undefined, created: a['created'] as string | undefined, attributes: (a['attributes'] ?? {}) as Record<string, unknown> });
+      accounts.set(id, list);
+    }
+    onProgress?.(`Reading accounts... ${Math.min(i + 50, ids.length)} of ${ids.length} people`);
+  }
+  return accounts;
+}
+
 export async function readTransforms(t: Transport): Promise<Record<string, unknown>[]> {
   const out: Record<string, unknown>[] = [];
   for await (const x of pageList(t, '/transforms/v1', {})) out.push(x);
@@ -102,7 +126,7 @@ export async function runOnPeople(
   for (const p of people) {
     const id = String(p['id']);
     const attrs = (p['attributes'] ?? {}) as Record<string, unknown>;
-    const input: LabInput = { identity: { uid: p['name'], email: p['email'], displayName: p['displayName'], ...attrs }, accounts: accounts.get(id) ?? [] };
+    const input: LabInput = identityInput(p, accounts.get(id) ?? []);
     if (o.implicit) {
       const imp = engine.run(o.implicit, input);
       input.implicit = imp.value;
