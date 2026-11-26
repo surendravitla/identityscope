@@ -10,7 +10,7 @@ import { CHECKS, checksHeadline, checksTable, runChecks, type CheckSetting } fro
 import { discoverFields, pickOptions } from '../core/discover.js';
 import { findPeople, personDetail, sourceDetail, sourcesOverview } from '../core/lookup.js';
 import { certificationsOverview } from '../core/certs.js';
-import { COMPARE_KINDS, compareTenants, type CompareKind } from '../core/compare.js';
+import { COMPARE_KINDS, applyIgnore, compareTenants, settingKey, type CompareKind } from '../core/compare.js';
 import { ownershipOverview } from '../core/ownership.js';
 import { reclaimOverview, requestInsights, roleMining, sodOverview, validateSodRules, type ReclaimSettings, type SodRule } from '../core/insights.js';
 import { ChangeHistory, diffSnapshots, takeSnapshot } from './changes.js';
@@ -25,7 +25,7 @@ import { allStepNames, readHistory, replay, simulate, type ReplayResult } from '
 import { credentialMap } from '../core/lab/credential-map.js';
 import { transformImpact } from '../core/lab/transform-impact.js';
 import { policyPreview } from '../core/lab/policy-preview.js';
-import { workflowHealth } from '../core/lab/workflow-health.js';
+import { listExecutions, workflowHealth } from '../core/lab/workflow-health.js';
 import { Baselines, drift } from './drift.js';
 import { pageList } from '../core/transport.js';
 import { accessEnding, ATTRIBUTE_NAME, catalogQuality, identityGrowth, iscAdmins, levelLabel, peopleEnding, reviewerReminders, stuckOnLeavers, type PeopleEndingSettings } from '../core/warnings.js';
@@ -656,7 +656,28 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       tenantB = undefined;
       return send(res, 200, { ok: true });
     }
-    if (route === 'GET /api/compare') return send(res, 200, { tenant, other: tenantB ?? null, kinds: COMPARE_KINDS.filter((k) => !k.optIn) });
+    // Settings the user chose to ignore when comparing tenants ("kind|setting"), kept on this computer.
+    const ignoreFile = join(home, 'compare-ignore.json');
+    const readIgnore = (): string[] => {
+      try {
+        const v = JSON.parse(readFileSync(ignoreFile, 'utf8')) as unknown;
+        return Array.isArray(v) ? v.map(String).slice(0, 500) : [];
+      } catch {
+        return [];
+      }
+    };
+    if (route === 'GET /api/compare') return send(res, 200, { tenant, other: tenantB ?? null, kinds: COMPARE_KINDS.filter((k) => !k.optIn), ignore: readIgnore() });
+    if (route === 'POST /api/compare/ignore') {
+      const b = await readJson(req);
+      const kind = String(b['kind'] ?? '');
+      if (!COMPARE_KINDS.some((k) => k.kind === kind)) throw new HttpProblem(400, 'Unknown kind.');
+      const key = `${kind}|${settingKey(String(b['setting'] ?? '')).slice(0, 300)}`;
+      const list = readIgnore().filter((x) => x !== key);
+      if (b['ignore'] !== false) list.push(key);
+      mkdirSync(home, { recursive: true });
+      writeFileSync(ignoreFile, JSON.stringify(list, null, 2), { mode: 0o600 });
+      return send(res, 200, { ignore: list });
+    }
     if (route === 'POST /api/compare/run') {
       const t = need();
       if (!transportB) throw new HttpProblem(400, 'Connect the other tenant first.');
@@ -669,14 +690,15 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       const [la, lb] = [tenant ?? 'this tenant', tenantB ?? 'other tenant'];
       return send(res, 202, {
         job: background('comparing tenants', async (progress) => {
-          const r = await compareTenants(t, t2, kinds, progress);
+          const ignored = readIgnore();
+          const r = applyIgnore(await compareTenants(t, t2, kinds, progress), new Set(ignored));
           const rows: Cell[][] = [];
           for (const k of r) {
             for (const n of k.onlyA) rows.push([k.label, n, `only in ${la}`, null, null, null]);
             for (const n of k.onlyB) rows.push([k.label, n, `only in ${lb}`, null, null, null]);
             for (const d of k.different) for (const x of d.differences) rows.push([k.label, d.name, 'different', x.path, x.a, x.b]);
           }
-          return { extra: { a: la, b: lb, kinds: r }, table: tableResult(`Tenant comparison: ${la} vs ${lb}`, ['Type', 'Object', 'Result', 'Setting', la, lb], rows, Date.now()) };
+          return { extra: { a: la, b: lb, kinds: r, ignored }, table: tableResult(`Tenant comparison: ${la} vs ${lb}`, ['Type', 'Object', 'Result', 'Setting', la, lb], rows, Date.now(), ignored.length ? [`Settings ignored (chosen on the compare screen): ${ignored.map((x) => x.replace('|', ': ')).join(', ')}`] : []) };
         }),
       });
     }
@@ -887,11 +909,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       return send(res, 202, {
         job: background('replaying workflow runs', async (progress) => {
           progress('Reading recent runs...');
-          const runs: Record<string, unknown>[] = [];
-          for await (const r of pageList(t, `/workflows/v1/${encodeURIComponent(id)}/executions`, {})) {
-            runs.push(r);
-            if (runs.length >= count) break;
-          }
+          const runs = await listExecutions(t, id, { max: count });
           const results: (ReplayResult & { status?: string; started?: string })[] = [];
           const notes: string[] = [];
           let archived = 0;

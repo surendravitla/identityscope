@@ -13,7 +13,7 @@ import { CONFIG_LISTS, CONNECTOR_RULES, SP_CONFIG, startMockIsc, type MockIsc } 
 
 describe('tenant comparison: text', () => {
   it('says where code first differs and how many lines', () => {
-    assert.deepEqual(textDifference('script', 'a\nb\nreturn 1;', 'a\nB\nreturn 1;\n\n'), { path: 'script (line 2; 1 line differ; 3 lines)', a: 'b', b: 'B' });
+    assert.deepEqual(textDifference('script', 'a\nb\nreturn 1;', 'a\nB\nreturn 1;\n\n'), { path: 'script (from line 2: 1 line only in the first, 1 only in the second; 3 vs 3 lines)', a: 'b', b: 'B' });
     assert.equal(textDifference('s', 'a  \nb', 'a\nb').a, '(same apart from spacing)');
   });
 });
@@ -122,7 +122,7 @@ describe('tenant comparison against the simulated tenant', () => {
       const b = await Promise.all(kinds.map((k) => snapshot(t, k)));
       const rules = compareMaps('connectorRules', 'Connector rules', a[0]!, b[0]!);
       assert.equal(rules.different.length, 1);
-      assert.match(rules.different[0]!.differences[0]!.path, /^script \(line 2; 1 line differ/);
+      assert.match(rules.different[0]!.differences[0]!.path, /^script \(from line 2: 1 line only in the first, 1 only in the second/);
       assert.deepEqual(compareMaps('identityAttributes', 'Identity attributes', a[1]!, b[1]!).onlyB, ['costCenter']);
       assert.deepEqual(compareMaps('ruleUsage', 'Where rules are used', a[2]!, b[2]!).onlyB, ['Cloud Cost Center']);
     } finally {

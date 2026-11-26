@@ -336,6 +336,7 @@ export const LEAVER_DEFINITION = {
   },
 };
 /** Configuration objects compared between tenants. */
+export const EXECUTIONS = { maxPage: 250, onlyFiltered: false };
 /** Cloud rules as an SP-Config export returns them, and the exports started (to check the body). */
 export const SP_CONFIG = {
   started: [] as unknown[],
@@ -779,8 +780,21 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
         case '/form-definitions/v1':
           return reply(200, FORM_DEFINITIONS);
       }
+      if (url.pathname === '/password-policies/v1' && req.headers['x-sailpoint-experimental'] !== 'true') return reply(400, { messages: [{ text: "Experimental Header 'X-SailPoint-Experimental' is missing or invalid." }] });
       if (CONFIG_LISTS[url.pathname]) return list(CONFIG_LISTS[url.pathname]!);
       const runs = /^\/workflows\/v1\/([^/]+)\/executions$/.exec(url.pathname);
+      // Like ISC: pages above a size are refused as "too much data" (EXECUTIONS.maxPage), and with
+      // EXECUTIONS.onlyFiltered only the failed-runs filter is accepted.
+      if (runs) {
+        const limit = Number(url.searchParams.get('limit') ?? 250);
+        const filtered = url.searchParams.get('filters') === 'status eq "Failed"';
+        if (limit > EXECUTIONS.maxPage || (EXECUTIONS.onlyFiltered && !filtered)) return reply(400, { messages: [{ text: 'execution history query requests too much data; narrow the request and try again' }] });
+        if (filtered) {
+          const all = (WORKFLOW_RUNS[runs[1]!] ?? []).filter((r) => r.status === 'Failed');
+          const off = Number(url.searchParams.get('offset') ?? 0);
+          return reply(200, all.slice(off, off + limit));
+        }
+      }
       if (runs) return list(WORKFLOW_RUNS[runs[1]!] ?? []);
       const hist = /^\/workflow-executions\/v1\/([^/]+)\/history-v2$/.exec(url.pathname);
       if (hist) return WORKFLOW_HISTORY[hist[1]!] ? reply(200, WORKFLOW_HISTORY[hist[1]!]) : reply(404, { messages: [{ text: 'execution archived or not found' }] });

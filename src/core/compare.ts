@@ -50,7 +50,14 @@ export const COMPARE_KINDS: { kind: CompareKind; label: string; optIn?: boolean 
   { kind: 'notificationTemplates', label: 'Email templates' },
 ];
 
-const VOLATILE = new Set(['id', 'created', 'modified', 'synced', '_type', '_version', 'pod', 'org', 'lastUpdated', 'lastAggregated', 'since', 'healthy', 'status', 'executionCount', 'failureCount', 'creator', 'modifiedBy', 'cloudExternalId', 'cloudDisplayName', 'cloudCacheUpdate', 'hasFullAggregationCompleted', 'deltaAggregationEnabled', 'lastAggregatedRows', 'version', 'internal']);
+const VOLATILE = new Set([
+  'id', 'created', 'modified', 'synced', '_type', '_version', 'pod', 'org', 'lastUpdated', 'lastAggregated', 'since', 'healthy', 'status', 'executionCount', 'failureCount', 'creator', 'modifiedBy',
+  'cloudExternalId', 'cloudDisplayName', 'cloudCacheUpdate', 'hasFullAggregationCompleted', 'deltaAggregationEnabled', 'lastAggregatedRows', 'version', 'internal',
+  // Bookkeeping that differs between tenants without being configuration.
+  'identityCount', 'identityRefreshRequired', 'hasTimeBasedAttr', 'identityExceptionReportReference', 'sourceVersion', 'connectorFileUploadHistory', 'lastSyncDate', 'lastModified', 'lastRun', 'jwsHeader', 'jwsSignature',
+]);
+/** Dates kept as epoch numbers (1.6e12 ms) under date-like keys. */
+const EPOCH_KEY = /(date|time|stamp|modified|updated?|synced?)$/i;
 const ID = /^(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 const TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
@@ -71,6 +78,7 @@ export function normalize(v: unknown): unknown {
     const out: Record<string, unknown> = {};
     for (const k of keys.sort()) {
       if (VOLATILE.has(k)) continue;
+      if (EPOCH_KEY.test(k) && /^\d{10,13}$/.test(String(o[k]))) continue;
       const x = normalize(o[k]);
       if (x === undefined || x === null || (Array.isArray(x) && x.length === 0) || (typeof x === 'object' && !Array.isArray(x) && Object.keys(x as object).length === 0)) continue;
       out[k] = x;
@@ -79,6 +87,26 @@ export function normalize(v: unknown): unknown {
   }
   if (typeof v === 'string' && (ID.test(v) || TIME.test(v))) return undefined;
   return v;
+}
+
+/** A setting's key for the ignore list: list positions and line details taken out. */
+export function settingKey(path: string): string {
+  return path.replace(/ \(.*$/, '').replace(/\[\d+\]/g, '[]');
+}
+
+/** Takes ignored settings ("kind|setting") out; an object with no difference left counts as the same. */
+export function applyIgnore(kinds: KindComparison[], ignore: Set<string>): KindComparison[] {
+  if (!ignore.size) return kinds;
+  return kinds.map((k) => {
+    const different = [];
+    let same = k.same;
+    for (const d of k.different) {
+      const left = d.differences.filter((x) => !ignore.has(`${k.kind}|${settingKey(x.path)}`));
+      if (left.length) different.push({ ...d, differences: left });
+      else same++;
+    }
+    return { ...k, different, same };
+  });
 }
 
 export interface Difference {
@@ -120,22 +148,47 @@ export function differences(a: unknown, b: unknown, path = '', out: Difference[]
   return out;
 }
 
+/**
+ * Rule code in one layout: spaces and line breaks collapsed, one statement per line (a new line after
+ * each ; { and }). The same code saved with different line breaks then compares as the same, and a
+ * difference is shown statement by statement.
+ */
+export function canonicalCode(v: unknown): unknown {
+  if (typeof v !== 'string') return v;
+  const lines = v
+    .replace(/\r/g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/([;{}])\s*/g, '$1\n')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+  return lines.join('\n') + '\n';
+}
+
 /** Code or long text: where the first difference is and how many lines differ. Whitespace at line ends is ignored. */
 export function textDifference(path: string, a: string, b: string): Difference {
   const lines = (x: string) => x.replace(/\r/g, '').replace(/\s+$/, '').split('\n').map((l) => l.trimEnd());
   const la = lines(a);
   const lb = lines(b);
   let first = -1;
-  let count = 0;
   for (let i = 0; i < Math.max(la.length, lb.length); i++) {
     if (la[i] !== lb[i]) {
-      count++;
-      if (first < 0) first = i;
+      first = i;
+      break;
     }
   }
   if (first < 0) return { path, a: '(same apart from spacing)', b: '(same apart from spacing)' };
-  const sizes = la.length === lb.length ? `${la.length} lines` : `${la.length} lines vs ${lb.length}`;
-  return { path: `${path} (line ${first + 1}; ${count} line${count === 1 ? '' : 's'} differ; ${sizes})`, a: short(la[first]?.trim() ?? '(no line)'), b: short(lb[first]?.trim() ?? '(no line)') };
+  // Lines only in one side, counted as multisets, so a line added near the top does not make every later line "differ".
+  const left = new Map<string, number>();
+  for (const l of la) left.set(l, (left.get(l) ?? 0) + 1);
+  let onlyB = 0;
+  for (const l of lb) {
+    const n = left.get(l) ?? 0;
+    if (n > 0) left.set(l, n - 1);
+    else onlyB++;
+  }
+  const onlyA = [...left.values()].reduce((s, n) => s + n, 0);
+  return { path: `${path} (from line ${first + 1}: ${onlyA} line${onlyA === 1 ? '' : 's'} only in the first, ${onlyB} only in the second; ${la.length} vs ${lb.length} lines)`, a: short(la[first]?.trim() ?? '(no line)'), b: short(lb[first]?.trim() ?? '(no line)') };
 }
 
 const names = (v: unknown) => (Array.isArray(v) ? (v as Record<string, unknown>[]).map((x) => String(x['name'] ?? x['id'])).sort() : []);
@@ -161,13 +214,18 @@ export async function snapshot(t: Transport, kind: CompareKind): Promise<Map<str
   if (kind === 'transforms') for await (const x of pageList(t, '/transforms/v1', {})) if (x['internal'] !== true) put(x['name'], { type: x['type'], attributes: x['attributes'] });
   if (kind === 'identityProfiles') for await (const p of pageList(t, '/identity-profiles/v1', {})) put(p['name'], p);
   if (kind === 'workflows') for await (const w of pageList(t, '/workflows/v1', {})) put(w['name'], w);
-  if (kind === 'connectorRules') for await (const r of pageList(t, '/connector-rules/v1', {})) put(r['name'], { type: r['type'], description: r['description'], signature: r['signature'], attributes: r['attributes'], script: (r['sourceCode'] as Record<string, unknown> | undefined)?.['script'] });
-  if (kind === 'cloudRules') for (const [name, r] of await exportCloudRules(t)) put(name, r);
+  if (kind === 'connectorRules') for await (const r of pageList(t, '/connector-rules/v1', {})) put(r['name'], { type: r['type'], description: r['description'], signature: r['signature'], attributes: r['attributes'], script: canonicalCode((r['sourceCode'] as Record<string, unknown> | undefined)?.['script']) });
+  if (kind === 'cloudRules') for (const [name, r] of await exportCloudRules(t)) put(name, { ...r, script: canonicalCode(r.script) });
   if (kind === 'identityAttributes') for await (const x of pageList(t, '/identity-attributes/v1', {})) put(x['name'], x);
   if (kind === 'governanceGroups') for await (const x of pageList(t, '/workgroups/v1', {})) put(x['name'], x);
   if (kind === 'segments') for await (const x of pageList(t, '/segments/v1', {})) put(x['name'], x);
   if (kind === 'sodPolicies') for await (const x of pageList(t, '/sod-policies/v1', {})) put(x['name'], x);
-  if (kind === 'passwordPolicies') for await (const x of pageList(t, '/password-policies/v1', {})) put(x['name'], x);
+  if (kind === 'passwordPolicies') {
+    // An experimental endpoint: ISC refuses it without the X-SailPoint-Experimental header.
+    const r = await t.request({ method: 'GET', path: '/password-policies/v1', query: { limit: 250 }, experimental: true });
+    const list = Array.isArray(r.data) ? r.data : Array.isArray((r.data as Record<string, unknown>)?.['results']) ? (r.data as Record<string, unknown>)['results'] : [];
+    for (const x of list as Record<string, unknown>[]) put(x['name'], x);
+  }
   if (kind === 'triggerSubscriptions') for await (const x of pageList(t, '/trigger-subscriptions/v1', {})) put(x['name'] ?? `${x['triggerName'] ?? x['triggerId']}`, x);
   if (kind === 'forms') for await (const x of pageList(t, '/form-definitions/v1', {})) put(x['name'], x);
   if (kind === 'notificationTemplates') for await (const x of pageList(t, '/notification-templates/v1', {})) put(`${x['key'] ?? x['name']} (${String(x['medium'] ?? '').toLowerCase() || 'email'}${x['locale'] ? `, ${x['locale']}` : ''})`, x);

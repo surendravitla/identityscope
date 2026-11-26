@@ -187,7 +187,8 @@ memory only) and compare by name: sources, provisioning policies, transforms, co
 rules are used, identity profiles, lifecycle states, identity attributes, roles, access profiles,
 governance groups, access request segments, SOD policies, password policies, workflows, event trigger
 subscriptions, forms and email templates. It shows what exists only in one tenant and which settings
-differ; for code and templates, the first line that differs and how many lines do. IDs, timestamps and
+differ, with the settings that differ most often per type; **Ignore** one that is meant to differ
+between tenants (a cluster, an owner) and it is left out of later comparisons; for code and templates, the first line that differs and how many lines do. IDs, timestamps and
 secrets are ignored; lifecycle states compare access profiles and sources by name. Cloud rules cannot
 be read with a plain read in ISC (only through an SP-Config export job), so "Where rules are used"
 compares which objects use each rule instead. To compare cloud rule code too, turn on **Also compare

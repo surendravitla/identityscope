@@ -20,6 +20,8 @@ export interface Request {
    * is a POST that creates a job in the tenant, so it is off unless asked for.
    */
   exportJob?: boolean;
+  /** Sends X-SailPoint-Experimental: true, which some read endpoints (password policies) require. */
+  experimental?: boolean;
   /** Cancels the request (and any wait before a retry), e.g. when the user presses Stop. */
   signal?: AbortSignal;
 }

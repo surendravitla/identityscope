@@ -178,6 +178,7 @@ export class HttpTransport implements Transport {
             authorization: `Bearer ${token}`,
             accept: 'application/json',
             ...(req.body !== undefined ? { 'content-type': 'application/json' } : {}),
+            ...(req.experimental ? { 'X-SailPoint-Experimental': 'true' } : {}),
           },
           body: req.body !== undefined ? JSON.stringify(req.body) : undefined,
           signal: ctl.signal,

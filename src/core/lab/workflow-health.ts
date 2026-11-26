@@ -20,6 +20,8 @@ export interface WorkflowTrend {
   lastStatus?: string;
   flags: string[];
   topCause?: string;
+  /** ISC refused to list all runs; only failed runs were read, so runs and the rate are unknown. */
+  failedOnly?: boolean;
   /** The run list stopped at the limit, so older runs are not counted. */
   capped: boolean;
 }
@@ -82,6 +84,43 @@ export function failureOf(h: unknown): { step: string; message: string } {
 
 const isFailed = (s: unknown) => /fail/i.test(String(s ?? ''));
 
+/** ISC refused even small pages of runs ("too much data"). */
+export class TooMuchData extends Error {}
+const TOO_MUCH = /too much data|narrow the request/i;
+
+/**
+ * A workflow's runs. ISC lists at most 250 per page and refuses pages it finds too large ("execution
+ * history query requests too much data"), so this reads 50 at a time and halves the page when refused.
+ * filters: e.g. status eq "Failed", the filter SailPoint documents for this list.
+ */
+export async function listExecutions(t: Transport, workflowId: string, o: { max?: number; filters?: string } = {}): Promise<Record<string, unknown>[]> {
+  if (!/^[A-Za-z0-9-]+$/.test(workflowId)) return [];
+  const max = o.max ?? 500;
+  const out: Record<string, unknown>[] = [];
+  let size = 50;
+  let offset = 0;
+  while (out.length < max) {
+    let page: Record<string, unknown>[];
+    try {
+      const r = await t.request({ method: 'GET', path: `/workflows/v1/${workflowId}/executions`, query: { limit: Math.min(size, max - out.length), offset, ...(o.filters ? { filters: o.filters } : {}) } });
+      page = Array.isArray(r.data) ? (r.data as Record<string, unknown>[]) : [];
+    } catch (e) {
+      if ((e as { status?: number }).status === 400 && TOO_MUCH.test((e as Error).message)) {
+        if (size > 5) {
+          size = Math.max(5, Math.floor(size / 2));
+          continue;
+        }
+        throw new TooMuchData((e as Error).message);
+      }
+      throw e;
+    }
+    out.push(...page);
+    if (page.length < Math.min(size, max - out.length + page.length)) break;
+    offset += page.length;
+  }
+  return out;
+}
+
 export async function workflowHealth(
   t: Transport,
   o: { days?: number; maxRuns?: number; maxHistories?: number; now?: Date; onProgress?: (m: string) => void } = {},
@@ -97,6 +136,7 @@ export async function workflowHealth(
   const wfs: Record<string, unknown>[] = [];
   for await (const w of pageList(t, '/workflows/v1', {})) wfs.push(w);
   const trends: WorkflowTrend[] = [];
+  const notesOnce = new Set<string>();
   const failedRuns: { wf: WorkflowTrend; id: string; at: string }[] = [];
   for (const [i, w] of wfs.entries()) {
     o.onProgress?.(`Reading runs... ${i + 1} of ${wfs.length} workflows`);
@@ -104,41 +144,53 @@ export async function workflowHealth(
     const tr: WorkflowTrend = { id, name: String(w['name'] ?? id), enabled: w['enabled'] === true, runs: 0, failed: 0, rate: null, weeks: Array.from({ length: weeks }, () => ({ runs: 0, failed: 0 })), flags: [], capped: false };
     trends.push(tr);
     if (!/^[A-Za-z0-9-]+$/.test(id)) continue;
-    let read = 0;
     let newest = -Infinity;
+    let runs: Record<string, unknown>[] = [];
     try {
-      for await (const r of pageList(t, `/workflows/v1/${id}/executions`, {})) {
-        if (++read > maxRuns) {
-          tr.capped = true;
-          break;
-        }
-        const at = Date.parse(String(r['startTime'] ?? ''));
-        if (!Number.isFinite(at)) continue;
-        if (at > newest) {
-          newest = at;
-          tr.lastRun = String(r['startTime']);
-          tr.lastStatus = String(r['status'] ?? '');
-        }
-        if (at < since || at > now) continue;
-        const wk = Math.min(weeks - 1, Math.floor((at - since) / (7 * 86_400_000)));
-        tr.runs++;
-        tr.weeks[wk]!.runs++;
-        if (isFailed(r['status'])) {
-          tr.failed++;
-          tr.weeks[wk]!.failed++;
-          failedRuns.push({ wf: tr, id: String(r['id'] ?? ''), at: String(r['startTime']) });
-        }
+      try {
+        runs = await listExecutions(t, id, { max: maxRuns + 1 });
+      } catch (e) {
+        if (!(e instanceof TooMuchData)) throw e;
+        runs = await listExecutions(t, id, { max: maxRuns, filters: 'status eq "Failed"' });
+        tr.failedOnly = true;
+        tr.flags.push('ISC refused to list all runs: failed runs only');
       }
     } catch (e) {
-      if ((e as { status?: number }).status !== 403 && (e as { status?: number }).status !== 404) throw e;
+      if ((e as { status?: number }).status !== 403 && (e as { status?: number }).status !== 404 && !(e instanceof TooMuchData)) throw e;
       tr.flags.push('Runs could not be read');
     }
-    tr.rate = tr.runs ? Math.round((tr.failed / tr.runs) * 1000) / 10 : null;
-    if (tr.runs >= 3 && tr.failed === tr.runs) tr.flags.push('Fails every run');
+    if (runs.length > maxRuns) {
+      tr.capped = true;
+      runs = runs.slice(0, maxRuns);
+    }
+    for (const r of runs) {
+      const at = Date.parse(String(r['startTime'] ?? ''));
+      if (!Number.isFinite(at)) continue;
+      if (at > newest) {
+        newest = at;
+        tr.lastRun = String(r['startTime']);
+        tr.lastStatus = String(r['status'] ?? '');
+      }
+      if (at < since || at > now) continue;
+      const wk = Math.min(weeks - 1, Math.floor((at - since) / (7 * 86_400_000)));
+      tr.runs++;
+      tr.weeks[wk]!.runs++;
+      if (isFailed(r['status'])) {
+        tr.failed++;
+        tr.weeks[wk]!.failed++;
+        failedRuns.push({ wf: tr, id: String(r['id'] ?? ''), at: String(r['startTime']) });
+      }
+    }
+    tr.rate = tr.runs && !tr.failedOnly ? Math.round((tr.failed / tr.runs) * 1000) / 10 : null;
+    if (tr.failedOnly) {
+      tr.runs = tr.failed;
+      trends.length && notesOnce.add('For some workflows ISC refused to list all runs, so only their failed runs were read: their run counts and failure rates are not known.');
+    }
+    if (!tr.failedOnly && tr.runs >= 3 && tr.failed === tr.runs) tr.flags.push('Fails every run');
     const last = tr.weeks[weeks - 1]!;
     const before = tr.weeks.slice(0, -1).reduce((s, x) => ({ runs: s.runs + x.runs, failed: s.failed + x.failed }), { runs: 0, failed: 0 });
-    if (last.runs >= 3 && before.runs >= 3 && last.failed / last.runs - before.failed / before.runs >= 0.2) tr.flags.push('Failing more this week');
-    if (tr.enabled && tr.runs === 0) tr.flags.push(`Enabled, no runs in ${days} days`);
+    if (!tr.failedOnly && last.runs >= 3 && before.runs >= 3 && last.failed / last.runs - before.failed / before.runs >= 0.2) tr.flags.push('Failing more this week');
+    if (tr.enabled && tr.runs === 0 && !tr.failedOnly) tr.flags.push(`Enabled, no runs in ${days} days`);
     if (isFailed(tr.lastStatus) && !tr.flags.includes('Fails every run')) tr.flags.push('Last run failed');
   }
   // Causes: the newest failed runs first, up to the limit.
@@ -174,6 +226,7 @@ export async function workflowHealth(
   }
   if (failedRuns.length > maxHistories) notes.push(`Causes come from the newest ${maxHistories} of ${failedRuns.length} failed runs.`);
   if (historiesMissing) notes.push(`${historiesMissing} failed run${historiesMissing === 1 ? ' has' : 's have'} no history any more (ISC keeps it 90 days) or it could not be read.`);
+  notes.push(...notesOnce);
   if (trends.some((x) => x.capped)) notes.push(`For workflows with more than ${maxRuns} runs, only the newest ${maxRuns} were read.`);
   trends.sort((a, b) => (b.rate ?? -1) - (a.rate ?? -1) || b.failed - a.failed || a.name.localeCompare(b.name));
   return {

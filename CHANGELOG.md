@@ -2,6 +2,26 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.20.0
+
+Fixes from the first run on real tenants (a sandbox and a QA tenant):
+
+- **Workflow health and replay**: ISC refused the run list with "execution history query requests too
+  much data". Runs are now read 50 at a time, the page is halved when ISC still refuses, and as a last
+  resort only failed runs are read (the documented `status eq "Failed"` filter); those workflows show
+  their failures, with run counts and rates marked as unknown.
+- **Compare tenants: password policies** failed with "X-SailPoint-Experimental header missing". The
+  list is now read with that header (SailPoint marks the endpoint experimental).
+- **Compare tenants: rule code** compares statement by statement, so the same code saved with
+  different line breaks is the same; a real change shows the first different statement and how many
+  lines are only in each tenant. The rule upload time (`sourceVersion`) is no longer a difference.
+- **Compare tenants: Most common differences** per type, with **Ignore** for settings that are meant
+  to differ between tenants (a cluster, an owner). Remembered on this computer; Undo at the top.
+  Identity counts, refresh flags, file-upload history and dates kept as epoch numbers are no longer
+  compared.
+- **Credential map**: calls to the connected tenant by its own name were counted as "calls to another
+  ISC tenant". They are now counted apart ("call this tenant by its name").
+
 ## 0.19.0
 
 - **Compare tenants: cloud rule code**, opt-in. With "Also compare cloud rule code" on, IdentityScope

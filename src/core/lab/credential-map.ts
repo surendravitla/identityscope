@@ -28,7 +28,7 @@ export interface CredentialUse {
 export interface CredentialMap {
   uses: CredentialUse[];
   groups: { key: string; target: string; clientId?: string; user?: string; uses: number; workflows: number; sources: number; inline: number }[];
-  totals: { workflowSteps: number; sources: number; inline: number; parameterStorage: number; otherTenant: number };
+  totals: { workflowSteps: number; sources: number; inline: number; parameterStorage: number; otherTenant: number; thisTenantByName: number };
   tenantHost: string;
   notes: string[];
 }
@@ -138,7 +138,8 @@ export function credentialMapFrom(workflows: Record<string, unknown>[], sources:
       sources: uses.filter((u) => u.where === 'Source').length,
       inline: uses.filter((u) => u.hasSecret && !u.parameterStorage).length,
       parameterStorage: uses.filter((u) => u.parameterStorage).length,
-      otherTenant: uses.filter((u) => u.flags.some((f) => /ISC tenant/.test(f))).length,
+      otherTenant: uses.filter((u) => u.flags.some((f) => /another ISC tenant/.test(f))).length,
+      thisTenantByName: uses.filter((u) => u.flags.some((f) => /this ISC tenant by name/.test(f))).length,
     },
     tenantHost,
     notes: [],
