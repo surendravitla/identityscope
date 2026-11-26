@@ -94,7 +94,7 @@ export const NAMED_IDENTITIES = [
       account('a-carl-ad', 'src-ad', 'carl'),
       account('a-carl-sf', 'src-sf', 'carl@sf', { disabled: true }),
     ],
-    access: [ent('e-vpn', 'src-ad', 'VPN Users'), ent('e-sfa', 'src-sf', 'SF Admin', { privileged: true, standalone: true }), { id: 'idn-org', name: 'ORG_ADMIN', displayName: 'ORG_ADMIN', value: 'ORG_ADMIN', type: 'ENTITLEMENT', source: { id: 'src-idn', name: 'IdentityNow' }, privileged: false }],
+    access: [ent('e-vpn', 'src-ad', 'VPN Users'), ent('e-sfa', 'src-sf', 'SF Admin', { privileged: true, standalone: true }), { id: 'ap-vpn', name: 'VPN', displayName: 'VPN', type: 'ACCESS_PROFILE', source: src('src-ad'), privileged: false }, { id: 'idn-org', name: 'ORG_ADMIN', displayName: 'ORG_ADMIN', value: 'ORG_ADMIN', type: 'ENTITLEMENT', source: { id: 'src-idn', name: 'IdentityNow' }, privileged: false }],
   },
   {
     id: 'id-dana',
@@ -146,8 +146,17 @@ export const IDENTITIES = [
       created: daysAgo(400),
       modified: daysAgo(20),
       accessCount: i === 2 ? 25 : 1,
-      accounts: [account(`a-u${n}-ad`, 'src-ad', `user${n}`, { passwordLastSet: daysAgo(30) })],
-      access: [ent('e-vpn', 'src-ad', 'VPN Users')],
+      // Sample lifecycle gaps: User 0004 has no AD account (missed joiner), User 0005's HR account is
+      // disabled while the identity is active, User 0003 has unusual access and a service account.
+      accounts:
+        i === 3
+          ? []
+          : [
+              account(`a-u${n}-ad`, 'src-ad', `user${n}`, { passwordLastSet: daysAgo(30) }),
+              ...(i === 4 ? [account(`a-u${n}-wd`, 'src-wd', `W${n}`, { disabled: true })] : []),
+              ...(i === 2 ? [account(`a-u${n}-svc`, 'src-ad', `svc_user${n}`, { privileged: true })] : []),
+            ],
+      access: [ent('e-vpn', 'src-ad', 'VPN Users'), ...(i === 2 ? [ent('e-pay', 'src-wd', 'Payroll Admin')] : [])],
     };
   }),
 ];

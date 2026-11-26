@@ -21,6 +21,8 @@ import { IS_EXE, IS_NODE_BUNDLE, UPDATE_URL } from './runtime.js';
 import { credentialsOverview, ownTokenExpiry } from '../core/credentials.js';
 import { accessEnding, ATTRIBUTE_NAME, catalogQuality, identityGrowth, iscAdmins, levelLabel, peopleEnding, reviewerReminders, stuckOnLeavers, type PeopleEndingSettings } from '../core/warnings.js';
 import { newAdmins, readCounts, recordCount } from './keep.js';
+import { linkedAdminAccounts, missedJoiners, missedLeavers, moverLeftovers, readPeople } from '../core/lifecycle-gaps.js';
+import { acceptedFor, addException, endException, readExceptions, stateOf, validateException } from './exceptions.js';
 import { accessOutliers, identityDataQuality, provisioningSpeed, reviewCoverage } from '../core/audit-readiness.js';
 import { checkAllTenants, lastKnown, overviewHeadline, overviewTable, TenantRegistry, type TenantCheck } from './tenants.js';
 import { monthlyData, monthlyHtml } from './monthly.js';
@@ -550,6 +552,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         },
         settings: readCheckSettings(home),
         people: readPeopleSettings(home),
+        accepted: acceptedFor(home, tenantKey, opts.now?.()),
         previous: history.previousChecks(tenantKey),
         only,
         onProgress: (m) => (job.progress = m),
@@ -750,6 +753,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
           const history = new History(join(home, 'history.json'));
           const results = await checkAllTenants({
             registry: registry(),
+            acceptedFor: (k) => acceptedFor(home, k, opts.now?.()),
             makeTransport: (c) => stoppable(makeTransport(c)),
             loadReport: (rid) => {
               const f = findReport(rid);
@@ -853,6 +857,67 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         }
       };
       return send(res, 202, { job: background('reading ' + kind.replace('-', ' '), work) });
+    }
+
+    // ---------- joiner, mover and leaver gaps ----------
+    const lm = /^POST \/api\/lifecycle\/(joiners|leavers|movers|accounts)\/run$/.exec(route);
+    if (lm) {
+      const t = need();
+      const b = await readJson(req);
+      const num = (k: string, min: number, max: number, dflt: number) => {
+        const v = Number(b[k]);
+        return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : dflt;
+      };
+      const attr = (k: string) => (typeof b[k] === 'string' && /^[A-Za-z0-9_]{1,100}$/.test(String(b[k])) ? String(b[k]) : undefined);
+      const now = opts.now?.() ?? new Date();
+      const kind = lm[1]!;
+      return send(res, 202, {
+        job: background('lifecycle: ' + kind, async (progress) => {
+          const people = await readPeople(t, { onProgress: progress });
+          progress('Comparing...');
+          if (kind === 'joiners') {
+            const o = missedJoiners(people, { now, share: num('share', 50, 100, 90) / 100, graceDays: num('graceDays', 0, 90, 3), startDateAttribute: attr('startDateAttribute') });
+            const rows = o.rows.map((x) => [x.person, x.email ?? null, x.profile, x.lifecycle ?? null, x.created ? x.created.slice(0, 10) : null, x.reason, x.missing.join(', ') || null] as Cell[]);
+            return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('Missed joiners', ['Person', 'Email', 'Identity profile', 'Lifecycle state', 'Created', 'Why', 'Missing accounts on'], rows, Date.now(), o.notes) };
+          }
+          if (kind === 'leavers') {
+            const o = missedLeavers(people);
+            const rows = o.rows.map((x) => [x.person, x.email ?? null, x.lifecycle ?? null, x.kind, x.detail, x.source ?? null, x.lastChanged ? x.lastChanged.slice(0, 10) : null] as Cell[]);
+            return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('Missed leavers', ['Person', 'Email', 'Lifecycle state', 'Gap', 'Detail', 'Source', 'Identity last changed'], rows, Date.now(), o.notes) };
+          }
+          if (kind === 'movers') {
+            const o = moverLeftovers(people, { groupBy: attr('groupBy'), maxShare: num('maxShare', 1, 25, 5) / 100, maxHolders: num('maxHolders', 1, 50, 3) });
+            const rows = o.rows.map((x) => [x.person, x.email ?? null, x.group, x.access, x.type, x.source ?? null, `${x.holders} of ${x.groupSize}`, x.privileged ? 'yes' : null] as Cell[]);
+            return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('Unusual access for the group', ['Person', 'Email', `Group (${o.groupBy})`, 'Access', 'Type', 'Source', 'Holders in group', 'Privileged'], rows, Date.now(), o.notes) };
+          }
+          const words = Array.isArray(b['words']) ? (b['words'] as unknown[]).map(String).filter((w) => /^[A-Za-z0-9]{1,20}$/.test(w)).slice(0, 30) : undefined;
+          const o = linkedAdminAccounts(people, { words: words?.length ? words : undefined });
+          const rows = o.rows.map((x) => [x.person, x.email ?? null, x.left ? 'left' : 'active', x.account, x.source, x.word, x.privileged ? 'yes' : null, x.disabled ? 'disabled' : 'enabled'] as Cell[]);
+          return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('Admin and service accounts linked to people', ['Person', 'Email', 'Person status', 'Account', 'Source', 'Matched', 'Privileged', 'Account state'], rows, Date.now(), o.notes) };
+        }),
+      });
+    }
+
+    // ---------- accepted exceptions ----------
+    if (route === 'GET /api/exceptions') {
+      const now = opts.now?.() ?? new Date();
+      return send(res, 200, { tenant: tenant ?? null, exceptions: readExceptions(home).map((e) => ({ ...e, state: stateOf(e, now) })).reverse() });
+    }
+    if (route === 'POST /api/exceptions') {
+      need();
+      const now = opts.now?.() ?? new Date();
+      const v = validateException(await readJson(req), CHECKS, now);
+      if (!v.value) throw new DefinitionError('The exception was not saved', v.problems);
+      const e = addException(home, tenant ?? 'tenant', v.value, now);
+      log(`exception accepted on ${tenant}: ${e.checkLabel} / ${e.key} until ${e.until}`);
+      return send(res, 200, { exception: { ...e, state: stateOf(e, now) } });
+    }
+    const em = /^POST \/api\/exceptions\/([0-9a-f-]{36})\/end$/.exec(route);
+    if (em) {
+      const b = await readJson(req);
+      const e = endException(home, em[1]!, String(b['by'] ?? '').trim(), opts.now?.() ?? new Date());
+      if (!e) throw new HttpProblem(404, 'No such exception.');
+      return send(res, 200, { exception: { ...e, state: stateOf(e) } });
     }
 
     // ---------- audit readiness ----------
@@ -1065,6 +1130,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
           sections,
           days,
           sodRules: extraSettings().sod ?? [],
+          exceptions: readExceptions(home).filter((e) => e.tenant === tk),
           version: opts.version ?? '',
           generatedBy: by,
           onProgress: progress,

@@ -154,7 +154,7 @@ export interface TenantCheck {
   tenant: string;
   status: CheckStatus;
   headline: string;
-  results: Omit<CheckResult, 'rows' | 'keys' | 'columns' | 'newItems'>[];
+  results: Omit<CheckResult, 'rows' | 'keys' | 'rowKeys' | 'columns' | 'newItems'>[];
   /** Checks that are new or worse since this tenant's previous check. */
   worse: string[];
   /** No earlier check of this tenant on this computer. */
@@ -172,6 +172,8 @@ export async function checkAllTenants(o: {
   loadReport: (id: string) => ReportDefinition;
   settings?: Record<string, CheckSetting>;
   history?: History;
+  /** Accepted exceptions in force for a tenant (by host). */
+  acceptedFor?: (tenant: string) => Record<string, string[]>;
   only?: string[];
   ids?: string[];
   concurrency?: number;
@@ -207,13 +209,13 @@ export async function checkAllTenants(o: {
         } catch {
           /* not every token may read its own record */
         }
-        const results = await runChecks({ transport, loadReport: o.loadReport, settings: o.settings, previous, only: o.only, now: o.now, concurrency: 2 });
+        const results = await runChecks({ transport, loadReport: o.loadReport, settings: o.settings, previous, only: o.only, now: o.now, concurrency: 2, accepted: o.acceptedFor?.(key) });
         o.history?.recordChecks(key, results);
         out[i] = {
           ...base,
           status: worstStatus(results),
           headline: checksHeadline(results),
-          results: results.map(({ rows: _r, keys: _k, columns: _c, newItems: _n, ...r }) => r),
+          results: results.map(({ rows: _r, keys: _k, rowKeys: _rk, columns: _c, newItems: _n, ...r }) => r),
           worse: Object.keys(previous).length ? results.filter((r) => gotWorse(r, previous[r.id]?.status)).map((r) => r.id) : [],
           first: Object.keys(previous).length === 0,
           token,

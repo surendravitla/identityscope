@@ -4,6 +4,8 @@
     return state.wn;
   }
   var WN_TABS = [
+    ['joiners', 'Missed joiners', 'up', 'Active people missing an account that nearly everyone in their identity profile has, and people past their start date still in a pre-hire state.'],
+    ['leavers', 'Missed leavers', 'people', 'People whose HR account is disabled but who are active in ISC, and leavers who still have enabled accounts, roles or access profiles.'],
     ['ending', 'Access ending', 'clock', 'Access granted with an end date. ISC removes it on that date; renew it before then if it is still needed.'],
     ['stuck', 'Waiting on leavers', 'people', 'Certification reviews and access approvals assigned to someone who left. They do not move until someone reassigns them.'],
     ['reminders', 'Review deadlines', 'cert', 'Certifications still open close to their deadline, per reviewer, so you can send reminders in time.'],
@@ -31,7 +33,7 @@
       W.settings = 'loading';
       api('/api/warnings/settings').then(function (s) { W.settings = s; }, function () { W.settings = {}; }).then(function () { if (state.page === 'warnings') renderWarnings(); });
     }
-    ({ ending: wnEnding, stuck: wnStuck, reminders: wnReminders, people: wnPeople, admins: wnAdmins, catalog: wnCatalog, growth: wnGrowth, quality: wnQuality })[W.tab](w, W[W.tab] || {}, spec[3]);
+    ({ ending: wnEnding, stuck: wnStuck, reminders: wnReminders, people: wnPeople, admins: wnAdmins, catalog: wnCatalog, growth: wnGrowth, quality: wnQuality, joiners: wnJoiners, leavers: wnLeavers })[W.tab](w, W[W.tab] || {}, spec[3]);
   }
   function wnRunBar(w, H, path, label, desc, extras, body) {
     w.appendChild(el('div', { className: 'bar', style: 'margin-bottom:14px' }, el('span', { className: 'muted', style: 'flex:1;min-width:260px', text: desc }), extras || null,

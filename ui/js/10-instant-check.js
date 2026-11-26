@@ -130,9 +130,14 @@
     if (r.status === 'error') { card.appendChild(el('div', { className: 'error', text: r.error })); return card; }
     if (!r.rows.length) { card.appendChild(el('div', { className: 'empty', text: 'Nothing found. Good.' })); return card; }
     card.appendChild(el('div', { className: 'table-wrap', style: 'max-height:50vh' }, el('table', {},
-      el('thead', {}, el('tr', {}, r.columns.map(function (h) { return el('th', { text: h, style: 'cursor:default' }); }))),
-      el('tbody', {}, r.rows.map(function (row) { return el('tr', {}, row.map(function (v) { return el('td', { className: typeof v === 'number' ? 'num' : v === null || v === '' ? 'empty-cell' : '', text: v === null || v === '' ? '—' : cellText(v) }); })); })))));
+      el('thead', {}, el('tr', {}, r.columns.map(function (h) { return el('th', { text: h, style: 'cursor:default' }); }), m.growth ? null : el('th', { style: 'cursor:default' }, el('span', { className: 'sr-only', text: 'Exception' })))),
+      el('tbody', {}, r.rows.map(function (row, i) {
+        var key = r.rowKeys && r.rowKeys[i];
+        return el('tr', {}, row.map(function (v) { return el('td', { className: typeof v === 'number' ? 'num' : v === null || v === '' ? 'empty-cell' : '', text: v === null || v === '' ? '—' : cellText(v) }); }),
+          m.growth ? null : el('td', { style: 'width:1%;white-space:nowrap' }, key ? el('button', { className: 'btn sm', title: 'Accept this item as an exception, with a reason and an end date', 'aria-label': 'Accept ' + key + ' as an exception', onclick: function () { acceptDialog(m, key, runAllChecks); } }, 'Accept…') : null));
+      })))));
     if (r.value > r.rows.length) card.appendChild(el('div', { className: 'note', text: 'Showing ' + r.rows.length + ' of ' + fmtNum(r.value) + '. Open the full report for everything.' }));
+    if (r.accepted) card.appendChild(el('p', { className: 'muted small' }, fmtNum(r.accepted) + ' accepted as exception' + (r.accepted === 1 ? '' : 's') + ' and left out. ', el('button', { className: 'btn link', style: 'padding:0', text: 'See exceptions', onclick: function () { state.au.tab = 'exceptions'; showPage('certs'); } })));
     return card;
   }
   function limitsCard() {

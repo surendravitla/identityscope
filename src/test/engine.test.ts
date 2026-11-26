@@ -123,13 +123,13 @@ describe('built-in reports against a simulated tenant', () => {
 
   it('everything a person can access, by username or email', async () => {
     const r = await run('person-access', { people: ['alice', 'carl@example.com'] });
-    assert.deepEqual(col(r, 'Person'), ['Alice Ng', 'Alice Ng', 'Alice Ng', 'Carl Diaz', 'Carl Diaz', 'Carl Diaz']);
-    assert.deepEqual(col(r, 'Type'), ['ACCESS_PROFILE', 'ENTITLEMENT', 'ROLE', 'ENTITLEMENT', 'ENTITLEMENT', 'ENTITLEMENT']);
+    assert.deepEqual(col(r, 'Person'), ['Alice Ng', 'Alice Ng', 'Alice Ng', 'Carl Diaz', 'Carl Diaz', 'Carl Diaz', 'Carl Diaz']);
+    assert.deepEqual(col(r, 'Type'), ['ACCESS_PROFILE', 'ENTITLEMENT', 'ROLE', 'ACCESS_PROFILE', 'ENTITLEMENT', 'ENTITLEMENT', 'ENTITLEMENT']);
   });
 
   it('team access, role and access profile members, entitlement holders', async () => {
     const team = await run('team-access', { manager: 'Bob Stone' });
-    assert.equal(team.rows.length, 3 + 3 + 1 + FILLER_COUNT);
+    assert.equal(team.rows.length, 3 + 4 + 1 + FILLER_COUNT + 1, 'Carl\'s VPN access profile; User 0003\'s Payroll Admin');
     assert.deepEqual(col(await run('role-members', { roles: ['r-fin'] }), 'Person'), ['Alice Ng']);
     assert.deepEqual(col(await run('access-profile-members', { accessProfiles: ['ap-fin'] }), 'Person'), ['Alice Ng']);
     const holders = await run('entitlement-holders', { entitlement: 'sf ', sources: ['src-sf'] });
@@ -149,8 +149,8 @@ describe('built-in reports against a simulated tenant', () => {
 
   it('account hygiene: old passwords, disabled accounts of active people, machine accounts', async () => {
     assert.deepEqual(col(await run('old-passwords', { days: 90 }), 'Account'), ['alice']);
-    assert.equal((await run('old-passwords', { days: 10 })).rows.length, FILLER_COUNT + 1);
-    assert.deepEqual(col(await run('disabled-accounts-of-active-people'), 'Account'), ['alice@sf']);
+    assert.equal((await run('old-passwords', { days: 10 })).rows.length, FILLER_COUNT, 'User 0004 has no AD account');
+    assert.deepEqual(col(await run('disabled-accounts-of-active-people'), 'Account'), ['alice@sf', 'W0005']);
     assert.deepEqual(col(await run('machine-accounts', { sources: ['src-ad'] }), 'Account'), ['svc_backup', 'svc_sql']);
   });
 
@@ -191,7 +191,7 @@ describe('built-in reports against a simulated tenant', () => {
 
   it('members per role and per access profile', async () => {
     assert.deepEqual((await run('role-membership-counts')).rows, [['Finance', 1]]);
-    assert.deepEqual((await run('access-profile-membership-counts')).rows, [['Finance Apps', 'Salesforce', 1]]);
+    assert.deepEqual((await run('access-profile-membership-counts')).rows, [['Finance Apps', 'Salesforce', 1], ['VPN', 'Active Directory', 1]]);
   });
 
   it('people with the most access, access requests and open reviews', async () => {

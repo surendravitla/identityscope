@@ -2,6 +2,21 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.14.0
+
+- **Warnings > Missed joiners**: active people missing a birthright account (worked out per identity
+  profile: a source at least 90% of the profile has), after a grace period; optionally people past their
+  start date still in pre-hire.
+- **Warnings > Missed leavers**: HR account disabled while the identity is active; leavers with enabled
+  accounts; leavers still holding roles or access profiles.
+- **Audit > Mover leftovers**: access almost no one in the person's group has.
+- **Audit > Admin accounts**: admin, service and test accounts linked to people (words adjustable).
+- **Accepted exceptions**: accept an instant check item with reason, who and until when; it is left out
+  of the tile until then (also in scheduled and all-tenant checks). Register under Audit > Exceptions and
+  in the evidence pack.
+- New instant check tile **Joiner and leaver gaps**.
+- No new scopes.
+
 ## 0.13.0
 
 - **Audit > Review coverage**: sources and privileged entitlements reviewed by a certification in the

@@ -5,6 +5,7 @@
  */
 import { credentialsOverview } from './credentials.js';
 import { provisioningSpeed } from './audit-readiness.js';
+import { missedJoiners, missedLeavers, readPeople } from './lifecycle-gaps.js';
 import { runReport } from './engine.js';
 import { accessEnding, iscAdmins, levelLabel, peopleEnding, stuckOnLeavers, type PeopleEndingSettings } from './warnings.js';
 import { clusterHealth, workflowsOverview } from './tenant.js';
@@ -172,6 +173,14 @@ export const CHECKS: CheckSpec[] = [
     optIn: true,
   },
   {
+    id: 'lifecycle-gaps',
+    label: 'Joiner and leaver gaps',
+    description: 'Active people missing an account that nearly everyone in their identity profile has, and active people whose HR account is disabled.',
+    unit: 'people',
+    defaults: { warn: 1, bad: 25 },
+    keyColumns: [0, 1],
+  },
+  {
     id: 'slow-removals',
     label: 'Slow access removals',
     description: 'Account disables and deletes in the last days that took longer than 24 hours, or are still not done after 24 hours.',
@@ -210,6 +219,10 @@ export interface CheckResult {
   columns: string[];
   rows: Cell[][];
   keys: string[];
+  /** Key of each shown row (same order as rows), to accept one as an exception. */
+  rowKeys: string[];
+  /** Rows left out because they were accepted as exceptions. */
+  accepted: number;
   report?: string;
   params?: Record<string, unknown>;
   error?: string;
@@ -227,6 +240,8 @@ export interface RunChecksOptions {
   onProgress?: (message: string) => void;
   /** Where the end date of people is kept, for "Active after end date". */
   people?: PeopleEndingSettings;
+  /** Accepted exceptions still in force: check id → row keys to leave out. */
+  accepted?: Record<string, string[]>;
 }
 
 interface Measured {
@@ -246,6 +261,18 @@ function topBy(rows: Cell[][], col: number, n = 3): { label: string; count: numb
     m.set(k, (m.get(k) ?? 0) + 1);
   }
   return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, n).map(([label, count]) => ({ label, count }));
+}
+
+/** The "top 3" again after accepted rows were left out: found by the column the check grouped on. */
+function topAgain(_spec: CheckSpec, before: Measured, after: Measured): { label: string; count: number }[] {
+  const top = before.top ?? [];
+  if (!top.length) return [];
+  const width = before.rows[0]?.length ?? 0;
+  for (let c = 0; c < width; c++) {
+    const t = topBy(before.rows, c, top.length);
+    if (t.length === top.length && t.every((x, i) => x.label === top[i]!.label && x.count === top[i]!.count)) return topBy(after.rows, c, top.length);
+  }
+  return top;
 }
 
 async function measure(spec: CheckSpec, s: CheckSetting, o: RunChecksOptions): Promise<Measured> {
@@ -351,6 +378,16 @@ async function measure(spec: CheckSpec, s: CheckSetting, o: RunChecksOptions): P
       const rows: Cell[][] = p.pastEnd.map((x) => [x.person, x.endDate.slice(0, 10), x.manager ?? null, x.lifecycle ?? null, -x.daysLeft]);
       return { value: rows.length, columns: ['Person', 'End date', 'Manager', 'Lifecycle state', 'Days past'], rows, top: topBy(rows, 2) };
     }
+    case 'lifecycle-gaps': {
+      const people = await readPeople(t);
+      const j = missedJoiners(people, { now });
+      const l = missedLeavers(people);
+      const rows: Cell[][] = [
+        ...j.rows.map((x) => [x.person, 'Missed joiner', x.missing.length ? `no account on ${x.missing.join(', ')}` : x.reason, x.profile] as Cell[]),
+        ...l.rows.filter((x) => x.kind === 'HR account disabled, identity active').map((x) => [x.person, 'HR says gone', x.detail, x.lifecycle ?? null] as Cell[]),
+      ];
+      return { value: rows.length, columns: ['Person', 'Gap', 'Detail', 'Profile / state'], rows, top: topBy(rows, 1) };
+    }
     case 'slow-removals': {
       const p = await provisioningSpeed(t, { now, days: days ?? 7 });
       const rows: Cell[][] = p.slow.map((x) => [x.person, x.source, x.op, x.started.slice(0, 16).replace('T', ' '), x.state, x.hours]);
@@ -412,9 +449,16 @@ export async function runChecks(o: RunChecksOptions): Promise<CheckResult[]> {
         previous: prev?.value ?? null,
       };
       try {
-        const m = await measure(spec, s, o);
+        const measured = await measure(spec, s, o);
         const keyCols = spec.keyColumns ?? [0, 1, 2];
-        const keys = m.rows.slice(0, MAX_KEYS).map((r) => keyCols.map((k) => (r[k] === null || r[k] === undefined ? '' : String(r[k]))).join(' | '));
+        const keyOf = (r: Cell[]) => keyCols.map((k) => (r[k] === null || r[k] === undefined ? '' : String(r[k]))).join(' | ');
+        // Accepted exceptions: those rows are left out, and the count goes down with them
+        // when the count is the number of rows (not for growth checks).
+        const skip = new Set(o.accepted?.[spec.id] ?? []);
+        const kept = skip.size ? measured.rows.filter((r) => !skip.has(keyOf(r))) : measured.rows;
+        const accepted = measured.rows.length - kept.length;
+        const m = { ...measured, rows: kept, value: accepted && !spec.growth && measured.value === measured.rows.length ? kept.length : measured.value };
+        const keys = m.rows.slice(0, MAX_KEYS).map(keyOf);
         const seen = new Set(prev?.keys ?? []);
         const fresh = prev?.keys ? keys.filter((k) => !seen.has(k)) : [];
         let status: CheckStatus;
@@ -432,11 +476,13 @@ export async function runChecks(o: RunChecksOptions): Promise<CheckResult[]> {
           newCount = fresh.length;
           summary = `${fmt(m.value)} ${units(m.value, spec.unit)}${spec.daysParam && s.days !== undefined ? ` (${spec.id === 'stuck-requests' ? `older than ${s.days} days` : `last ${s.days} day${s.days === 1 ? '' : 's'}`})` : spec.id === 'workflow-failures' ? ` (last ${s.days} day${s.days === 1 ? '' : 's'})` : spec.id === 'stale-sources' || spec.id === 'campaigns-at-risk' ? ` (${s.days} days)` : ''}${prev?.keys && fresh.length ? `, ${fmt(fresh.length)} new since the previous check` : ''}`;
         }
-        out[i] = { ...base, status, value: m.value, newCount, newItems: fresh.slice(0, 10), summary, top: m.top ?? [], columns: m.columns, rows: m.rows.slice(0, MAX_ROWS), keys, durationMs: Date.now() - started };
+        if (accepted) summary += ` (${fmt(accepted)} accepted as exception${accepted === 1 ? '' : 's'})`;
+        const shown = m.rows.slice(0, MAX_ROWS);
+        out[i] = { ...base, status, value: m.value, newCount, newItems: fresh.slice(0, 10), summary, top: accepted ? topAgain(spec, measured, m) : m.top ?? [], columns: m.columns, rows: shown, keys, rowKeys: shown.map(keyOf), accepted, durationMs: Date.now() - started };
       } catch (e) {
         const err = e as Error & { status?: number };
         const msg = err.status === 403 ? 'No permission for this check with the current sign-in or token.' : err.message;
-        out[i] = { ...base, status: 'error', value: null, newCount: 0, newItems: [], summary: msg, error: msg, top: [], columns: [], rows: [], keys: prev?.keys ?? [], durationMs: Date.now() - started };
+        out[i] = { ...base, status: 'error', value: null, newCount: 0, newItems: [], summary: msg, error: msg, top: [], columns: [], rows: [], keys: prev?.keys ?? [], rowKeys: [], accepted: 0, durationMs: Date.now() - started };
       }
       done++;
       o.onProgress?.(`Checked ${done} of ${specs.length}: ${spec.label}`);

@@ -93,6 +93,11 @@ the same history.
 **Warnings** (top menu): things that break on a date or stall quietly, found before someone notices
 the hard way. Seven tabs:
 
+- **Missed joiners**: active people missing an account on a source that nearly everyone in their
+  identity profile has (birthright accounts are worked out per profile, nothing to set up), and
+  optionally people past their start date still in a pre-hire lifecycle state.
+- **Missed leavers**: people whose account on their own HR source is disabled while ISC treats them as
+  active, and leavers who still have enabled accounts, roles or access profiles.
 - **Access ending**: access granted with an end date (from completed access requests), which ISC
   removes on that date, grouped by manager so each manager can be told in time.
 - **Waiting on leavers**: open certification reviews and pending access approvals assigned to
@@ -124,7 +129,15 @@ All of it uses scopes you already have (`sp:search:read`, `idn:access-request-st
 - **Provisioning speed**: how long account changes take per source (median, 90%, longest), and access
   removals (disable, delete) that took longer than your limit or are still not done.
 
-Review coverage and access removal times can also go into the evidence pack.
+- **Mover leftovers**: access that almost no one else in the person's group has, often left over from a
+  previous job.
+- **Admin accounts**: admin, service and test accounts (by words in the account name) linked to a person.
+- **Exceptions**: a register of accepted findings. Accept an item from an instant check tile with a
+  reason, who accepted it and an end date (at most two years); until then it is left out of that
+  tile, here and in scheduled and all-tenant checks. Expired and ended exceptions stay on record.
+  Kept on this computer in `exceptions.json`.
+
+Review coverage, access removal times and the exceptions register can also go into the evidence pack.
 
 **Tenant** (top menu): the size of the tenant at a glance (identities, accounts, sources,
 entitlements, roles, access profiles, identity profiles, transforms, workflows, VA clusters); every

@@ -4,6 +4,7 @@ import { Cron } from 'croner';
 import { CHECKS, checkLines, checksHeadline, checksTable, gotWorse, runChecks, type CheckSetting } from '../core/checks.js';
 import { countIdentities, type PeopleEndingSettings } from '../core/warnings.js';
 import { recordCount } from './keep.js';
+import { acceptedFor } from './exceptions.js';
 import { runReport } from '../core/engine.js';
 import type { Transport } from '../core/transport.js';
 import type { ReportResult } from '../core/types.js';
@@ -94,6 +95,7 @@ export async function runJob(config: RunnerConfig, job: Job, deps: RunnerDeps = 
         loadReport: (id) => loadReport(id, dirs),
         settings: readCheckSettings(dirname(config.file)),
         history,
+        acceptedFor: (k) => acceptedFor(dirname(config.file), k, deps.now?.()),
         now: deps.now?.(),
         onProgress: (m) => log(`[${job.name}] ${m}`),
       });
@@ -114,6 +116,7 @@ export async function runJob(config: RunnerConfig, job: Job, deps: RunnerDeps = 
         loadReport: (id) => loadReport(id, dirs),
         settings: readCheckSettings(dirname(config.file)),
         people: readPeopleSettings(dirname(config.file)),
+        accepted: acceptedFor(dirname(config.file), tenantKey, deps.now?.()),
         previous,
         now: deps.now?.(),
         onProgress: (m) => log(`[${job.name}] ${m}`),

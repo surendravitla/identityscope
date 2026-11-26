@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import { runReport } from '../core/engine.js';
 import { sodOverview, type SodRule } from '../core/insights.js';
 import { provisioningSpeed, reviewCoverage } from '../core/audit-readiness.js';
+import { stateOf, type AcceptedException } from './exceptions.js';
 import { toXlsx } from '../core/output/xlsx.js';
 import { zip } from '../core/output/zip.js';
 import { tableResult } from '../core/roles.js';
@@ -34,6 +35,7 @@ export const EVIDENCE_SECTIONS: EvidenceSection[] = [
   { id: 'requests', label: 'Access requests in the period', description: 'Who requested what, for whom, and the outcome.', report: 'recent-access-requests', params: (c) => ({ days: c.days }) },
   { id: 'sod', label: 'Separation of duties violations', description: 'People holding both sides of a rule you defined.' },
   { id: 'coverage', label: 'Certification coverage', description: 'Sources and privileged entitlements reviewed in the last 12 months, and those no campaign reviewed.' },
+  { id: 'exceptions', label: 'Accepted exceptions', description: 'Known findings someone accepted, with reason, who accepted them and until when (in force, expired or ended).' },
   { id: 'removals', label: 'Access removal times', description: 'Account disables and deletes in the period that took more than 24 hours or are not done.' },
 ];
 
@@ -62,6 +64,8 @@ export async function buildEvidencePack(o: {
   sections: string[];
   days: number;
   sodRules: SodRule[];
+  /** This tenant's accepted exceptions, for the risk-acceptance register. */
+  exceptions?: AcceptedException[];
   version: string;
   generatedBy?: string;
   now?: Date;
@@ -85,7 +89,10 @@ export async function buildEvidencePack(o: {
     try {
       let result: ReportResult;
       const step = (m: string) => o.onProgress?.(`${n}/${chosen.length}: ${s.label}: ${m}`);
-      if (s.id === 'coverage') {
+      if (s.id === 'exceptions') {
+        const list = o.exceptions ?? [];
+        result = tableResult('Accepted exceptions', ['Check', 'Item', 'Reason', 'Accepted by', 'Accepted on', 'Until', 'State', 'Ended on', 'Ended by'], list.map((e) => [e.checkLabel, e.key, e.reason, e.acceptedBy, e.created.slice(0, 10), e.until, stateOf(e, now), e.ended ? e.ended.slice(0, 10) : null, e.endedBy ?? null] as Cell[]), now.getTime(), list.length ? [] : ['No exceptions were accepted for this tenant.']);
+      } else if (s.id === 'coverage') {
         const c = await reviewCoverage(o.transport, { now, months: 12, onProgress: step });
         const rows: Cell[][] = [
           ...c.notReviewedSources.map((x) => ['Source not reviewed', x, null, null] as Cell[]),
