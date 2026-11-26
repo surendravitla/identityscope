@@ -51,6 +51,16 @@ const READ_ONLY: { method: Request['method']; pattern: RegExp }[] = [
   { method: 'GET', pattern: /^\/workflows\/v1\/[A-Za-z0-9-]+\/executions$/ },
   { method: 'GET', pattern: /^\/workflow-executions\/v1\/[A-Za-z0-9-]+\/history(-v2)?$/ },
   { method: 'GET', pattern: /^\/transforms\/v1$/ },
+  // Configuration compared between tenants (Tenant > Compare tenants, change history, drift check).
+  { method: 'GET', pattern: /^\/connector-rules\/v1$/ },
+  { method: 'GET', pattern: /^\/identity-attributes\/v1$/ },
+  { method: 'GET', pattern: /^\/workgroups\/v1$/ },
+  { method: 'GET', pattern: /^\/sod-policies\/v1$/ },
+  { method: 'GET', pattern: /^\/password-policies\/v1$/ },
+  { method: 'GET', pattern: /^\/trigger-subscriptions\/v1$/ },
+  { method: 'GET', pattern: /^\/form-definitions\/v1$/ },
+  { method: 'GET', pattern: /^\/notification-templates\/v1$/ },
+  { method: 'GET', pattern: /^\/segments\/v1$/ },
   { method: 'GET', pattern: /^\/personal-access-tokens\/v1$/ },
   { method: 'GET', pattern: /^\/oauth-clients\/v1$/ },
 ];
@@ -257,7 +267,9 @@ async function* pageOffset(
         opts.onTotal?.(total);
       }
     }
-    const page = Array.isArray(res.data) ? (res.data as Record<string, unknown>[]) : [];
+    // Most lists are arrays; a few (form definitions) wrap them in { results: [...] }.
+    const body = res.data as Record<string, unknown> | unknown[] | undefined;
+    const page = (Array.isArray(body) ? body : body && Array.isArray((body as Record<string, unknown>)['results']) ? (body as Record<string, unknown>)['results'] : []) as Record<string, unknown>[];
     const ids = new Set(page.map((d) => d['id']).filter((id): id is string => typeof id === 'string'));
     if (!first && ids.size > 0 && [...ids].every((id) => previousIds.has(id))) {
       throw new PagingError(`ISC returned the same page twice for ${path} at offset ${offset}; stopped to avoid reading forever.`);

@@ -183,9 +183,14 @@ check daily.
   and most rejected access, with a weekly trend.
 
 **Compare tenants** (Tenant tab): connect a second tenant with a personal access token (kept in
-memory only) and compare sources, transforms, identity profiles, roles, access profiles and
-workflows by name: what exists only in one tenant and which settings differ. IDs, timestamps and
-secrets are ignored. Role membership criteria are not compared yet.
+memory only) and compare by name: sources, provisioning policies, transforms, connector rules (code included), where
+rules are used, identity profiles, lifecycle states, identity attributes, roles, access profiles,
+governance groups, access request segments, SOD policies, password policies, workflows, event trigger
+subscriptions, forms and email templates. It shows what exists only in one tenant and which settings
+differ; for code and templates, the first line that differs and how many lines do. IDs, timestamps and
+secrets are ignored; lifecycle states compare access profiles and sources by name. Cloud rules cannot
+be read with a plain read in ISC (only through an SP-Config export job), so "Where rules are used"
+compares which objects use each rule instead. Role membership criteria are not compared yet.
 
 **Build & test** (top menu): try changes before you make them in ISC. Everything on this page runs on
 this computer or only reads ISC: nothing is created, changed, tested or started in the tenant.
@@ -556,7 +561,7 @@ returns certifications the token's identity may review, so run it with a certifi
 
 ## Security
 
-- **Read-only**: every request is checked against a fixed allow-list of twenty-two read endpoints (plus three opt-in connector diagnostics, see below) before it
+- **Read-only**: every request is checked against a fixed allow-list of thirty-one read endpoints (plus three opt-in connector diagnostics, see below) before it
   is sent; anything else is refused, including in the UI Development Kit adapter.
 - **No other servers involved**: data travels only between ISC and where you run the tool.
 - **Secrets**: read from environment variables; the config loader warns when one is written in a file.

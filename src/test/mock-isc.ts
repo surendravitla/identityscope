@@ -14,7 +14,7 @@ const daysAhead = (n: number) => new Date(NOW.getTime() + n * 86_400_000).toISOS
 
 export const SOURCES = [
   { id: 'src-wd', name: 'Workday', type: 'Workday', connectorName: 'Workday', authoritative: true, healthy: true, status: 'SOURCE_STATE_HEALTHY', owner: { type: 'IDENTITY', id: 'id-bob', name: 'Bob Stone' }, modified: daysAgo(40) },
-  { id: 'src-ad', name: 'Active Directory', type: 'Active Directory - Direct', connectorName: 'Active Directory', authoritative: false, healthy: true, status: 'SOURCE_STATE_HEALTHY', owner: { type: 'IDENTITY', id: 'id-frank', name: 'Frank Ito' }, modified: daysAgo(10) },
+  { id: 'src-ad', name: 'Active Directory', type: 'Active Directory - Direct', connectorName: 'Active Directory', authoritative: false, beforeProvisioningRule: { type: 'RULE', id: 'rule-bp', name: 'AD Before Provisioning' }, connectorAttributes: { nativeRules: ['AD After Create'] }, healthy: true, status: 'SOURCE_STATE_HEALTHY', owner: { type: 'IDENTITY', id: 'id-frank', name: 'Frank Ito' }, modified: daysAgo(10) },
   { id: 'src-csv', name: 'HR Extract', type: 'DelimitedFile', connectorName: 'Delimited File', authoritative: false, healthy: false, status: 'SOURCE_STATE_UNCHECKED_SOURCE', owner: { type: 'IDENTITY', id: 'id-bob', name: 'Bob Stone' }, modified: daysAgo(90) },
   { id: 'src-sf', name: 'Salesforce', type: 'Salesforce', connectorName: 'Salesforce', connectorAttributes: { instanceUrl: 'https://acme.my.salesforce.com', clientId: 'sf-client-1', clientSecret: 'SHOULD-NEVER-LEAK', user: 'svc_isc@acme.com' }, authoritative: false, healthy: false, status: 'SOURCE_STATE_ERROR_ACCOUNT_FILE_IMPORT', owner: null, modified: daysAgo(2) },
 ];
@@ -335,6 +335,23 @@ export const LEAVER_DEFINITION = {
     'End Step - Success': { type: 'success' },
   },
 };
+/** Configuration objects compared between tenants. */
+export const CONNECTOR_RULES = [
+  { id: 'cr-1', name: 'AD After Create', type: 'ConnectorAfterCreate', signature: { input: [], output: null }, sourceCode: { version: '1.0', script: 'import java.util.*;\nlog.info("created " + plan);\nreturn null;' }, created: daysAgo(90) },
+];
+export const CONFIG_LISTS: Record<string, Record<string, unknown>[]> = {
+  '/identity-attributes/v1': [
+    { name: 'department', displayName: 'Department', standard: false, type: 'string', multi: false, searchable: true, system: false, sources: [{ type: 'rule', properties: { ruleType: 'IdentityAttribute', ruleName: 'Cloud Promote Department' } }] },
+    { name: 'email', displayName: 'Email', standard: true, type: 'string', multi: false, searchable: true, system: false },
+  ],
+  '/workgroups/v1': [{ id: 'wg-1', name: 'IAM Team', description: 'Approves IAM changes', owner: { type: 'IDENTITY', id: 'id-bob', name: 'Bob Stone' }, memberCount: 3 }],
+  '/sod-policies/v1': [{ id: 'sod-1', name: 'Payroll vs Finance', description: 'Pay and approve', state: 'ENFORCED', type: 'CONFLICTING_ACCESS_BASED', violationOwnerAssignmentConfig: { assignmentRule: 'MANAGER' } }],
+  '/password-policies/v1': [{ id: 'pp-1', name: 'Default', minLength: 12, requireStrongAuthn: true }],
+  '/trigger-subscriptions/v1': [{ id: 'ts-1', name: 'Leaver webhook', triggerId: 'idn:identity-attributes-changed', type: 'HTTP', enabled: true, httpConfig: { url: 'https://hooks.acme.com/leaver', httpAuthenticationType: 'BASIC_AUTH', basicAuthConfig: { userName: 'svc', password: 'SHOULD-NEVER-LEAK' } } }],
+  '/notification-templates/v1': [{ id: 'nt-1', key: 'cloud_manual_tasks', medium: 'EMAIL', locale: 'en', name: 'Manual task', subject: 'Task for ${name}', body: '<p>Hello</p>\n<p>Please act.</p>' }],
+  '/segments/v1': [{ id: 'sg-1', name: 'Finance only', description: 'Finance access', active: true, owner: { type: 'IDENTITY', id: 'id-bob', name: 'Bob Stone' } }],
+};
+export const FORM_DEFINITIONS = { count: 1, results: [{ id: 'fd-1', name: 'Manager approval', description: 'Approve leaver', formElements: [{ id: 'e1', elementType: 'TEXT', key: 'reason' }] }] };
 export const WORKFLOWS = [
   { id: 'wf-1', name: 'Leaver notification', enabled: true, owner: { name: 'Bob Stone' }, trigger: { type: 'EVENT', attributes: { id: 'idn:identity-attributes-changed' } }, executionCount: 40, failureCount: 3, definition: LEAVER_DEFINITION },
   {
@@ -740,7 +757,12 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
           return list((url.searchParams.get('owner-id') === 'me' ? PERSONAL_ACCESS_TOKENS.filter((p) => p.owner.id === 'id-alice') : PERSONAL_ACCESS_TOKENS) as Record<string, unknown>[]);
         case '/oauth-clients/v1':
           return list(OAUTH_CLIENTS as Record<string, unknown>[]);
+        case '/connector-rules/v1':
+          return list(CONNECTOR_RULES as Record<string, unknown>[]);
+        case '/form-definitions/v1':
+          return reply(200, FORM_DEFINITIONS);
       }
+      if (CONFIG_LISTS[url.pathname]) return list(CONFIG_LISTS[url.pathname]!);
       const runs = /^\/workflows\/v1\/([^/]+)\/executions$/.exec(url.pathname);
       if (runs) return list(WORKFLOW_RUNS[runs[1]!] ?? []);
       const hist = /^\/workflow-executions\/v1\/([^/]+)\/history-v2$/.exec(url.pathname);

@@ -2,6 +2,18 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.18.0
+
+- **Compare tenants** now covers 18 kinds of configuration, up from 6: provisioning policies, connector
+  rules (code included, with the first differing line), where rules are used (cloud and connector
+  rules, by the sources, transforms, identity profiles, identity attributes and provisioning policies
+  that use them), lifecycle states (access profiles and sources by name), identity attributes,
+  governance groups, access request segments, SOD policies, password policies, event trigger
+  subscriptions, forms and email templates. All / None buttons for the kinds.
+- Change history and the drift check include the same kinds.
+- Allow-list: nine new reads, one per new list. Cloud rule code is not read (ISC offers it only through
+  an SP-Config export job).
+
 ## 0.17.0
 
 - **Missed joiners now checks ISC's own records.** ISC has no single "joiner triggered" event, so each

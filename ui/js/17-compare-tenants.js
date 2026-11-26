@@ -22,13 +22,18 @@
       return;
     }
     var boxes = el('div', { className: 'bar' }, P.info.kinds.map(function (k) {
-      var c = el('input', { type: 'checkbox', checked: P.kinds.indexOf(k.kind) >= 0 });
-      c.addEventListener('change', function () { P.kinds = P.kinds.filter(function (x) { return x !== k.kind; }); if (c.checked) P.kinds.push(k.kind); });
+      var c = el('input', { type: 'checkbox', checked: P.kinds.indexOf(k.kind) >= 0, 'aria-label': k.label });
+      c.addEventListener('change', function () { P.kinds = P.kinds.filter(function (x) { return x !== k.kind; }); if (c.checked) P.kinds.push(k.kind); renderTenant(); });
       return el('label', { className: 'check' }, c, k.label);
     }));
     w.appendChild(el('section', { className: 'card' }, el('div', { className: 'card-h' }, el('h3', {}, 'Compare ', el('span', { className: 'pill blue', text: P.info.tenant }), ' with ', el('span', { className: 'pill blue', text: P.info.other })),
       el('button', { className: 'btn ghost sm', onclick: function () { api('/api/compare/disconnect', 'POST', {}).then(function () { P.info.other = null; P.data = null; renderTenant(); }); } }, 'Disconnect other tenant')),
-      boxes, el('button', { className: 'btn primary', style: 'margin-top:12px', disabled: !!P.busy, onclick: function () { runJobInto(P, '/api/compare/run', { kinds: P.kinds }, renderTenant); } }, icon('cols'), 'Compare')));
+      boxes,
+      el('p', { className: 'muted small', text: 'Cloud rules cannot be read with a plain read in ISC, so "Where rules are used" compares which sources, transforms, identity profiles, identity attributes and provisioning policies use each rule: a rule used in one tenant and not the other is a deployment gap. Connector rules are compared in full, code included.' }),
+      el('div', { className: 'bar', style: 'margin-top:12px' },
+        el('button', { className: 'btn primary', disabled: !!P.busy || !P.kinds.length, onclick: function () { runJobInto(P, '/api/compare/run', { kinds: P.kinds }, renderTenant); } }, icon('cols'), 'Compare'),
+        el('button', { className: 'btn ghost sm', onclick: function () { P.kinds = P.info.kinds.map(function (k) { return k.kind; }); renderTenant(); } }, 'All'),
+        el('button', { className: 'btn ghost sm', onclick: function () { P.kinds = []; renderTenant(); } }, 'None'))));
     if (P.busy) { w.appendChild(busyBox(P.busy)); return; }
     if (P.error) { w.appendChild(el('div', { className: 'error', text: P.error })); return; }
     var d = P.data;
