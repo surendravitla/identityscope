@@ -157,7 +157,7 @@ describe('lookups', () => {
     assert.equal(d.aggregations[0]!.errors, 'Login failed');
     const wd = await sourceDetail(t, 'src-wd', NOW);
     assert.deepEqual(wd.usedBy.identityProfiles, [{ name: 'Employees', how: 'authoritative source' }]);
-    assert.equal(wd.usedBy.mappedAttributes, 2, 'two Employees mappings read Workday');
+    assert.equal(wd.usedBy.mappedAttributes, 3, 'three Employees mappings read Workday (email, department, lifecycle state)');
     assert.equal(d.usedBy.accessProfiles, 1, 'Finance Apps is on Salesforce');
   });
 });

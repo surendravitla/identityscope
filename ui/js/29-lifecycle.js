@@ -33,19 +33,42 @@
     var extras = el('div', { className: 'bar' },
       el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'Birthright when held by' }), numSelect(H, 'share', [[80, '80% of the profile'], [90, '90% of the profile'], [95, '95% of the profile']], 'Birthright share')),
       el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'Grace period' }), numSelect(H, 'graceDays', [[1, '1 day'], [3, '3 days'], [7, '7 days'], [14, '14 days']], 'Grace period')),
+      el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'Also check joiners of the last' }), numSelect(H, 'recentDays', [[7, '7 days'], [30, '30 days'], [90, '90 days']], 'Recent joiners')),
       attrInput(H, 'startDateAttribute', 'Start-date attribute (optional)', 'startDate'));
-    if (!lcRunBar(w, H, 'joiners', 'Find missed joiners', desc, extras, function () { return { share: H.share, graceDays: H.graceDays, startDateAttribute: H.startDateAttribute || undefined }; }, renderWarnings)) return;
-    var d = H.data;
-    var started = d.rows.filter(function (r) { return !r.missing.length; }).length;
-    w.appendChild(el('div', { className: 'bigstats' }, stat(d.rows.length - started, 'missing a birthright account', 'lose'), stat(started, 'past start date, still pre-hire', 'lose'), stat(d.checked, 'active people checked')));
-    w.appendChild(section('Birthright accounts found', d.birthright.length, simpleTable(['Identity profile', 'Active people', 'Sources nearly everyone has'], d.birthright.map(function (b) {
+    if (!H.recentDays) H.recentDays = 30;
+    if (!lcRunBar(w, H, 'joiners', 'Find missed joiners', desc, extras, function () { return { share: H.share, graceDays: H.graceDays, recentDays: H.recentDays, startDateAttribute: H.startDateAttribute || undefined }; }, renderWarnings)) return;
+    var d = H.data, E = d.evidence;
+    if (!E) {
+      var started = d.rows.filter(function (r) { return !r.missing.length; }).length;
+      w.appendChild(el('div', { className: 'bigstats' }, stat(d.rows.length - started, 'missing a birthright account', 'lose'), stat(started, 'past start date, still pre-hire', 'lose'), stat(d.checked, 'active people checked')));
+      if (d.rows.length) w.appendChild(section('Missed joiners', d.rows.length + (d.more || 0), filteredTable(H, d.rows, ['Person', 'Identity profile', 'Created', 'Why', 'Missing accounts on'], function (r) {
+        return [el('span', {}, r.person, r.email ? el('div', { className: 'muted small', text: r.email }) : null), r.profile, r.created ? r.created.slice(0, 10) : null, r.reason, r.missing.length ? el('span', {}, r.missing.map(function (m) { return pill(m, 'lose'); })) : null];
+      }, 'Missed joiners')));
+      return;
+    }
+    var T = E.totals, bad = T['Criteria met, state not applied'] + T['Joiner ran, provisioning failed'] + T['No joiner activity recorded'] + T['Joiner ran, access not in place'];
+    w.appendChild(el('div', { className: 'bigstats' },
+      stat(T['Criteria met, state not applied'], 'criteria met, state not applied', 'lose'), stat(T['Joiner ran, provisioning failed'], 'joiner ran, provisioning failed', 'lose'),
+      stat(T['No joiner activity recorded'] + T['Joiner ran, access not in place'], 'access missing, no create recorded', 'lose'), stat(T['Joiner ran, still in progress'], 'still in progress'),
+      stat(T['Joiner complete'], 'joiner complete'), stat(T.checked, 'people checked')));
+    w.appendChild(el('p', { className: 'muted', text: 'ISC has no single "joiner triggered" event, so each person is checked three ways: what their lifecycle state is set up to grant, whether the identity profile\'s lifecycle mapping puts them in that state today (worked out with the Transform lab engine), and what ISC recorded (lifecycle changes, account activities, account creates passed or failed).' }));
+    if (E.states.length) w.appendChild(section('What each lifecycle state grants', E.states.length, simpleTable(['Identity profile', 'Lifecycle state', 'Access profiles', 'Enables accounts on'], E.states.map(function (x) {
+      return [x.profile, x.name + (x.enabled ? '' : ' (disabled)'), x.accessProfiles.map(function (a) { return a.name + (a.source ? ' (' + a.source + ')' : ''); }).join(', ') || '—', x.enableSources.map(function (a) { return a.name; }).join(', ') || '—'];
+    }), 'Lifecycle state configuration')));
+    if (d.birthright.length) w.appendChild(section('Accounts most of each profile has', d.birthright.length, simpleTable(['Identity profile', 'Active people', 'Sources nearly everyone has'], d.birthright.map(function (b) {
       return [b.profile, b.people, b.sources.length ? b.sources.map(function (s) { return s.source + ' (' + s.share + '%)'; }).join(', ') : '—'];
     }), 'Birthright accounts per identity profile')));
-    if (!d.rows.length) { w.appendChild(el('div', { className: 'banner ok' }, el('b', { text: 'No missed joiners found' }))); return; }
-    w.appendChild(section('Missed joiners', d.rows.length + (d.more || 0), filteredTable(H, d.rows, ['Person', 'Identity profile', 'Created', 'Why', 'Missing accounts on'], function (r) {
-      return [el('span', {}, r.person, r.email ? el('div', { className: 'muted small', text: r.email }) : null), r.profile, r.created ? r.created.slice(0, 10) : null, r.reason, r.missing.length ? el('span', {}, r.missing.map(function (m) { return pill(m, 'lose'); })) : null];
-    }, 'Missed joiners')));
-    w.appendChild(el('p', { className: 'muted small', text: 'A source counts as birthright when most active people of the same identity profile have an account there; IdentityScope works this out, nothing needs setting up. People created within the grace period are not flagged yet.' }));
+    if (!bad && !T['State does not match the criteria']) w.appendChild(el('div', { className: 'banner ok' }, el('b', { text: 'No missed joiners: every person checked has what their lifecycle state grants, or it is in progress' })));
+    var tone = function (v) { return v === 'Joiner complete' ? 'gain' : v === 'Joiner ran, still in progress' || v === 'Could not tell' ? 'keep-other' : 'lose'; };
+    w.appendChild(section('People checked', E.rows.length, filteredTable(H, E.rows, ['Person', 'Lifecycle state', 'Verdict', 'Why', 'Recorded by ISC'], function (r) {
+      var ev = r.evidence.length ? el('details', {}, el('summary', { text: r.evidence.length + ' record' + (r.evidence.length === 1 ? '' : 's') }),
+        el('ul', { className: 'evlist' }, r.evidence.map(function (e) { return el('li', {}, el('span', { className: 'muted small', text: e.when ? e.when.slice(0, 16).replace('T', ' ') + ' ' : '' }), e.what, e.status ? ' ' : null, e.status ? pill(e.status.toLowerCase(), /fail|error/i.test(e.status) ? 'lose' : /pass|complete|commit/i.test(e.status) ? 'gain' : 'keep-other') : null, e.detail ? el('div', { className: 'small', text: e.detail }) : null); })))
+        : el('span', { className: 'muted', text: 'nothing' });
+      return [el('span', {}, r.person, el('div', { className: 'muted small', text: r.profile + (r.created ? ' · created ' + r.created.slice(0, 10) : '') })),
+        el('span', {}, r.lifecycle || '—', r.criteria ? el('div', { className: 'small' + (r.criteria === r.lifecycle ? ' muted' : ''), text: 'criteria: ' + r.criteria }) : r.criteriaNote ? el('div', { className: 'muted small', text: r.criteriaNote }) : null),
+        el('span', {}, pill(r.verdict, tone(r.verdict)), el('div', { className: 'muted small', text: r.reason })), r.why, ev];
+    }, 'Joiner check')));
+    w.appendChild(el('p', { className: 'muted small', text: 'Checked: people missing what their lifecycle state grants, people flagged by the birthright pattern (a source most of their identity profile has), past start dates, and everyone who joined in the period chosen. Birthright access given by roles with membership criteria is covered by the pattern, not the lifecycle state.' }));
   }
 
   // Warnings > Missed leavers

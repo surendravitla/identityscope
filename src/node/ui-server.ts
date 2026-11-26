@@ -31,6 +31,7 @@ import { pageList } from '../core/transport.js';
 import { accessEnding, ATTRIBUTE_NAME, catalogQuality, identityGrowth, iscAdmins, levelLabel, peopleEnding, reviewerReminders, stuckOnLeavers, type PeopleEndingSettings } from '../core/warnings.js';
 import { newAdmins, readCounts, recordCount } from './keep.js';
 import { linkedAdminAccounts, missedJoiners, missedLeavers, moverLeftovers, readPeople } from '../core/lifecycle-gaps.js';
+import { joinerEvidence } from '../core/joiner-evidence.js';
 import { acceptedFor, addException, endException, readExceptions, stateOf, validateException } from './exceptions.js';
 import { accessOutliers, identityDataQuality, provisioningSpeed, reviewCoverage } from '../core/audit-readiness.js';
 import { checkAllTenants, lastKnown, overviewHeadline, overviewTable, TenantRegistry, type TenantCheck } from './tenants.js';
@@ -795,6 +796,12 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       }
     };
     const tenantTransforms = async () => (transport ? await readTransforms(transport) : []);
+    // Draft transforms typed into the lab; a draft overrides a saved transform with the same name.
+    const labDrafts = (v: unknown): Record<string, unknown>[] => {
+      if (v === undefined || v === null) return [];
+      if (!Array.isArray(v) || v.length > 100 || v.some((x) => !x || typeof x !== 'object' || typeof (x as Record<string, unknown>)['name'] !== 'string')) throw new HttpProblem(400, 'Other transforms must be a JSON list of transforms, each with a "name".');
+      return v as Record<string, unknown>[];
+    };
     if (route === 'GET /api/lab/transforms') {
       const t = need();
       const [transforms, mappings] = await Promise.all([readTransforms(t), readMappings(t)]);
@@ -804,7 +811,8 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       const b = await readJson(req);
       const transform = b['transform'];
       if (!transform || typeof transform !== 'object') throw new HttpProblem(400, 'The transform must be a JSON object.');
-      const engine = TransformEngine.fromList(await tenantTransforms(), opts.now?.() ?? new Date());
+      const drafts = labDrafts(b['transforms']);
+      const engine = TransformEngine.fromList([...(await tenantTransforms()), ...drafts], opts.now?.() ?? new Date());
       const input = (b['input'] && typeof b['input'] === 'object' ? b['input'] : {}) as Parameters<TransformEngine['run']>[1];
       const cases = Array.isArray(b['cases']) ? (b['cases'] as Record<string, unknown>[]).slice(0, 200) : [];
       return send(res, 200, {
@@ -840,7 +848,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         job: background('trying a transform on people', async (progress) => {
           const o = await runOnPeople(t, {
             transform: transform as Record<string, unknown>,
-            transforms: await readTransforms(t),
+            transforms: [...(await readTransforms(t)), ...labDrafts(b['transforms'])],
             attribute,
             query: typeof b['query'] === 'string' ? b['query'] : undefined,
             count: Number(b['count']) || 200,
@@ -1028,9 +1036,19 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
           const people = await readPeople(t, { onProgress: progress });
           progress('Comparing...');
           if (kind === 'joiners') {
-            const o = missedJoiners(people, { now, share: num('share', 50, 100, 90) / 100, graceDays: num('graceDays', 0, 90, 3), startDateAttribute: attr('startDateAttribute') });
-            const rows = o.rows.map((x) => [x.person, x.email ?? null, x.profile, x.lifecycle ?? null, x.created ? x.created.slice(0, 10) : null, x.reason, x.missing.join(', ') || null] as Cell[]);
-            return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('Missed joiners', ['Person', 'Email', 'Identity profile', 'Lifecycle state', 'Created', 'Why', 'Missing accounts on'], rows, Date.now(), o.notes) };
+            const graceDays = num('graceDays', 0, 90, 3);
+            const o = missedJoiners(people, { now, share: num('share', 50, 100, 90) / 100, graceDays, startDateAttribute: attr('startDateAttribute') });
+            if (b['verify'] === false) {
+              const rows = o.rows.map((x) => [x.person, x.email ?? null, x.profile, x.lifecycle ?? null, x.created ? x.created.slice(0, 10) : null, x.reason, x.missing.join(', ') || null] as Cell[]);
+              return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('Missed joiners', ['Person', 'Email', 'Identity profile', 'Lifecycle state', 'Created', 'Why', 'Missing accounts on'], rows, Date.now(), o.notes) };
+            }
+            // Check each finding against ISC's own records: lifecycle state configuration, joiner criteria and recorded activity.
+            const ev = await joinerEvidence(t, people, { now, graceDays, recentDays: num('recentDays', 1, 365, 30), max: num('maxChecks', 1, 1000, 200), also: o.rows.map((x) => ({ id: x.id, reason: x.reason })), onProgress: progress });
+            const rows = ev.rows.map((x) => [x.person, x.email ?? null, x.profile, x.lifecycle ?? null, x.criteria ?? x.criteriaNote ?? null, x.created ? x.created.slice(0, 10) : null, x.verdict, x.why, x.missing.join(', ') || null, x.evidence.map((e) => `${e.when ? e.when.slice(0, 10) + ' ' : ''}${e.what}${e.status ? ` [${e.status}]` : ''}${e.detail ? `: ${e.detail}` : ''}`).join(' | ') || null, x.reason] as Cell[]);
+            return {
+              extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000), evidence: ev },
+              table: tableResult('Joiner check', ['Person', 'Email', 'Identity profile', 'Lifecycle state in ISC', 'Lifecycle state by the criteria', 'Created', 'Verdict', 'Why', 'Missing', 'Recorded by ISC', 'Checked because'], rows, Date.now(), [...ev.notes, ...o.notes]),
+            };
           }
           if (kind === 'leavers') {
             const o = missedLeavers(people);

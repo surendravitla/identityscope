@@ -139,11 +139,12 @@ export const IDENTITIES = [
       displayName: `User ${n}`,
       email: i === 1 ? 'user0001@example.com' : `user${n}@example.com`,
       inactive: false,
-      attributes: { cloudLifecycleState: 'active', department: 'Operations' },
+      // Joiner checks: User 0007 started 5 days ago but is still pre-hire; User 0008 joined 8 days ago, cleanly.
+      attributes: { cloudLifecycleState: i === 6 ? 'prehire' : 'active', department: 'Operations' },
       manager: { id: 'id-bob', name: 'bob', displayName: 'Bob Stone' },
       identityProfile: { id: 'ip1', name: 'Employees' },
       source: src('src-wd'),
-      created: daysAgo(400),
+      created: i === 6 ? daysAgo(10) : i === 7 ? daysAgo(8) : daysAgo(400),
       modified: daysAgo(20),
       accessCount: i === 2 ? 25 : 1,
       // Sample lifecycle gaps: User 0004 has no AD account (missed joiner), User 0005's HR account is
@@ -151,6 +152,8 @@ export const IDENTITIES = [
       accounts:
         i === 3
           ? []
+          : i === 6
+          ? [account(`a-u${n}-wd`, 'src-wd', `W${n}`)]
           : [
               account(`a-u${n}-ad`, 'src-ad', `user${n}`, { passwordLastSet: daysAgo(30) }),
               ...(i === 4 ? [account(`a-u${n}-wd`, 'src-wd', `W${n}`, { disabled: true })] : []),
@@ -282,7 +285,19 @@ export const IDENTITY_PROFILES = [
       attributeTransforms: [
         { identityAttributeName: 'email', transformDefinition: { type: 'accountAttribute', attributes: { sourceName: 'Workday', attributeName: 'EMAIL', sourceId: 'src-wd' } } },
         { identityAttributeName: 'department', transformDefinition: { type: 'reference', attributes: { id: 'Department Lookup', input: { type: 'accountAttribute', attributes: { sourceName: 'Workday', attributeName: 'DEPT' } } } } },
-        { identityAttributeName: 'cloudLifecycleState', transformDefinition: { type: 'rule', attributes: { name: 'Lifecycle Rule' } } },
+        {
+          identityAttributeName: 'cloudLifecycleState',
+          transformDefinition: {
+            type: 'dateCompare',
+            attributes: {
+              firstDate: { type: 'dateFormat', attributes: { inputFormat: 'yyyy-MM-dd', outputFormat: 'ISO8601', input: { type: 'accountAttribute', attributes: { sourceName: 'Workday', attributeName: 'START_DATE' } } } },
+              secondDate: 'now',
+              operator: 'LTE',
+              positiveCondition: 'active',
+              negativeCondition: 'prehire',
+            },
+          },
+        },
       ],
     },
   },
@@ -397,7 +412,16 @@ export const OAUTH_CLIENTS = [
 ];
 
 // Account attributes for the transform lab's "matches ISC" check.
+/** Lifecycle states per identity profile: what a joiner (and leaver) is configured to do. */
+export const LIFECYCLE_STATES: Record<string, unknown[]> = {
+  ip1: [
+    { id: 'ls-active', name: 'Active', technicalName: 'active', enabled: true, accessProfileIds: [], accountActions: [{ action: 'ENABLE', sourceIds: ['src-ad'] }] },
+    { id: 'ls-prehire', name: 'Pre-hire', technicalName: 'prehire', enabled: true, accessProfileIds: [], accountActions: [] },
+    { id: 'ls-inactive', name: 'Inactive', technicalName: 'inactive', enabled: true, accessProfileIds: [], accountActions: [{ action: 'DISABLE', sourceIds: ['src-ad', 'src-sf'] }] },
+  ],
+};
 export const LAB_ACCOUNT_ATTRIBUTES: Record<string, Record<string, unknown>> = {
+  'a-u0007-wd': { START_DATE: daysAgo(5).slice(0, 10) },
   'a-alice-wd': { EMAIL: 'alice@example.com', DEPT: 'IT', firstName: 'alice', lastName: 'NG' },
   'a-carl-wd': { EMAIL: 'carl@example.com', DEPT: 'Sales', firstName: 'Carl', lastName: 'diaz' },
 };
@@ -451,6 +475,8 @@ export const SEARCH_INDEXES: Record<string, Record<string, unknown>[]> = {
     { id: 'aa2', action: 'Disable Account', status: 'COMPLETE', stage: 'Completed', recipient: { id: 'id-carl', name: 'Carl Diaz' }, sources: 'Active Directory', errors: [], created: daysAgo(0.2), modified: daysAgo(0.1), accountRequests: [{ op: 'Disable', provisioningTarget: { name: 'Active Directory' }, result: { status: 'COMMITTED' } }] },
     { id: 'aa5', action: 'Disable Account', status: 'PENDING', stage: 'Committed', recipient: { id: 'id-dana', name: 'Dana Fox' }, sources: 'Salesforce', errors: [], created: daysAgo(2), modified: daysAgo(2), accountRequests: [{ op: 'Disable', provisioningTarget: { name: 'Salesforce' }, result: { status: 'PENDING' } }] },
     { id: 'aa6', action: 'Delete Account', status: 'COMPLETE', stage: 'Completed', recipient: { id: 'id-carl', name: 'Carl Diaz' }, sources: 'Salesforce', errors: [], created: daysAgo(6), modified: daysAgo(3), accountRequests: [{ op: 'Delete', provisioningTarget: { name: 'Salesforce' }, result: { status: 'COMMITTED' } }] },
+    { id: 'aa7', action: 'Lifecycle State Refresh', status: 'FAILED', stage: 'Completed', recipient: { id: 'id-u0004', name: 'User 0004' }, requester: { name: 'System' }, sources: 'Active Directory', errors: ['Password does not meet the domain policy'], created: daysAgo(30), accountRequests: [{ op: 'Create', provisioningTarget: { name: 'Active Directory' }, source: { id: 'src-ad', name: 'Active Directory' }, result: { status: 'FAILED', errors: ['Password does not meet the domain policy'] } }] },
+    { id: 'aa8', action: 'Lifecycle State Refresh', status: 'COMPLETE', stage: 'Completed', recipient: { id: 'id-u0008', name: 'User 0008' }, requester: { name: 'System' }, sources: 'Active Directory', errors: [], created: daysAgo(7.5), accountRequests: [{ op: 'Create', provisioningTarget: { name: 'Active Directory' }, source: { id: 'src-ad', name: 'Active Directory' }, result: { status: 'COMMITTED' } }] },
     { id: 'aa3', action: 'Modify Account', status: 'FAILED', stage: 'Completed', recipient: { id: 'id-dana', name: 'Dana Fox' }, sources: 'Active Directory', errors: ['Timed out'], created: daysAgo(4) },
   ],
   events: [
@@ -459,6 +485,8 @@ export const SEARCH_INDEXES: Record<string, Record<string, unknown>[]> = {
     { id: 'ev6', name: 'Aggregate Source Account Passed', type: 'SOURCE_MANAGEMENT', status: 'PASSED', technicalName: 'SOURCE_ACCOUNT_AGGREGATE_PASSED', actor: { name: 'Scheduler' }, operation: 'AGGREGATE', target: { name: 'Active Directory [source]' }, created: daysAgo(1.6), attributes: { sourceName: 'Active Directory' } },
     { id: 'ev1', name: 'Create Account Failed', type: 'PROVISIONING', status: 'FAILED', technicalName: 'ACCOUNT_CREATE_FAILED', actor: { name: 'System' }, target: { name: 'alice' }, created: daysAgo(2), trackingNumber: 't1' },
     { id: 'ev2', name: 'Add Entitlement Passed', type: 'ACCESS_ITEM', status: 'PASSED', technicalName: 'ENTITLEMENT_ADD_PASSED', actor: { name: 'Alice Ng' }, target: { name: 'dana' }, created: daysAgo(0.5) },
+    { id: 'ev7', name: 'Create Account Failed', type: 'PROVISIONING', status: 'FAILED', technicalName: 'ACCOUNT_CREATE_FAILED', actor: { name: 'System' }, target: { name: 'user0004' }, created: daysAgo(30), attributes: { sourceName: 'Active Directory', errors: 'Password does not meet the domain policy' } },
+    { id: 'ev8', name: 'Change Identity Lifecycle State Passed', type: 'IDENTITY_MANAGEMENT', status: 'PASSED', technicalName: 'IDENTITY_LIFECYCLE_CHANGE_PASSED', actor: { name: 'System' }, target: { name: 'user0008' }, created: daysAgo(7.6), attributes: { cloudLifecycleStateBefore: 'prehire', cloudLifecycleStateAfter: 'active' } },
     { id: 'ev3', name: 'Disable Account Failed', type: 'PROVISIONING', status: 'FAILED', technicalName: 'ACCOUNT_DISABLE_FAILED', actor: { name: 'System' }, target: { name: 'carl' }, created: daysAgo(20) },
   ],
 };
@@ -717,6 +745,8 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
       if (runs) return list(WORKFLOW_RUNS[runs[1]!] ?? []);
       const hist = /^\/workflow-executions\/v1\/([^/]+)\/history-v2$/.exec(url.pathname);
       if (hist) return WORKFLOW_HISTORY[hist[1]!] ? reply(200, WORKFLOW_HISTORY[hist[1]!]) : reply(404, { messages: [{ text: 'execution archived or not found' }] });
+      const lcs = /^\/identity-profiles\/v1\/([^/]+)\/lifecycle-states$/.exec(url.pathname);
+      if (lcs) return reply(200, LIFECYCLE_STATES[lcs[1]!] ?? []);
       const pol = /^\/sources\/v1\/([^/]+)\/provisioning-policies$/.exec(url.pathname);
       if (pol) return reply(200, PROVISIONING_POLICIES[pol[1]!] ?? []);
       const srcOne = /^\/sources\/v1\/([^/]+)$/.exec(url.pathname);

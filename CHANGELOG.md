@@ -2,6 +2,23 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.17.0
+
+- **Missed joiners now checks ISC's own records.** ISC has no single "joiner triggered" event, so each
+  person is checked three ways: what their lifecycle state is set up to grant (access profiles and
+  enabled accounts, read from the identity profile), whether the lifecycle mapping puts them in that
+  state today (worked out with the Transform lab engine), and what ISC recorded (lifecycle changes,
+  account activities, account creates passed or failed). Each person gets a verdict with the reason
+  and the records behind it: criteria met but state not applied, joiner ran but provisioning failed
+  (with the error), still in progress, no activity recorded, or complete. Recent joiners are checked
+  too. Pre-hires are no longer flagged as missing birthright accounts.
+- **All tenants**: the link under each number opens the report or page behind it (for example the
+  Provisioning errors report, run straight away) instead of the Instant check.
+- **Transform lab**: examples for every common case, a sample account, and an Other transforms box
+  for testing references and chains with drafts.
+- **Workflow lab**: examples and trigger input samples.
+- Allow-list: one new read, an identity profile's lifecycle states.
+
 ## 0.16.0
 
 - New top menu page **Build & test** with everything for trying changes before making them in ISC.

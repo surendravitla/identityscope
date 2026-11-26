@@ -96,13 +96,16 @@
           if (res.top && res.top.length) inner.appendChild(el('div', { className: 'muted small', text: res.top.slice(0, 5).map(function (y) { return y.label + ' (' + y.count + ')'; }).join(' · ') }));
           if (FIX && FIX[res.id]) inner.appendChild(el('div', { className: 'small', style: 'margin-top:6px' }, el('b', { text: 'How to fix: ' }), FIX[res.id][0]));
         } else inner.appendChild(el('div', { className: 'muted', text: 'From the last check kept on this computer. Check this tenant for details.' }));
-        inner.appendChild(el('div', { className: 'bar', style: 'margin-top:8px' }, el('button', { className: 'btn sm primary', disabled: !t.hasSecret, onclick: function () { openTenant(t, 'checks'); } }, 'Open in this tenant'), el('button', { className: 'btn sm ghost', onclick: function () { P.sel = null; renderPartner(); } }, 'Close')));
+        var go = CHECK_GOTO[P.sel.check];
+        inner.appendChild(el('div', { className: 'bar', style: 'margin-top:8px' },
+          el('button', { className: 'btn sm primary', disabled: !t.hasSecret, title: go ? 'Opens ' + t.name + ' on ' + go[2] : 'Opens ' + t.name, onclick: function () { openTenant(t, null, P.sel.check); } }, icon('play'), go ? 'Open ' + go[2] : 'Open in this tenant'),
+          el('button', { className: 'btn sm ghost', onclick: function () { P.sel = null; renderPartner(); } }, 'Close')));
         body.appendChild(el('tr', {}, el('td', { colSpan: String(d.checks.length + 3) }, inner)));
       }
     });
     table.appendChild(body);
     w.appendChild(el('div', { className: 'card', style: 'padding:0;overflow-x:auto' }, table));
-    w.appendChild(el('p', { className: 'muted small', text: 'Click a number for details. "new" means new or worse since that tenant\'s previous check. Limits are the ones set on the Instant check page. Schedule "All tenants" on the Schedules page for one daily summary of every customer.' }));
+    w.appendChild(el('p', { className: 'muted small', text: 'Click a number for details and a link to the report or page behind it. "new" means new or worse since that tenant\'s previous check. Limits are the ones set on the Instant check page. Schedule "All tenants" on the Schedules page for one daily summary of every customer.' }));
   }
   state.ptRun = {};
   function partnerRun(body) {
@@ -118,7 +121,42 @@
     return best;
   }
   function fmtWhen(iso) { try { return new Date(iso).toLocaleString(); } catch (e) { return iso; } }
-  function openTenant(t, page) {
+  // Where each check's details are: a report (run as soon as it opens) or a page and tab.
+  var CHECK_GOTO = {
+    'provisioning-errors': ['report', 'provisioning-errors', 'the Provisioning errors report'],
+    'aggregation-failures': ['report', 'aggregation-failures', 'the Aggregation failures report'],
+    'stale-sources': ['report', 'aggregation-history', 'the Aggregations by source report'],
+    'sources-in-error': ['report', 'sources-needing-attention', 'the Sources needing attention report'],
+    'identity-errors': ['report', 'identities-with-processing-errors', 'the Identities with processing errors report'],
+    'stuck-requests': ['report', 'stuck-access-requests', 'the Stuck access requests report'],
+    'leavers-with-access': ['report', 'terminated-users-with-active-accounts', 'the Terminated users with active accounts report'],
+    'uncorrelated-growth': ['report', 'uncorrelated-accounts', 'the Uncorrelated accounts report'],
+    'campaigns-at-risk': ['report', 'campaign-progress', 'the Campaign progress report'],
+    'va-clusters': ['tenant', 'clusters', 'Tenant > Virtual Appliances'],
+    'api-credentials': ['tenant', 'credentials', 'Tenant > API credentials'],
+    'workflow-failures': ['build', 'health', 'Build & test > Workflow health'],
+    'access-ending': ['warnings', 'ending', 'Warnings > Access ending'],
+    'stuck-on-leavers': ['warnings', 'stuck', 'Warnings > Waiting on leavers'],
+    'admins-left': ['warnings', 'admins', 'Warnings > ISC admins'],
+    'past-end-date': ['warnings', 'people', 'Warnings > End dates'],
+    'lifecycle-gaps': ['warnings', 'joiners', 'Warnings > Missed joiners'],
+    'slow-removals': ['certs', 'speed', 'Audit > Provisioning speed'],
+  };
+  function goToCheck(id) {
+    var g = CHECK_GOTO[id];
+    if (!g) { showPage('checks'); return; }
+    if (g[0] === 'report') {
+      showPage('reports');
+      loadLibrary(g[1]).then(function () { if (state.current && state.current.def.id === g[1]) run(false); });
+      return;
+    }
+    if (g[0] === 'tenant') state.tn.tab = g[1];
+    if (g[0] === 'build') state.bt.tab = g[1];
+    if (g[0] === 'warnings') wnState().tab = g[1];
+    if (g[0] === 'certs') state.au.tab = g[1];
+    showPage(g[0]);
+  }
+  function openTenant(t, page, check) {
     toast('Opening ' + t.name + '...');
     api('/api/tenants/' + t.id + '/open', 'POST', {}).then(function (r) {
       hidePartner();
@@ -127,7 +165,8 @@
       $('tenant').textContent = t.name + ' · ' + r.tenant;
       $('tenant-chip').title = t.name + ' · ' + r.tenant;
       $('btn-partner-nav').classList.remove('hidden');
-      if (page) showPage(page);
+      if (check) goToCheck(check);
+      else if (page) showPage(page);
     }).catch(function (e) { toast(errorText(e)); });
   }
   function partnerForm(P) {

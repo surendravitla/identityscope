@@ -89,7 +89,7 @@ describe('built-in reports against a simulated tenant', () => {
   it('application accounts for one source, reading all identities with search paging', async () => {
     const before = mock.log.length;
     const r = await run('application-accounts', { sources: ['src-ad'] });
-    assert.equal(r.rows.length, FILLER_COUNT + 3);
+    assert.equal(r.rows.length, FILLER_COUNT + 2, 'User 0004 (missed joiner) and User 0007 (pre-hire) have no AD account');
     const searches = mock.log.slice(before).filter((l) => l.path === '/search/v1');
     assert.equal(searches.length, 3, '2,604 identities in pages of 1,000');
     const bodies = searches.map((s) => s.body as { searchAfter?: string[]; sort: string[] });
@@ -107,13 +107,13 @@ describe('built-in reports against a simulated tenant', () => {
 
   it('people by lifecycle state', async () => {
     const r = await run('identities-by-lifecycle-state');
-    assert.deepEqual(r.rows[0], ['active', 'Employees', FILLER_COUNT + 1]);
+    assert.deepEqual(r.rows[0], ['active', 'Employees', FILLER_COUNT], 'User 0007 is pre-hire');
     assert.equal(r.rows.reduce((n, row) => n + (row[2] as number), 0), FILLER_COUNT + 4);
   });
 
   it('new people and recent leavers use the number of days', async () => {
     const r = await run('new-identities', { days: 30 });
-    assert.deepEqual(col(r, 'Person'), ['Alice Ng']);
+    assert.deepEqual(col(r, 'Person'), ['User 0008', 'User 0007', 'Alice Ng']);
     const q = (mock.log.filter((l) => l.path === '/search/v1').at(-1)!.body as { query: { query: string } }).query.query;
     assert.equal(q, 'created:>=2026-10-21', 'the days parameter becomes a date in the search query');
     assert.equal((await run('new-identities', { days: 5 })).rows.length, 0);
@@ -149,7 +149,7 @@ describe('built-in reports against a simulated tenant', () => {
 
   it('account hygiene: old passwords, disabled accounts of active people, machine accounts', async () => {
     assert.deepEqual(col(await run('old-passwords', { days: 90 }), 'Account'), ['alice']);
-    assert.equal((await run('old-passwords', { days: 10 })).rows.length, FILLER_COUNT, 'User 0004 has no AD account');
+    assert.equal((await run('old-passwords', { days: 10 })).rows.length, FILLER_COUNT - 1, 'User 0004 and User 0007 have no AD account');
     assert.deepEqual(col(await run('disabled-accounts-of-active-people'), 'Account'), ['alice@sf', 'W0005']);
     assert.deepEqual(col(await run('machine-accounts', { sources: ['src-ad'] }), 'Account'), ['svc_backup', 'svc_sql']);
   });
@@ -175,7 +175,7 @@ describe('built-in reports against a simulated tenant', () => {
     const r = await run('identity-attribute-mappings');
     assert.deepEqual(r.rows, [
       ['Contractors', 'HR Extract', 'email', 'Source attribute', 'HR Extract', 'mail', null],
-      ['Employees', 'Workday', 'cloudLifecycleState', 'Rule', null, null, 'Lifecycle Rule'],
+      ['Employees', 'Workday', 'cloudLifecycleState', 'Transform', null, null, 'dateCompare'],
       ['Employees', 'Workday', 'department', 'Saved transform', 'Workday', 'DEPT', 'Department Lookup'],
       ['Employees', 'Workday', 'email', 'Source attribute', 'Workday', 'EMAIL', null],
     ]);

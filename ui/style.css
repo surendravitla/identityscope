@@ -328,3 +328,6 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
 .wkfail{width:100%;background:#dc2626}
 .linkbtn{background:none;border:0;padding:0;color:var(--accent,#2563eb);cursor:pointer;font:inherit;text-align:left;text-decoration:underline;text-underline-offset:2px}
 .linkbtn:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.evlist{margin:6px 0 0;padding-left:16px;font-size:13px}
+.evlist li{margin-bottom:4px}
+details > summary{cursor:pointer;color:var(--accent,#2563eb)}

@@ -84,6 +84,39 @@ describe('transform lab: engine', () => {
   });
 });
 
+describe('lab examples shown on the page', () => {
+  const ex = new Function(readFileSync(new URL('../../ui/js/32-lab-examples.js', import.meta.url), 'utf8') + '; return { TRANSFORM_EXAMPLES, WORKFLOW_EXAMPLES, TRIGGER_SAMPLES };')() as {
+    TRANSFORM_EXAMPLES: { title: string; transform: Tr; implicit?: string; identity?: Tr; accounts?: never[]; drafts?: never[] }[];
+    WORKFLOW_EXAMPLES: { title: string; definition: Parameters<typeof simulate>[0]; trigger: number; mocks: Record<string, unknown> }[];
+    TRIGGER_SAMPLES: { input: unknown }[];
+  };
+  it('every transform example works offline and gives the value its help text describes', () => {
+    const want: Record<string, string> = {
+      'Account attribute from one source': 'FIN',
+      'Pick one of several accounts': 'jose.garcia@acme.com',
+      'Use another transform (reference)': 'garcianunez',
+      'Chain of transforms: email from names': 'jose.garcianunez@acme.com',
+      'Lifecycle state from HR dates': 'active',
+      'Lookup table with a default': 'Finance',
+      'Conditional on an account value': 'C',
+      'First value that exists': 'jose.garcia@acme.com',
+    };
+    for (const x of ex.TRANSFORM_EXAMPLES) {
+      const r = TransformEngine.fromList(x.drafts ?? [], NOW).run(x.transform, { implicit: x.implicit, identity: x.identity, accounts: x.accounts });
+      assert.equal(r.status, 'ok', `${x.title}: ${r.error ?? ''}`);
+      assert.equal(r.value, want[x.title], x.title);
+    }
+  });
+  it('every workflow example runs to its end in the simulator', () => {
+    for (const x of ex.WORKFLOW_EXAMPLES) {
+      const r = simulate(x.definition, ex.TRIGGER_SAMPLES[x.trigger]!.input, { mocks: x.mocks, now: NOW });
+      assert.equal(r.outcome, 'success', x.title);
+      assert.deepEqual(r.warnings, [], x.title);
+      assert.ok(!r.steps.some((s) => s.warning), x.title);
+    }
+  });
+});
+
 describe('workflow lab', () => {
   it('evaluates JSONPath', () => {
     assert.deepEqual(evaluate('$.a[*].b', { a: [{ b: 1 }, { b: 2 }] }), [1, 2]);
@@ -173,6 +206,9 @@ describe('transform lab against the simulated tenant', () => {
       assert.ok(tr['mappings'].some((m: { attribute: string }) => m.attribute === 'email'));
       const ref = await call('/api/lab/transform/run', 'POST', { transform: { type: 'reference', attributes: { id: 'Department Lookup' } }, input: { implicit: 'IT' } });
       assert.equal(ref.data['result'].value, 'Information Technology');
+      const drafted = await call('/api/lab/transform/run', 'POST', { transform: { type: 'reference', attributes: { id: 'Department Lookup' } }, input: { implicit: 'IT' }, transforms: [{ name: 'Department Lookup', type: 'lookup', attributes: { table: { IT: 'Tech (draft)' } } }] });
+      assert.equal(drafted.data['result'].value, 'Tech (draft)', 'a draft overrides the saved transform of the same name');
+      assert.equal((await call('/api/lab/transform/run', 'POST', { transform: { type: 'upper' }, transforms: [{ type: 'lower' }] })).status, 400);
       const wfs = (await call('/api/lab/workflows')).data as unknown as Record<string, any>[];
       assert.equal(wfs.length, 2);
       assert.equal(wfs[0]!['definition'].steps['HTTP Request'].attributes.oAuthClientSecret, undefined);

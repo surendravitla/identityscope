@@ -17,10 +17,13 @@ const ISC_SOURCE = 'IdentityNow';
 export interface Person {
   id: string;
   name: string;
+  /** The identity's username (target.name in audit events). */
+  username?: string;
   email?: string;
   lifecycle?: string;
   left: boolean;
   profile: string;
+  profileId?: string;
   created?: string;
   modified?: string;
   sourceId?: string;
@@ -36,10 +39,12 @@ function person(d: Record<string, unknown>): Person {
   return {
     id: String(d['id']),
     name: str(d['displayName']) ?? str(d['name']) ?? String(d['id']),
+    username: str(d['name']),
     email: str(d['email']),
     lifecycle,
     left: d['inactive'] === true || LEAVER_STATE.test(lifecycle ?? ''),
     profile: str(obj(d['identityProfile'])['name']) ?? '(no identity profile)',
+    profileId: str(obj(d['identityProfile'])['id']),
     created: str(d['created']),
     modified: str(d['modified']),
     sourceId: str(obj(d['source'])['id']),
@@ -80,6 +85,7 @@ export async function readPeople(t: Transport, o: { query?: string; onProgress?:
 // ------------------------------------------------------------ missed joiners
 
 export interface MissedJoiner {
+  id: string;
   person: string;
   email?: string;
   profile: string;
@@ -113,8 +119,10 @@ export function missedJoiners(people: Person[], o: { now?: Date; share?: number;
   const startAttr = o.startDateAttribute && ATTRIBUTE.test(o.startDateAttribute) ? o.startDateAttribute : undefined;
   const notes: string[] = [];
   const active = people.filter((p) => !p.left);
+  // Pre-hires are not expected to have their accounts yet; the start-date check below covers them.
+  const joined = active.filter((p) => !PREHIRE.test(p.lifecycle ?? ''));
   const byProfile = new Map<string, Person[]>();
-  for (const p of active) byProfile.set(p.profile, [...(byProfile.get(p.profile) ?? []), p]);
+  for (const p of joined) byProfile.set(p.profile, [...(byProfile.get(p.profile) ?? []), p]);
   const birthright: MissedJoiners['birthright'] = [];
   const rows: MissedJoiner[] = [];
   for (const [profile, list] of byProfile) {
@@ -128,7 +136,7 @@ export function missedJoiners(people: Person[], o: { now?: Date; share?: number;
       if (Number.isFinite(created) && now.getTime() - created < grace * DAY) continue;
       const has = new Set(p.accounts.map((a) => a.source));
       const missing = sources.map((s) => s.source).filter((s) => !has.has(s));
-      if (missing.length) rows.push({ person: p.name, email: p.email, profile, lifecycle: p.lifecycle, created: p.created, reason: 'Missing birthright account', missing });
+      if (missing.length) rows.push({ id: p.id, person: p.name, email: p.email, profile, lifecycle: p.lifecycle, created: p.created, reason: 'Missing birthright account', missing });
     }
   }
   if (startAttr) {
@@ -138,7 +146,7 @@ export function missedJoiners(people: Person[], o: { now?: Date; share?: number;
       if (!d) continue;
       withDate++;
       if (d.getTime() + grace * DAY < now.getTime() && PREHIRE.test(p.lifecycle ?? '')) {
-        rows.push({ person: p.name, email: p.email, profile: p.profile, lifecycle: p.lifecycle, created: p.created, reason: `Start date ${d.toISOString().slice(0, 10)} passed, still ${p.lifecycle}`, missing: [] });
+        rows.push({ id: p.id, person: p.name, email: p.email, profile: p.profile, lifecycle: p.lifecycle, created: p.created, reason: `Start date ${d.toISOString().slice(0, 10)} passed, still ${p.lifecycle}`, missing: [] });
       }
     }
     if (!withDate) notes.push(`No active identity has a date in the attribute "${startAttr}".`);

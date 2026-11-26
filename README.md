@@ -210,6 +210,14 @@ this computer or only reads ISC: nothing is created, changed, tested or started 
   days) and runs each again: "as it ran" checks the simulator against ISC, "with my edits" shows which
   real runs would take a different path with your draft. Loops run their first five items; forms,
   external triggers and custom actions are described, not run.
+  **Examples** fill every box with a worked case: account attributes (one source, several accounts
+  with a filter), references and chains of transforms, lifecycle state from HR dates, lookup,
+  conditional and first valid value. **Other transforms** takes draft transforms that references
+  use before the tenant's saved ones, so a chain can be tested before any of it is saved.
+- **Workflow lab examples**: leaver ticket, joiner email with Define Variable, a loop over changed
+  attributes and an aggregation alert, plus trigger input samples in the shapes SailPoint documents
+  (Identity Attributes Changed, Identity Created, Access Request Submitted, Account Aggregation
+  Completed).
 - **Transform impact**: before you change a transform, every identity profile mapping, other transform
   and source provisioning policy that uses it, also through chains of transforms ("through Clean
   Name → Build Email"), and how many people those identity profiles cover. Lists transforms nothing
@@ -548,7 +556,7 @@ returns certifications the token's identity may review, so run it with a certifi
 
 ## Security
 
-- **Read-only**: every request is checked against a fixed allow-list of twenty-one read endpoints (plus three opt-in connector diagnostics, see below) before it
+- **Read-only**: every request is checked against a fixed allow-list of twenty-two read endpoints (plus three opt-in connector diagnostics, see below) before it
   is sent; anything else is refused, including in the UI Development Kit adapter.
 - **No other servers involved**: data travels only between ISC and where you run the tool.
 - **Secrets**: read from environment variables; the config loader warns when one is written in a file.

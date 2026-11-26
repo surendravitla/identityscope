@@ -3,7 +3,7 @@
   var LAB_SAMPLE_TRIGGER = { identity: { id: 'id-1', name: 'jane.doe' }, changes: [{ attribute: 'cloudLifecycleState', oldValue: 'active', newValue: 'inactive' }] };
   function labState() {
     if (!state.lab) state.lab = {
-      t: { json: JSON.stringify(LAB_SAMPLE_TRANSFORM, null, 2), name: '', implicit: '', identity: '{\n  "firstname": "José",\n  "lastname": "García"\n}', accounts: '[]', result: null, cases: [], people: {}, count: 200, query: '', attribute: '' },
+      t: { json: JSON.stringify(LAB_SAMPLE_TRANSFORM, null, 2), name: '', implicit: '', identity: JSON.stringify(LAB_IDENTITY, null, 2), accounts: JSON.stringify([LAB_HR_ACCOUNT], null, 2), drafts: '', result: null, cases: [], people: {}, count: 200, query: '', attribute: '' },
       w: { json: '', trigger: JSON.stringify(LAB_SAMPLE_TRIGGER, null, 2), mocks: '{}', pick: '', result: null, replay: {} },
       c: {},
     };
@@ -48,13 +48,24 @@
       var v = pick.value; if (!v) return;
       if (v[0] === 'm') { var m = L.list.mappings[Number(v.slice(1))]; L.json = JSON.stringify(m.transformDefinition, null, 2); L.name = m.profile + ' / ' + m.attribute; L.attribute = m.attribute; }
       else { var t = L.list.transforms[Number(v.slice(1))]; L.json = JSON.stringify({ type: t.type, attributes: t.attributes || {} }, null, 2); L.name = t.name; L.attribute = ''; }
-      L.result = null; L.people = {}; L.cases = (L.saved && L.saved[L.name]) || [];
+      L.help = ''; L.result = null; L.people = {}; L.cases = (L.saved && L.saved[L.name]) || [];
       rr();
     });
     if (!L.saved) api('/api/lab/tests').then(function (r) { L.saved = r; }, function () { L.saved = {}; });
     var nameIn = el('input', { className: 'input', value: L.name, placeholder: 'Name (for saved test cases)', style: 'max-width:260px', 'aria-label': 'Transform name' });
     nameIn.addEventListener('input', function () { L.name = nameIn.value; });
-    w.appendChild(el('div', { className: 'bar', style: 'margin-bottom:10px' }, pick, nameIn));
+    var exPick = el('select', { className: 'input', style: 'max-width:320px', 'aria-label': 'Examples' }, el('option', { value: '', text: 'Or start from an example...' }));
+    TRANSFORM_EXAMPLES.forEach(function (x, i) { exPick.appendChild(el('option', { value: String(i), text: x.title })); });
+    exPick.addEventListener('change', function () {
+      var x = TRANSFORM_EXAMPLES[Number(exPick.value)]; if (!x) return;
+      L.json = JSON.stringify(x.transform, null, 2); L.name = x.title; L.attribute = '';
+      L.implicit = x.implicit || ''; L.identity = JSON.stringify(x.identity || LAB_IDENTITY, null, 2);
+      L.accounts = JSON.stringify(x.accounts || [], null, 2); L.drafts = x.drafts ? JSON.stringify(x.drafts, null, 2) : '';
+      L.help = x.help; L.result = null; L.people = {}; L.cases = [];
+      rr();
+    });
+    w.appendChild(el('div', { className: 'bar', style: 'margin-bottom:10px' }, pick, exPick, nameIn));
+    if (L.help) w.appendChild(el('div', { className: 'note' }, el('b', { text: 'About this example: ' }), L.help));
 
     var runBtn = el('button', { className: 'btn primary', onclick: function () { labRunTransform(L, rr); } }, icon('play'), 'Run');
     var left = el('div', { style: 'flex:1.2;min-width:340px' }, el('div', { className: 'lbl', text: 'Transform (JSON)' }), labCode(L.json, 'Transform JSON', 16, function (v) { L.json = v; }));
@@ -63,7 +74,10 @@
     var right = el('div', { style: 'flex:1;min-width:300px' },
       el('label', { className: 'field' }, el('span', { className: 'lbl', text: 'Input value (what the identity profile mapping passes in)' }), imp),
       el('div', { className: 'lbl', text: 'Identity attributes (JSON)' }), labCode(L.identity, 'Identity attributes JSON', 4, function (v) { L.identity = v; }),
-      el('div', { className: 'lbl', style: 'margin-top:10px', text: 'Accounts (JSON list of { "source", "attributes" })' }), labCode(L.accounts, 'Accounts JSON', 4, function (v) { L.accounts = v; }),
+      el('div', { className: 'lbl', style: 'margin-top:10px', text: 'Accounts (JSON list; used by accountAttribute)' }), labCode(L.accounts, 'Accounts JSON', 7, function (v) { L.accounts = v; }),
+      el('p', { className: 'muted small', style: 'margin:4px 0 0', text: 'Each account: "source" (the source name the transform asks for), "attributes" (the account\'s attributes); optional "nativeIdentity", "name" and "created", which accountFilter and the oldest-first rule use.' }),
+      el('div', { className: 'lbl', style: 'margin-top:10px', text: 'Other transforms (JSON list; used by reference)' }), labCode(L.drafts, 'Other transforms JSON', 4, function (v) { L.drafts = v; }),
+      el('p', { className: 'muted small', style: 'margin:4px 0 0', text: 'Drafts with a "name", "type" and "attributes". A reference looks here first, then in your tenant\'s saved transforms, so you can test a chain before saving any of it.' }),
       el('div', { className: 'bar', style: 'margin-top:10px' }, runBtn));
     w.appendChild(el('div', { style: 'display:flex;gap:16px;flex-wrap:wrap;margin-bottom:14px' }, left, right));
 
@@ -93,7 +107,7 @@
     try {
       var tr = labParse(L.json, 'The transform');
       var cases = L.cases.map(function (c) { return { name: c.name, expected: c.expected, input: labInput(L, c.implicit) }; });
-      api('/api/lab/transform/run', 'POST', { transform: tr, input: labInput(L), cases: cases }).then(function (r) {
+      api('/api/lab/transform/run', 'POST', { transform: tr, input: labInput(L), cases: cases, transforms: labParse(L.drafts, 'Other transforms') }).then(function (r) {
         L.result = r;
         (r.cases || []).forEach(function (x, i) { if (L.cases[i]) L.cases[i].last = x; });
       }, function (e) { L.error = errorText(e); }).then(rr);
@@ -128,7 +142,7 @@
     var q = attrInput(L, 'query', 'Which people (search query, optional)', 'attributes.department:Sales');
     var at = attrInput(L, 'attribute', 'Compare with identity attribute (optional)', 'email');
     var go = el('button', { className: 'btn primary', disabled: !!H.busy, onclick: function () {
-      try { runJobInto(H, '/api/lab/transform/people', { transform: labParse(L.json, 'The transform'), attribute: L.attribute || undefined, query: L.query || undefined, count: L.count }, rr); } catch (e) { toast(e.message); }
+      try { runJobInto(H, '/api/lab/transform/people', { transform: labParse(L.json, 'The transform'), transforms: labParse(L.drafts, 'Other transforms'), attribute: L.attribute || undefined, query: L.query || undefined, count: L.count }, rr); } catch (e) { toast(e.message); }
     } }, icon('people'), 'Run on real people');
     var body = el('div', {}, el('p', { className: 'muted', text: 'Reads real people and their accounts from ISC and works the value out for each, on this computer. With an attribute to compare, it shows where the offline result differs from what ISC holds now: use it before changing a mapping, or to check this engine against your tenant.' }),
       el('div', { className: 'bar', style: 'margin-bottom:12px;align-items:flex-end' }, q, at, el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'How many' }), count), go));
@@ -159,9 +173,22 @@
       L.pick = pick.value;
       var x = (L.list || []).filter(function (y) { return y.id === L.pick; })[0];
       if (x) L.json = JSON.stringify(x.definition || {}, null, 2);
+      L.help = '';
       L.result = null; L.replay = {}; rr();
     });
-    w.appendChild(el('div', { className: 'bar', style: 'margin-bottom:10px' }, pick));
+    var exPick = el('select', { className: 'input', style: 'max-width:360px', 'aria-label': 'Workflow examples' }, el('option', { value: '', text: 'Or start from an example...' }));
+    WORKFLOW_EXAMPLES.forEach(function (x, i) { exPick.appendChild(el('option', { value: String(i), text: x.title })); });
+    exPick.addEventListener('change', function () {
+      var x = WORKFLOW_EXAMPLES[Number(exPick.value)]; if (!x) return;
+      L.pick = ''; L.json = JSON.stringify(x.definition, null, 2); L.trigger = JSON.stringify(TRIGGER_SAMPLES[x.trigger].input, null, 2);
+      L.mocks = JSON.stringify(x.mocks || {}, null, 2); L.help = x.help; L.result = null; L.replay = {};
+      rr();
+    });
+    var trPick = el('select', { className: 'input', style: 'max-width:280px', 'aria-label': 'Trigger input samples' }, el('option', { value: '', text: 'Trigger input sample...' }));
+    TRIGGER_SAMPLES.forEach(function (x, i) { trPick.appendChild(el('option', { value: String(i), text: x.title })); });
+    trPick.addEventListener('change', function () { var x = TRIGGER_SAMPLES[Number(trPick.value)]; if (!x) return; L.trigger = JSON.stringify(x.input, null, 2); L.result = null; rr(); });
+    w.appendChild(el('div', { className: 'bar', style: 'margin-bottom:10px' }, pick, exPick, trPick));
+    if (L.help) w.appendChild(el('div', { className: 'note' }, el('b', { text: 'About this example: ' }), L.help));
     var runBtn = el('button', { className: 'btn primary', onclick: function () {
       L.error = null;
       try {
@@ -171,7 +198,9 @@
     w.appendChild(el('div', { style: 'display:flex;gap:16px;flex-wrap:wrap;margin-bottom:14px' },
       el('div', { style: 'flex:1.2;min-width:340px' }, el('div', { className: 'lbl', text: 'Definition (JSON: "start" and "steps")' }), labCode(L.json, 'Workflow definition JSON', 16, function (v) { L.json = v; })),
       el('div', { style: 'flex:1;min-width:300px' }, el('div', { className: 'lbl', text: 'Trigger input (JSON)' }), labCode(L.trigger, 'Trigger JSON', 8, function (v) { L.trigger = v; }),
+        el('p', { className: 'muted small', style: 'margin:4px 0 0', text: 'What the trigger passes in; steps read it as $.trigger. Pick a sample above for the shape SailPoint documents per trigger, or replay a real run to use its actual input.' }),
         el('div', { className: 'lbl', style: 'margin-top:10px', text: 'Step outputs to pretend (JSON: step name → output, optional)' }), labCode(L.mocks, 'Step outputs JSON', 4, function (v) { L.mocks = v; }),
+        el('p', { className: 'muted small', style: 'margin:4px 0 0', text: 'For steps that would read ISC or call a system, e.g. {"Get Identity": {"attributes": {"manager": {"email": "x@acme.com"}}}}. Later steps read it as $.getIdentity (the step name in camel case).' }),
         el('div', { className: 'bar', style: 'margin-top:10px' }, runBtn))));
     if (L.error) w.appendChild(el('div', { className: 'error', text: L.error }));
     var R = L.result;
