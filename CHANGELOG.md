@@ -2,6 +2,22 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.15.0
+
+- **Tenant > Transform lab**: run a transform on this computer with a step-by-step trace (Velocity,
+  dates, lookups, references, account selection and the other documented types), saved test cases per
+  transform, and a run on up to 2,000 real people that shows where the result differs from what ISC
+  holds. Matches 31 of the 34 runnable examples in SailPoint's transform documentation; what only ISC
+  can know is marked, and assumptions are listed.
+- **Tenant > Workflow lab**: simulate a workflow with your own trigger (branches, variables, the request
+  each action would send, secrets hidden) without disabling it, and replay real runs from the last 90
+  days, as they ran or with your edits.
+- **Tenant > Credential map**: where each client ID, user and endpoint is used across workflows and
+  sources, with typed-in secrets, steps that cannot use Parameter Storage and calls to other tenants
+  marked. Secret values are never read.
+- Allow-list: two new reads, the history of a workflow run. Still no way to create, change or delete.
+- No new scopes beyond `sp:workflow-execution:read`, which the Tenant page already used.
+
 ## 0.14.0
 
 - **Warnings > Missed joiners**: active people missing a birthright account (worked out per identity

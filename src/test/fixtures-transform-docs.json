@@ -1,0 +1,538 @@
+[
+ {
+  "file": "base64-decode.md",
+  "transform": {
+   "type": "base64Decode",
+   "name": "Base64 Decode Transform"
+  },
+  "input": "\"MTIzNA==\"",
+  "output": "1234"
+ },
+ {
+  "file": "base64-encode.md",
+  "transform": {
+   "type": "base64Encode",
+   "name": "Base64 Encode Transform"
+  },
+  "input": "1234",
+  "output": "MTIzNA=="
+ },
+ {
+  "file": "date-format.md",
+  "transform": {
+   "attributes": {
+    "inputFormat": "EPOCH_TIME_JAVA",
+    "outputFormat": "ISO8601"
+   },
+   "type": "dateFormat",
+   "name": "Date Format Transform"
+  },
+  "input": "144642632190",
+  "output": "1974-08-02T02:30:32.190-00",
+  "docIssue": "Doc shows \"-00\"; Java's SimpleDateFormat writes the time zone of ISO8601 (Z pattern) as +0000. Needs the matches-ISC check."
+ },
+ {
+  "file": "date-format.md",
+  "transform": {
+   "attributes": {
+    "inputFormat": "M/d/yyyy",
+    "outputFormat": "yyyy-MM-dd"
+   },
+   "type": "dateFormat",
+   "name": "Date Format Transform"
+  },
+  "input": "4/1/1975",
+  "output": "1975-04-01"
+ },
+ {
+  "file": "decompose-diacritical-marks.md",
+  "transform": {
+   "type": "decomposeDiacriticalMarks",
+   "name": "Test Decompose Diacritical Marks Transform"
+  },
+  "input": "Āric",
+  "output": "Aric"
+ },
+ {
+  "file": "decompose-diacritical-marks.md",
+  "transform": {
+   "attributes": {
+    "input": {
+     "attributes": {
+      "sourceName": "HR Source",
+      "attributeName": "LastName"
+     },
+     "type": "accountAttribute"
+    }
+   },
+   "type": "decomposeDiacriticalMarks",
+   "name": "Decompose Diacritical Marks Transform"
+  },
+  "input": "Dubçek",
+  "output": "Dubcek"
+ },
+ {
+  "file": "e164-phone.md",
+  "transform": {
+   "attributes": {
+    "input": {
+     "attributes": {
+      "value": "512-777-2222"
+     },
+     "type": "static"
+    }
+   },
+   "type": "e164phone",
+   "name": "E.164Phone Transform"
+  },
+  "input": "512-777-2222",
+  "output": "+1512459222",
+  "docIssue": "Doc output +1512459222 changes the digits; a typo in the example."
+ },
+ {
+  "file": "e164-phone.md",
+  "transform": {
+   "attributes": {
+    "input": {
+     "attributes": {
+      "value": "779.284.2727"
+     },
+     "type": "static"
+    }
+   },
+   "type": "e164phone",
+   "name": "E.164Phone Transform"
+  },
+  "input": "779.284.2727",
+  "output": "+17792842727"
+ },
+ {
+  "file": "e164-phone.md",
+  "transform": {
+   "attributes": {
+    "input": {
+     "attributes": {
+      "value": "0412345678"
+     },
+     "type": "static"
+    },
+    "defaultRegion": "AU"
+   },
+   "type": "e164phone",
+   "name": "E.164Phone Transform"
+  },
+  "input": "0412345678",
+  "output": "+61412345678"
+ },
+ {
+  "file": "get-end-of-string.md",
+  "transform": {
+   "attributes": {
+    "name": "Cloud Services Deployment Utility",
+    "operation": "getEndOfString",
+    "numChars": "4"
+   },
+   "type": "rule",
+   "name": "Get End Of String Transform"
+  },
+  "input": "abcd1234",
+  "output": "1234"
+ },
+ {
+  "file": "index-of.md",
+  "transform": {
+   "attributes": {
+    "substring": "admin_"
+   },
+   "type": "indexOf",
+   "name": "Index Of Transform"
+  },
+  "input": "admin_jsmith",
+  "output": "0"
+ },
+ {
+  "file": "index-of.md",
+  "transform": {
+   "attributes": {
+    "substring": "b"
+   },
+   "type": "indexOf",
+   "name": "Index Of Transform"
+  },
+  "input": "abcabcabc",
+  "output": "1"
+ },
+ {
+  "file": "iso-3166.md",
+  "transform": {
+   "type": "iso3166",
+   "name": "ISO3166 Transform"
+  },
+  "input": "United States of America",
+  "output": "US"
+ },
+ {
+  "file": "iso-3166.md",
+  "transform": {
+   "attributes": {
+    "format": "numeric"
+   },
+   "type": "iso3166",
+   "name": "ISO3166 Transform"
+  },
+  "input": "ES",
+  "output": "724"
+ },
+ {
+  "file": "last-index-of.md",
+  "transform": {
+   "attributes": {
+    "substring": "admin_"
+   },
+   "type": "lastIndexOf",
+   "name": "Last Index Of Transform"
+  },
+  "input": "admin_jsmith",
+  "output": "0"
+ },
+ {
+  "file": "last-index-of.md",
+  "transform": {
+   "attributes": {
+    "substring": "b"
+   },
+   "type": "lastIndexOf",
+   "name": "Last Index Of Transform"
+  },
+  "input": "abcabcabc",
+  "output": "7"
+ },
+ {
+  "file": "left-pad.md",
+  "transform": {
+   "attributes": {
+    "padding": "0",
+    "length": "8"
+   },
+   "type": "leftPad",
+   "name": "Left Pad Transform"
+  },
+  "input": "1234",
+  "output": "00001234"
+ },
+ {
+  "file": "left-pad.md",
+  "transform": {
+   "attributes": {
+    "padding": "x",
+    "length": "7",
+    "input": {
+     "attributes": {
+      "sourceName": "HR Source",
+      "attributeName": "employeeID"
+     },
+     "type": "accountAttribute"
+    }
+   },
+   "type": "leftPad",
+   "name": "Left Pad Transform"
+  },
+  "input": "1234",
+  "output": "xxx1234"
+ },
+ {
+  "file": "lower.md",
+  "transform": {
+   "attributes": {
+    "input": {
+     "attributes": {
+      "value": "ACTIVE"
+     },
+     "type": "static"
+    }
+   },
+   "type": "lower",
+   "name": "Lower Transform"
+  },
+  "input": "ACTIVE",
+  "output": "active"
+ },
+ {
+  "file": "lower.md",
+  "transform": {
+   "attributes": {
+    "input": {
+     "attributes": {
+      "value": "All-Access"
+     },
+     "type": "static"
+    }
+   },
+   "type": "lower",
+   "name": "Lower Transform"
+  },
+  "input": "All-Access",
+  "output": "all-access"
+ },
+ {
+  "file": "name-normalizer.md",
+  "transform": {
+   "attributes": {
+    "input": {
+     "attributes": {
+      "value": "jOHN VON SmITh"
+     },
+     "type": "static"
+    }
+   },
+   "type": "normalizeNames",
+   "name": "Name Normalizer Transform"
+  },
+  "input": "jOHN VON SmITh",
+  "output": "John von Smith"
+ },
+ {
+  "file": "name-normalizer.md",
+  "transform": {
+   "attributes": {
+    "input": {
+     "attributes": {
+      "sourceName": "HR Source",
+      "attributeName": "LastName"
+     },
+     "type": "accountAttribute"
+    }
+   },
+   "type": "normalizeNames",
+   "name": "Name Normalizer Transform"
+  },
+  "input": "Dr. JOHN D. O'BRIEN",
+  "output": "Dr. John D. O'Brien"
+ },
+ {
+  "file": "replace-all.md",
+  "transform": {
+   "attributes": {
+    "table": {
+     ".": "-",
+     "\"": "'",
+     "ñ": "n"
+    }
+   },
+   "type": "replaceAll",
+   "name": "Replace All Transform"
+  },
+  "input": "Enrique Jose-Piñon",
+  "output": "Enrique Jose Pinon",
+  "docIssue": "Doc example cannot be produced: \".\" as a regex replaces every character, and nothing in the table turns \"-\" into a space."
+ },
+ {
+  "file": "replace-all.md",
+  "transform": {
+   "attributes": {
+    "input": "",
+    "table": {
+     "[.]": "-",
+     "[a-zA-z]": ""
+    }
+   },
+   "type": "replaceAll",
+   "name": "Replace All Transform"
+  },
+  "input": "ad512.777.1234",
+  "output": "512-777-1234"
+ },
+ {
+  "file": "replace.md",
+  "transform": {
+   "attributes": {
+    "regex": "IIQ",
+    "replacement": "SailPoint Identity Security"
+   },
+   "type": "replace",
+   "name": "Replace Transform"
+  },
+  "input": "Working with IIQ is fun",
+  "output": "Working with SailPoint Identity Security is fun"
+ },
+ {
+  "file": "replace.md",
+  "transform": {
+   "attributes": {
+    "input": "The quick brown fox jumped over 10 lazy dogs",
+    "regex": "[^a-zA-Z]",
+    "replacement": ""
+   },
+   "type": "replace",
+   "name": "Replace Transform"
+  },
+  "input": "The quick brown fox jumped over 10 lazy dogs",
+  "output": "Thequickbrownfoxjumpedoverlazydogs"
+ },
+ {
+  "file": "rfc-5646.md",
+  "transform": {
+   "type": "rfc5646",
+   "name": "RFC5646 Transform"
+  },
+  "input": "Spanish",
+  "output": "es"
+ },
+ {
+  "file": "right-pad.md",
+  "transform": {
+   "attributes": {
+    "padding": "0",
+    "length": "8"
+   },
+   "type": "rightPad",
+   "name": "Right Pad Transform"
+  },
+  "input": "1234",
+  "output": "12340000"
+ },
+ {
+  "file": "right-pad.md",
+  "transform": {
+   "attributes": {
+    "padding": "x",
+    "length": "7",
+    "input": {
+     "attributes": {
+      "sourceName": "HR Source",
+      "attributeName": "employeeID"
+     },
+     "type": "accountAttribute"
+    }
+   },
+   "type": "rightPad",
+   "name": "Right Pad Transform"
+  },
+  "input": "1234",
+  "output": "1234xxx"
+ },
+ {
+  "file": "split.md",
+  "transform": {
+   "attributes": {
+    "delimiter": ":",
+    "index": 1
+   },
+   "type": "split",
+   "name": "Split Transform"
+  },
+  "input": "abc:123",
+  "output": "123"
+ },
+ {
+  "file": "split.md",
+  "transform": {
+   "attributes": {
+    "input": "The quick brown fox jumped over 10 lazy dogs",
+    "delimiter": " ",
+    "index": 3,
+    "throws": true
+   },
+   "type": "split",
+   "name": "Split Transform"
+  },
+  "input": "The quick brown fox jumped over 10 lazy dogs",
+  "output": "fox"
+ },
+ {
+  "file": "substring.md",
+  "transform": {
+   "attributes": {
+    "begin": 2,
+    "end": 4
+   },
+   "type": "substring",
+   "name": "Substring Transform"
+  },
+  "input": "abcdef",
+  "output": "cd"
+ },
+ {
+  "file": "substring.md",
+  "transform": {
+   "attributes": {
+    "begin": 1,
+    "end": 3,
+    "beginOffset": 1,
+    "endOffset": 2
+   },
+   "type": "substring",
+   "name": "Substring Transform"
+  },
+  "input": "abcdef",
+  "output": "cde"
+ },
+ {
+  "file": "trim.md",
+  "transform": {
+   "attributes": {
+    "input": {
+     "attributes": {
+      "value": " Vice President"
+     },
+     "type": "static"
+    }
+   },
+   "type": "trim",
+   "name": "Trim Transform"
+  },
+  "input": " Vice President",
+  "output": "Vice President"
+ },
+ {
+  "file": "trim.md",
+  "transform": {
+   "attributes": {
+    "input": {
+     "attributes": {
+      "value": "Austin, Texas "
+     },
+     "type": "static"
+    }
+   },
+   "type": "trim",
+   "name": "Trim Transform"
+  },
+  "input": "Austin, Texas ",
+  "output": "Austin, Texas"
+ },
+ {
+  "file": "upper.md",
+  "transform": {
+   "attributes": {
+    "input": {
+     "attributes": {
+      "value": "inactive"
+     },
+     "type": "static"
+    }
+   },
+   "type": "upper",
+   "name": "Upper Transform"
+  },
+  "input": "inactive",
+  "output": "INACTIVE"
+ },
+ {
+  "file": "upper.md",
+  "transform": {
+   "attributes": {
+    "input": {
+     "attributes": {
+      "value": "Everyone"
+     },
+     "type": "static"
+    }
+   },
+   "type": "upper",
+   "name": "Upper Transform"
+  },
+  "input": "Everyone",
+  "output": "EVERYONE"
+ }
+]

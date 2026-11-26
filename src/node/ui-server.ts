@@ -18,7 +18,12 @@ import { buildEvidencePack, EVIDENCE_SECTIONS, type EvidencePack } from './evide
 import { makePack, readPack } from './packs.js';
 import { supportFile } from './support.js';
 import { IS_EXE, IS_NODE_BUNDLE, UPDATE_URL } from './runtime.js';
-import { credentialsOverview, ownTokenExpiry } from '../core/credentials.js';
+import { credentialsOverview, ownTokenExpiry, withoutSecrets } from '../core/credentials.js';
+import { TransformEngine } from '../core/lab/transforms.js';
+import { readMappings, readTransforms, runOnPeople } from '../core/lab/transform-people.js';
+import { allStepNames, readHistory, replay, simulate, type ReplayResult } from '../core/lab/workflows.js';
+import { credentialMap } from '../core/lab/credential-map.js';
+import { pageList } from '../core/transport.js';
 import { accessEnding, ATTRIBUTE_NAME, catalogQuality, identityGrowth, iscAdmins, levelLabel, peopleEnding, reviewerReminders, stuckOnLeavers, type PeopleEndingSettings } from '../core/warnings.js';
 import { newAdmins, readCounts, recordCount } from './keep.js';
 import { linkedAdminAccounts, missedJoiners, missedLeavers, moverLeftovers, readPeople } from '../core/lifecycle-gaps.js';
@@ -776,6 +781,149 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     // ---------- early warnings ----------
     type WarnSettings = { people?: PeopleEndingSettings; licensed?: number; basis?: 'all' | 'active' };
     const warnSettings = () => ((readSettings() as { warnings?: WarnSettings }).warnings ?? {}) as WarnSettings;
+    // ---------- labs (evaluated on this computer; ISC is only read) ----------
+    const labTestsFile = join(home, 'lab-tests.json');
+    const readLabTests = (): Record<string, unknown> => {
+      try {
+        return JSON.parse(readFileSync(labTestsFile, 'utf8')) as Record<string, unknown>;
+      } catch {
+        return {};
+      }
+    };
+    const tenantTransforms = async () => (transport ? await readTransforms(transport) : []);
+    if (route === 'GET /api/lab/transforms') {
+      const t = need();
+      const [transforms, mappings] = await Promise.all([readTransforms(t), readMappings(t)]);
+      return send(res, 200, withoutSecrets({ transforms, mappings }));
+    }
+    if (route === 'POST /api/lab/transform/run') {
+      const b = await readJson(req);
+      const transform = b['transform'];
+      if (!transform || typeof transform !== 'object') throw new HttpProblem(400, 'The transform must be a JSON object.');
+      const engine = TransformEngine.fromList(await tenantTransforms(), opts.now?.() ?? new Date());
+      const input = (b['input'] && typeof b['input'] === 'object' ? b['input'] : {}) as Parameters<TransformEngine['run']>[1];
+      const cases = Array.isArray(b['cases']) ? (b['cases'] as Record<string, unknown>[]).slice(0, 200) : [];
+      return send(res, 200, {
+        result: engine.run(transform as Record<string, unknown>, input),
+        cases: cases.map((c) => {
+          const r = engine.run(transform as Record<string, unknown>, (c['input'] ?? {}) as Parameters<TransformEngine['run']>[1]);
+          const got = r.value === null || r.value === undefined ? '' : String(r.value);
+          return { name: c['name'], expected: c['expected'] ?? '', got, status: r.status, error: r.error, pass: got === String(c['expected'] ?? '') };
+        }),
+      });
+    }
+    if (route === 'GET /api/lab/tests') return send(res, 200, readLabTests()[tenant ?? 'tenant'] ?? {});
+    if (route === 'POST /api/lab/tests') {
+      const b = await readJson(req);
+      const name = String(b['transform'] ?? '').trim();
+      if (!name) throw new HttpProblem(400, 'Name the transform these tests belong to.');
+      const cases = Array.isArray(b['cases']) ? (withoutSecrets(b['cases']) as unknown[]).slice(0, 200) : [];
+      const all = readLabTests();
+      const mine = { ...((all[tenant ?? 'tenant'] as Record<string, unknown>) ?? {}), [name]: cases };
+      if (!cases.length) delete mine[name];
+      all[tenant ?? 'tenant'] = mine;
+      mkdirSync(home, { recursive: true });
+      writeFileSync(labTestsFile, JSON.stringify(all, null, 2), { mode: 0o600 });
+      return send(res, 200, mine);
+    }
+    if (route === 'POST /api/lab/transform/people') {
+      const t = need();
+      const b = await readJson(req);
+      const transform = b['transform'];
+      if (!transform || typeof transform !== 'object') throw new HttpProblem(400, 'The transform must be a JSON object.');
+      const attribute = typeof b['attribute'] === 'string' && b['attribute'].trim() ? b['attribute'].trim() : undefined;
+      return send(res, 202, {
+        job: background('trying a transform on people', async (progress) => {
+          const o = await runOnPeople(t, {
+            transform: transform as Record<string, unknown>,
+            transforms: await readTransforms(t),
+            attribute,
+            query: typeof b['query'] === 'string' ? b['query'] : undefined,
+            count: Number(b['count']) || 200,
+            now: opts.now?.() ?? new Date(),
+            onProgress: progress,
+          });
+          const rows = o.rows.map((r) => [r.person, r.current ?? null, r.result ?? null, r.status === 'ok' ? (attribute ? (r.same ? 'same' : 'different') : 'ok') : r.status, r.error ?? null] as Cell[]);
+          const cols = attribute ? ['Person', `In ISC now (${attribute})`, 'Offline result', 'Result', 'Problem'] : ['Person', 'Current', 'Offline result', 'Result', 'Problem'];
+          return { extra: { ...o, rows: o.rows.slice(0, 2000) }, table: tableResult(attribute ? `Transform check: ${attribute}` : 'Transform trial run', cols, rows, Date.now(), [...o.assumptions, ...o.notes]) };
+        }),
+      });
+    }
+    if (route === 'GET /api/lab/workflows') {
+      const t = need();
+      const list: Record<string, unknown>[] = [];
+      for await (const w of pageList(t, '/workflows/v1', {})) list.push({ id: w['id'], name: w['name'], enabled: w['enabled'], trigger: w['trigger'], definition: w['definition'] });
+      return send(res, 200, withoutSecrets(list));
+    }
+    if (route === 'POST /api/lab/workflow/simulate') {
+      const b = await readJson(req);
+      const def = b['definition'];
+      if (!def || typeof def !== 'object' || !(def as Record<string, unknown>)['steps']) throw new HttpProblem(400, 'The definition needs "start" and "steps".');
+      const mocks = (b['mocks'] && typeof b['mocks'] === 'object' ? b['mocks'] : {}) as Record<string, unknown>;
+      return send(res, 200, withoutSecrets(simulate(def as Parameters<typeof simulate>[0], b['trigger'] ?? {}, { mocks, now: opts.now?.() ?? new Date() })));
+    }
+    if (route === 'POST /api/lab/workflow/replay') {
+      const t = need();
+      const b = await readJson(req);
+      const id = String(b['workflowId'] ?? '');
+      if (!/^[A-Za-z0-9-]+$/.test(id)) throw new HttpProblem(400, 'Pick a workflow.');
+      const draft = b['definition'] && typeof b['definition'] === 'object' ? (b['definition'] as Parameters<typeof simulate>[0]) : undefined;
+      const count = Math.min(Math.max(Number(b['count']) || 20, 1), 100);
+      return send(res, 202, {
+        job: background('replaying workflow runs', async (progress) => {
+          progress('Reading recent runs...');
+          const runs: Record<string, unknown>[] = [];
+          for await (const r of pageList(t, `/workflows/v1/${encodeURIComponent(id)}/executions`, {})) {
+            runs.push(r);
+            if (runs.length >= count) break;
+          }
+          const results: (ReplayResult & { status?: string; started?: string })[] = [];
+          const notes: string[] = [];
+          let archived = 0;
+          for (const [i, r] of runs.entries()) {
+            progress(`Replaying run ${i + 1} of ${runs.length}...`);
+            const eid = String(r['id'] ?? '');
+            if (!/^[A-Za-z0-9-]+$/.test(eid)) continue;
+            let h: unknown;
+            try {
+              h = (await t.request({ method: 'GET', path: `/workflow-executions/v1/${eid}/history-v2` })).data;
+            } catch (e) {
+              if ((e as { status?: number }).status === 404) {
+                archived++;
+                continue;
+              }
+              throw e;
+            }
+            const recordedDef = (h as Record<string, unknown>)['definition'] as Parameters<typeof simulate>[0] | undefined;
+            const def = draft ?? recordedDef;
+            if (!def) {
+              notes.push(`Run ${eid} has no definition in its history.`);
+              continue;
+            }
+            const rec = readHistory(h, allStepNames(def));
+            results.push({ ...replay(def, rec, eid, { now: opts.now?.() ?? new Date() }), status: String(r['status'] ?? rec.status ?? ''), started: String(r['startTime'] ?? '') });
+          }
+          if (archived) notes.push(`${archived} run${archived === 1 ? ' is' : 's are'} older than ISC keeps history for (90 days) or could not be found.`);
+          const rows = results.map((x) => [x.started ?? null, x.status ?? null, x.realPath.join(' > '), x.simPath.join(' > '), x.same ? 'same path' : x.noTrigger ? 'no trigger recorded' : 'different', x.divergence ? `step ${x.divergence.index + 1}: ISC went to ${x.divergence.real ?? 'end'}, simulation to ${x.divergence.simulated ?? 'end'}` : null] as Cell[]);
+          const same = results.filter((x) => x.same).length;
+          return {
+            extra: withoutSecrets({ results, same, total: results.length, draft: Boolean(draft), notes }),
+            table: tableResult(draft ? 'Draft replayed on real runs' : 'Workflow replay', ['Started', 'Status in ISC', 'Path in ISC', draft ? 'Path with the draft' : 'Simulated path', 'Result', 'Where they part'], rows, Date.now(), notes),
+          };
+        }),
+      });
+    }
+    if (route === 'POST /api/lab/credentials/run') {
+      const t = need();
+      const host = apiBase ? new URL(apiBase).host : '';
+      return send(res, 202, {
+        job: background('mapping credentials', async (progress) => {
+          const m = await credentialMap(t, host, progress);
+          const rows = m.uses.map((u) => [u.target || null, u.clientId ?? u.user ?? null, u.where, u.object, u.step ?? null, u.authType ?? null, u.parameterStorage ? 'Parameter Storage' : u.hasSecret ? 'typed in' : 'none', u.flags.join('; ') || null] as Cell[]);
+          return { extra: m, table: tableResult('Credential map', ['Target', 'Client ID or user', 'Where', 'Name', 'Step', 'Auth', 'Secret kept as', 'Notes'], rows, Date.now(), m.notes) };
+        }),
+      });
+    }
     if (route === 'GET /api/warnings/settings') return send(res, 200, warnSettings());
     if (route === 'PUT /api/warnings/settings') {
       const b = await readJson(req);

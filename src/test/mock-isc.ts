@@ -16,7 +16,7 @@ export const SOURCES = [
   { id: 'src-wd', name: 'Workday', type: 'Workday', connectorName: 'Workday', authoritative: true, healthy: true, status: 'SOURCE_STATE_HEALTHY', owner: { type: 'IDENTITY', id: 'id-bob', name: 'Bob Stone' }, modified: daysAgo(40) },
   { id: 'src-ad', name: 'Active Directory', type: 'Active Directory - Direct', connectorName: 'Active Directory', authoritative: false, healthy: true, status: 'SOURCE_STATE_HEALTHY', owner: { type: 'IDENTITY', id: 'id-frank', name: 'Frank Ito' }, modified: daysAgo(10) },
   { id: 'src-csv', name: 'HR Extract', type: 'DelimitedFile', connectorName: 'Delimited File', authoritative: false, healthy: false, status: 'SOURCE_STATE_UNCHECKED_SOURCE', owner: { type: 'IDENTITY', id: 'id-bob', name: 'Bob Stone' }, modified: daysAgo(90) },
-  { id: 'src-sf', name: 'Salesforce', type: 'Salesforce', connectorName: 'Salesforce', authoritative: false, healthy: false, status: 'SOURCE_STATE_ERROR_ACCOUNT_FILE_IMPORT', owner: null, modified: daysAgo(2) },
+  { id: 'src-sf', name: 'Salesforce', type: 'Salesforce', connectorName: 'Salesforce', connectorAttributes: { instanceUrl: 'https://acme.my.salesforce.com', clientId: 'sf-client-1', clientSecret: 'SHOULD-NEVER-LEAK', user: 'svc_isc@acme.com' }, authoritative: false, healthy: false, status: 'SOURCE_STATE_ERROR_ACCOUNT_FILE_IMPORT', owner: null, modified: daysAgo(2) },
 ];
 
 const src = (id: string) => {
@@ -298,10 +298,65 @@ export const CLIENTS = [
   { id: 'va-2', clientId: 'va-2', clusterId: 'cl-1', name: 'va-east-2', description: 'VA east 2', status: 'NORMAL', lastSeen: daysAgo(0.001), vaVersion: '2026.11.1', type: 'VA' },
   { id: 'va-3', clientId: 'va-3', clusterId: 'cl-2', name: 'va-dmz-1', description: 'VA DMZ', status: 'ERROR', lastSeen: daysAgo(2), sinceLastSeen: '2 days', vaVersion: '2026.09.3', type: 'VA' },
 ];
+// Workflow definitions for the workflow lab and the credential map.
+export const LEAVER_DEFINITION = {
+  start: 'Get Identity',
+  steps: {
+    'Get Identity': { actionId: 'sp:get-identity', attributes: { 'id.$': '$.trigger.identity.id' }, nextStep: 'Define Variable', type: 'action', versionNumber: 2 },
+    'Define Variable': {
+      actionId: 'sp:define-variable',
+      attributes: { id: 'sp:define-variable', variables: [{ name: 'Short Name', 'variableA.$': '$.trigger.identity.name', transforms: [{ id: 'sp:transform:substring:string', input: { start: 0, length: 3 } }] }] },
+      nextStep: 'Is Leaver',
+      type: 'Mutation',
+    },
+    'Is Leaver': { type: 'choice', choiceList: [{ comparator: 'StringEquals', 'variableA.$': '$.trigger.changes[?(@.attribute == "cloudLifecycleState")].newValue', variableB: 'inactive', nextStep: 'HTTP Request' }], defaultStep: 'End Step - Success' },
+    'HTTP Request': {
+      actionId: 'sp:http',
+      attributes: { method: 'POST', url: 'https://acme.service-now.com/api/now/table/incident', authenticationType: 'OAuth', oAuthClientId: 'sn-client-1', oAuthClientSecret: 'SHOULD-NEVER-LEAK', oAuthTokenUrl: 'https://acme.service-now.com/oauth_token.do', jsonRequestBody: { short_description: 'Leaver {{$.trigger.identity.name}} ({{$.defineVariable.shortName}})' } },
+      nextStep: 'End Step - Success',
+      type: 'action',
+      versionNumber: 2,
+    },
+    'End Step - Success': { type: 'success' },
+  },
+};
 export const WORKFLOWS = [
-  { id: 'wf-1', name: 'Leaver notification', enabled: true, owner: { name: 'Bob Stone' }, trigger: { type: 'EVENT', attributes: { id: 'idn:identity-attributes-changed' } }, executionCount: 40, failureCount: 3 },
-  { id: 'wf-2', name: 'Old test flow', enabled: false, owner: { name: 'Frank Ito' }, trigger: { type: 'EXTERNAL' }, executionCount: 2, failureCount: 0 },
+  { id: 'wf-1', name: 'Leaver notification', enabled: true, owner: { name: 'Bob Stone' }, trigger: { type: 'EVENT', attributes: { id: 'idn:identity-attributes-changed' } }, executionCount: 40, failureCount: 3, definition: LEAVER_DEFINITION },
+  {
+    id: 'wf-2',
+    name: 'Old test flow',
+    enabled: false,
+    owner: { name: 'Frank Ito' },
+    trigger: { type: 'EXTERNAL' },
+    executionCount: 2,
+    failureCount: 0,
+    definition: {
+      start: 'Call ISC',
+      steps: {
+        'Call ISC': { actionId: 'sp:http', attributes: { method: 'GET', url: 'https://acme-sb.api.identitynow.com/v3/sources', authenticationType: 'OAuth', oAuthClientId: 'isc-client-x', oAuthClientSecret: 'SHOULD-NEVER-LEAK', oAuthTokenUrl: 'https://acme-sb.api.identitynow.com/oauth/token' }, nextStep: 'Ticket', type: 'action', versionNumber: 2 },
+        Ticket: { actionId: 'sp:http', attributes: { method: 'POST', url: 'https://acme.service-now.com/api/now/table/task', parameterStorageCredentialId: 'param-sn' }, nextStep: 'Done', type: 'action', versionNumber: 3 },
+        Done: { type: 'success' },
+      },
+    },
+  },
 ];
+/** history-v2 documents of two real runs of the leaver workflow. */
+const historyOf = (input: Record<string, unknown>, executed: string[], status: string) => ({
+  definition: LEAVER_DEFINITION,
+  status,
+  history: [
+    { type: 'WorkflowExecutionStarted', timestamp: daysAgo(1), attributes: { input } },
+    ...executed.flatMap((n) => [
+      { type: 'ActivityTaskScheduled', timestamp: daysAgo(1), attributes: { displayName: n } },
+      { type: 'ActivityTaskCompleted', timestamp: daysAgo(1), attributes: { displayName: n, result: n === 'Get Identity' ? { id: 'id-dana', name: 'dana' } : {} } },
+    ]),
+    { type: 'WorkflowExecutionCompleted', timestamp: daysAgo(1), attributes: {} },
+  ],
+});
+export const WORKFLOW_HISTORY: Record<string, unknown> = {
+  'run-1': historyOf({ identity: { id: 'id-dana', name: 'dana' }, changes: [{ attribute: 'cloudLifecycleState', oldValue: 'active', newValue: 'inactive' }] }, ['Get Identity', 'Define Variable', 'Is Leaver', 'HTTP Request'], 'Completed'),
+  'run-2': historyOf({ identity: { id: 'id-eve', name: 'eve' }, changes: [{ attribute: 'department', oldValue: 'Sales', newValue: 'IT' }] }, ['Get Identity', 'Define Variable', 'Is Leaver'], 'Completed'),
+};
 export const WORKFLOW_RUNS: Record<string, Record<string, unknown>[]> = {
   'wf-1': [
     { id: 'run-1', workflowId: 'wf-1', status: 'Failed', startTime: daysAgo(0.2), closeTime: daysAgo(0.19) },
@@ -323,6 +378,12 @@ export const OAUTH_CLIENTS = [
   { id: 'oc-siem', name: 'Old SIEM', enabled: true, created: daysAgo(500), lastUsed: daysAgo(300), scope: ['sp:scopes:all'], grantTypes: ['CLIENT_CREDENTIALS'], type: 'CONFIDENTIAL' },
   { id: 'oc-off', name: 'Retired portal', enabled: false, created: daysAgo(600), lastUsed: daysAgo(400), scope: ['sp:scopes:default'], grantTypes: ['AUTHORIZATION_CODE'], type: 'CONFIDENTIAL' },
 ];
+
+// Account attributes for the transform lab's "matches ISC" check.
+export const LAB_ACCOUNT_ATTRIBUTES: Record<string, Record<string, unknown>> = {
+  'a-alice-wd': { EMAIL: 'alice@example.com', DEPT: 'IT', firstName: 'alice', lastName: 'NG' },
+  'a-carl-wd': { EMAIL: 'carl@example.com', DEPT: 'Sales', firstName: 'Carl', lastName: 'diaz' },
+};
 
 export const TRANSFORMS = [
   { id: 'tr-1', name: 'Department Lookup', type: 'lookup', internal: false, attributes: { table: { IT: 'Information Technology' } } },
@@ -575,7 +636,19 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
       switch (url.pathname) {
         case '/sources/v1':
           return list(SOURCES as Record<string, unknown>[]);
-        case '/accounts/v1':
+        case '/accounts/v1': {
+          // "identityId in (...)": the people's own accounts, with attributes (transform lab).
+          const ids = /^identityId in \((.*)\)$/.exec(url.searchParams.get('filters') ?? '');
+          if (ids) {
+            const want = new Set([...ids[1]!.matchAll(/"([^"]+)"/g)].map((m) => m[1]!));
+            const docs = (SEARCH_INDEXES['identities'] as Record<string, unknown>[])
+              .filter((i) => want.has(String(i['id'])))
+              .flatMap((i) => ((i['accounts'] ?? []) as Record<string, unknown>[]).map((a) => ({ ...a, identityId: i['id'], sourceId: (a['source'] as { id: string }).id, sourceName: (a['source'] as { name: string }).name, nativeIdentity: a['accountId'], attributes: LAB_ACCOUNT_ATTRIBUTES[String(a['id'])] ?? ((a['source'] as { name: string }).name === 'Workday' && i['email'] ? { EMAIL: i['email'] } : {}) })));
+            return list(docs);
+          }
+        }
+        // falls through
+        case '/accounts/v1#all':
           return list([...UNCORRELATED, ...CORRELATED_ACCOUNTS] as Record<string, unknown>[], {
             ignoreOffset: opts.repeatPages,
             ignoreFilters: opts.ignoreAccountFilters,
@@ -607,6 +680,8 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
       }
       const runs = /^\/workflows\/v1\/([^/]+)\/executions$/.exec(url.pathname);
       if (runs) return list(WORKFLOW_RUNS[runs[1]!] ?? []);
+      const hist = /^\/workflow-executions\/v1\/([^/]+)\/history-v2$/.exec(url.pathname);
+      if (hist) return WORKFLOW_HISTORY[hist[1]!] ? reply(200, WORKFLOW_HISTORY[hist[1]!]) : reply(404, { messages: [{ text: 'execution archived or not found' }] });
       const srcOne = /^\/sources\/v1\/([^/]+)$/.exec(url.pathname);
       if (srcOne && req.method === 'GET') return SOURCE_DETAILS[srcOne[1]!] ? reply(200, SOURCE_DETAILS[srcOne[1]!]) : reply(404, { messages: [{ text: 'not found' }] });
       const role = /^\/roles\/v1\/([^/]+)$/.exec(url.pathname);

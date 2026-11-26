@@ -9,12 +9,15 @@
     w.appendChild(el('div', { className: 'rhead', style: 'margin-bottom:4px' }, el('span', { className: 'cat-ico', style: 'color:#0f766e;background:#e0f4f1' }, icon('db')),
       el('div', {}, el('h2', { text: 'Tenant' }), el('p', { className: 'desc', text: 'The size and health of the setup behind the identities: Virtual Appliances, workflows, transforms and API credentials. Read-only.' }))));
     var tabs = el('div', { className: 'tabs' });
-    [['overview', 'Overview', 'grid'], ['clusters', 'Virtual Appliances', 'db'], ['workflows', 'Workflows', 'lifecycle'], ['transforms', 'Transforms', 'code'], ['credentials', 'API credentials', 'shield'], ['compare', 'Compare tenants', 'cols']].forEach(function (t) {
+    [['overview', 'Overview', 'grid'], ['clusters', 'Virtual Appliances', 'db'], ['workflows', 'Workflows', 'lifecycle'], ['transforms', 'Transforms', 'code'], ['credentials', 'API credentials', 'shield'], ['compare', 'Compare tenants', 'cols'], ['tlab', 'Transform lab', 'sliders'], ['wlab', 'Workflow lab', 'play'], ['cmap', 'Credential map', 'eye']].forEach(function (t) {
       tabs.appendChild(el('button', { className: 'tab' + (T.tab === t[0] ? ' active' : ''), onclick: function () { T.tab = t[0]; renderTenant(); } }, icon(t[2]), t[1]));
     });
     w.appendChild(tabs);
     if (T.tab === 'compare') { renderCompare2(w); return; }
     if (T.tab === 'credentials') { renderCredentials(w); return; }
+    if (T.tab === 'tlab') { renderTransformLab(w); return; }
+    if (T.tab === 'wlab') { renderWorkflowLab(w); return; }
+    if (T.tab === 'cmap') { renderCredentialMap(w); return; }
     var key = T.tab + (T.tab === 'workflows' ? ':' + T.days : '');
     var d = T.data[key];
     var reload = el('button', { className: 'btn sm', onclick: function () { delete T.data[key]; renderTenant(); } }, icon('lifecycle'), 'Reload');
