@@ -188,9 +188,9 @@ describe('warnings', () => {
         assert.equal(s['state'], 'done', `${path}: ${JSON.stringify(s).slice(0, 300)}`);
         return s['extra'] as Record<string, unknown>;
       };
-      for (const k of ['mass-change', 'loops', 'leaver-times', 'rules', 'deleted', 'group-approvals', 'manager-left']) await job(`/api/watch/${k}/run`, { days: 7 });
+      for (const k of ['mass-change', 'loops', 'leaver-times', 'rules', 'group-approvals', 'manager-left']) await job(`/api/watch/${k}/run`, { days: 7 });
       await job('/api/watch/outside/run', { sourceIds: ['src-ad'] });
-      for (const k of ['outside-model', 'composition', 'agg-safety', 'multi-accounts', 'password-failures', 'reassigned']) await job(`/api/watch/${k}/run`, {});
+      for (const k of ['lifecycle-settings', 'gov-groups', 'outside-model', 'composition', 'agg-safety', 'multi-accounts', 'password-failures', 'reassigned']) await job(`/api/watch/${k}/run`, {});
       const svc = await job('/api/watch/service-accounts/run', {});
       assert.deepEqual((svc['totals'] as { noOwner: number; ownerLeft: number }), { ...(svc['totals'] as object), noOwner: 1, ownerLeft: 1 });
       assert.equal((await call('/api/watch/outside/run', 'POST', {})).status, 400);

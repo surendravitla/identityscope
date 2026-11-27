@@ -2,7 +2,7 @@
   function owState() {
     if (!state.wt) state.wt = {
       massch: { days: 30, factor: 3, min: 50 }, loops: { days: 7, min: 5 }, outside: { days: 0, sourceIds: [] }, syncdrift: { sourceIds: [] },
-      groupappr: {}, mgrleft: { query: '' }, leavertimes: { days: 30, limitHours: 24 }, deleted: { days: 90 }, attrhist: { attributes: 'manager, department, title, cloudLifecycleState' },
+      groupappr: {}, mgrleft: { query: '' }, leavertimes: { days: 30, limitHours: 24 }, attrhist: { attributes: 'manager, department, title, cloudLifecycleState' },
       owners: {}, rules: { cloudRules: false }
     };
     return state.wt;
@@ -134,17 +134,6 @@
     w.appendChild(section('Leavers', d.rows.length, filteredTable(H, d.rows, ['Person', 'Lifecycle state', 'Started', 'Accounts', 'Slowest removal', 'Still enabled on', 'Result'], function (r) {
       return [r.person, r.lifecycle, el('span', {}, when16(r.started) || '—', el('div', { className: 'small muted', text: r.startedBy })), r.accounts, hrs(r.slowestHours), r.stillEnabled.join(', '), pill(r.late ? 'late' : 'on time', r.late ? 'lose' : 'win')];
     }, 'Leaver removal times')));
-  }
-
-  // Audit > Deleted items
-  function renderDeleted(w) {
-    var H = owState().deleted;
-    var extras = el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'In the last' }), numSelect(H, 'days', [[30, '30 days'], [90, '90 days'], [365, '365 days']], 'Period'));
-    if (!owRunBar(w, H, '/api/watch/deleted/run', 'Find deletions', 'Roles, access profiles and entitlements deleted in ISC, with who deleted them and when (from audit events).', extras, function () { return { days: H.days }; }, renderAudit)) return;
-    var d = H.data;
-    w.appendChild(el('div', { className: 'bigstats' }, stat(d.rows.length, 'deletions')));
-    if (!d.rows.length) return;
-    w.appendChild(section('Deleted', d.rows.length, filteredTable(H, d.rows, ['When', 'Type', 'Item', 'Deleted by', 'Event'], function (r) { return [when16(r.when), r.type, r.item, r.by, r.event]; }, 'Deleted access items')));
   }
 
   // Audit > Attribute changes

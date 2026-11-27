@@ -1,0 +1,182 @@
+// Builds docs/USER-GUIDE.md from the in-app help (ui/js/23-in-app-guidance.js), the report
+// definitions (reports/*.yaml) and the locations and examples below, so the guide always
+// matches what the tool shows. Run: npm run guide
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { parse as load } from 'yaml';
+
+const src = readFileSync('ui/js/23-in-app-guidance.js', 'utf8');
+const start = src.indexOf('var HELP = {') + 'var HELP = '.length;
+const end = src.indexOf('\n  };', start) + 4;
+const HELP = new Function(`return ${src.slice(start, end)}`)();
+const version = JSON.parse(readFileSync('package.json', 'utf8')).version;
+
+// key -> [where to find it, button to press, an example of what you get]
+const AT = {
+  reports: ['Reports', 'Preview or Run report', 'Pick “Terminated users with active accounts”, press Run report: one row per person and account, e.g. “Carl Diaz · Active Directory · carl.diaz · enabled”. Download as Excel.'],
+  schedules: ['Schedules', 'New schedule', 'Run “Provisioning failures” every weekday at 07:00 and send it to the IAM team’s active ISC identities.'],
+  checks: ['Instant check', 'Run all checks', 'A red tile “Provisioning failures: 37 (12 new)” with a link to the rows behind it.'],
+  partner: ['All tenants', 'Refresh', 'One row per saved tenant: sources down, failures, stuck requests. Click a number to open that report in that tenant.'],
+  'lookup-person': ['Lookup > Person', 'type a name', 'Search “carl”: his lifecycle state, manager, 4 accounts, 23 access items, last 30 days of provisioning, and one timeline of everything that happened to him.'],
+  'lookup-source': ['Lookup > Source', 'click a source', 'Active Directory: healthy, last good aggregation 02:10, 4,812 accounts, 31 uncorrelated, used by 2 identity profiles.'],
+  ownership: ['Lookup > Ownership', 'type an owner', 'Everything “Frank Ito” owns: 3 roles, 12 access profiles, 2 sources, 40 entitlements, to hand over before he leaves.'],
+  'wn-joiners': ['Warnings > Joiners, movers, leavers > Missed joiners', 'Find missed joiners', '“User 0004: Create Account on Active Directory failed 3 days ago (Constraint violation)”.'],
+  movers: ['Warnings > Joiners, movers, leavers > Mover leftovers', 'Find leftovers', '“Dana moved from Sales to Finance 20 days ago and still holds 4 Sales entitlements”.'],
+  'wn-leavers': ['Warnings > Joiners, movers, leavers > Missed leavers', 'Find missed leavers', '“Terminated 12 days ago, Salesforce account still enabled”.'],
+  'wn-mgrleft': ['Warnings > Joiners, movers, leavers > Manager left', 'Find people', '“14 active people report to Moe Park (terminated)”.'],
+  'wn-people': ['Warnings > Joiners, movers, leavers > End dates', 'Find end dates', 'Contractors whose end date falls in the next 30 days, and people past their end date who are still active.'],
+  'wn-expiry': ['Warnings > Joiners, movers, leavers > Accounts expiring', 'Find expiring accounts', '“svc-batch · Active Directory · expires 2026-12-05 · in 8 days”. 358 read, 301 set to never expire.'],
+  'wn-outside': ['Warnings > Accounts > Changed outside ISC', 'Find changes made outside ISC', '“Sarah.Campbell · disabled, but ISC has sent no disable on record”.'],
+  'wn-syncdrift': ['Warnings > Accounts > Attribute sync drift', 'Compare values', '“Ben · email → mail · ISC: ben@x.com · account: old@x.com”.'],
+  'wn-multi': ['Warnings > Accounts > Several accounts', 'Find people with several accounts', '“Ann · Workday (authoritative) · 2 accounts: E1001, E2044”.'],
+  'wn-svc': ['Warnings > Accounts > Service accounts', 'Check service accounts', '“svc-backup · owner Carl Diaz (terminated) · not used for 200 days”.'],
+  'wn-admins': ['Warnings > Accounts > ISC admins', 'Check admins', 'Who holds ORG_ADMIN and other ISC admin levels, which of them left, and admins added since the last look.'],
+  'wn-massch': ['Warnings > Provisioning > Mass changes', 'Check for spikes', '“Accounts disabled: 900 on 2026-11-20 (usual 20): spike. Source: Active Directory 880”.'],
+  'wn-loops': ['Warnings > Provisioning > Provisioning loops', 'Find loops', '“Pat · AD · Modify · Set title=CFO · sent 14 times in 7 days”.'],
+  'wn-aggsafe': ['Warnings > Provisioning > Aggregation safety', 'Check aggregations', '“Workday · delete threshold 100% · a broken read could remove every account in one run”.'],
+  'wn-pwfail': ['Warnings > Provisioning > Password failures', 'Find failed password changes', '“ann · Password Change Failed · Salesforce · password does not meet policy”.'],
+  'wn-ending': ['Warnings > Requests and reviews > Access ending', 'Find access ending', 'Access with a remove date in the next 30 days, per person and item.'],
+  'wn-stuck': ['Warnings > Requests and reviews > Waiting on leavers', 'Find stuck work', 'Approvals and reviews assigned to people who have left.'],
+  'wn-groupappr': ['Warnings > Requests and reviews > Group approvals', 'Check group approvers', '“VPN for Eve · waiting 9 days on Ops · 0 of 2 members active: nobody can approve”.'],
+  'wn-reminders': ['Warnings > Requests and reviews > Review deadlines', 'Find deadlines', 'Certifications due in the next days with decisions still open, per reviewer.'],
+  'wn-revokes': ['Warnings > Requests and reviews > Revokes not done', 'Check revokes', '“Carl Diaz · VPN Users · revoked in Q3 review, signed off 20 days ago · still held”.'],
+  'wn-lcset': ['Warnings > Tenant health > Lifecycle settings', 'Read lifecycle states', '“Employees · Terminated · turns off Active Directory · Accounts stay on for: Salesforce, ServiceNow”.'],
+  'wn-govgroups': ['Warnings > Tenant health > Governance groups', 'Check governance groups', '“App Approvers · 0 of 3 members active · used in 12 places”.'],
+  'wn-catalog': ['Warnings > Tenant health > Access catalog', 'Check the catalog', 'Access items with no owner, no description, or that nobody holds.'],
+  'wn-growth': ['Warnings > Tenant health > Identity count', 'Read the count', 'Identities per lifecycle state over time, against your licence limit.'],
+  'wn-quality': ['Warnings > Tenant health > Identity data', 'Check identity data', 'People missing a manager, email or department; duplicates by email.'],
+  certs: ['Audit > Reviews > Certifications', 'Read campaigns', 'Per campaign: progress, reviewers behind, and reviewers who approved everything within minutes.'],
+  coverage: ['Audit > Reviews > Review coverage', 'Check coverage', 'Access that no campaign of the last year has reviewed.'],
+  reassigned: ['Audit > Reviews > Reassigned reviews', 'Find reassigned reviews', '“Mgr review · from Bob to Megan · reason: on leave · 3 of 9 decided”.'],
+  sod: ['Audit > Reviews > Separation of duties', 'Check rules', '“Create vendor + Approve payment: 3 people hold both”.'],
+  exceptions: ['Audit > Reviews > Exceptions', 'Add an exception', 'A register of accepted findings with owner, reason and expiry, kept on this computer.'],
+  outliers: ['Audit > Who has what > Access outliers', 'Find outliers', 'People holding far more access than others with the same department and title.'],
+  outmodel: ['Audit > Who has what > Outside roles', 'Find direct access', '“Domain Admins · 6 holders · 5 directly (83%)”, then the people behind it.'],
+  composition: ['Audit > Who has what > What is in every role', 'Read every role', '“Sales · Olga · by criteria · VPN · vpn-users · Active Directory”.'],
+  adminaccts: ['Audit > Who has what > Admin accounts', 'Find admin accounts', 'Privileged accounts per source, with owner and last sign-in.'],
+  owners: ['Audit > Who has what > Entitlement owners', 'Read owners', '“Sam Lee · 14 entitlements · 320 holders”; filter by owner and download their list.'],
+  trail: ['Audit > Requests > Request trail', 'Build the trail', '“VPN Users for Eve, requested by Dana · 1. Frank approved ‘ok for 90 days’ · 2. Ida approved · completed”. Also how fast each approver decides.'],
+  chain: ['Audit > Requests > Approver chain', 'Read approval settings', '“VPN · 1. Manager of the person · 2. Governance group: IAM Team · revoke: Owner”.'],
+  speed: ['Audit > Speed and history > Provisioning speed', 'Measure', 'Median and slowest time to provision per source.'],
+  leavertimes: ['Audit > Speed and history > Leaver removal times', 'Time the leavers', '“Moe Park · lifecycle change 09:02 · slowest removal 5 h · Salesforce still enabled · late”.'],
+  attrhist: ['Audit > Speed and history > Attribute changes', 'Look now', '“Ann · title · Clerk → Boss · seen 2026-11-21”.'],
+  changes: ['Audit > Changes and evidence > Change history', 'Take a snapshot / Compare', 'What changed in the tenant configuration since the last snapshot: roles, access profiles, sources, transforms, rules, workflows.'],
+  evidence: ['Audit > Changes and evidence > Evidence pack', 'Build the pack', 'One zip of the reports auditors ask for, with a cover sheet.'],
+  tenant: ['Tenant (Overview, Virtual Appliances, Workflows, Transforms, API credentials, Compare tenants)', 'open a tab', 'Virtual appliance cluster “prod-va”: 2 of 2 healthy; 3 workflows failed this week; 12 transforms not used anywhere.'],
+  'build-cmap': ['Tenant > Credential map', 'Build the map', 'Which API client or token is used where, and which belong to people who left. Never shows a secret.'],
+  rules: ['Tenant > Rule usage', 'Find where rules are used', '“BP Rule · connector rule · used by Active Directory”; “Old Rule · not used anywhere”.'],
+  'build-health': ['Tenant > Workflows', 'Read workflow health', 'Per workflow: runs, failures, trend, trigger and owner.'],
+  'build-impact': ['Tenant > Transforms', 'pick a transform', 'Where the transform is used and how many identities a change would touch.'],
+  'build-tlab': ['Build & test > Transform lab', 'Run', 'Paste a transform and sample values, see the result for each step without touching the tenant.'],
+  'build-policy': ['Build & test > Account create preview', 'Preview', 'What a create-account policy would produce for a chosen person.'],
+  'build-wlab': ['Build & test > Workflow lab', 'Run', 'Walk a workflow definition with sample input and see which branch it takes.'],
+  roles: ['Role tools > Compare roles', 'Compare', 'What two or more roles share and where they differ.'],
+  'build-roles': ['Role tools > Preview a role change', 'Preview', '“Changing the criteria adds 12 people and removes 3”.'],
+  mining: ['Role tools > Find candidate roles', 'Find', 'Groups of people who share the same access and could become a role.'],
+  'build-drift': ['Audit > Changes and evidence > Change history (drift)', 'Check drift', 'What differs from the saved baseline of the tenant.'],
+  monthly: ['Insights > Monthly report', 'Build', 'One page of the month: joiners, leavers, requests, failures, review progress.'],
+  reclaim: ['Insights > License reclaim', 'Find', 'Accounts not used for 90 days on licensed applications, with the saving.'],
+  requests: ['Insights > Access requests', 'Read', 'Most requested items, slowest approvals, and what gets rejected.'],
+  'nerm-overview': ['Non-employees > End dates and sponsors', 'Check non-employees', '“Vera Vendor · end date 2026-11-01 · 26 days ago · still active”; “Tom Temp · sponsor Carl Diaz has left”.'],
+  'nerm-sync': ['Non-employees > NERM vs ISC', 'Compare with ISC', '“Gone Person · Terminated in NERM but active in ISC”.'],
+  'nerm-sessions': ['Non-employees > Waiting workflows', 'Find waiting sessions', '“Onboard contractor · pending approval · 12 days”.'],
+  'nerm-risk': ['Non-employees > High risk', 'Read risk', 'Profiles at the highest NERM risk level, active ones first.'],
+  'nerm-users': ['Non-employees > Portal users who left', 'Check portal users', '“Carl Diaz · active in NERM · terminated in ISC”.'],
+};
+const ORDER = [
+  ['Reports and schedules', ['reports', 'schedules']],
+  ['Instant check and All tenants', ['checks', 'partner']],
+  ['Lookup', ['lookup-person', 'lookup-source', 'ownership']],
+  ['Warnings: joiners, movers, leavers', ['wn-joiners', 'movers', 'wn-leavers', 'wn-mgrleft', 'wn-people', 'wn-expiry']],
+  ['Warnings: accounts', ['wn-outside', 'wn-syncdrift', 'wn-multi', 'wn-svc', 'wn-admins']],
+  ['Warnings: provisioning', ['wn-massch', 'wn-loops', 'wn-aggsafe', 'wn-pwfail']],
+  ['Warnings: requests and reviews', ['wn-ending', 'wn-stuck', 'wn-groupappr', 'wn-reminders', 'wn-revokes']],
+  ['Warnings: tenant health', ['wn-lcset', 'wn-govgroups', 'wn-catalog', 'wn-growth', 'wn-quality']],
+  ['Audit: reviews', ['certs', 'coverage', 'reassigned', 'sod', 'exceptions']],
+  ['Audit: who has what', ['outliers', 'outmodel', 'composition', 'adminaccts', 'owners']],
+  ['Audit: requests', ['trail', 'chain']],
+  ['Audit: speed and history', ['speed', 'leavertimes', 'attrhist']],
+  ['Audit: changes and evidence', ['changes', 'build-drift', 'evidence']],
+  ['Tenant', ['tenant', 'build-health', 'build-impact', 'build-cmap', 'rules']],
+  ['Build & test', ['build-tlab', 'build-policy', 'build-wlab']],
+  ['Role tools', ['roles', 'build-roles', 'mining']],
+  ['Insights', ['monthly', 'reclaim', 'requests']],
+  ['Non-employees (NERM)', ['nerm-overview', 'nerm-sync', 'nerm-sessions', 'nerm-risk', 'nerm-users']],
+];
+
+const missing = Object.keys(HELP).filter((k) => !AT[k]);
+const unknown = Object.keys(AT).filter((k) => !HELP[k]);
+if (missing.length || unknown.length) throw new Error(`guide out of step with the in-app help. No location for: ${missing.join(', ') || '-'}. No help for: ${unknown.join(', ') || '-'}`);
+
+const anchor = (s) => s.toLowerCase().replace(/[^a-z0-9 -]/g, '').replace(/ /g, '-');
+let out = `# IdentityScope user guide
+
+Version ${version}. This guide lists every screen and report, where to find it, how to run it, an
+example of what you get, how to read it and what to do next. It is built from the same help text
+the tool shows under **? Help**, so it matches what you see.
+
+IdentityScope only reads from Identity Security Cloud. It never changes anything in your tenant.
+
+## Contents
+
+- [Getting started](#getting-started)
+- [How every screen works](#how-every-screen-works)
+${ORDER.map(([g]) => `- [${g}](#${anchor(g)})`).join('\n')}
+- [Ready-made reports](#ready-made-reports)
+- [If something shows nothing](#if-something-shows-nothing)
+
+## Getting started
+
+1. **Start it.** Windows: unzip and double-click \`IdentityScope.exe\`. Node.js edition: \`node bin/identityscope.js ui\`. Your browser opens the local page; nothing is installed and nothing leaves your computer except calls to your own tenant.
+2. **Create a sign-in in ISC.** In ISC, create a personal access token (Preferences > Personal Access Tokens) or an API client with the read scopes listed under *Permissions* in the README. An org admin's token sees everything; a narrower one sees less and the tool tells you what it could not read.
+3. **Connect.** Enter the tenant address (for example \`acme.api.identitynow.com\`), the client ID and the client secret. The secret is kept only in memory, or in an encrypted file only you can read if you tick *Remember*.
+4. **Run the health check.** Press **Health check** at the top right. It tells you which features your sign-in can use.
+5. **Find anything.** Press **Ctrl+K** and type what you are looking for, for example "who approved" or "unused rules".
+
+## How every screen works
+
+1. Open the page from the top menu, then the section and the tab (the path is given with each feature below).
+2. Set the options next to the button (period, source, attribute).
+3. Press the blue button. A progress line shows what is being read. Large tenants take longer; you can open other tabs meanwhile.
+4. Read the numbers at the top, then the table. Yellow notes say what the result is based on and what was left out.
+5. Type in **Filter** to narrow the table. **Excel**, **CSV** and **HTML** download everything, not only what is shown.
+6. Press **? Help** on any screen for the same explanation you find here.
+
+`;
+for (const [group, keys] of ORDER) {
+  out += `## ${group}\n\n`;
+  for (const k of keys) {
+    const h = HELP[k];
+    const [where, button, example] = AT[k];
+    out += `### ${h.title}\n\n${h.what}\n\n`;
+    out += `- **Where:** ${where}\n- **Run it:** ${/^[a-z]/.test(button) ? button[0].toUpperCase() + button.slice(1) : `press **${button}**`}\n- **Example:** ${example}\n`;
+    if (h.read?.length) out += `- **How to read it:**\n${h.read.map((x) => `  - ${x}`).join('\n')}\n`;
+    if (h.act?.length) out += `- **What to do next:**\n${h.act.map((x) => `  - ${x}`).join('\n')}\n`;
+    if (h.perms) out += `- **Needs:** ${h.perms}\n`;
+    out += '\n';
+  }
+}
+const reports = readdirSync('reports').filter((f) => f.endsWith('.yaml')).map((f) => load(readFileSync(`reports/${f}`, 'utf8')));
+const cats = [...new Set(reports.map((r) => r.category))].sort();
+out += `## Ready-made reports
+
+${reports.length} reports under **Reports**. To run one: pick it in the list, fill in its options, press **Preview** (first 500 records) or **Run report** (everything), then download. Any of them can be scheduled under **Schedules** and sent to active ISC identities. You can also build your own with **New report**.
+
+`;
+for (const c of cats) {
+  out += `### ${c}\n\n| Report | What it lists | Options |\n|---|---|---|\n`;
+  for (const r of reports.filter((x) => x.category === c).sort((a, b) => a.name.localeCompare(b.name))) {
+    const opts = Object.entries(r.params ?? {}).map(([, p]) => `${String(p.description ?? '').replace(/\|/g, '/')}${p.default !== undefined ? ` (default ${p.default})` : ''}`).join('; ') || 'none';
+    out += `| ${r.name} | ${String(r.description).replace(/\s+/g, ' ').replace(/\|/g, '/').trim()} | ${opts} |\n`;
+  }
+  out += '\n';
+}
+out += `## If something shows nothing
+
+- **Zero rows and a yellow note about permission:** the sign-in lacks a scope. Run **Health check** to see which.
+- **Zero rows, no note:** the tenant has nothing of that kind in the period. Widen the period first.
+- **"No account has a value in ...":** the attribute name differs on your source; the note suggests names that look right.
+- **Non-employees says "no permission":** add the \`nerm:api:read-only\` scope to the token and check the NERM address.
+- **A value looks wrong:** open the person or source in **Lookup** to see the raw data ISC returned, then report it with a screenshot.
+`;
+writeFileSync('docs/USER-GUIDE.md', out);
+console.log(`wrote docs/USER-GUIDE.md: ${Object.keys(AT).length} features, ${reports.length} reports, ${out.split('\n').length} lines`);

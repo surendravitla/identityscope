@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { assertNermReadOnly, nermBaseUrl, nermOverview, nermRisk, nermSessions, nermSync, nermUsers, parseNermDate, parseNermUser } from '../core/nerm.js';
-import { attributeSyncDrift, changesOutsideIsc, deletedAccessItems, groupApprovals, leaverRemovalTimes, managerLeft, massChange, provisioningLoops, ruleUsage } from '../core/operations-watch.js';
+import { attributeSyncDrift, changesOutsideIsc, groupApprovals, leaverRemovalTimes, managerLeft, massChange, provisioningLoops, ruleUsage } from '../core/operations-watch.js';
 import { assertReadOnly, type Request, type Transport } from '../core/transport.js';
 import { attributeChanges } from '../node/attribute-history.js';
 
@@ -264,7 +264,7 @@ describe('operations watch', () => {
     assert.equal(o.totals.noActiveMember, 1);
   });
 
-  it('people whose manager left; deletions; leaver removal time', async () => {
+  it('people whose manager left; leaver removal time', async () => {
     const t = fake({
       '/search/v1': search({
         identities: () => [
@@ -286,8 +286,6 @@ describe('operations watch', () => {
     });
     const ml = await managerLeft(t);
     assert.deepEqual(ml.rows.map((r) => [r.person, r.manager, r.managerState]), [['Ann', 'Moe', 'terminated']]);
-    const del = await deletedAccessItems(t, { now: NOW });
-    assert.deepEqual(del.rows.map((r) => [r.type, r.item, r.by]), [['Role', 'Finance', 'admin']]);
     const lv = await leaverRemovalTimes(t, { now: NOW, limitHours: 24 });
     assert.equal(lv.rows.length, 1);
     assert.equal(lv.rows[0]!.startedBy, 'lifecycle state change');

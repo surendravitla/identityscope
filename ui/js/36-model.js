@@ -29,22 +29,22 @@
     ['Accounts', ['outside', 'syncdrift', 'multi', 'svc', 'admins']],
     ['Provisioning', ['massch', 'loops', 'aggsafe', 'pwfail']],
     ['Requests and reviews', ['ending', 'stuck', 'groupappr', 'reminders', 'revokes']],
-    ['Tenant health', ['catalog', 'growth', 'quality']]
+    ['Tenant health', ['lcset', 'govgroups', 'catalog', 'growth', 'quality']]
   ];
   var AU_TABS = [['certs', 'Certifications', 'cert'], ['sod', 'Separation of duties', 'shield'], ['coverage', 'Review coverage', 'eye'], ['reassigned', 'Reassigned reviews', 'people'], ['exceptions', 'Exceptions', 'file'],
     ['outliers', 'Access outliers', 'people'], ['outmodel', 'Outside roles', 'eye'], ['composition', 'What is in every role', 'cols'], ['adminaccts', 'Admin accounts', 'shield'], ['owners', 'Entitlement owners', 'people'],
     ['trail', 'Request trail', 'file'], ['chain', 'Approver chain', 'people'],
     ['speed', 'Provisioning speed', 'pulse'], ['leavertimes', 'Leaver removal times', 'clock'], ['attrhist', 'Attribute changes', 'lifecycle'],
-    ['changes', 'Change history', 'clock'], ['deleted', 'Deleted items', 'file'], ['evidence', 'Evidence pack', 'download']];
+    ['changes', 'Change history', 'clock'], ['evidence', 'Evidence pack', 'download']];
   var AU_GROUPS = [
     ['Reviews', ['certs', 'coverage', 'reassigned', 'sod', 'exceptions']],
     ['Who has what', ['outliers', 'outmodel', 'composition', 'adminaccts', 'owners']],
     ['Requests', ['trail', 'chain']],
     ['Speed and history', ['speed', 'leavertimes', 'attrhist']],
-    ['Changes and evidence', ['changes', 'deleted', 'evidence']]
+    ['Changes and evidence', ['changes', 'evidence']]
   ];
   function mdState() {
-    if (!state.md) state.md = { outmodel: { query: '', view: 'ent' }, composition: {}, aggsafe: { days: 14 }, svc: { unusedDays: 90 }, multi: {}, pwfail: { days: 14 }, reassigned: { days: 180 } };
+    if (!state.md) state.md = { outmodel: { query: '', view: 'ent' }, composition: {}, aggsafe: { days: 14 }, lcset: {}, govgroups: {}, svc: { unusedDays: 90 }, multi: {}, pwfail: { days: 14 }, reassigned: { days: 180 } };
     return state.md;
   }
   function mdRun(w, H, kind, label, desc, extras, body, rerender) { return owRunBar(w, H, '/api/watch/' + kind + '/run', label, desc, extras, body, rerender); }
@@ -101,14 +101,14 @@
     var extras = el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'Aggregations of the last' }), numSelect(H, 'days', [[7, '7 days'], [14, '14 days'], [30, '30 days']], 'Period'));
     if (!mdRun(w, H, 'agg-safety', 'Check aggregations', desc, extras, function () { return { days: H.days }; }, renderWarnings)) return;
     var d = H.data, T = d.totals;
-    w.appendChild(el('div', { className: 'bigstats' }, stat(T.sources, 'sources'), stat(T.flagged, 'with a finding', 'lose'), stat(T.failed, 'with failed aggregations', 'lose'), stat(T.thresholdHits, 'hit the delete threshold', 'lose'), stat(T.stale, 'did not aggregate')));
+    w.appendChild(el('div', { className: 'bigstats' }, stat(T.sources, 'sources'), stat(T.flagged, 'with a finding', 'lose'), stat(T.failed, 'with failed aggregations', 'lose'), stat(T.highThreshold, 'with a delete threshold of 50% or more', 'lose'), stat(T.stale, 'did not aggregate')));
     var V = H.view || (H.view = { only: 'flagged' });
     var only = el('select', { className: 'input', style: 'width:auto', 'aria-label': 'Show' }, [['flagged', 'Only with findings'], ['all', 'All sources']].map(function (o) { return el('option', { value: o[0], text: o[1] }); }));
     only.value = V.only;
     only.addEventListener('change', function () { V.only = only.value; renderWarnings(); });
     var rows = d.rows.filter(function (r) { return V.only === 'all' || r.findings.length; });
-    w.appendChild(section('Sources', rows.length, filteredTable(H, rows, ['Source', 'Delete threshold', 'Aggregations', 'Failed', 'Last good one', 'Removed last run', 'Findings'], function (r) {
-      return [el('span', {}, r.source, r.authoritative ? el('span', {}, ' ', pill('authoritative', 'blue')) : null, el('div', { className: 'small muted', text: r.type })), r.deleteThreshold === null ? '—' : r.deleteThreshold + '%', r.runs, r.failed ? pill(String(r.failed), 'lose') : '0', when16(r.lastOk) || '—', r.lastRemoved === null ? '—' : fmtNum(r.lastRemoved),
+    w.appendChild(section('Sources', rows.length, filteredTable(H, rows, ['Source', 'Delete threshold', 'Aggregations', 'Failed', 'Last good one', 'Findings'], function (r) {
+      return [el('span', {}, r.source, r.authoritative ? el('span', {}, ' ', pill('authoritative', 'blue')) : null, el('div', { className: 'small muted', text: r.type })), r.deleteThreshold === null ? '—' : r.deleteThreshold + '%', r.runs, r.failed ? pill(String(r.failed), 'lose') : '0', when16(r.lastOk) || '—',
         r.findings.length ? el('div', {}, r.findings.map(function (f) { return el('div', { className: 'small', style: 'color:var(--danger)', text: f }); })) : ''];
     }, 'Aggregation safety', only)));
   }
@@ -147,6 +147,31 @@
     if (!mdRun(w, H, 'password-failures', 'Find failed password changes', desc, extras, function () { return { days: H.days }; }, renderWarnings)) return;
     var d = H.data, T = d.totals;
     w.appendChild(el('div', { className: 'bigstats' }, stat(T.events, 'password events'), stat(T.passed, 'passed'), stat(T.failed, 'failed', 'lose'), stat(T.people, 'people affected', 'lose')));
-    if (d.bySource.length) w.appendChild(section('By source', d.bySource.length, simpleTable(['Source', 'Passed', 'Failed'], d.bySource.map(function (s) { return [s.source, fmtNum(s.passed), s.failed ? pill(fmtNum(s.failed), 'lose') : '0']; }), 'Password events by source')));
+    if (d.bySource.length > 1) w.appendChild(section('By source', d.bySource.length, simpleTable(['Source', 'Passed', 'Failed'], d.bySource.map(function (s) { return [s.source, fmtNum(s.passed), s.failed ? pill(fmtNum(s.failed), 'lose') : '0']; }), 'Password events by source')));
     if (d.rows.length) w.appendChild(section('Failures', d.rows.length + (d.more || 0), filteredTable(H, d.rows, ['When', 'Person', 'Source', 'Event', 'Error'], function (r) { return [when16(r.when), r.person, r.source, r.event, el('span', { className: 'small', text: r.error })]; }, 'Password failures')));
+  }
+
+  // Warnings > Lifecycle settings
+  function wnLifecycleSettings(w, _H, desc) {
+    var H = mdState().lcset;
+    if (!mdRun(w, H, 'lifecycle-settings', 'Read lifecycle states', desc, null, null, renderWarnings)) return;
+    var d = H.data, T = d.totals;
+    w.appendChild(el('div', { className: 'bigstats' }, stat(T.profiles, 'identity profiles'), stat(T.states, 'lifecycle states'), stat(T.leaverStates, 'leaver states'), stat(T.flagged, 'with a finding', 'lose')));
+    w.appendChild(section('Lifecycle states', d.rows.length, filteredTable(H, d.rows, ['Identity profile', 'State', 'People', 'What it does to accounts', 'Removes all access', 'Findings'], function (r) {
+      return [r.profile, el('span', {}, r.state, ' ', pill(r.kind === 'leaver' ? 'leaver' : 'active', r.kind === 'leaver' ? 'off' : 'blue'), r.enabled ? null : el('span', {}, ' ', pill('switched off', 'lose'))), r.people === null ? '—' : fmtNum(r.people), el('span', { className: 'small', text: r.accounts }), r.removesAccess ? 'Yes' : 'No',
+        r.findings.length ? el('div', {}, r.findings.map(function (f) { return el('div', { className: 'small', style: 'color:var(--danger)', text: f }); })) : ''];
+    }, 'What each lifecycle state does')));
+  }
+
+  // Warnings > Governance groups
+  function wnGovGroups(w, _H, desc) {
+    var H = mdState().govgroups;
+    if (!mdRun(w, H, 'gov-groups', 'Check governance groups', desc, null, null, renderWarnings)) return;
+    var d = H.data, T = d.totals;
+    w.appendChild(el('div', { className: 'bigstats' }, stat(T.groups, 'governance groups'), stat(T.empty, 'without members', 'lose'), stat(T.nobodyActive, 'where every member left', 'lose'), stat(T.ownerLeft, 'whose owner left', 'lose'), stat(T.unused, 'not used anywhere')));
+    if (!d.rows.length) return;
+    w.appendChild(section('Groups', d.rows.length, filteredTable(H, d.rows, ['Group', 'Owner', 'Members', 'Members who left', 'Used in', 'Findings'], function (r) {
+      return [r.group, el('span', {}, r.owner || '—', r.ownerState !== 'active' && r.owner ? el('span', {}, ' ', pill(r.ownerState, 'lose')) : null), r.activeMembers + ' of ' + r.members + ' active', el('span', { className: 'small', text: r.left.join(', ') }), r.usedIn === null ? '—' : r.usedIn + ' place' + (r.usedIn === 1 ? '' : 's'),
+        r.findings.length ? el('div', {}, r.findings.map(function (f) { return el('div', { className: 'small', style: 'color:var(--danger)', text: f }); })) : ''];
+    }, 'Governance groups')));
   }

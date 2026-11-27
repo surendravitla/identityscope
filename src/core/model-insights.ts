@@ -10,7 +10,7 @@
  * - passwordFailures: password changes and syncs that failed, per source.
  * - reassignedReviews: certifications passed on to someone else.
  */
-import { median, peopleById } from './operations-watch.js';
+import { peopleById } from './operations-watch.js';
 import { pageList, pageSearch, type Transport } from './transport.js';
 
 const DAY = 86_400_000;
@@ -137,80 +137,55 @@ export interface AggRow {
   deleteThreshold: number | null;
   runs: number;
   failed: number;
-  thresholdHits: number;
   lastRun?: string;
   lastOk?: string;
-  lastRemoved: number | null;
-  usualRemoved: number | null;
   findings: string[];
 }
 
-const numOf = (attrs: Record<string, unknown>, re: RegExp): number | null => {
-  for (const [k, v] of Object.entries(attrs)) if (re.test(k) && v !== '' && v !== null && Number.isFinite(Number(v))) return Number(v);
-  return null;
-};
-
-export async function aggregationSafety(t: Transport, o: { now?: Date; days?: number; onProgress?: (m: string) => void } = {}): Promise<{ days: number; rows: AggRow[]; totals: { sources: number; flagged: number; failed: number; thresholdHits: number; stale: number }; notes: string[] }> {
+/**
+ * Only uses what ISC documents: the source's delete threshold and the
+ * passed/failed account aggregation events. (How many accounts a run removed
+ * and whether the threshold was reached are not in a documented field, so
+ * they are not guessed.)
+ */
+export async function aggregationSafety(t: Transport, o: { now?: Date; days?: number; onProgress?: (m: string) => void } = {}): Promise<{ days: number; rows: AggRow[]; totals: { sources: number; flagged: number; failed: number; stale: number; highThreshold: number }; notes: string[] }> {
   const now = o.now ?? new Date();
   const days = o.days ?? 14;
   const notes: string[] = [];
-  const bySource = new Map<string, AggRow & { removed: number[] }>();
+  const bySource = new Map<string, AggRow>();
   o.onProgress?.('Reading sources...');
   for await (const s of pageList(t, '/sources/v1', {})) {
     const thr = s['deleteThreshold'];
-    bySource.set(String(s['name'] ?? s['id']), { source: String(s['name'] ?? s['id']), type: String(s['type'] ?? s['connectorName'] ?? ''), authoritative: s['authoritative'] === true, deleteThreshold: typeof thr === 'number' ? thr : thr !== undefined && thr !== null && Number.isFinite(Number(thr)) ? Number(thr) : null, runs: 0, failed: 0, thresholdHits: 0, lastRemoved: null, usualRemoved: null, findings: [], removed: [] });
+    bySource.set(String(s['name'] ?? s['id']), { source: String(s['name'] ?? s['id']), type: String(s['type'] ?? s['connectorName'] ?? ''), authoritative: s['authoritative'] === true, deleteThreshold: thr !== undefined && thr !== null && thr !== '' && Number.isFinite(Number(thr)) ? Number(thr) : null, runs: 0, failed: 0, findings: [] });
   }
   o.onProgress?.('Reading aggregation events...');
   const events: Record<string, unknown>[] = [];
   for await (const e of pageSearch(t, ['events'], `operation:AGGREGATE AND created:>=${ymd(now.getTime() - days * DAY)}`, { fields: ['created', 'name', 'technicalName', 'status', 'target', 'attributes'], max: 50_000 })) events.push(e);
   events.sort((a, b) => String(a['created']).localeCompare(String(b['created'])));
-  let sawNumbers = false;
   for (const e of events) {
     const tech = `${e['technicalName'] ?? ''} ${e['name'] ?? ''}`;
-    if (!/account/i.test(tech) || /entitlement|group/i.test(tech)) continue;
-    const at = obj(e['attributes']);
-    const name = str(at['sourceName']) ?? String(obj(e['target'])['name'] ?? '').replace(/\s*\[source\]$/i, '');
+    if (!/account/i.test(tech) || /entitlement|group/i.test(tech) || /start/i.test(tech)) continue;
+    const name = str(obj(e['attributes'])['sourceName']) ?? String(obj(e['target'])['name'] ?? '');
     const row = bySource.get(name);
     if (!row) continue;
     const created = String(e['created'] ?? '');
-    const text = JSON.stringify(at);
-    const failed = /fail|error/i.test(`${e['status'] ?? ''} ${tech}`);
-    if (/start/i.test(tech)) continue;
     row.runs++;
     row.lastRun = created;
-    if (failed) row.failed++;
+    if (/fail|error/i.test(`${e['status'] ?? ''} ${tech}`)) row.failed++;
     else row.lastOk = created;
-    if (/threshold/i.test(text)) row.thresholdHits++;
-    const removed = numOf(at, /^(removed|deleted|accountsremoved|accountsdeleted|deletes)$/i);
-    if (removed !== null && !failed) {
-      sawNumbers = true;
-      row.removed.push(removed);
-      row.lastRemoved = removed;
-    }
   }
-  const rows: AggRow[] = [];
-  for (const { removed, ...r } of bySource.values()) {
-    if (/delimited|file/i.test(r.type) && !r.runs && !r.authoritative) {
-      rows.push(r);
-      continue;
-    }
-    if (removed.length >= 3) {
-      r.usualRemoved = median(removed.slice(0, -1));
-      if (r.lastRemoved !== null && r.lastRemoved >= 10 && r.lastRemoved > 5 * Math.max(r.usualRemoved, 1)) r.findings.push(`Last run removed ${r.lastRemoved} accounts (usual: ${Math.round(r.usualRemoved)})`);
-    }
-    if (r.thresholdHits) r.findings.push(`Delete threshold reached ${r.thresholdHits} time${r.thresholdHits > 1 ? 's' : ''}: deletions were skipped, so ISC still lists accounts the source no longer has`);
+  const rows = [...bySource.values()];
+  for (const r of rows) {
     if (r.failed && r.failed === r.runs) r.findings.push(`Every aggregation failed in the last ${days} days`);
     else if (r.failed) r.findings.push(`${r.failed} of ${r.runs} aggregations failed`);
-    if (!r.runs) r.findings.push(`No account aggregation in the last ${days} days`);
+    if (!r.runs && events.length) r.findings.push(`No account aggregation in the last ${days} days`);
     if (r.deleteThreshold !== null && r.deleteThreshold >= 50) r.findings.push(`Delete threshold is ${r.deleteThreshold}%: a broken read could remove ${r.deleteThreshold >= 100 ? 'every account' : 'half the accounts or more'} in one run`);
-    if (r.authoritative && r.deleteThreshold !== null && r.deleteThreshold > 10) r.findings.push(`Authoritative source with a ${r.deleteThreshold}% delete threshold: identities are removed with their accounts`);
-    rows.push(r);
+    else if (r.authoritative && r.deleteThreshold !== null && r.deleteThreshold > 10) r.findings.push(`Authoritative source with a ${r.deleteThreshold}% delete threshold: identities are removed with their accounts`);
   }
   rows.sort((a, b) => b.findings.length - a.findings.length || a.source.localeCompare(b.source));
-  if (!events.length) notes.push('No aggregation events found, or this sign-in cannot search events (needs sp:search:read).');
-  else if (!sawNumbers) notes.push('The aggregation events on this tenant do not carry the number of removed accounts, so sudden drops cannot be detected; failures and threshold warnings still are.');
-  notes.push('The delete threshold stops an aggregation from removing more than that share of a source’s accounts in one run. When it is reached, ISC skips the deletions and warns.');
-  return { days, rows, totals: { sources: rows.length, flagged: rows.filter((r) => r.findings.length).length, failed: rows.filter((r) => r.failed).length, thresholdHits: rows.filter((r) => r.thresholdHits).length, stale: rows.filter((r) => !r.runs).length }, notes };
+  if (!events.length) notes.push('No aggregation events found, or this sign-in cannot search events (needs sp:search:read). Only the delete thresholds are shown.');
+  notes.push('The delete threshold stops an aggregation from removing more than that share of a source’s accounts in one run. Sources fed by file upload aggregate only when a file is loaded.');
+  return { days, rows, totals: { sources: rows.length, flagged: rows.filter((r) => r.findings.length).length, failed: rows.filter((r) => r.failed).length, stale: rows.filter((r) => !r.runs).length, highThreshold: rows.filter((r) => (r.deleteThreshold ?? 0) >= 50).length }, notes };
 }
 
 // ------------------------------------------------------------ service accounts
@@ -246,8 +221,11 @@ export async function serviceAccounts(t: Transport, o: { now?: Date; unusedDays?
     if (st !== 403 && st !== 404 && st !== 400) throw e;
     from = 'accounts';
     raw.length = 0;
-    notes.push(`The machine account list is not available (${st === 403 ? 'needs idn:mis-account:read, or the tenant has no Machine Identity Security' : reason(e)}), so accounts ISC marks as machine accounts were read instead. Last-used dates are not known this way.`);
-    for await (const a of pageList(t, '/accounts/v1', { filters: 'isMachine eq true' }, { max: 200_000 })) {
+    notes.push(`The machine account list is not available (${st === 403 ? 'needs idn:mis-account:read, or the tenant has no Machine Identity Security' : reason(e)}), so every account was read and the ones ISC marks as machine accounts are listed. Last-used dates are not known this way.`);
+    let seen = 0;
+    for await (const a of pageList(t, '/accounts/v1', {}, { max: 1_000_000 })) {
+      if (++seen % 5000 === 0) o.onProgress?.(`Reading accounts... ${seen.toLocaleString('en-US')}`);
+      if (a['isMachine'] !== true) continue;
       const ow = obj(a['ownerIdentity']);
       raw.push({ account: String(a['name'] ?? a['nativeIdentity'] ?? a['id']), source: str(a['sourceName']) ?? refName(a['source']) ?? '?', owner: refName(ow), ownerId: str(ow['id']), enabled: a['disabled'] !== true, hasAccess: typeof a['hasEntitlements'] === 'boolean' ? (a['hasEntitlements'] as boolean) : null });
     }
@@ -389,4 +367,121 @@ export async function reassignedReviews(t: Transport, o: { now?: Date; days?: nu
   rows.sort((a, b) => Number(a.toState === 'active' || a.toState === '') - Number(b.toState === 'active' || b.toState === '') || a.campaign.localeCompare(b.campaign));
   notes.push('A reassigned review is decided by someone other than the reviewer the campaign chose. Auditors ask who passed it on, to whom and why; one person receiving many reviews is a sign of rubber-stamping.');
   return { campaigns: Math.min(camps.length, max), rows, byReceiver: [...by.entries()].map(([reviewer, received]) => ({ reviewer, received })).sort((a, b) => b.received - a.received), totals: { certifications: certs, reassigned: rows.length, toSomeoneWhoLeft: rows.filter((r) => r.toState && r.toState !== 'active').length, withoutComment: rows.filter((r) => !r.comment).length }, notes };
+}
+
+// ------------------------------------------------------------ lifecycle state settings
+
+export interface LifecycleRow {
+  profile: string;
+  state: string;
+  kind: 'active' | 'leaver';
+  enabled: boolean;
+  people: number | null;
+  accounts: string;
+  removesAccess: boolean;
+  grants: number;
+  findings: string[];
+}
+
+/** What each lifecycle state does (from its settings), and leaver states that leave accounts on. */
+export async function lifecycleSettings(t: Transport, o: { onProgress?: (m: string) => void } = {}): Promise<{ rows: LifecycleRow[]; totals: { profiles: number; states: number; leaverStates: number; flagged: number }; notes: string[] }> {
+  const notes: string[] = [];
+  const sources = new Map<string, { name: string; authoritative: boolean }>();
+  for await (const s of pageList(t, '/sources/v1', {})) sources.set(String(s['id']), { name: String(s['name'] ?? s['id']), authoritative: s['authoritative'] === true });
+  const targets = [...sources.entries()].filter(([, s]) => !s.authoritative);
+  const rows: LifecycleRow[] = [];
+  let profiles = 0;
+  for await (const p of pageList(t, '/identity-profiles/v1', {})) {
+    profiles++;
+    const profile = String(p['name'] ?? p['id']);
+    o.onProgress?.(`Reading lifecycle states of ${profile}...`);
+    let states: Record<string, unknown>[] = [];
+    try {
+      const res = await t.request({ method: 'GET', path: `/identity-profiles/v1/${encodeURIComponent(String(p['id']))}/lifecycle-states`, query: { limit: 250 } });
+      states = arr(res.data).map(obj);
+    } catch (e) {
+      notes.push(`Lifecycle states of ${profile} could not be read (${reason(e)}).`);
+      continue;
+    }
+    for (const s of states) {
+      const name = String(s['name'] ?? s['technicalName'] ?? s['id']);
+      const leaver = /^INACTIVE/i.test(String(s['identityState'] ?? '')) || LEFT.test(`${s['technicalName'] ?? ''} ${name}`) || /offboard|separat|retire/i.test(name);
+      const enabled = s['enabled'] !== false;
+      const count = typeof s['identityCount'] === 'number' ? (s['identityCount'] as number) : null;
+      const off = new Set<string>();
+      const on = new Set<string>();
+      let allOff = false;
+      for (const a of arr(s['accountActions']).map(obj)) {
+        const act = String(a['action'] ?? '').toUpperCase();
+        const ids = a['allSources'] === true ? targets.map(([id]) => id).filter((id) => !arr(a['excludeSourceIds']).map(String).includes(id)) : arr(a['sourceIds']).map(String);
+        if (act === 'DISABLE' || act === 'DELETE') {
+          if (a['allSources'] === true && !arr(a['excludeSourceIds']).length) allOff = true;
+          ids.forEach((id) => off.add(id));
+        } else if (act === 'ENABLE') ids.forEach((id) => on.add(id));
+      }
+      const removesAccess = obj(s['accessActionConfiguration'])['removeAllAccessEnabled'] === true;
+      const nameOf = (id: string) => sources.get(id)?.name ?? id;
+      const parts = [off.size ? `turns off ${allOff ? 'every source' : [...off].map(nameOf).slice(0, 6).join(', ') + (off.size > 6 ? ` and ${off.size - 6} more` : '')}` : '', on.size ? `turns on ${[...on].map(nameOf).slice(0, 6).join(', ')}${on.size > 6 ? ` and ${on.size - 6} more` : ''}` : ''].filter(Boolean);
+      const findings: string[] = [];
+      if (leaver && enabled) {
+        if (!off.size && !removesAccess) findings.push('People in this state keep every account and all access: nothing is turned off');
+        else if (!off.size) findings.push('Access is removed but no account is turned off');
+        else if (!allOff) {
+          const left = targets.filter(([id]) => !off.has(id)).map(([, x]) => x.name);
+          if (left.length) findings.push(`Accounts stay on for: ${left.slice(0, 8).join(', ')}${left.length > 8 ? ` and ${left.length - 8} more` : ''}`);
+        }
+      }
+      if (!enabled && (count ?? 0) > 0) findings.push(`The state is switched off but ${count} people are in it: its actions do not run`);
+      rows.push({ profile, state: name, kind: leaver ? 'leaver' : 'active', enabled, people: count, accounts: parts.join('; ') || 'no account action', removesAccess, grants: arr(s['accessProfileIds']).length, findings });
+    }
+  }
+  rows.sort((a, b) => b.findings.length - a.findings.length || a.profile.localeCompare(b.profile) || a.state.localeCompare(b.state));
+  notes.push('From the lifecycle state settings of each identity profile. A state counts as a leaver state when ISC marks its people inactive or its name says so (terminated, inactive, leaver, offboarded). Accounts a workflow or rule turns off are not seen here; check Missed leavers for what really happened.');
+  return { rows, totals: { profiles, states: rows.length, leaverStates: rows.filter((r) => r.kind === 'leaver').length, flagged: rows.filter((r) => r.findings.length).length }, notes };
+}
+
+// ------------------------------------------------------------ governance groups
+
+export async function governanceGroups(t: Transport, o: { maxGroups?: number; onProgress?: (m: string) => void } = {}): Promise<{ rows: { group: string; owner: string; ownerState: string; members: number; activeMembers: number; left: string[]; usedIn: number | null; findings: string[] }[]; totals: { groups: number; empty: number; nobodyActive: number; ownerLeft: number; unused: number }; notes: string[] }> {
+  const notes: string[] = [];
+  const groups: Record<string, unknown>[] = [];
+  o.onProgress?.('Reading governance groups...');
+  for await (const g of pageList(t, '/workgroups/v1', {})) groups.push(g);
+  const max = o.maxGroups ?? 500;
+  if (groups.length > max) notes.push(`${groups.length} groups; members were read for the first ${max}.`);
+  const members = new Map<string, { id: string; name: string }[]>();
+  for (const [i, g] of groups.slice(0, max).entries()) {
+    if (i % 20 === 0) o.onProgress?.(`Reading members (${i + 1} of ${Math.min(groups.length, max)} groups)...`);
+    const list: { id: string; name: string }[] = [];
+    if (g['memberCount'] !== 0) {
+      try {
+        for await (const m of pageList(t, `/workgroups/v1/${encodeURIComponent(String(g['id']))}/members`, {})) list.push({ id: String(m['id']), name: String(m['name'] ?? m['id']) });
+      } catch (e) {
+        notes.push(`Members of ${g['name']} could not be read (${reason(e)}).`);
+        continue;
+      }
+    }
+    members.set(String(g['id']), list);
+  }
+  const people = await peopleById(t, [...[...members.values()].flat().map((m) => m.id), ...groups.map((g) => String(obj(g['owner'])['id'] ?? '')).filter(Boolean)], o.onProgress);
+  const rows = groups.map((g) => {
+    const ms = members.get(String(g['id']));
+    const left = (ms ?? []).filter((m) => !people.get(m.id)?.active).map((m) => people.get(m.id)?.name ?? m.name);
+    const ow = obj(g['owner']);
+    const op = ow['id'] ? people.get(String(ow['id'])) : undefined;
+    const ownerState = !ow['id'] ? 'none' : op ? (op.active ? 'active' : op.lifecycle ?? 'inactive') : 'not found in ISC';
+    const usedIn = typeof g['connectionCount'] === 'number' ? (g['connectionCount'] as number) : null;
+    const findings: string[] = [];
+    if (ms) {
+      if (!ms.length) findings.push('No members: anything sent to this group reaches nobody');
+      else if (left.length === ms.length) findings.push('Every member has left');
+      else if (left.length) findings.push(`${left.length} member${left.length > 1 ? 's have' : ' has'} left`);
+    }
+    if (ownerState !== 'active') findings.push(ownerState === 'none' ? 'No owner' : `Owner has left (${ownerState})`);
+    if (usedIn === 0) findings.push('Not used anywhere');
+    return { group: String(g['name'] ?? g['id']), owner: refName(ow) ?? '', ownerState, members: ms?.length ?? Number(g['memberCount'] ?? 0), activeMembers: ms ? ms.length - left.length : 0, left, usedIn, findings };
+  });
+  rows.sort((a, b) => b.findings.length - a.findings.length || a.group.localeCompare(b.group));
+  notes.push('“Used in” is the number of places ISC says the group is connected to (approvals, source ownership and so on).');
+  return { rows, totals: { groups: rows.length, empty: rows.filter((r) => r.findings.some((f) => f.startsWith('No members'))).length, nobodyActive: rows.filter((r) => r.findings.includes('Every member has left')).length, ownerLeft: rows.filter((r) => r.findings.some((f) => f.startsWith('Owner has left'))).length, unused: rows.filter((r) => r.usedIn === 0).length }, notes };
 }

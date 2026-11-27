@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { accessOutsideModel, aggregationSafety, multipleAccounts, passwordFailures, reassignedReviews, roleComposition, serviceAccounts } from '../core/model-insights.js';
+import { accessOutsideModel, aggregationSafety, governanceGroups, lifecycleSettings, multipleAccounts, passwordFailures, reassignedReviews, roleComposition, serviceAccounts } from '../core/model-insights.js';
 import { assertReadOnly, type Request, type Transport } from '../core/transport.js';
 
 const NOW = new Date('2026-11-20T12:00:00Z');
@@ -70,28 +70,20 @@ describe('access model', () => {
 });
 
 describe('aggregation safety', () => {
-  it('flags thresholds, failures, skipped deletions, drops and sources that never aggregate', async () => {
-    const ev = (d: number, src: string, ok: boolean, attrs: Record<string, unknown> = {}) => ({ created: ago(d), name: `Aggregate Source Account ${ok ? 'Passed' : 'Failed'}`, technicalName: `SOURCE_ACCOUNT_AGGREGATE_${ok ? 'PASSED' : 'FAILED'}`, status: ok ? 'PASSED' : 'FAILED', attributes: { sourceName: src, ...attrs } });
+  it('flags high thresholds, failures and sources that never aggregate', async () => {
+    const ev = (d: number, src: string, ok: boolean) => ({ created: ago(d), name: `Aggregate Source Account ${ok ? 'Passed' : 'Failed'}`, technicalName: `SOURCE_ACCOUNT_AGGREGATE_${ok ? 'PASSED' : 'FAILED'}`, status: ok ? 'PASSED' : 'FAILED', attributes: { sourceName: src } });
     const t = fake({
-      '/sources/v1': () => [{ name: 'AD', type: 'Active Directory', deleteThreshold: 10 }, { name: 'HR', type: 'Workday', authoritative: true, deleteThreshold: 100 }, { name: 'SF', type: 'Salesforce', deleteThreshold: 10 }, { name: 'Quiet', type: 'JDBC', deleteThreshold: 10 }],
-      '/search/v1': search({
-        events: () => [
-          ev(5, 'AD', true, { removed: 2 }), ev(4, 'AD', true, { removed: 1 }), ev(3, 'AD', true, { removed: 3 }), ev(1, 'AD', true, { removed: 400 }),
-          ev(2, 'HR', true, { removed: 0, warnings: 'Account deletion was skipped because the threshold was exceeded' }),
-          ev(2, 'SF', false), ev(1, 'SF', false),
-          { created: ago(1), name: 'Aggregate Source Entitlement Passed', technicalName: 'SOURCE_ENTITLEMENT_AGGREGATE_PASSED', status: 'PASSED', attributes: { sourceName: 'Quiet' } },
-        ],
-      }),
+      '/sources/v1': () => [{ name: 'AD', type: 'Active Directory', deleteThreshold: 10 }, { name: 'HR', type: 'Workday', authoritative: true, deleteThreshold: 100 }, { name: 'SF', type: 'Salesforce', deleteThreshold: 10 }, { name: 'Quiet', type: 'JDBC', deleteThreshold: 10 }, { name: 'HR2', authoritative: true, deleteThreshold: 25 }],
+      '/search/v1': search({ events: () => [ev(5, 'AD', true), ev(1, 'AD', true), ev(2, 'HR', true), ev(2, 'HR2', true), ev(2, 'SF', false), ev(1, 'SF', false), { created: ago(1), name: 'Aggregate Source Entitlement Passed', technicalName: 'SOURCE_ENTITLEMENT_AGGREGATE_PASSED', status: 'PASSED', attributes: { sourceName: 'Quiet' } }] }),
     });
     const o = await aggregationSafety(t, { now: NOW });
     const by = Object.fromEntries(o.rows.map((r) => [r.source, r.findings.join(' | ')]));
-    assert.match(by['AD']!, /Last run removed 400 accounts \(usual: 2\)/);
-    assert.match(by['HR']!, /threshold reached 1 time/);
+    assert.equal(by['AD'], '');
     assert.match(by['HR']!, /every account/);
-    assert.match(by['HR']!, /Authoritative source/);
+    assert.match(by['HR2']!, /Authoritative source with a 25%/);
     assert.match(by['SF']!, /Every aggregation failed/);
     assert.match(by['Quiet']!, /No account aggregation/);
-    assert.equal(o.totals.flagged, 4);
+    assert.deepEqual(o.totals, { sources: 5, flagged: 4, failed: 1, stale: 1, highThreshold: 1 });
   });
 });
 
@@ -116,9 +108,10 @@ describe('accounts', () => {
     assert.equal(by['svc-orphan'], 'No owner');
     assert.equal(by['svc-left'], 'Owner has left (terminated) | Not used for 200 days');
     assert.deepEqual(o.totals, { accounts: 3, noOwner: 1, ownerLeft: 1, unused: 1, enabledNoOwner: 1 });
-    const t2 = fake({ '/machine-accounts/v1': () => Object.assign(new Error('forbidden'), { status: 403 }), '/accounts/v1': (r) => (assert.equal(r.query?.['filters'], 'isMachine eq true'), [{ name: 'svc-x', sourceName: 'AD' }]), '/search/v1': search({ identities: () => [] }) });
+    const t2 = fake({ '/machine-accounts/v1': () => Object.assign(new Error('forbidden'), { status: 403 }), '/accounts/v1': (r) => (assert.equal(r.query?.['filters'], undefined), [{ name: 'svc-x', sourceName: 'AD', isMachine: true }, { name: 'ann', sourceName: 'AD' }]), '/search/v1': search({ identities: () => [] }) });
     const f = await serviceAccounts(t2, { now: NOW });
     assert.equal(f.from, 'accounts');
+    assert.deepEqual(f.rows.map((r) => r.account), ['svc-x'], 'only accounts ISC marks as machine accounts');
     assert.equal(f.rows[0]!.findings[0], 'No owner');
   });
 
@@ -171,5 +164,51 @@ describe('accounts', () => {
     assert.equal(o.campaigns, 1);
     assert.deepEqual(o.totals, { certifications: 3, reassigned: 2, toSomeoneWhoLeft: 1, withoutComment: 1 });
     assert.deepEqual([o.rows[0]!.certification, o.rows[0]!.from, o.rows[0]!.to, o.rows[0]!.toState, o.rows[0]!.decisions], ['Mgr review', 'Bob', 'Gone', 'terminated', '3 of 9']);
+  });
+});
+
+describe('tenant health', () => {
+  it('lifecycle states: leaver states that leave accounts on', async () => {
+    const t = fake({
+      '/sources/v1': () => [{ id: 'hr', name: 'HR', authoritative: true }, { id: 'ad', name: 'AD' }, { id: 'sf', name: 'SF' }],
+      '/identity-profiles/v1': () => [{ id: 'p1', name: 'Employees' }],
+      '/identity-profiles/v1/p1/lifecycle-states': () => [
+        { name: 'Active', technicalName: 'active', enabled: true, identityCount: 90, accountActions: [{ action: 'ENABLE', sourceIds: ['ad'] }], accessProfileIds: ['x', 'y'] },
+        { name: 'Terminated', technicalName: 'terminated', enabled: true, identityState: 'INACTIVE_LONG_TERM', identityCount: 5, accountActions: [{ action: 'DISABLE', sourceIds: ['ad'] }] },
+        { name: 'Leave', technicalName: 'loa', enabled: true, identityState: 'INACTIVE_SHORT_TERM', accountActions: [] },
+        { name: 'Gone for good', technicalName: 'inactive', enabled: true, accountActions: [{ action: 'DISABLE', allSources: true }], accessActionConfiguration: { removeAllAccessEnabled: true } },
+        { name: 'Prehire', technicalName: 'prehire', enabled: false, identityCount: 3 },
+      ],
+    });
+    const o = await lifecycleSettings(t);
+    const by = Object.fromEntries(o.rows.map((r) => [r.state, r]));
+    assert.deepEqual(by['Active']!.findings, []);
+    assert.equal(by['Active']!.accounts, 'turns on AD');
+    assert.deepEqual(by['Terminated']!.findings, ['Accounts stay on for: SF'], 'the authoritative source is not expected to be turned off');
+    assert.match(by['Leave']!.findings[0]!, /nothing is turned off/);
+    assert.deepEqual(by['Gone for good']!.findings, []);
+    assert.equal(by['Gone for good']!.accounts, 'turns off every source');
+    assert.match(by['Prehire']!.findings[0]!, /switched off but 3 people/);
+    assert.deepEqual(o.totals, { profiles: 1, states: 5, leaverStates: 3, flagged: 3 });
+  });
+
+  it('governance groups: empty, all left, owner left, unused', async () => {
+    const t = fake({
+      '/workgroups/v1': () => [
+        { id: 'g1', name: 'Ops', owner: { id: 'o1', name: 'Olga' }, memberCount: 2, connectionCount: 4 },
+        { id: 'g2', name: 'Empty', owner: { id: 'o2', name: 'Gone' }, memberCount: 0, connectionCount: 0 },
+        { id: 'g3', name: 'Ghosts', owner: { id: 'o1', name: 'Olga' }, memberCount: 1, connectionCount: 1 },
+      ],
+      '/workgroups/v1/g1/members': () => [{ id: 'o1', name: 'olga' }, { id: 'o2', name: 'gone' }],
+      '/workgroups/v1/g3/members': () => [{ id: 'o2', name: 'gone' }],
+      '/search/v1': search({ identities: () => [{ id: 'o1', displayName: 'Olga', attributes: { cloudLifecycleState: 'active' } }, { id: 'o2', displayName: 'Gone', inactive: true, attributes: { cloudLifecycleState: 'terminated' } }] }),
+    });
+    const o = await governanceGroups(t);
+    const by = Object.fromEntries(o.rows.map((r) => [r.group, r.findings.join(' | ')]));
+    assert.equal(by['Ops'], '1 member has left');
+    assert.equal(by['Empty'], 'No members: anything sent to this group reaches nobody | Owner has left (terminated) | Not used anywhere');
+    assert.equal(by['Ghosts'], 'Every member has left');
+    assert.deepEqual(o.totals, { groups: 3, empty: 1, nobodyActive: 1, ownerLeft: 1, unused: 1 });
+    assert.ok(!t.calls.some((c) => c.path === '/workgroups/v1/g2/members'), 'empty groups need no member call');
   });
 });

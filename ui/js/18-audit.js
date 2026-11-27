@@ -20,7 +20,6 @@
     else if (state.au.tab === 'chain') renderApproverChain(w);
     else if (state.au.tab === 'leavertimes') renderLeaverTimes(w);
     else if (state.au.tab === 'attrhist') renderAttrHistory(w);
-    else if (state.au.tab === 'deleted') renderDeleted(w);
     else if (state.au.tab === 'owners') renderOwners(w);
     else if (state.au.tab === 'outmodel') renderOutsideModel(w);
     else if (state.au.tab === 'composition') renderComposition(w);

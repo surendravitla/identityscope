@@ -35,6 +35,9 @@ It has four parts that share one engine:
 | `identityscope` command line and scheduler | Admins, ops | Run reports, save files, email them or post to Teams or Slack on a schedule (Docker, cron, GitHub Actions) |
 | Report Builder in the SailPoint UI Development Kit | Admins, auditors | Pick or design a report on screen, preview it, export it |
 
+**New here?** The [user guide](docs/USER-GUIDE.md) lists every screen and report with where to find it,
+how to run it, an example and what to do next.
+
 ## Windows: one file, nothing to install
 
 Download **IdentityScope.exe** and double-click it. It contains Node.js and identityscope, so no
@@ -101,9 +104,12 @@ the same history.
 **Warnings** (top menu): things that break on a date or stall quietly, found before someone notices
 the hard way. Its tabs:
 
-- **Aggregation safety**: per source, the delete threshold, failed aggregations, runs where ISC
-  skipped deletions because the threshold was reached, sudden drops in accounts, and sources that
-  did not aggregate at all.
+- **Aggregation safety**: per source, the delete threshold, how many account aggregations ran and
+  failed, and sources that did not aggregate at all.
+- **Lifecycle settings**: what each lifecycle state of each identity profile does to accounts and
+  access, and leaver states that turn nothing off or leave some sources on.
+- **Governance groups**: groups with no members, only members who left, an owner who left, or no
+  use anywhere.
 - **Service accounts**: service and machine accounts without an owner, with an owner who left, or
   not used for a long time, and who owns which. Uses Machine Identity Security when the tenant has
   it; otherwise the accounts ISC marks as machine accounts.
@@ -179,7 +185,8 @@ All of it uses scopes you already have (`sp:search:read`, `idn:access-request-st
 - **Request trail**: every access request of the period with each approval step: who decided, the
   decision, their comment and when, the original approver when a step was forwarded, and how the
   request ended. Filter by access item and person; the download has one row per step, ready as
-  approval evidence. Also a schedulable report, *Access request audit trail*.
+  approval evidence. Also shows how fast each approver decides (usual time, slowest, waiting now),
+  and is a schedulable report, *Access request audit trail*.
 - **Approver chain**: who approves a request, in what order, and who approves a revoke, for every
   access profile, role and requestable entitlement (at most 300, one call each). Flags requestable
   access that needs no approval, owner steps without an owner, and governance groups that are empty
@@ -198,8 +205,6 @@ All of it uses scopes you already have (`sp:search:read`, `idn:access-request-st
   name, from what to what. ISC keeps no attribute history without the Identity History add-on, so
   IdentityScope remembers the values at each look (on this computer, owner-only, values of the chosen
   attributes only) and lists the changes between looks.
-- **Deleted items**: roles, access profiles and entitlements deleted in ISC, with who deleted them and
-  when (from audit events). ISC does not keep who held an item after it is deleted.
 - **Entitlement owners**: each owner with what they own and how many people hold each item; owners
   who left come first. Filter by owner and download to give each owner their own list.
 - **Exceptions**: a register of accepted findings. Accept an item from an instant check tile with a

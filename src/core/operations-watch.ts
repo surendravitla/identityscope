@@ -435,40 +435,6 @@ export async function attributeSyncDrift(t: Transport, o: { sourceId: string; no
   return { source, mappings, rows: rows.slice(0, maxRows), totals: { accounts, compared, drifted: rows.length, failedSyncs: failedSyncs.length }, failedSyncs, notes };
 }
 
-// ------------------------------------------------------------ deleted access items
-
-export async function deletedAccessItems(t: Transport, o: { now?: Date; days?: number; onProgress?: (m: string) => void } = {}): Promise<{ days: number; rows: { when: string; item: string; type: string; by: string; event: string }[]; notes: string[] }> {
-  const now = o.now ?? new Date();
-  const days = o.days ?? 90;
-  const notes: string[] = [];
-  const rows: { when: string; item: string; type: string; by: string; event: string }[] = [];
-  o.onProgress?.('Searching audit events for deletions...');
-  const take = (e: Record<string, unknown>) => {
-    const name = String(e['name'] ?? '');
-    const tech = String(e['technicalName'] ?? '');
-    const type = /role/i.test(`${name} ${tech}`) ? 'Role' : /access.?profile/i.test(`${name} ${tech}`) ? 'Access profile' : /entitlement/i.test(`${name} ${tech}`) ? 'Entitlement' : '';
-    if (!type || /fail/i.test(`${e['status'] ?? ''} ${name}`)) return;
-    // Only deletions of the item itself. “Remove Role Passed”, “Remove Entitlement Passed” and the like
-    // record access taken away from one person (the target is the person), not a deleted item.
-    if (!/delet/i.test(`${name} ${tech}`)) return;
-    if (/(assign|grant|member|request|revoke|remov)/i.test(`${name} ${tech}`)) return;
-    const at = obj(e['attributes']);
-    rows.push({ when: String(e['created'] ?? ''), item: String(obj(e['target'])['name'] ?? at['name'] ?? at['objectName'] ?? '?'), type, by: String(obj(e['actor'])['name'] ?? '?'), event: name });
-  };
-  const fields = ['created', 'name', 'technicalName', 'target', 'actor', 'type', 'attributes', 'status'];
-  const since = `created:>=${ymd(now.getTime() - days * DAY)}`;
-  try {
-    for await (const e of pageSearch(t, ['events'], `${since} AND (operation:DELETE OR name:Delete*)`, { fields, max: 20_000 })) take(e);
-  } catch (e) {
-    if ((e as { status?: number }).status !== 400) throw e;
-    rows.length = 0;
-    for await (const e2 of pageSearch(t, ['events'], `${since} AND operation:DELETE`, { fields, max: 20_000 })) take(e2);
-  }
-  rows.sort((a, b) => b.when.localeCompare(a.when));
-  notes.push('From ISC audit events. ISC does not keep who held an item once it is deleted; for roles and access profiles, the account activity right after the deletion shows the removals (open the person in Lookup). Entitlements removed from a source by aggregation are not audit events and do not show here. Access taken away from a person (“Remove Role Passed” and similar events) is not a deletion and is left out; it is in the person’s timeline in Lookup.');
-  return { days, rows, notes };
-}
-
 // ------------------------------------------------------------ approvals waiting on governance groups
 
 export async function groupApprovals(t: Transport, o: { now?: Date; onProgress?: (m: string) => void } = {}): Promise<{ rows: { group: string; request: string; requestedFor: string; waitingDays: number | null; members: number; activeMembers: number; leftMembers: string[] }[]; totals: { pending: number; groups: number; noActiveMember: number }; notes: string[] }> {

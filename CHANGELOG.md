@@ -2,6 +2,24 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.25.0
+
+Only what ISC documents, a last set of features, and a user guide.
+
+- **Removed what could not be made reliable.** *Deleted items* is gone (ISC's deletion events are
+  not documented well enough; use *Change history*, which compares snapshots). *Aggregation safety*
+  no longer guesses how many accounts a run removed or whether the threshold was reached. *Service
+  accounts* no longer uses an undocumented filter when Machine Identity Security is absent.
+- **Warnings > Tenant health > Lifecycle settings**: what each lifecycle state does, and leaver
+  states that leave accounts on.
+- **Warnings > Tenant health > Governance groups**: empty groups, groups whose members or owner left,
+  unused groups.
+- **Audit > Requests > Request trail** also shows how fast each approver decides.
+- **User guide** (`docs/USER-GUIDE.md`): every screen and report with location, steps, an example,
+  how to read it and what to do next. Built from the in-app help with `npm run guide`.
+- **Publishing notes** (`docs/PUBLISHING.md`): how to put the code on your own Git host and cut a
+  release.
+
 ## 0.24.0
 
 Seven more features the community asks for, and tidier pages. All read-only.

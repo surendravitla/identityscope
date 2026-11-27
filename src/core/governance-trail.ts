@@ -68,7 +68,52 @@ export interface RequestTrail {
   person?: string;
   totals: { requests: number; completed: number; rejected: number; cancelled: number; failed: number; open: number; withoutApproval: number; decisionsWithComment: number; decisions: number };
   requests: TrailRequest[];
+  approvers: ApproverSpeed[];
   notes: string[];
+}
+
+export interface ApproverSpeed {
+  approver: string;
+  decided: number;
+  medianHours: number | null;
+  slowestHours: number | null;
+  waiting: number;
+  oldestWaitingDays: number | null;
+}
+
+/**
+ * How long each approver takes. A step starts when the step before it was decided
+ * (or when the request was submitted) and ends when the approver decided.
+ */
+export function approvalSpeed(requests: TrailRequest[], now: Date): ApproverSpeed[] {
+  const by = new Map<string, { hours: number[]; waiting: number[] }>();
+  for (const r of requests) {
+    let start = Date.parse(r.submitted);
+    for (const s of r.steps) {
+      const who = s.approver ?? '?';
+      const g = by.get(who) ?? { hours: [], waiting: [] };
+      const end = s.decided ? Date.parse(s.decided) : NaN;
+      if ((s.decision === 'APPROVED' || s.decision === 'REJECTED') && Number.isFinite(end) && Number.isFinite(start)) {
+        g.hours.push(Math.max(0, (end - start) / 3_600_000));
+        start = end;
+      } else if (s.decision === 'PENDING' && r.outcome === 'open' && Number.isFinite(start)) {
+        g.waiting.push(Math.max(0, (now.getTime() - start) / DAY));
+        by.set(who, g);
+        break;
+      }
+      by.set(who, g);
+    }
+  }
+  const med = (xs: number[]) => {
+    const v = [...xs].sort((a, b) => a - b);
+    const m = v.length >> 1;
+    return v.length % 2 ? v[m]! : (v[m - 1]! + v[m]!) / 2;
+  };
+  const r1 = (n: number) => Math.round(n * 10) / 10;
+  return [...by.entries()]
+    .map(([approver, g]) => ({ approver, decided: g.hours.length, medianHours: g.hours.length ? r1(med(g.hours)) : null, slowestHours: g.hours.length ? r1(Math.max(...g.hours)) : null, waiting: g.waiting.length, oldestWaitingDays: g.waiting.length ? Math.floor(Math.max(...g.waiting)) : null }))
+    .filter((a) => a.decided || a.waiting)
+    .sort((a, b) => (b.oldestWaitingDays ?? -1) - (a.oldestWaitingDays ?? -1) || (b.medianHours ?? 0) - (a.medianHours ?? 0));
 }
 
 function outcomeOf(state: string): TrailRequest['outcome'] {
@@ -161,7 +206,7 @@ export async function requestTrail(
   }
   if (!out.length) notes.push(item || person ? `No access request of the last ${days} days matched the filters.` : `ISC returned no access requests for the last ${days} days. Either nothing was requested through ISC in that time (access given by roles, lifecycle states or directly on the source is not a request), or this sign-in only sees its own requests: an org admin’s personal access token sees everyone’s.`);
   notes.push('From the Access Request Status API. Requests without approval steps were auto-approved or needed no approval.');
-  return { days, item: o.item, person: o.person, totals, requests: out, notes };
+  return { days, item: o.item, person: o.person, totals, requests: out, approvers: approvalSpeed(out, now), notes };
 }
 
 /** One row per approval step (or one row for a request without steps), for CSV and Excel. */

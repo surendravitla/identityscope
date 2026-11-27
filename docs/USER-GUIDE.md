@@ -1,0 +1,1197 @@
+# IdentityScope user guide
+
+Version 0.25.0. This guide lists every screen and report, where to find it, how to run it, an
+example of what you get, how to read it and what to do next. It is built from the same help text
+the tool shows under **? Help**, so it matches what you see.
+
+IdentityScope only reads from Identity Security Cloud. It never changes anything in your tenant.
+
+## Contents
+
+- [Getting started](#getting-started)
+- [How every screen works](#how-every-screen-works)
+- [Reports and schedules](#reports-and-schedules)
+- [Instant check and All tenants](#instant-check-and-all-tenants)
+- [Lookup](#lookup)
+- [Warnings: joiners, movers, leavers](#warnings-joiners-movers-leavers)
+- [Warnings: accounts](#warnings-accounts)
+- [Warnings: provisioning](#warnings-provisioning)
+- [Warnings: requests and reviews](#warnings-requests-and-reviews)
+- [Warnings: tenant health](#warnings-tenant-health)
+- [Audit: reviews](#audit-reviews)
+- [Audit: who has what](#audit-who-has-what)
+- [Audit: requests](#audit-requests)
+- [Audit: speed and history](#audit-speed-and-history)
+- [Audit: changes and evidence](#audit-changes-and-evidence)
+- [Tenant](#tenant)
+- [Build & test](#build--test)
+- [Role tools](#role-tools)
+- [Insights](#insights)
+- [Non-employees (NERM)](#non-employees-nerm)
+- [Ready-made reports](#ready-made-reports)
+- [If something shows nothing](#if-something-shows-nothing)
+
+## Getting started
+
+1. **Start it.** Windows: unzip and double-click `IdentityScope.exe`. Node.js edition: `node bin/identityscope.js ui`. Your browser opens the local page; nothing is installed and nothing leaves your computer except calls to your own tenant.
+2. **Create a sign-in in ISC.** In ISC, create a personal access token (Preferences > Personal Access Tokens) or an API client with the read scopes listed under *Permissions* in the README. An org admin's token sees everything; a narrower one sees less and the tool tells you what it could not read.
+3. **Connect.** Enter the tenant address (for example `acme.api.identitynow.com`), the client ID and the client secret. The secret is kept only in memory, or in an encrypted file only you can read if you tick *Remember*.
+4. **Run the health check.** Press **Health check** at the top right. It tells you which features your sign-in can use.
+5. **Find anything.** Press **Ctrl+K** and type what you are looking for, for example "who approved" or "unused rules".
+
+## How every screen works
+
+1. Open the page from the top menu, then the section and the tab (the path is given with each feature below).
+2. Set the options next to the button (period, source, attribute).
+3. Press the blue button. A progress line shows what is being read. Large tenants take longer; you can open other tabs meanwhile.
+4. Read the numbers at the top, then the table. Yellow notes say what the result is based on and what was left out.
+5. Type in **Filter** to narrow the table. **Excel**, **CSV** and **HTML** download everything, not only what is shown.
+6. Press **? Help** on any screen for the same explanation you find here.
+
+## Reports and schedules
+
+### Reports
+
+Ready-made reports and the ones you build. Pick a report, fill in its options and press Preview (first 500 records, quick) or Run report (everything).
+
+- **Where:** Reports
+- **Run it:** press **Preview or Run report**
+- **Example:** Pick “Terminated users with active accounts”, press Run report: one row per person and account, e.g. “Carl Diaz · Active Directory · carl.diaz · enabled”. Download as Excel.
+- **How to read it:**
+  - "Show: Count by" turns any report into a summary: one row per value with how many.
+  - Click a column heading to sort; type in "Filter these rows" to search what is shown.
+  - Downloads (Excel, CSV, HTML) always contain every row, also when the screen shows only the first part.
+- **What to do next:**
+  - Customize makes your own copy you can change with drop-downs.
+  - New report: pick what a row is (people, accounts, access...), add filters, choose columns, save.
+  - Schedule this report sends it by email or Teams on a schedule.
+- **Needs:** Depends on the data: search needs sp:search:read; accounts, entitlements and sources need their read permissions. The Health check shows what your sign-in can read.
+
+### Schedules
+
+Send reports or the instant check by email or Teams/Slack automatically, using Windows Task Scheduler.
+
+- **Where:** Schedules
+- **Run it:** press **New schedule**
+- **Example:** Run “Provisioning failures” every weekday at 07:00 and send it to the IAM team’s active ISC identities.
+- **How to read it:**
+  - Email goes only to addresses of active identities in ISC (shared mailboxes can be allowed one by one).
+  - Chat messages carry counts and check results only, never names.
+- **What to do next:**
+  - "Only when something is new or got worse" keeps alerts quiet on good days.
+  - Automatic runs need "Remember my tenant" with a token of a read-only reporting identity, because sign-ins expire.
+- **Needs:** The saved token needs read access to what the scheduled reports read.
+
+## Instant check and All tenants
+
+### Instant check
+
+Every daily check in one click. Each tile is green (fine), amber (look at it) or red (act now), based on the limits you set.
+
+- **Where:** Instant check
+- **Run it:** press **Run all checks**
+- **Example:** A red tile “Provisioning failures: 37 (12 new)” with a link to the rows behind it.
+- **How to read it:**
+  - "N new" means rows that were not there at the previous check, so you see what changed since yesterday.
+  - The small line is the trend: the value of each past check, kept on this computer.
+  - Grey "(last time)" tiles show the previous result until you run the checks again.
+  - "Could not check" usually means the sign-in or token lacks a permission for that check.
+- **What to do next:**
+  - Click a tile for the rows behind it, how to fix it and a link to the full report.
+  - Limits sets when a check turns amber or red, the period it looks at, or switches it off.
+  - Schedules > New schedule > "Instant check" with "only when something is new or got worse" gives a quiet daily alert.
+- **Needs:** Each check needs read access to its data (search, sources, VA clusters, workflows, campaigns, access requests).
+
+### All tenants (partner overview)
+
+The instant check of every customer tenant you look after, side by side.
+
+- **Where:** All tenants
+- **Run it:** press **Refresh**
+- **Example:** One row per saved tenant: sources down, failures, stuck requests. Click a number to open that report in that tenant.
+- **How to read it:**
+  - Each row is one customer tenant; each column one check. Green is OK, amber needs a look, red is a problem, grey could not be checked.
+  - "new" marks a check that is new or worse since that tenant's previous check.
+  - Rows with problems come first. Click a number for the cause and how to fix it; Open switches to that tenant with all pages.
+- **What to do next:**
+  - Schedule "All tenants" daily (Schedules page) to get one summary by email or Teams, only when something is new or worse.
+  - Ask each customer for a read-only token: the overview never changes anything, but a read-only identity keeps it that way by design.
+- **Needs:** Per tenant: the read scopes the instant check uses (search, sources, account activities, events, clusters, workflows, campaigns, access request status).
+
+## Lookup
+
+### Person lookup
+
+One person on one page: lifecycle state, manager, every account, all access, the last 30 days of provisioning, access requests and audit events.
+
+- **Where:** Lookup > Person
+- **Run it:** Type a name
+- **Example:** Search “carl”: his lifecycle state, manager, 4 accounts, 23 access items, last 30 days of provisioning, and one timeline of everything that happened to him.
+- **How to read it:**
+  - The coloured lines at the top are hints: red needs action (locked account, failed provisioning), amber is worth checking (disabled account, no manager or email).
+  - "Assigned directly" means the entitlement was given on its own, not through a role or access profile.
+- **What to do next:**
+  - Use it for "why can’t this person log in" and "why does this person have this access".
+  - Open in ISC jumps to the person in the admin console.
+- **Needs:** Search (identities, account activities, events); access requests need an admin.
+
+### Source lookup
+
+Every source with its connection status and last aggregation; click one for counts, aggregations, errors, configuration and what depends on it.
+
+- **Where:** Lookup > Source
+- **Run it:** Click a source
+- **Example:** Active Directory: healthy, last good aggregation 02:10, 4,812 accounts, 31 uncorrelated, used by 2 identity profiles.
+- **How to read it:**
+  - "Last successful aggregation" comes from audit events, so it only reaches back as far as ISC keeps them.
+  - "Used by" lists the identity profiles that read this source; a failing authoritative source affects every identity in that profile.
+  - The configuration hides passwords, secrets, keys and encrypted values.
+- **What to do next:**
+  - Open in ISC goes to the source’s configuration (Admin > Connections > Sources).
+  - Connector diagnostics (test connection, ping VA cluster, peek) are off until you turn them on, and ask before every action.
+- **Needs:** Sources, accounts and entitlements read; diagnostics need source admin rights.
+
+### Ownership
+
+Who owns every source, role, access profile, entitlement, workflow and identity profile, what has no owner, and what is owned by people who left.
+
+- **Where:** Lookup > Ownership
+- **Run it:** Type an owner
+- **Example:** Everything “Frank Ito” owns: 3 roles, 12 access profiles, 2 sources, 40 entitlements, to hand over before he leaves.
+- **How to read it:**
+  - Owners who left or no longer exist cannot approve requests or review access, so those requests and reviews get stuck.
+  - "Not found" means the owner identity no longer exists.
+- **What to do next:**
+  - Hand over the objects listed under "Owned by people who left" (Excel download for the handover).
+  - Click an owner to see everything they own before they change jobs.
+- **Needs:** Read access to sources, roles, access profiles, entitlements, workflows and identity profiles.
+
+## Warnings: joiners, movers, leavers
+
+### Missed joiners
+
+Active people missing an account on a source that nearly everyone in their identity profile has (a birthright account), and people past their start date still in a pre-hire lifecycle state.
+
+- **Where:** Warnings > Joiners, movers, leavers > Missed joiners
+- **Run it:** press **Find missed joiners**
+- **Example:** “User 0004: Create Account on Active Directory failed 3 days ago (Constraint violation)”.
+- **How to read it:**
+  - Birthright sources are worked out per identity profile; nothing needs setting up.
+  - People created within the grace period are not flagged yet.
+- **What to do next:**
+  - Check the provisioning policy and the account activity for the person; a failed create often explains it.
+  - Fix the lifecycle state or the start date for people stuck in pre-hire.
+- **Needs:** sp:search:read on identities.
+
+### Mover leftovers
+
+Access that almost nobody else in the person’s group (department by default) has.
+
+- **Where:** Warnings > Joiners, movers, leavers > Mover leftovers
+- **Run it:** press **Find leftovers**
+- **Example:** “Dana moved from Sales to Finance 20 days ago and still holds 4 Sales entitlements”.
+- **How to read it:**
+  - Often left over from a previous job, or granted as a one-off.
+  - Groups need at least 10 people.
+- **What to do next:**
+  - Ask the manager whether the person still needs it; remove what is left from a previous job.
+- **Needs:** sp:search:read on identities.
+
+### Missed leavers
+
+People whose account on their own authoritative (HR) source is disabled while ISC treats them as active, and leavers who still have enabled accounts, roles or access profiles.
+
+- **Where:** Warnings > Joiners, movers, leavers > Missed leavers
+- **Run it:** press **Find missed leavers**
+- **Example:** “Terminated 12 days ago, Salesforce account still enabled”.
+- **How to read it:**
+  - Accounts on the HR source and on ISC itself are not counted for leavers.
+  - People active after their end date are on the End dates tab.
+- **What to do next:**
+  - For "HR says gone", check the lifecycle state rules: they should follow the HR status.
+  - Disable or remove what leavers still have, starting with privileged accounts.
+- **Needs:** sp:search:read on identities.
+
+### Manager left
+
+Active people whose manager has left or is not in ISC.
+
+- **Where:** Warnings > Joiners, movers, leavers > Manager left
+- **Run it:** press **Find people**
+- **Example:** “14 active people report to Moe Park (terminated)”.
+- **How to read it:**
+  - Narrow to contractors with a search query.
+- **What to do next:**
+  - Fix the manager in the HR or NERM source.
+- **Needs:** sp:search:read on identities.
+
+### End dates
+
+Active people whose end date is coming up, and people still active after their end date.
+
+- **Where:** Warnings > Joiners, movers, leavers > End dates
+- **Run it:** press **Find end dates**
+- **Example:** Contractors whose end date falls in the next 30 days, and people past their end date who are still active.
+- **How to read it:**
+  - Uses the identity attribute you set as the end date; contractors often have one.
+  - Saving the attribute turns on the "Active after end date" tile in the instant check.
+- **What to do next:**
+  - Check with HR whether the person really left, then fix the HR record or the lifecycle state.
+- **Needs:** sp:search:read on identities.
+
+### Accounts expiring
+
+Accounts whose expiry attribute is within the period, and accounts that expired but ISC still shows as enabled.
+
+- **Where:** Warnings > Joiners, movers, leavers > Accounts expiring
+- **Run it:** press **Find expiring accounts**
+- **Example:** “svc-batch · Active Directory · expires 2026-12-05 · in 8 days”. 358 read, 301 set to never expire.
+- **How to read it:**
+  - Read: never (in words, 0, -1, the AD maximum), FILETIME, Unix seconds or milliseconds, LDAP time, ISO dates, MM/dd/yyyy and dd/MM/yyyy with or without a time, and month names.
+  - Day-first dates are detected per source (a value like 31/12/2026 anywhere).
+  - The attribute must be in the source account schema and aggregated.
+- **What to do next:**
+  - Ask the manager whether the account should be extended; for expired but enabled accounts, check the leaver process.
+- **Needs:** Read access to accounts on the chosen sources.
+
+## Warnings: accounts
+
+### Changed outside ISC
+
+Account states that ISC did not cause: disabled without an ISC disable, or enabled again after ISC disabled them.
+
+- **Where:** Warnings > Accounts > Changed outside ISC
+- **Run it:** press **Find changes made outside ISC**
+- **Example:** “Sarah.Campbell · disabled, but ISC has sent no disable on record”.
+- **How to read it:**
+  - Account state is from the last aggregation.
+  - By default every disable and enable ISC still has on record is checked, not only recent ones.
+  - The last column shows the last disable or enable ISC itself sent to the account.
+- **What to do next:**
+  - Ask the application team who changed it; turn on native change detection where the source supports it.
+- **Needs:** Read access to accounts and account activities.
+
+### Attribute sync drift
+
+Attributes ISC syncs to a source whose value on the account differs from ISC, plus failed syncs.
+
+- **Where:** Warnings > Accounts > Attribute sync drift
+- **Run it:** press **Compare values**
+- **Example:** “Ben · email → mail · ISC: ben@x.com · account: old@x.com”.
+- **How to read it:**
+  - Only active people and enabled accounts are compared.
+  - Manager is compared by display name.
+- **What to do next:**
+  - Run an attribute sync for the person, or fix the target attribute mapping.
+- **Needs:** idn:attr-sync-source-config:read (ORG_ADMIN or HELPDESK) and read access to accounts.
+
+### Several accounts
+
+People with more than one account on the same source.
+
+- **Where:** Warnings > Accounts > Several accounts
+- **Run it:** press **Find people with several accounts**
+- **Example:** “Ann · Workday (authoritative) · 2 accounts: E1001, E2044”.
+- **How to read it:**
+  - On the authoritative source it usually means a duplicate HR record or a rehire.
+- **What to do next:**
+  - Fix the correlation or merge the HR records.
+- **Needs:** sp:search:read on identities.
+
+### Service accounts
+
+Service and machine accounts with no owner, an owner who left, or no recent use.
+
+- **Where:** Warnings > Accounts > Service accounts
+- **Run it:** press **Check service accounts**
+- **Example:** “svc-backup · owner Carl Diaz (terminated) · not used for 200 days”.
+- **How to read it:**
+  - Owners and last-used dates come from Machine Identity Security when the tenant has it.
+- **What to do next:**
+  - Give every enabled account an owner; disable the unused ones after checking.
+- **Needs:** idn:mis-account:read, or read access to accounts.
+
+### ISC admins
+
+Everyone with a user level in ISC itself (Org admin, Source admin, Help desk and others), found as "IdentityNow" source entitlements.
+
+- **Where:** Warnings > Accounts > ISC admins
+- **Run it:** press **Check admins**
+- **Example:** Who holds ORG_ADMIN and other ISC admin levels, which of them left, and admins added since the last look.
+- **How to read it:**
+  - "New" means not there at the previous look on this computer.
+  - Last sign-in is not shown.
+- **What to do next:**
+  - Remove user levels of people who left first, then review whether each Org admin still needs it.
+  - Download the list as evidence for your yearly admin review.
+- **Needs:** sp:search:read on identities.
+
+## Warnings: provisioning
+
+### Mass changes
+
+Provisioning per day, with a spike flagged when today or yesterday is far above the usual day.
+
+- **Where:** Warnings > Provisioning > Mass changes
+- **Run it:** press **Check for spikes**
+- **Example:** “Accounts disabled: 900 on 2026-11-20 (usual 20): spike. Source: Active Directory 880”.
+- **How to read it:**
+  - Usual = the median day of the period before.
+  - A spike lists the sources behind it.
+- **What to do next:**
+  - Check the last HR file, transform or role change before the next aggregation; pause the source if needed.
+- **Needs:** sp:search:read on account activities.
+
+### Provisioning loops
+
+The same change for the same person and source sent many times.
+
+- **Where:** Warnings > Provisioning > Provisioning loops
+- **Run it:** press **Find loops**
+- **Example:** “Pat · AD · Modify · Set title=CFO · sent 14 times in 7 days”.
+- **How to read it:**
+  - Often an attribute sync whose value the connector changes back, or a request ISC keeps re-sending.
+- **What to do next:**
+  - Fix the transform or the connector mapping; remove the stale assignment.
+- **Needs:** sp:search:read on account activities.
+
+### Aggregation safety
+
+Per source: the delete threshold, how many account aggregations ran and failed, and sources that did not aggregate.
+
+- **Where:** Warnings > Provisioning > Aggregation safety
+- **Run it:** press **Check aggregations**
+- **Example:** “Workday · delete threshold 100% · a broken read could remove every account in one run”.
+- **How to read it:**
+  - A high delete threshold lets one broken read remove most accounts.
+  - Sources fed by file upload aggregate only when a file is loaded.
+- **What to do next:**
+  - Lower thresholds of 50% or more; fix sources whose aggregations keep failing.
+- **Needs:** Read access to sources; sp:search:read on events.
+
+### Password failures
+
+Password changes, resets and syncs that failed.
+
+- **Where:** Warnings > Provisioning > Password failures
+- **Run it:** press **Find failed password changes**
+- **Example:** “ann · Password Change Failed · Salesforce · password does not meet policy”.
+- **How to read it:**
+  - From audit events of type password activity.
+- **What to do next:**
+  - Fix the source connection or password policy mismatch; ask the person to change the password again.
+- **Needs:** sp:search:read on events.
+
+## Warnings: requests and reviews
+
+### Access ending
+
+Access granted through a request with an end date. ISC removes it on that date without asking anyone.
+
+- **Where:** Warnings > Requests and reviews > Access ending
+- **Run it:** press **Find access ending**
+- **Example:** Access with a remove date in the next 30 days, per person and item.
+- **How to read it:**
+  - Grouped by manager so you can tell each manager what their people will lose.
+  - Comes from completed access requests that had an end date.
+- **What to do next:**
+  - If the access is still needed, the person requests it again with a later end date before it ends.
+- **Needs:** idn:access-request-status:read (an admin sees everyone’s requests); search on identities for managers.
+
+### Waiting on leavers
+
+Open certification reviews and pending access approvals assigned to someone who left or is no longer in ISC.
+
+- **Where:** Warnings > Requests and reviews > Waiting on leavers
+- **Run it:** press **Find stuck work**
+- **Example:** Approvals and reviews assigned to people who have left.
+- **How to read it:**
+  - "Has left" means inactive or in a leaver lifecycle state.
+  - Approvals assigned to a governance group are not listed; a group has other members.
+- **What to do next:**
+  - Reassign the reviews in the campaign and forward the approvals in ISC.
+  - Hand over objects owned by people who left on Lookup > Ownership.
+- **Needs:** idn:campaign:read, idn:access-request-status:read, search on identities.
+
+### Group approvals
+
+Pending approvals assigned to a governance group, with how many members are still active.
+
+- **Where:** Warnings > Requests and reviews > Group approvals
+- **Run it:** press **Check group approvers**
+- **Example:** “VPN for Eve · waiting 9 days on Ops · 0 of 2 members active: nobody can approve”.
+- **How to read it:**
+  - "Nobody can approve" means every member has left.
+- **What to do next:**
+  - Add active members to the group or forward the approval.
+- **Needs:** An org admin token; idn:workgroup:read.
+
+### Review deadlines
+
+Open certifications due within the period you choose, grouped by reviewer.
+
+- **Where:** Warnings > Requests and reviews > Review deadlines
+- **Run it:** press **Find deadlines**
+- **Example:** Certifications due in the next days with decisions still open, per reviewer.
+- **How to read it:**
+  - Decisions left is decisions total minus decisions made.
+  - Reviewers who left are not in the copied emails.
+- **What to do next:**
+  - Copy the emails or open an email draft with the reviewers in BCC.
+  - Reassign reviews of reviewers who are away.
+- **Needs:** idn:campaign:read; search on identities.
+
+### Revokes not done
+
+Items a reviewer revoked in a certification that the person still holds.
+
+- **Where:** Warnings > Requests and reviews > Revokes not done
+- **Run it:** press **Check revokes**
+- **Example:** “Carl Diaz · VPN Users · revoked in Q3 review, signed off 20 days ago · still held”.
+- **How to read it:**
+  - ISC removes revoked access only after sign-off, so unsigned certifications show "waiting for sign-off".
+  - "Still held" after sign-off: the removal failed, is still running, or the item also comes from a role, access profile or another assignment.
+- **What to do next:**
+  - Look at the account activity for the person (Person lookup), fix the source or connector, and remove the item again.
+- **Needs:** A certification admin token sees every campaign; others only see their own reviews.
+
+## Warnings: tenant health
+
+### Lifecycle settings
+
+What each lifecycle state of each identity profile does to accounts and access.
+
+- **Where:** Warnings > Tenant health > Lifecycle settings
+- **Run it:** press **Read lifecycle states**
+- **Example:** “Employees · Terminated · turns off Active Directory · Accounts stay on for: Salesforce, ServiceNow”.
+- **How to read it:**
+  - A leaver state is one where ISC marks people inactive, or whose name says so.
+  - Findings: leaver states that turn nothing off, or leave some sources on; states switched off that still hold people.
+- **What to do next:**
+  - Add the missing sources to the state’s account settings in the identity profile, or confirm a workflow handles them.
+- **Needs:** idn:identity-profile:read and read access to sources.
+
+### Governance groups
+
+Every governance group with its owner, members and where it is used.
+
+- **Where:** Warnings > Tenant health > Governance groups
+- **Run it:** press **Check governance groups**
+- **Example:** “App Approvers · 0 of 3 members active · used in 12 places”.
+- **How to read it:**
+  - A group with no active member cannot approve or review anything sent to it.
+- **What to do next:**
+  - Add active members, replace owners who left, delete groups that are not used.
+- **Needs:** idn:workgroup:read; sp:search:read on identities.
+
+### Access catalog
+
+Requestable entitlements, access profiles and roles without a description or owner, or whose owner left.
+
+- **Where:** Warnings > Tenant health > Access catalog
+- **Run it:** press **Check the catalog**
+- **Example:** Access items with no owner, no description, or that nobody holds.
+- **How to read it:**
+  - The score is the share of requestable items with a description and an active owner.
+  - Sources with the lowest score come first.
+- **What to do next:**
+  - Ask application owners to write one plain sentence per item, starting with the lowest-scoring sources.
+  - Give every requestable item an owner so approvals have someone to go to.
+- **Needs:** sp:search:read on entitlements, access profiles and roles.
+
+### Identity count
+
+How many identities you have, how many are new each month, and when you reach your licensed number.
+
+- **Where:** Warnings > Tenant health > Identity count
+- **Run it:** press **Read the count**
+- **Example:** Identities per lifecycle state over time, against your licence limit.
+- **How to read it:**
+  - Until four weeks of counts are kept on this computer, the pace counts new identities only, so it is an upper estimate.
+  - Scheduled instant checks keep one count per day.
+- **What to do next:**
+  - Enter your licensed number and check which identities your contract counts.
+  - Plan the renewal before you reach it.
+- **Needs:** sp:search:read on identities.
+
+### Identity data
+
+Active people without a manager, an email or an attribute you choose, and emails used by more than one person.
+
+- **Where:** Warnings > Tenant health > Identity data
+- **Run it:** press **Check identity data**
+- **Example:** People missing a manager, email or department; duplicates by email.
+- **How to read it:**
+  - People who left are not checked.
+  - Shared emails often mean duplicate identities, test accounts or a mapping problem.
+- **What to do next:**
+  - Fix the data in the HR source; ISC takes it from there.
+  - Missing managers first: approvals and manager certifications depend on them.
+- **Needs:** sp:search:read on identities.
+
+## Audit: reviews
+
+### Certifications
+
+Campaign progress, every reviewer’s progress and decisions, and reviews that may be rubber-stamped.
+
+- **Where:** Audit > Reviews > Certifications
+- **Run it:** press **Read campaigns**
+- **Example:** Per campaign: progress, reviewers behind, and reviewers who approved everything within minutes.
+- **How to read it:**
+  - At risk: due within 7 days and under 80% complete. Overdue: past the deadline and not complete.
+  - Approve % close to 100 on large reviews, or a sign-off minutes after the review opened, are signals worth a conversation, not proof.
+  - A high share of revokes is usually healthy: reviewers are actually removing access.
+- **What to do next:**
+  - Download the reviewer list and send reminders to the reviewers who are behind.
+  - Reassign reviews of reviewers who are absent, or extend the deadline in ISC.
+- **Needs:** A certification admin’s sign-in or token sees every reviewer; others may see only their own reviews.
+
+### Review coverage
+
+Which sources and privileged entitlements a certification campaign reviewed in the period, and which none did.
+
+- **Where:** Audit > Reviews > Review coverage
+- **Run it:** press **Check coverage**
+- **Example:** Access that no campaign of the last year has reviewed.
+- **How to read it:**
+  - A source counts as reviewed when at least one review item named it.
+  - Privileged entitlements are matched by ID, or by name and source.
+- **What to do next:**
+  - Add the sources and privileged entitlements that were not reviewed to your next campaign.
+  - Download the list as evidence that coverage was checked.
+- **Needs:** idn:campaign:read, idn:sources:read, sp:search:read.
+
+### Reassigned reviews
+
+Certifications passed on to another reviewer.
+
+- **Where:** Audit > Reviews > Reassigned reviews
+- **Run it:** press **Find reassigned reviews**
+- **Example:** “Mgr review · from Bob to Megan · reason: on leave · 3 of 9 decided”.
+- **How to read it:**
+  - Shows who passed it on, the reason given, and whether the new reviewer is still active.
+- **What to do next:**
+  - Ask for a reason where none was given; reassign reviews that sit with someone who left.
+- **Needs:** A certification admin token (idn:campaign:read).
+
+### Separation of duties
+
+Rules for access one person should not hold together, and everyone who breaks them.
+
+- **Where:** Audit > Reviews > Separation of duties
+- **Run it:** press **Check rules**
+- **Example:** “Create vendor + Approve payment: 3 people hold both”.
+- **How to read it:**
+  - A person breaks a rule when they hold any item of side A and any item of side B, however they got it (role, access profile, request).
+  - Write items as ISC shows them; add the source in brackets to be exact, e.g. "Domain Admins (Active Directory)". Case is ignored.
+  - Some ISC editions have their own SOD policies; these rules work without them and stay on this computer.
+- **What to do next:**
+  - Remove one side, or record an approved exception (mitigating control) for the auditors.
+  - The Evidence pack can include the violations list.
+- **Needs:** Search on identities (sp:search:read).
+
+### Exceptions
+
+Findings someone accepted, with a reason, who accepted it and an end date.
+
+- **Where:** Audit > Reviews > Exceptions
+- **Run it:** press **Add an exception**
+- **Example:** A register of accepted findings with owner, reason and expiry, kept on this computer.
+- **How to read it:**
+  - In force: left out of the instant check until the end date.
+  - Expired: shown again; decide again or fix it.
+- **What to do next:**
+  - Accept from the details of an instant check tile; end an exception here when the reason no longer holds.
+  - Include the register in the evidence pack.
+- **Needs:** None: kept on this computer.
+
+## Audit: who has what
+
+### Access outliers
+
+Active people with far more access items than the median of their group (department by default).
+
+- **Where:** Audit > Who has what > Access outliers
+- **Run it:** press **Find outliers**
+- **Example:** People holding far more access than others with the same department and title.
+- **How to read it:**
+  - Groups need at least 5 people; the difference must be at least 10 items.
+  - Admins and long-serving staff often have more access; an outlier is a place to start, not a finding.
+- **What to do next:**
+  - Review the top outliers with their managers first.
+  - Compare by job title or another attribute if department is too broad.
+- **Needs:** sp:search:read on identities.
+
+### Outside roles
+
+Entitlements active people hold directly instead of through a role or access profile.
+
+- **Where:** Audit > Who has what > Outside roles
+- **Run it:** press **Find direct access**
+- **Example:** “Domain Admins · 6 holders · 5 directly (83%)”, then the people behind it.
+- **How to read it:**
+  - Directly = by request, by an admin, or found on the source by aggregation.
+  - "Never given by a role" entitlements are not in any role or access profile that someone has.
+- **What to do next:**
+  - Put common direct access into a role or access profile; review privileged direct access first.
+- **Needs:** sp:search:read on identities.
+
+### What is in every role
+
+One row per role, access profile and entitlement.
+
+- **Where:** Audit > Who has what > What is in every role
+- **Run it:** press **Read every role**
+- **Example:** “Sales · Olga · by criteria · VPN · vpn-users · Active Directory”.
+- **How to read it:**
+  - Entitlements put straight into a role have no access profile.
+  - Empty roles grant nothing.
+- **What to do next:**
+  - Give the download to role owners for review; remove or fill empty roles.
+- **Needs:** idn:role-unchecked:read and idn:access-profile:read.
+
+### Admin accounts
+
+Accounts named like admin, svc, test or shared that are linked to a person.
+
+- **Where:** Audit > Who has what > Admin accounts
+- **Run it:** press **Find admin accounts**
+- **Example:** Privileged accounts per source, with owner and last sign-in.
+- **How to read it:**
+  - A word matches only as a separate part of the account name.
+  - You can change the words.
+- **What to do next:**
+  - Give service accounts an owner instead of linking them to a person; remove test accounts; keep admin accounts separate and reviewed.
+- **Needs:** sp:search:read on identities.
+
+### Entitlement owners
+
+Each entitlement owner with what they own and how many people hold it.
+
+- **Where:** Audit > Who has what > Entitlement owners
+- **Run it:** press **Read owners**
+- **Example:** “Sam Lee · 14 entitlements · 320 holders”; filter by owner and download their list.
+- **How to read it:**
+  - Owners who left come first.
+  - Holders are counted for up to 3,000 entitlements.
+- **What to do next:**
+  - Give each owner their filtered download; replace owners who left.
+- **Needs:** Read access to entitlements; sp:search:read on identities.
+
+## Audit: requests
+
+### Request trail
+
+Every access request in the period with each approval step: who decided, approved or rejected, their comment and when, and how the request ended.
+
+- **Where:** Audit > Requests > Request trail
+- **Run it:** press **Build the trail**
+- **Example:** “VPN Users for Eve, requested by Dana · 1. Frank approved ‘ok for 90 days’ · 2. Ida approved · completed”. Also how fast each approver decides.
+- **How to read it:**
+  - "Was" shows the original approver when a step was forwarded or reassigned.
+  - A request with no approval step was auto-approved or needed no approval.
+  - “How fast approvers decide” times each step from the step before it (or from submission) to the decision.
+  - The download has one row per approval step.
+- **What to do next:**
+  - Give the download to auditors as approval evidence.
+  - Requests that failed after approval: check the error on the request and the source.
+- **Needs:** An org admin token (idn:access-request-status:read); other users only see their own requests.
+
+### Approver chain
+
+For every access profile, role and requestable entitlement: who approves a request, in what order, and who approves a revoke.
+
+- **Where:** Audit > Requests > Approver chain
+- **Run it:** press **Read approval settings**
+- **Example:** “VPN · 1. Manager of the person · 2. Governance group: IAM Team · revoke: Owner”.
+- **How to read it:**
+  - Steps are in approval order; "Manager of the person" is the manager of whoever the access is for.
+  - Problems: no approval at all, an owner step with no owner, a governance group that is empty or deleted.
+  - At most 300 requestable entitlements are read (one call each).
+- **What to do next:**
+  - Add an owner, fix the governance group, or add an approval step in the access item settings in ISC.
+- **Needs:** Read access to access profiles, roles, entitlements, sources and governance groups.
+
+## Audit: speed and history
+
+### Provisioning speed
+
+How long account changes take per source, and access removals (disable, delete) that took longer than your limit or are still not done.
+
+- **Where:** Audit > Speed and history > Provisioning speed
+- **Run it:** press **Measure**
+- **Example:** Median and slowest time to provision per source.
+- **How to read it:**
+  - Time runs from when ISC started the change to its last update.
+  - For connectors that work through tickets or queues, waiting time is included.
+- **What to do next:**
+  - Follow up removals "not done" first: someone who left may still have access.
+  - Use the 90% figure per source to agree a realistic target with application owners.
+- **Needs:** sp:search:read on account activity.
+
+### Leaver removal times
+
+Per leaver: when leaving started and how long each account took to be disabled.
+
+- **Where:** Audit > Speed and history > Leaver removal times
+- **Run it:** press **Time the leavers**
+- **Example:** “Moe Park · lifecycle change 09:02 · slowest removal 5 h · Salesforce still enabled · late”.
+- **How to read it:**
+  - Start is the lifecycle state change event when ISC has one, otherwise the first disable ISC sent.
+  - Accounts on the authoritative source are left out.
+- **What to do next:**
+  - Fix slow sources first; give auditors the download.
+- **Needs:** sp:search:read on identities, events and account activities.
+
+### Attribute changes
+
+Changes of the attributes you follow, between looks by IdentityScope.
+
+- **Where:** Audit > Speed and history > Attribute changes
+- **Run it:** press **Look now**
+- **Example:** “Ann · title · Clerk → Boss · seen 2026-11-21”.
+- **How to read it:**
+  - The first look records values only.
+  - Kept on this computer, owner-only.
+- **What to do next:**
+  - Schedule a look every day for a running history.
+- **Needs:** sp:search:read on identities.
+
+## Audit: changes and evidence
+
+### Change history
+
+What changed in the configuration between two days: sources, transforms, identity profiles, roles, access profiles and workflows.
+
+- **Where:** Audit > Changes and evidence > Change history
+- **Run it:** press **Take a snapshot / Compare**
+- **Example:** What changed in the tenant configuration since the last snapshot: roles, access profiles, sources, transforms, rules, workflows.
+- **How to read it:**
+  - Drift from an approved baseline: approve the snapshot of a release, then "Check for drift now" lists what was added, removed or changed since. The baseline is a copy kept on this computer.
+  - Added and Removed are by name; a renamed object shows as one removed and one added.
+  - Snapshots hide secrets and ignore IDs and timestamps, so only real setting changes show.
+  - Snapshots are kept on this computer (the "changes" folder), one per day, at most 400 days.
+- **What to do next:**
+  - Schedule the instant check daily: it saves a snapshot every day by itself.
+  - Use it after "something broke yesterday": compare yesterday with today.
+- **Needs:** Read on sources, transforms, identity profiles, workflows; search on roles and access profiles.
+
+### Drift check
+
+Compare the configuration now with an approved baseline: what was added, removed or changed since.
+
+- **Where:** Audit > Changes and evidence > Change history (drift)
+- **Run it:** press **Check drift**
+- **Example:** What differs from the saved baseline of the tenant.
+- **How to read it:**
+  - The baseline is a copy of a change-history snapshot, kept on this computer, so later snapshots cannot change it.
+  - IDs, timestamps and secrets are not compared.
+- **What to do next:**
+  - Approve a baseline after each release to production, and check for drift before the next one.
+- **Needs:** The scopes of the Tenant page plus idn:sources:read, idn:identity-profile:read, idn:role-unchecked:read and sp:search:read.
+
+### Evidence pack
+
+One zip with the reports auditors ask for, a README and SHA-256 fingerprints of every file.
+
+- **Where:** Audit > Changes and evidence > Evidence pack
+- **Run it:** press **Build the pack**
+- **Example:** One zip of the reports auditors ask for, with a cover sheet.
+- **How to read it:**
+  - README.txt says which tenant, when, by whom and with which version it was produced.
+  - SHA256SUMS.txt lets an auditor check that no file was changed afterwards (sha256sum -c SHA256SUMS.txt).
+  - A part the sign-in cannot read is listed as NOT INCLUDED, with the reason.
+- **What to do next:**
+  - Build it at the start of the audit and hand the zip over as is.
+  - Keep a copy: rebuilding later gives today’s data, not the data of that day.
+- **Needs:** Whatever each part reads: search, sources, campaigns and certifications, access requests.
+
+## Tenant
+
+### Tenant
+
+The size and health of the setup: counts, Virtual Appliances, workflows, transforms, API credentials and a comparison with another tenant. To try transforms and workflows before changing them, see Build & test.
+
+- **Where:** Tenant (Overview, Virtual Appliances, Workflows, Transforms, API credentials, Compare tenants)
+- **Run it:** Open a tab
+- **Example:** Virtual appliance cluster “prod-va”: 2 of 2 healthy; 3 workflows failed this week; 12 transforms not used anywhere.
+- **How to read it:**
+  - A dash in the overview means the sign-in or token cannot read that number.
+  - Virtual Appliances: anything not NORMAL is listed first. A VA in error stops aggregation and provisioning for its sources.
+  - Transforms "not referenced" are not used by an identity profile or another transform; they may still be used in provisioning policies or rules.
+  - API credentials: personal access tokens show their expiry date; API clients have none in ISC. "Owner has left" means the owner is inactive or in a leaver lifecycle state; the token keeps working until someone deletes it.
+- **What to do next:**
+  - API credentials: renew tokens that expire soon before scripts and schedules stop, and delete tokens of people who left after checking with their team.
+  - Compare tenants: connect production with a token (kept in memory only) to see what differs from sandbox before you move changes.
+- **Needs:** idn:remote-client:read, sp:workflow:read, sp:workflow-execution:read, idn:transform:read. API credentials: sp:all-personal-access-tokens:read (or sp:my-personal-access-tokens:read for your own) and sp:oauth-client:read.
+
+### Workflow health
+
+Runs and failures of each workflow per week, and the causes of failed runs grouped.
+
+- **Where:** Tenant > Workflows
+- **Run it:** press **Read workflow health**
+- **Example:** Per workflow: runs, failures, trend, trigger and owner.
+- **How to read it:**
+  - Causes come from the history of failed runs; IDs, numbers and names are taken out so the same problem groups together.
+  - Runs older than 90 days have no history in ISC.
+  - "Enabled, never ran" can be normal for rare events; check the trigger if it should have run.
+- **What to do next:**
+  - A workflow that fails every run usually has an expired credential: see the Credential map.
+- **Needs:** sp:workflow:read, sp:workflow-execution:read.
+
+### Transform impact
+
+Where each transform is used: identity profiles, other transforms and provisioning policies, also through chains of transforms, and how many people that covers.
+
+- **Where:** Tenant > Transforms
+- **Run it:** Pick a transform
+- **Example:** Where the transform is used and how many identities a change would touch.
+- **How to read it:**
+  - "Through A → B" means the transform is used inside A, which is used by B.
+  - People counts are the identities in the identity profiles that use it.
+  - Rules run code IdentityScope cannot read, so anything a rule does is not included.
+- **What to do next:**
+  - Before changing a transform, try the change in the Transform lab on people of every profile listed.
+  - Transforms used by nothing are candidates for clean-up; check rules first.
+- **Needs:** idn:transform:read, idn:identity-profile:read, idn:sources:read, sp:search:read.
+
+### Credential map
+
+Every client ID, user and endpoint used in workflows and source connections.
+
+- **Where:** Tenant > Credential map
+- **Run it:** press **Build the map**
+- **Example:** Which API client or token is used where, and which belong to people who left. Never shows a secret.
+- **How to read it:**
+  - Secret values are never read; "typed in" only means the field is filled in.
+  - HTTP Request steps before version 3 cannot use Parameter Storage.
+- **What to do next:**
+  - When a secret is rotated in an application, update each place listed (or once in Parameter Storage).
+- **Needs:** sp:workflow:read, idn:sources:read.
+
+### Rule usage
+
+Every connector and cloud rule and where it is used.
+
+- **Where:** Tenant > Rule usage
+- **Run it:** press **Find where rules are used**
+- **Example:** “BP Rule · connector rule · used by Active Directory”; “Old Rule · not used anywhere”.
+- **How to read it:**
+  - Cloud rules can only be listed with the opt-in SP-Config export.
+  - Rules called from other rules or workflows are not seen.
+- **What to do next:**
+  - Remove unused rules after a check; deploy missing ones before they are called.
+- **Needs:** Read access to sources, transforms, identity profiles and connector rules; sp:config:read for the export.
+
+## Build & test
+
+### Transform lab
+
+Run a transform on this computer and see each step. Nothing is saved to ISC.
+
+- **Where:** Build & test > Transform lab
+- **Run it:** press **Run**
+- **Example:** Paste a transform and sample values, see the result for each step without touching the tenant.
+- **How to read it:**
+  - "Only ISC can say" marks custom rules, uniqueness checks and anything else the offline engine cannot know.
+  - Assumptions are listed where SailPoint's documentation does not say what happens.
+  - Try it on real people with an attribute to compare: "different" shows where the result is not what ISC holds now. Check a mapping this way before trusting a result.
+- **What to do next:**
+  - Save test cases for a transform and run them after every change.
+- **Needs:** idn:transform:read; on people also sp:search:read, idn:accounts:read and idn:identity-profile:read.
+
+### Account create preview
+
+What a source's provisioning policy would produce for one person, worked out on this computer. Nothing is created.
+
+- **Where:** Build & test > Account create preview
+- **Run it:** press **Preview**
+- **Example:** What a create-account policy would produce for a chosen person.
+- **How to read it:**
+  - "Not set here" means the field has no transform in the policy; the value comes from the source, a rule or the connector.
+  - Password fields are never worked out or shown. Generators and rules are only known to ISC.
+  - A required field that would be empty stops the account from being created.
+- **What to do next:**
+  - Preview a joiner before their start date to find empty required fields.
+- **Needs:** idn:sources:read, sp:search:read, idn:accounts:read, idn:transform:read.
+
+### Workflow lab
+
+Walk a workflow step by step on this computer with a trigger you give it. Nothing is called, so the workflow does not need to be disabled.
+
+- **Where:** Build & test > Workflow lab
+- **Run it:** press **Run**
+- **Example:** Walk a workflow definition with sample input and see which branch it takes.
+- **How to read it:**
+  - Replay reads the history of real runs (kept 90 days by ISC). "Same path" means the simulator took the branches ISC took.
+  - Secrets in steps show as "(hidden)".
+  - Loops run their first five items.
+- **What to do next:**
+  - "Replay with my edits" shows which real runs would take a different path before you publish a change.
+- **Needs:** sp:workflow:read, sp:workflow-execution:read.
+
+## Role tools
+
+### Role tools
+
+Compare roles side by side, and preview who would gain or lose a role before you change its membership criteria in ISC.
+
+- **Where:** Role tools > Compare roles
+- **Run it:** press **Compare**
+- **Example:** What two or more roles share and where they differ.
+- **How to read it:**
+  - The preview evaluates the criteria like ISC does, ignoring upper and lower case in values.
+  - "Each condition on its own" shows how many people match each condition, how many have the attribute at all, and its most common values: the quickest way to spot a typo.
+  - Only attributes that are searchable in ISC can be checked.
+  - "Keeps it (other way)" are people who hold the role by request or assignment, not by the criteria.
+- **What to do next:**
+  - Show JSON gives the criteria in the format of the ISC role API.
+  - Download the list of people affected for the change approval.
+- **Needs:** Role read (idn:role-unchecked:read or idn:role-checked:read) and search.
+
+### Role change preview
+
+Who would gain or lose a role if its membership criteria changed.
+
+- **Where:** Role tools > Preview a role change
+- **Run it:** press **Preview**
+- **Example:** “Changing the criteria adds 12 people and removes 3”.
+- **How to read it:**
+  - "Keeps it" are people who hold the role another way (request or assignment).
+- **What to do next:**
+  - Try the criteria here before saving them in ISC.
+- **Needs:** idn:role-unchecked:read, sp:search:read; account conditions also idn:accounts:read.
+
+### Find candidate roles
+
+Entitlements most people with the same attribute value (for example the same department) already hold: candidates for a birthright role.
+
+- **Where:** Role tools > Find candidate roles
+- **Run it:** press **Find**
+- **Example:** Groups of people who share the same access and could become a role.
+- **How to read it:**
+  - "Held by" shows how many people of the group hold the item.
+  - "Already in a role" means an existing role gives it, directly or through an access profile.
+- **What to do next:**
+  - Try the candidate in "Preview a role change" with the attribute as criteria, then create the role in ISC.
+- **Needs:** Search on identities, roles and access profiles.
+
+## Insights
+
+### Monthly report
+
+How every daily check moved during a month, with highlights and the tenant’s size, for management.
+
+- **Where:** Insights > Monthly report
+- **Run it:** press **Build**
+- **Example:** One page of the month: joiners, leavers, requests, failures, review progress.
+- **How to read it:**
+  - Each day counts once: the last check of that day.
+  - Lower is better for every check; green change is an improvement.
+- **What to do next:**
+  - Download it and open it in a browser, then print to PDF to send.
+  - Schedule the instant check daily so every month has data.
+- **Needs:** None beyond the checks themselves; built from this computer’s history.
+
+### License reclaim
+
+Enabled accounts of people who left, and accounts nobody signed in with for a long time, with what they cost.
+
+- **Where:** Insights > License reclaim
+- **Run it:** press **Find**
+- **Example:** Accounts not used for 90 days on licensed applications, with the saving.
+- **How to read it:**
+  - Authoritative sources (HR) and disabled accounts are skipped.
+  - Dormant accounts need a sign-in date attribute per source; without one only leavers are listed.
+  - Savings are an estimate: accounts times the monthly cost you entered.
+- **What to do next:**
+  - Download the list and agree with the application owners which accounts to disable or delete in ISC.
+  - Check service and shared accounts before removing them.
+- **Needs:** Search on identities, accounts and sources read.
+
+### Access requests
+
+How fast access requests are approved and fulfilled, who approves slowly, and what is requested and rejected most.
+
+- **Where:** Insights > Access requests
+- **Run it:** press **Read**
+- **Example:** Most requested items, slowest approvals, and what gets rejected.
+- **How to read it:**
+  - "Typical" is the median: half of the requests were faster.
+  - Waiting now counts approvals that are still open, per approver.
+  - A high reject rate on an item often means it is requestable by the wrong people or badly described.
+- **What to do next:**
+  - Remind or replace slow approvers; add a backup approver.
+  - Make often-approved items part of a role so nobody has to request them.
+- **Needs:** Access request status read; an admin sees everyone’s requests.
+
+## Non-employees (NERM)
+
+### End dates and sponsors
+
+Active non-employees past or near their end date, and sponsor problems.
+
+- **Where:** Non-employees > End dates and sponsors
+- **Run it:** press **Check non-employees**
+- **Example:** “Vera Vendor · end date 2026-11-01 · 26 days ago · still active”; “Tom Temp · sponsor Carl Diaz has left”.
+- **How to read it:**
+  - The end date comes from a date attribute with end, expiry or termination in its name, unless you name one.
+  - Sponsors are owner attributes, matched to ISC by email.
+- **What to do next:**
+  - Ask sponsors to renew or end the engagement; give profiles without a sponsor a new one.
+- **Needs:** A NERM scope on the API token (nerm:api:read-only), plus sp:search:read in ISC.
+
+### NERM vs ISC
+
+Profiles whose NERM status and ISC identity state differ.
+
+- **Where:** Non-employees > NERM vs ISC
+- **Run it:** press **Compare with ISC**
+- **Example:** “Gone Person · Terminated in NERM but active in ISC”.
+- **How to read it:**
+  - Matched through the accounts on the NERM source in ISC.
+  - Only profile types marked as synced to ISC are compared.
+- **What to do next:**
+  - Aggregate the NERM source, then check the identity profile and lifecycle states.
+- **Needs:** nerm:api:read-only, and read access to accounts in ISC.
+
+### Waiting workflows
+
+NERM workflow sessions still waiting on a step.
+
+- **Where:** Non-employees > Waiting workflows
+- **Run it:** press **Find waiting sessions**
+- **Example:** “Onboard contractor · pending approval · 12 days”.
+- **How to read it:**
+  - Age shows only when NERM returns the start date.
+- **What to do next:**
+  - Follow up with the approver or reviewer in NERM.
+- **Needs:** nerm:api:read-only (or workflow-operator).
+
+### High risk
+
+Profiles at the highest NERM risk level.
+
+- **Where:** Non-employees > High risk
+- **Run it:** press **Read risk**
+- **Example:** Profiles at the highest NERM risk level, active ones first.
+- **How to read it:**
+  - Risk levels and scores come from NERM.
+- **What to do next:**
+  - Review these first in certifications and end dates.
+- **Needs:** nerm:api:read-only.
+
+### Portal users who left
+
+NERM users who can still sign in although their ISC identity has left.
+
+- **Where:** Non-employees > Portal users who left
+- **Run it:** press **Check portal users**
+- **Example:** “Carl Diaz · active in NERM · terminated in ISC”.
+- **How to read it:**
+  - Users not linked to an ISC identity are counted in a note.
+- **What to do next:**
+  - Disable the user in NERM.
+- **Needs:** nerm:api:read-only, plus sp:search:read in ISC.
+
+## Ready-made reports
+
+43 reports under **Reports**. To run one: pick it in the list, fill in its options, press **Preview** (first 500 records) or **Run report** (everything), then download. Any of them can be scheduled under **Schedules** and sent to active ISC identities. You can also build your own with **New report**.
+
+### Access model
+
+| Report | What it lists | Options |
+|---|---|---|
+| Access profiles without an owner | Access profiles with no owner, so approvals and reviews have nobody to go to. | none |
+| Entitlements without an owner | Entitlements with no owner. Approvals and certifications that route to the entitlement owner have nobody to go to for these. | Sources (leave empty for all) |
+| Members per access profile | How many people hold each access profile, by source. Access profiles nobody holds do not appear here. | none |
+| Members per role | How many people hold each role. Roles nobody holds do not appear here; compare with the full role list to find them. | none |
+| Privileged access by person | Everyone who holds privileged access, one row per privileged item. | Sources (leave empty for all) |
+| Roles without an owner | Roles with no owner, so role approvals and reviews have nobody to go to. | none |
+| Who has a role | Everyone who holds the roles you pick, one row per person and role. | Roles |
+| Who has an access profile | Everyone who holds the access profiles you pick, one row per person and access profile. | Access profiles |
+| Who has an entitlement | Everyone holding an entitlement whose name contains the text you give, optionally only on some sources, and whether it was assigned directly or through a role or access profile. | Entitlement name contains; Sources (leave empty for all) |
+
+### Application owners
+
+| Report | What it lists | Options |
+|---|---|---|
+| Everyone with an account on an application | All accounts on the sources you pick, with the person behind each account. Meant for application owners; the scheduled runner can lock each owner to their own source. | Sources |
+| Who has which entitlement on an application | One row per person and entitlement on the sources you pick, with how it was granted. | Sources |
+
+### Certifications
+
+| Report | What it lists | Options |
+|---|---|---|
+| Certification campaign progress | Open campaigns with their deadline and how many certifications are done. | Campaign statuses to include (default ACTIVE,STAGED) |
+| Certification decisions | Every decision in the selected campaigns: who reviewed what, the decision and the comment. ISC only returns certifications the credential may review, so run it with a certification admin's token. | Campaigns to include, as an API filter (default status eq "COMPLETED"); Only campaigns whose name contains this text (leave empty for all) |
+| Open review items by reviewer | How many certification decisions each reviewer still has to make, per campaign. Send it to campaign owners before the deadline. Needs a certification admin's token. | none |
+
+### Configuration
+
+| Report | What it lists | Options |
+|---|---|---|
+| Identity attribute mappings | For every identity profile, where each identity attribute comes from: the source attribute, saved transform, rule or static value. Useful to document the setup or to find attributes mapped from the wrong source. | Only this identity attribute (optional) |
+
+### Hygiene
+
+| Report | What it lists | Options |
+|---|---|---|
+| Accounts and uncorrelated accounts by source | For every source, how many accounts it has and how many are not linked to any person. Uses ISC's own totals, so it takes seconds even on tenants with millions of accounts. | none |
+| Accounts not linked to any person | Accounts that ISC could not correlate to an identity. They are not covered by certifications or leaver processing until someone links or removes them. Pick one or more sources to read only those (much faster on large tenants). | Sources (leave empty for all) |
+| Accounts with old passwords | Accounts of active people whose password was last set more than the given number of days ago, on the sources you pick. Only sources that report a password date can appear. | Password older than how many days (default 90); Sources (leave empty for all) |
+| Active people without a manager | Active identities with no manager. Manager approvals and manager certifications have no one to go to for them. | none |
+| All sources | Every source with its ID, connector, owner and health status. Use the IDs to narrow other reports. | none |
+| Disabled accounts of active people | Accounts that are disabled although the person is active. Often a missed re-hire, a leave of absence that ended, or a manual change in the application. | Sources (leave empty for all) |
+| Service and machine accounts | Accounts ISC classifies as machine accounts, linked or not, on the sources you pick. Picking sources makes this much faster on large tenants. | Sources (leave empty for all) |
+| Sources without an owner or in error | Sources that have no owner, or whose health status is an error or failure. Sources ISC has not checked yet are not counted as errors. | none |
+
+### Lifecycle
+
+| Report | What it lists | Options |
+|---|---|---|
+| Entitlements still held by people who have left | Every entitlement that an inactive identity still holds, with whether it was assigned directly or through a role or access profile. | Lifecycle states that mean the person has left (default inactive,terminated) |
+| Recent leavers and their remaining access | People in a leaver lifecycle state whose identity changed in the last few days, with how many accounts and access items they still hold. | Changed in the last how many days (default 30); Lifecycle states that mean the person has left (default inactive,terminated) |
+| Terminated users with active accounts | People who have left (inactive identity or a leaver lifecycle state) but still have enabled accounts on non-authoritative sources. Each row is one account that should probably be disabled. | Lifecycle states that mean the person has left (default inactive,terminated); Sources (leave empty for all) |
+
+### Operations
+
+| Report | What it lists | Options |
+|---|---|---|
+| Aggregation failures (daily) | Account and entitlement aggregations that failed in the last days, by source, with the details ISC recorded. A failed aggregation means ISC is working with old data for that source. | In the last how many days (default 1) |
+| Aggregations by source | How many aggregations ran per source in the last days and how many passed or failed. Sources that are missing from the list did not aggregate at all in that time. | In the last how many days (default 7) |
+| Audit events in the last days | Everything ISC recorded in the last few days. Use "Count by" to see the busiest event types, or narrow it to people or event names. | In the last how many days (default 1); Only events about this person or object (name, optional) |
+| Failed changes in the last days | Audit events that failed in the last few days (provisioning, access, source operations), with who or what they were about. A daily look at this catches stuck joiners and leavers early. | In the last how many days (default 1) |
+| Provisioning errors (daily) | Account changes ISC tried to make in the last days that ended with an error (create, modify, enable, disable, delete), with the error text. Run it every morning or schedule it. | In the last how many days (default 1) |
+| Provisioning errors grouped by cause | The provisioning errors of the last days collapsed into their causes: names, emails, IDs and numbers are removed from each message, so 200 errors about 200 people show as the few problems behind them. Fix the top line first. | In the last how many days (default 1) |
+
+### People
+
+| Report | What it lists | Options |
+|---|---|---|
+| Active people missing key attributes | Active identities with no email, manager, department or lifecycle state. These break notifications, approvals, role criteria and leaver processing, and usually point to a mapping or HR data problem. | none |
+| Email addresses used by more than one identity | Email addresses shared by two or more identities: often duplicates created by a second authoritative source or a re-hire. Duplicates confuse correlation, notifications and reviews. | none |
+| Everything a person can access | All roles, access profiles and entitlements of the people you name (username or email), with how each was granted. Useful for investigations and access reviews. | Usernames or emails |
+| Identities with processing errors | Identities that ISC could not process (refresh) cleanly, with the error it recorded. Their attributes, roles and access may be out of date until the cause is fixed. | none |
+| My team's access | The access of everyone who reports to a manager, one row per person and access item. Give the manager's username or display name. | Manager (username or display name) |
+| New people (joiners) | Identities created in the last few days, with their manager and how many accounts they already have. | Created in the last how many days (default 30) |
+| People by lifecycle state | How many identities are in each lifecycle state, per identity profile. A quick picture of joiners, movers and leavers, and of identities with no lifecycle state at all. | none |
+| People with the most access | The 100 identities with the most access items, a starting point for least-privilege clean-up. | none |
+
+### Requests
+
+| Report | What it lists | Options |
+|---|---|---|
+| Access request audit trail | Every access request of the last days with each approval step: who decided, the decision, the approver's comment and when, and how the request ended. One row per approval step, so it can go to auditors as approval evidence. Needs an org admin's token. | Submitted in the last how many days (default 30) |
+| Access requests in the last days | All access requests submitted in the last few days and where each one stands. Needs an org admin's token. | Submitted in the last how many days (default 7) |
+| Access requests stuck in progress | Access requests that are still running after the given number of days, with who they are waiting on. Needs an org admin's token. | Only requests older than this many days (default 3) |
+
+## If something shows nothing
+
+- **Zero rows and a yellow note about permission:** the sign-in lacks a scope. Run **Health check** to see which.
+- **Zero rows, no note:** the tenant has nothing of that kind in the period. Widen the period first.
+- **"No account has a value in ...":** the attribute name differs on your source; the note suggests names that look right.
+- **Non-employees says "no permission":** add the `nerm:api:read-only` scope to the token and check the NERM address.
+- **A value looks wrong:** open the person or source in **Lookup** to see the raw data ISC returned, then report it with a screenshot.

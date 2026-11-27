@@ -51,6 +51,9 @@ describe('request trail', () => {
     assert.equal(tr.totals.withoutApproval, 1);
     assert.equal(tr.totals.decisionsWithComment, 1);
     assert.equal(trailRows(tr).length, 3, 'one row per step, one for the request without steps');
+    const frank = tr.approvers.find((x) => x.approver === 'Frank')!;
+    assert.deepEqual([frank.decided, frank.medianHours], [1, 12], 'half a day from submission to the first decision');
+    assert.equal(tr.approvers.find((x) => x.approver === 'Ida')!.medianHours, 12, 'timed from the step before');
   });
 
   it('filters by item and person', async () => {

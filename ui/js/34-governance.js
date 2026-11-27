@@ -33,6 +33,9 @@
     w.appendChild(el('div', { className: 'bigstats' }, stat(T.requests, 'requests'), stat(T.completed, 'completed'), stat(T.rejected, 'rejected', 'lose'), stat(T.failed, 'failed', 'lose'), stat(T.open, 'in progress'), stat(T.withoutApproval, 'without an approval step'),
       stat(T.decisions ? Math.round(T.decisionsWithComment * 100 / T.decisions) : 0, '% of decisions with a comment')));
     if (!d.requests.length) return;
+    if ((d.approvers || []).length) w.appendChild(section('How fast approvers decide', d.approvers.length, simpleTable(['Approver', 'Decisions', 'Usual time', 'Slowest', 'Waiting now', 'Oldest waiting'], d.approvers.slice(0, 200).map(function (a) {
+      return [a.approver, fmtNum(a.decided), hrs(a.medianHours), hrs(a.slowestHours), a.waiting ? pill(String(a.waiting), 'lose') : '0', a.oldestWaitingDays === null ? '—' : a.oldestWaitingDays + ' days'];
+    }), 'How fast approvers decide')));
     var rows = d.requests.map(function (r) {
       var o = GV_OUTCOME[r.outcome] || [r.outcome, 'off'];
       var steps = r.steps.length ? el('div', {}, r.steps.map(function (s) {

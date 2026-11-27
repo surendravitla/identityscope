@@ -11,8 +11,8 @@ import { discoverFields, pickOptions } from '../core/discover.js';
 import { findPeople, personDetail, sourceDetail, sourcesOverview } from '../core/lookup.js';
 import { attributeChanges } from './attribute-history.js';
 import { assertNermReadOnly, nermBaseUrl, nermOverview, nermRisk, nermSessions, nermSync, nermUsers, type NermProfileRow } from '../core/nerm.js';
-import { attributeSyncDrift, changesOutsideIsc, deletedAccessItems, entitlementOwners, groupApprovals, leaverRemovalTimes, managerLeft, massChange, provisioningLoops, ruleUsage } from '../core/operations-watch.js';
-import { accessOutsideModel, aggregationSafety, multipleAccounts, passwordFailures, reassignedReviews, roleComposition, serviceAccounts } from '../core/model-insights.js';
+import { attributeSyncDrift, changesOutsideIsc, entitlementOwners, groupApprovals, leaverRemovalTimes, managerLeft, massChange, provisioningLoops, ruleUsage } from '../core/operations-watch.js';
+import { accessOutsideModel, aggregationSafety, governanceGroups, lifecycleSettings, multipleAccounts, passwordFailures, reassignedReviews, roleComposition, serviceAccounts } from '../core/model-insights.js';
 import { accountExpiry, approverChain, personTimeline, requestTrail, revokesNotDone, TRAIL_HEADERS, trailRows } from '../core/governance-trail.js';
 import { certificationsOverview } from '../core/certs.js';
 import { COMPARE_KINDS, applyIgnore, compareTenants, settingKey, type CompareKind } from '../core/compare.js';
@@ -1076,7 +1076,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     }
 
     // ---------- 0.23.0: drift, incidents and cleanup ----------
-    const ow = /^POST \/api\/watch\/(mass-change|loops|outside|leaver-times|rules|sync-drift|deleted|group-approvals|owners|manager-left|attr-history|outside-model|composition|agg-safety|service-accounts|multi-accounts|password-failures|reassigned)\/run$/.exec(route);
+    const ow = /^POST \/api\/watch\/(mass-change|loops|outside|leaver-times|rules|sync-drift|group-approvals|owners|manager-left|attr-history|lifecycle-settings|gov-groups|outside-model|composition|agg-safety|service-accounts|multi-accounts|password-failures|reassigned)\/run$/.exec(route);
     if (ow) {
       const t = need();
       const b = await readJson(req);
@@ -1094,6 +1094,16 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       const key = tenant ?? t.label ?? 'tenant';
       const work = async (progress: (m: string) => void) => {
         switch (kind) {
+          case 'lifecycle-settings': {
+            const o = await lifecycleSettings(t, { onProgress: progress });
+            const rows = o.rows.map((x) => [x.profile, x.state, x.kind === 'leaver' ? 'leaver state' : 'active state', x.enabled ? 'on' : 'off', x.people, x.accounts, x.removesAccess ? 'yes' : 'no', x.grants, x.findings.join('; ') || null] as Cell[]);
+            return { extra: o, table: tableResult('What each lifecycle state does', ['Identity profile', 'Lifecycle state', 'Kind', 'State is', 'People', 'Accounts', 'Removes all access', 'Access profiles granted', 'Findings'], rows, Date.now(), o.notes) };
+          }
+          case 'gov-groups': {
+            const o = await governanceGroups(t, { onProgress: progress });
+            const rows = o.rows.map((x) => [x.group, x.owner || null, x.ownerState, x.members, x.activeMembers, x.left.join(', ') || null, x.usedIn, x.findings.join('; ') || null] as Cell[]);
+            return { extra: o, table: tableResult('Governance groups', ['Group', 'Owner', 'Owner state', 'Members', 'Active members', 'Members who left', 'Used in', 'Findings'], rows, Date.now(), o.notes) };
+          }
           case 'outside-model': {
             const o = await accessOutsideModel(t, { query, onProgress: progress });
             const rows = o.people.map((x) => [x.person, x.entitlement, x.source, x.privileged ? 'yes' : null] as Cell[]);
@@ -1106,8 +1116,8 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
           }
           case 'agg-safety': {
             const o = await aggregationSafety(t, { now, days: num('days', 1, 90, 14), onProgress: progress });
-            const rows = o.rows.map((x) => [x.source, x.type, x.authoritative ? 'yes' : null, x.deleteThreshold, x.runs, x.failed, x.thresholdHits, x.lastOk ? x.lastOk.slice(0, 16).replace('T', ' ') : null, x.lastRemoved, x.findings.join('; ') || null] as Cell[]);
-            return { extra: o, table: tableResult('Aggregation safety', ['Source', 'Type', 'Authoritative', 'Delete threshold (%)', 'Aggregations', 'Failed', 'Threshold reached', 'Last good aggregation', 'Accounts removed last run', 'Findings'], rows, Date.now(), o.notes) };
+            const rows = o.rows.map((x) => [x.source, x.type, x.authoritative ? 'yes' : null, x.deleteThreshold, x.runs, x.failed, x.lastOk ? x.lastOk.slice(0, 16).replace('T', ' ') : null, x.findings.join('; ') || null] as Cell[]);
+            return { extra: o, table: tableResult('Aggregation safety', ['Source', 'Type', 'Authoritative', 'Delete threshold (%)', 'Aggregations', 'Failed', 'Last good aggregation', 'Findings'], rows, Date.now(), o.notes) };
           }
           case 'service-accounts': {
             const o = await serviceAccounts(t, { now, unusedDays: num('unusedDays', 7, 730, 90), onProgress: progress });
@@ -1158,11 +1168,6 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
             const o = await attributeSyncDrift(t, { sourceId: ids[0]!, now, days: num('days', 1, 90, 14), onProgress: progress });
             const rows = o.rows.map((x) => [x.person, x.account, x.identityAttribute, x.accountAttribute, x.inIsc, x.onAccount] as Cell[]);
             return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult(`Attribute sync drift: ${o.source}`, ['Person', 'Account', 'Identity attribute', 'Account attribute', 'Value in ISC', 'Value on the account'], rows, Date.now(), o.notes) };
-          }
-          case 'deleted': {
-            const o = await deletedAccessItems(t, { now, days: num('days', 1, 365, 90), onProgress: progress });
-            const rows = o.rows.map((x) => [x.when.slice(0, 16).replace('T', ' '), x.type, x.item, x.by, x.event] as Cell[]);
-            return { extra: o, table: tableResult('Deleted access items', ['When', 'Type', 'Item', 'Deleted by', 'Event'], rows, Date.now(), o.notes) };
           }
           case 'group-approvals': {
             const o = await groupApprovals(t, { now, onProgress: progress });
