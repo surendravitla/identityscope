@@ -25,7 +25,7 @@
       ['certs', 'Certifications', 'campaigns reviewers progress rubber stamp'], ['sod', 'Separation of duties', 'sod toxic conflicts rules'],
       ['coverage', 'Review coverage', 'certified access never reviewed'], ['outliers', 'Access outliers', 'peer unusual compared with peers'],
       ['speed', 'Provisioning speed', 'slow removals how long'], ['adminaccts', 'Admin accounts', 'privileged admin service test accounts linked'],
-      ['exceptions', 'Exceptions', 'accepted risk exception register'], ['changes', 'Change history', 'snapshot drift baseline approved release what changed'],
+      ['exceptions', 'Exceptions', 'accepted risk exception register'], ['trail', 'Request trail', 'access request approvals approver comment decision audit history who approved'], ['chain', 'Approver chain', 'approval schemes who approves governance group revoke approval'], ['changes', 'Change history', 'snapshot drift baseline approved release what changed'],
       ['evidence', 'Evidence pack', 'auditor zip excel evidence']]);
     add('roles', 'Role tools', function () { return state; }, 'roleTab', [['compare', 'Compare roles', 'role differences'], ['impact', 'Preview a role change', 'criteria membership who gains loses simulate'], ['mining', 'Find candidate roles', 'role mining common access']]);
     add('monthly', 'Insights', function () { return state.inz; }, 'tab', [['monthly', 'Monthly report', 'management summary trend'], ['reclaim', 'License reclaim', 'cost dormant licenses save money'], ['requests', 'Access requests', 'approvers requested reject rate']]);

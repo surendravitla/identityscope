@@ -2,6 +2,24 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.22.0
+
+Five features the SailPoint developer community keeps asking for, all read-only:
+
+- **Audit > Request trail**: every access request with each approval step (approver, decision,
+  comment, time, original approver when forwarded) and how it ended. Filter by access item and
+  person; one row per step in the download. New schedulable report: *Access request audit trail*.
+- **Audit > Approver chain**: who approves requests and revokes, step by step, for every access
+  profile, role and requestable entitlement, with problems flagged (no approval, no owner, empty or
+  deleted governance group).
+- **Warnings > Accounts expiring**: accounts whose expiry attribute (AD `accountExpires` or any date
+  attribute) is close, and expired accounts still enabled.
+- **Warnings > Revokes not done**: certification revokes the person still holds after sign-off.
+- **Lookup > Person > Timeline**: lifecycle changes, audit events, account changes and access
+  requests in one list, newest first.
+- Three read-only endpoints added to the allow-list: `GET /access-profiles/v1`, `GET /roles/v1` and
+  `GET /entitlements/v1/{id}/entitlement-request-config`.
+
 ## 0.21.0
 
 One home for every tool, a quick finder, and one new check:

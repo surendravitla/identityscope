@@ -1,0 +1,36 @@
+id: access-request-audit-trail
+name: Access request audit trail
+description: >-
+  Every access request of the last days with each approval step: who decided, the decision,
+  the approver's comment and when, and how the request ended. One row per approval step, so it
+  can go to auditors as approval evidence. Needs an org admin's token.
+category: Requests
+tags: [audit, approvals, evidence]
+params:
+  days:
+    type: number
+    description: Submitted in the last how many days
+    default: 30
+from:
+  dataset: accessRequests
+where: { field: request.created, op: newerThanDays, value: "${days}" }
+expand:
+  path: request.approvalDetails
+  as: approval
+  keepEmpty: true
+columns:
+  - { field: request.created, label: Submitted, format: date }
+  - { field: request.requestedFor.name, label: Requested for }
+  - { field: request.requester.name, label: Requested by }
+  - { field: request.name, label: Access }
+  - { field: request.type, label: Access type }
+  - { field: request.requestType, label: Request type }
+  - { field: request.requesterComment.comment, label: Requester comment }
+  - { field: approval.currentOwner.name, label: Approver }
+  - { field: approval.originalOwner.name, label: Original approver }
+  - { field: approval.status, label: Decision }
+  - { field: approval.modified, label: Decided, format: date }
+  - { field: approval.comment, label: Approver comment }
+  - { field: request.state, label: Final state }
+  - { field: request.errorMessages, label: Errors, format: list }
+sort: [-request.created]

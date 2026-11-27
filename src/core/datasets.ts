@@ -434,7 +434,18 @@ export const DATASETS: Record<DatasetName, DatasetInfo> = {
       f('accessRequestPhases.name', 'Phases', 'list'),
       f('errorMessages', 'Errors', 'list'),
       f('removeDate', 'Remove date', 'date'),
+      f('approvalDetails', 'Approval steps', 'list', { expandable: true, itemAlias: 'approval' }),
     ],
+    itemFields: {
+      approvalDetails: [
+        f('currentOwner.name', 'Approver'),
+        f('originalOwner.name', 'Original approver'),
+        f('scheme', 'Approver kind'),
+        f('status', 'Decision'),
+        f('modified', 'Decided', 'date'),
+        f('comment', 'Approver comment'),
+      ],
+    },
   },
 };
 

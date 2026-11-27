@@ -7,7 +7,7 @@ made for two groups:
 
 - **Customers on the ISC Standard suite.** There, Access Intelligence Center is view-only and the
   number of workflows is limited. IdentityScope lets you build your own reports with point-and-click
-  filters (42 ready-made), export them to Excel, CSV or HTML, deliver them on a schedule by email,
+  filters (43 ready-made), export them to Excel, CSV or HTML, deliver them on a schedule by email,
   Teams or Slack, get alerts that explain *why* things fail, preview a role change before saving it,
   and hand auditors an evidence pack.
 - **Partners and consultants who look after several customer tenants.** ISC works one tenant at a
@@ -31,7 +31,7 @@ It has four parts that share one engine:
 | Part | For | What it does |
 | --- | --- | --- |
 | Report screen (`identityscope ui`, or double-click `launcher/IdentityScope.cmd` on Windows) | Everyone | Connect, pick a report, run it, see the table, download Excel/CSV/HTML, design your own, health check |
-| Report library | Everyone | 42 ready-made reports |
+| Report library | Everyone | 43 ready-made reports |
 | `identityscope` command line and scheduler | Admins, ops | Run reports, save files, email them or post to Teams or Slack on a schedule (Docker, cron, GitHub Actions) |
 | Report Builder in the SailPoint UI Development Kit | Admins, auditors | Pick or design a report on screen, preview it, export it |
 
@@ -106,6 +106,13 @@ the hard way. Seven tabs:
   optionally people past their start date still in a pre-hire lifecycle state.
 - **Missed leavers**: people whose account on their own HR source is disabled while ISC treats them as
   active, and leavers who still have enabled accounts, roles or access profiles.
+- **Accounts expiring**: accounts whose expiry date is close (Active Directory `accountExpires`, or
+  any date attribute you name, on the sources you pick), and expired accounts ISC still shows as
+  enabled. Reads FILETIME, ISO dates, yyyyMMdd, MM/dd/yyyy and Unix times; 0 and the AD maximum mean
+  never.
+- **Revokes not done**: items a reviewer revoked in a certification that the person still holds after
+  sign-off (the removal failed, is still running, or the item also comes another way), and revokes
+  still waiting for sign-off.
 - **Access ending**: access granted with an end date (from completed access requests), which ISC
   removes on that date, grouped by manager so each manager can be told in time.
 - **Waiting on leavers**: open certification reviews and pending access approvals assigned to
@@ -142,6 +149,14 @@ All of it uses scopes you already have (`sp:search:read`, `idn:access-request-st
   removals (disable, delete) that took longer than your limit or are still not done.
 
 - **Admin accounts**: admin, service and test accounts (by words in the account name) linked to a person.
+- **Request trail**: every access request of the period with each approval step: who decided, the
+  decision, their comment and when, the original approver when a step was forwarded, and how the
+  request ended. Filter by access item and person; the download has one row per step, ready as
+  approval evidence. Also a schedulable report, *Access request audit trail*.
+- **Approver chain**: who approves a request, in what order, and who approves a revoke, for every
+  access profile, role and requestable entitlement (at most 300, one call each). Flags requestable
+  access that needs no approval, owner steps without an owner, and governance groups that are empty
+  or deleted.
 - **Exceptions**: a register of accepted findings. Accept an item from an instant check tile with a
   reason, who accepted it and an end date (at most two years); until then it is left out of that
   tile, here and in scheduled and all-tenant checks. Expired and ended exceptions stay on record.
@@ -270,7 +285,8 @@ exist, ready to hand over. Click an owner to see everything they own.
 
 - **Person**: search by name, username or email. Shows lifecycle state, manager and profile, every
   account (disabled, locked, privileged, password date), all access and whether it was assigned
-  directly, provisioning of the last 30 days with errors, access requests, audit events, and plain
+  directly, provisioning of the last 30 days with errors, access requests, audit events, a **timeline**
+  that puts lifecycle changes, audit events, account changes and access requests in one list, and plain
   hints such as "Locked account: Active Directory" or "1 provisioning change failed: Create Account on
   Salesforce: Duplicate username". Made for "why can't this person log in?"
 - **Source**: every source with its connection status and last aggregation, then per source: account,
@@ -578,7 +594,7 @@ returns certifications the token's identity may review, so run it with a certifi
 
 ## Security
 
-- **Read-only**: every request is checked against a fixed allow-list of thirty-three read endpoints (plus three opt-in connector diagnostics, see below) before it
+- **Read-only**: every request is checked against a fixed allow-list of thirty-six read endpoints (plus three opt-in connector diagnostics, see below) before it
   is sent; anything else is refused, including in the UI Development Kit adapter.
 - **No other servers involved**: data travels only between ISC and where you run the tool.
 - **Secrets**: read from environment variables; the config loader warns when one is written in a file.

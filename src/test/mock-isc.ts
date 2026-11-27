@@ -182,6 +182,9 @@ export const CORRELATED_ACCOUNTS = Array.from({ length: 300 }, (_, i) => ({
   ...(i === 1 ? { created: daysAgo(400), identity: { id: 'id-u0001', name: 'User 0001' }, attributes: { lastLogonTimestamp: String((Date.parse(daysAgo(200)) + 11_644_473_600_000) * 10_000) } } : {}),
   ...(i === 2 ? { created: daysAgo(400), attributes: { lastLogonTimestamp: daysAgo(10) } } : {}),
   ...(i === 3 ? { created: daysAgo(400), attributes: { lastLogonTimestamp: '0' } } : {}),
+  // Account expiry (AD accountExpires FILETIME): one in 5 days, one expired 3 days ago but still enabled.
+  ...(i === 4 ? { identity: { id: 'id-u0004', name: 'User 0004' }, attributes: { accountExpires: String((Date.parse(daysAhead(5)) + 11_644_473_600_000) * 10_000) } } : {}),
+  ...(i === 5 ? { attributes: { accountExpires: String((Date.parse(daysAgo(3)) + 11_644_473_600_000) * 10_000) } } : {}),
 }));
 
 export const ENTITLEMENTS = [
@@ -354,6 +357,11 @@ export const CONFIG_LISTS: Record<string, Record<string, unknown>[]> = {
     { name: 'department', displayName: 'Department', standard: false, type: 'string', multi: false, searchable: true, system: false, sources: [{ type: 'rule', properties: { ruleType: 'IdentityAttribute', ruleName: 'Cloud Promote Department' } }] },
     { name: 'email', displayName: 'Email', standard: true, type: 'string', multi: false, searchable: true, system: false },
   ],
+  '/access-profiles/v1': [
+    { id: 'ap-vpn', name: 'VPN', requestable: true, owner: { type: 'IDENTITY', id: 'id-bob', name: 'Bob Stone' }, source: { id: 'src-ad', name: 'Active Directory' }, accessRequestConfig: { commentsRequired: true, approvalSchemes: [{ approverType: 'MANAGER', approverId: null }, { approverType: 'GOVERNANCE_GROUP', approverId: 'wg-1' }] }, revocationRequestConfig: { approvalSchemes: [{ approverType: 'OWNER', approverId: null }] } },
+    { id: 'ap-fin', name: 'Finance Apps', requestable: true, source: { id: 'src-sf', name: 'Salesforce' }, accessRequestConfig: { approvalSchemes: [] } },
+  ],
+  '/roles/v1': [{ id: 'role-fin', name: 'Finance', requestable: true, owner: { type: 'IDENTITY', id: 'id-frank', name: 'Frank Ito' }, accessRequestConfig: { approvalSchemes: [{ approverType: 'GOVERNANCE_GROUP', approverId: 'wg-gone' }] } }],
   '/workgroups/v1': [{ id: 'wg-1', name: 'IAM Team', description: 'Approves IAM changes', owner: { type: 'IDENTITY', id: 'id-bob', name: 'Bob Stone' }, memberCount: 3 }],
   '/sod-policies/v1': [{ id: 'sod-1', name: 'Payroll vs Finance', description: 'Pay and approve', state: 'ENFORCED', type: 'CONFLICTING_ACCESS_BASED', violationOwnerAssignmentConfig: { assignmentRule: 'MANAGER' } }],
   '/password-policies/v1': [{ id: 'pp-1', name: 'Default', minLength: 12, requireStrongAuthn: true }],
@@ -812,6 +820,7 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
       if (srcOne && req.method === 'GET') return SOURCE_DETAILS[srcOne[1]!] ? reply(200, SOURCE_DETAILS[srcOne[1]!]) : reply(404, { messages: [{ text: 'not found' }] });
       const role = /^\/roles\/v1\/([^/]+)$/.exec(url.pathname);
       if (role) return ROLE_DEFINITIONS[role[1]!] ? reply(200, ROLE_DEFINITIONS[role[1]!]) : reply(404, { messages: [{ text: 'role not found' }] });
+      if (/^\/entitlements\/v1\/[^/]+\/entitlement-request-config$/.test(url.pathname)) return reply(200, { accessRequestConfig: { approvalSchemes: [{ approverType: 'ENTITLEMENT_OWNER', approverId: null }] }, revocationRequestConfig: { approvalSchemes: [] } });
       const m = /^\/certifications\/v1\/([^/]+)\/access-review-items$/.exec(url.pathname);
       if (m) return list((REVIEW_ITEMS[m[1]!] ?? []) as Record<string, unknown>[]);
       return reply(404, { error: 'not found' });

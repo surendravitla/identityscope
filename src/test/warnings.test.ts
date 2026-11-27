@@ -160,6 +160,26 @@ describe('warnings', () => {
         assert.equal(s['state'], 'done', `${kind}: ${JSON.stringify(s).slice(0, 200)}`);
         check(s['extra'] as Record<string, unknown>);
       }
+      // 0.22.0 tabs, end to end against the mock tenant.
+      const run = async (kind: string, body: unknown) => {
+        const r = await call(`/api/warnings/${kind}/run`, 'POST', body);
+        assert.equal(r.status, 202, kind);
+        const s = await done(String(r.data['job']));
+        assert.equal(s['state'], 'done', `${kind}: ${JSON.stringify(s).slice(0, 300)}`);
+        return s['extra'] as Record<string, unknown>;
+      };
+      assert.equal((await call('/api/warnings/account-expiry/run', 'POST', {})).status, 400, 'a source is required');
+      assert.equal((await call('/api/warnings/account-expiry/run', 'POST', { sourceIds: ['src-ad'], attribute: 'bad name!' })).status, 400);
+      const exp = await run('account-expiry', { sourceIds: ['src-ad'], days: 30 });
+      assert.deepEqual((exp['totals'] as { expiring: number; expiredEnabled: number }), { ...(exp['totals'] as object), expiring: 1, expiredEnabled: 1 });
+      const chain = await run('approver-chain', {});
+      const rows = chain['rows'] as { name: string; request: string[]; flags: string[] }[];
+      assert.deepEqual(rows.find((x) => x.name === 'VPN')!.request, ['1. Manager of the person', '2. Governance group: IAM Team']);
+      assert.ok(rows.find((x) => x.name === 'Finance')!.flags.some((f) => /no longer exists/.test(f)));
+      const trail = await run('request-trail', { days: 60 });
+      assert.ok((trail['requests'] as unknown[]).length >= 3);
+      const rev = await run('revokes', { days: 90 });
+      assert.equal((rev['totals'] as { revokes: number }).revokes, 1, 'Carl’s VPN revoke in Q3');
       const again = await done(String((await call('/api/warnings/admins/run', 'POST', {})).data['job']));
       assert.ok((again['extra'] as { since: string | null }).since, 'the second look knows when the first was');
       assert.equal((await call('/api/warnings/nope/run', 'POST', {})).status, 404);

@@ -9,6 +9,7 @@ import { DATASETS } from '../core/datasets.js';
 import { CHECKS, checksHeadline, checksTable, runChecks, type CheckSetting } from '../core/checks.js';
 import { discoverFields, pickOptions } from '../core/discover.js';
 import { findPeople, personDetail, sourceDetail, sourcesOverview } from '../core/lookup.js';
+import { accountExpiry, approverChain, personTimeline, requestTrail, revokesNotDone, TRAIL_HEADERS, trailRows } from '../core/governance-trail.js';
 import { certificationsOverview } from '../core/certs.js';
 import { COMPARE_KINDS, applyIgnore, compareTenants, settingKey, type CompareKind } from '../core/compare.js';
 import { ownershipOverview } from '../core/ownership.js';
@@ -986,7 +987,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       writeFileSync(settingsFile, JSON.stringify({ ...cur, checks, warnings: out }, null, 2));
       return send(res, 200, { saved: true });
     }
-    const wm = /^POST \/api\/warnings\/(access-ending|stuck|reminders|admins|catalog|people|growth)\/run$/.exec(route);
+    const wm = /^POST \/api\/warnings\/(access-ending|stuck|reminders|admins|catalog|people|growth|account-expiry|revokes|request-trail|approver-chain)\/run$/.exec(route);
     if (wm) {
       const t = need();
       const b = await readJson(req);
@@ -994,6 +995,11 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       const key = tenant ?? t.label ?? 'tenant';
       const kind = wm[1]!;
       const now = opts.now?.() ?? new Date();
+      const expiryInput = { ids: (Array.isArray(b['sourceIds']) ? (b['sourceIds'] as unknown[]) : []).map(String).filter((x) => /^[A-Za-z0-9-]{1,64}$/.test(x)).slice(0, 20), attribute: typeof b['attribute'] === 'string' && b['attribute'].trim() ? b['attribute'].trim() : 'accountExpires' };
+      if (kind === 'account-expiry') {
+        if (!expiryInput.ids.length) return send(res, 400, { error: 'Pick at least one source.' });
+        if (!ATTRIBUTE_NAME.test(expiryInput.attribute)) return send(res, 400, { error: 'The attribute name may only use letters, digits and _.' });
+      }
       const work = async (progress: (m: string) => void) => {
         switch (kind) {
           case 'access-ending': {
@@ -1027,6 +1033,27 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
             const o = await peopleEnding(t, { ...(warnSettings().people ?? {}), now, days: days(1, 365, 30), onProgress: progress });
             const rows = [...o.pastEnd.map((x) => ['Past end date', x.person, x.endDate.slice(0, 10), x.daysLeft, x.manager ?? null, x.lifecycle ?? null] as Cell[]), ...o.endingSoon.map((x) => ['Ending soon', x.person, x.endDate.slice(0, 10), x.daysLeft, x.manager ?? null, x.lifecycle ?? null] as Cell[])];
             return { extra: o, table: tableResult('People at or past their end date', ['Group', 'Person', 'End date', 'Days left', 'Manager', 'Lifecycle state'], rows, Date.now(), o.notes) };
+          }
+          case 'account-expiry': {
+            const { ids, attribute } = expiryInput;
+            const o = await accountExpiry(t, { now, days: days(1, 365, 30), sourceIds: ids, attribute, onProgress: progress });
+            const rows = o.rows.map((x) => [x.account, x.person ?? null, x.source, x.expires, x.daysLeft, x.disabled ? 'disabled' : 'enabled', x.raw] as Cell[]);
+            return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult(`Accounts expiring (${attribute})`, ['Account', 'Person', 'Source', 'Expires', 'Days left', 'Account', 'Value in ISC'], rows, Date.now(), o.notes) };
+          }
+          case 'revokes': {
+            const o = await revokesNotDone(t, { now, days: days(7, 365, 90), onProgress: progress });
+            const rows = o.rows.map((x) => [x.person, x.access, x.accessType, x.campaign, x.certification, x.reviewer ?? null, x.signedOff ? x.signedOff.slice(0, 10) : null, x.daysSinceSignOff, x.status, x.alsoFromRole ? 'yes' : null] as Cell[]);
+            return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('Revoked in a certification but still held', ['Person', 'Access', 'Type', 'Campaign', 'Certification', 'Reviewer', 'Signed off', 'Days since sign-off', 'Status', 'Person also has roles or access profiles'], rows, Date.now(), o.notes) };
+          }
+          case 'request-trail': {
+            const text = (k: string) => (typeof b[k] === 'string' ? (b[k] as string).slice(0, 200) : undefined);
+            const o = await requestTrail(t, { now, days: days(1, 365, 30), item: text('item'), person: text('person'), onProgress: progress });
+            return { extra: { ...o, requests: o.requests.slice(0, 3000), more: Math.max(0, o.requests.length - 3000) }, table: tableResult('Access request audit trail', TRAIL_HEADERS, trailRows(o) as Cell[][], Date.now(), o.notes) };
+          }
+          case 'approver-chain': {
+            const o = await approverChain(t, { onProgress: progress });
+            const rows = o.rows.map((x) => [x.type, x.name, x.source ?? null, x.owner ?? null, x.requestable ? 'yes' : 'no', x.request.join(' → ') || null, x.revoke.join(' → ') || null, x.commentsRequired ? 'yes' : 'no', x.flags.join('; ') || null] as Cell[]);
+            return { extra: o, table: tableResult('Approver chain', ['Type', 'Name', 'Source', 'Owner', 'Requestable', 'Request approvals', 'Revoke approvals', 'Comment required', 'Problems'], rows, Date.now(), o.notes) };
           }
           default: {
             const st = warnSettings();
@@ -1542,7 +1569,8 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     if (personRoute) {
       const t = need();
       try {
-        return send(res, 200, await personDetail(t, personRoute[1]!));
+        const d = await personDetail(t, personRoute[1]!);
+        return send(res, 200, { ...d, timeline: personTimeline(d) });
       } catch (e) {
         const st = (e as { status?: number }).status;
         throw new HttpProblem(st === 404 ? 404 : st === 403 ? 403 : 502, `Could not read this person: ${(e as Error).message}`);
