@@ -186,6 +186,7 @@ export async function checkAllTenants(o: {
   let done = 0;
   // One line that says where every tenant is, from the first second on.
   const where = new Map<string, string>(tenants.map((t) => [t.name, 'waiting']));
+  const counts = new Map<string, string>();
   const tell = () => o.onProgress?.(`${done} of ${tenants.length} tenants done · ${[...where.entries()].map(([n, w]) => `${n}: ${w}`).join(' · ')}`);
   tell();
   const work = async () => {
@@ -217,7 +218,9 @@ export async function checkAllTenants(o: {
         }
         const results = await runChecks({ transport, loadReport: o.loadReport, settings: o.settings, previous, only: o.only, now: o.now, concurrency: 2, accepted: o.acceptedFor?.(key), onProgress: (m) => {
           const p = /^Checked (\d+) of (\d+)/.exec(m);
-          where.set(t.name, p ? `${p[1]} of ${p[2]} checks` : m);
+          const c = /^Checking: (.*)$/.exec(m);
+          if (p) counts.set(t.name, `${p[1]} of ${p[2]} checks`);
+          where.set(t.name, `${counts.get(t.name) ?? 'starting'}${c ? `, now ${c[1]}` : ''}`);
           tell();
         } });
         o.history?.recordChecks(key, results);

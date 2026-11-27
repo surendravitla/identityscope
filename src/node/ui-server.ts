@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { getHeapStatistics } from 'node:v8';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
@@ -120,6 +121,8 @@ interface Job {
   extra?: unknown;
   /** Set by the Stop button: the job ends at its next request to ISC. */
   stopped?: boolean;
+  /** Stopped by the memory guard, not by the person. */
+  memoryStop?: boolean;
   /** Cancels the job's requests that are still waiting for ISC when Stop is pressed. */
   abort?: AbortController;
   /** Its error was added to the support file's list. */
@@ -194,7 +197,11 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
   const baseEnv = opts.env ?? process.env;
   const env = () => mergedEnv(baseEnv, home);
   const exec = opts.exec ?? realExec;
-  const log = opts.log ?? (() => {});
+  const log0 = opts.log ?? (() => {});
+  const log = (l: string) => {
+    doing = l.slice(0, 200);
+    log0(l);
+  };
   // The last errors, for the support file (redacted there).
   const recentErrors: string[] = [];
   const noteError = (m: string) => {
@@ -216,6 +223,60 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
   };
   const scheduleRuns = new Map<string, { state: 'running' | 'done'; outcome?: JobOutcome }>();
   const jobs = new Map<string, Job>();
+  // ---------- staying alive on very large tenants ----------
+  // 1. While something runs, a small file says what it was doing. If the program dies (the window
+  //    just closes), the next start can say where it stopped. Nothing about people is in it.
+  // 2. When memory is nearly full, running work is stopped with a clear message instead of a crash.
+  const activityFile = join(home, 'last-activity.json');
+  let lastCrash: Record<string, unknown> | undefined;
+  try {
+    if (existsSync(activityFile)) {
+      lastCrash = JSON.parse(readFileSync(activityFile, 'utf8')) as Record<string, unknown>;
+      unlinkSync(activityFile);
+    }
+  } catch {
+    /* unreadable: ignore */
+  }
+  let doing = '';
+  let lastWritten = '';
+  const MEMORY_STOP = 'Stopped: this needs more memory than IdentityScope has on this computer. Nothing was changed. Check fewer tenants at once, or tell us which check it was (shown in the progress line).';
+  const guard = setInterval(() => {
+    const running = [...jobs.values()].filter((j) => j.state === 'running');
+    for (const j of jobs.values()) if (j.memoryStop && j.state === 'error' && j.error !== MEMORY_STOP) j.error = MEMORY_STOP;
+    if (!running.length) {
+      if (lastWritten) {
+        lastWritten = '';
+        try {
+          unlinkSync(activityFile);
+        } catch {
+          /* already gone */
+        }
+      }
+      return;
+    }
+    const h = getHeapStatistics();
+    const mb = (n: number) => Math.round(n / 1048576);
+    const line = JSON.stringify({ at: new Date().toISOString(), doing, progress: running.map((j) => j.progress).join(' | ').slice(0, 600), memoryMB: mb(h.used_heap_size), limitMB: mb(h.heap_size_limit), version: opts.version });
+    if (line !== lastWritten) {
+      lastWritten = line;
+      try {
+        writeFileSync(activityFile, line, { mode: 0o600 });
+      } catch {
+        /* the folder may be read-only */
+      }
+    }
+    // IDENTITYSCOPE_MEMORY_STOP_MB sets the limit by hand (also used by the tests).
+    const byHand = Number(env()['IDENTITYSCOPE_MEMORY_STOP_MB']);
+    if (h.used_heap_size > (byHand > 0 ? byHand * 1048576 : 0.82 * h.heap_size_limit)) {
+      for (const j of running) {
+        j.memoryStop = true;
+        j.stopped = true;
+        j.abort?.abort();
+      }
+      noteError(`memory guard: stopped ${running.length} job(s) at ${mb(h.used_heap_size)} of ${mb(h.heap_size_limit)} MB while ${doing}`);
+    }
+  }, 1000);
+  guard.unref();
   const evidencePacks = new Map<string, EvidencePack>();
   let partnerLast: { at: string; headline: string; results: TenantCheck[] } | undefined;
   let transport: Transport | undefined;
@@ -358,6 +419,11 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       return transport;
     };
 
+    if (route === 'GET /api/last-crash') return send(res, 200, { crash: lastCrash ?? null });
+    if (route === 'POST /api/last-crash/dismiss') {
+      lastCrash = undefined;
+      return send(res, 200, {});
+    }
     if (route === 'GET /api/state') {
       const e = envCreds();
       return send(res, 200, {
@@ -807,6 +873,8 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
             settings: readCheckSettings(home),
             history,
             ids,
+            // One tenant at a time: three large tenants side by side need three times the memory.
+            concurrency: 1,
             onProgress: progress,
           });
           if (jobContext.getStore()?.stopped) throw new Stopped();
@@ -1910,7 +1978,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       return send(res, 200, {
         state: job.state,
         progress: job.progress,
-        error: job.error,
+        error: job.memoryStop && job.state === "error" ? MEMORY_STOP : job.error,
         seconds: Math.round((Date.now() - job.started) / 100) / 10,
         extra: job.state === 'done' ? job.extra : undefined,
         result: r && {
@@ -2237,6 +2305,12 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     token,
     close: () =>
       new Promise<void>((r) => {
+        clearInterval(guard);
+        try {
+          unlinkSync(activityFile);
+        } catch {
+          /* nothing was running */
+        }
         server.closeAllConnections?.();
         server.close(() => r());
       }),

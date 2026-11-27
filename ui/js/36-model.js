@@ -175,3 +175,18 @@
         r.findings.length ? el('div', {}, r.findings.map(function (f) { return el('div', { className: 'small', style: 'color:var(--danger)', text: f }); })) : ''];
     }, 'Governance groups')));
   }
+
+  // If the program closed by itself last time, say where it was (from the small activity file).
+  function showLastCrash() {
+    api('/api/last-crash').then(function (r) {
+      var c = r && r.crash;
+      if (!c || $('crash-note')) return;
+      var box = el('div', { id: 'crash-note', className: 'error', style: 'margin:12px auto;max-width:1240px;display:flex;gap:12px;align-items:flex-start' },
+        el('div', { style: 'flex:1' }, el('b', { text: 'IdentityScope closed unexpectedly last time. ' }),
+          'It was ' + (c.doing || 'working') + ' (' + String(c.at || '').slice(0, 16).replace('T', ' ') + ' UTC). Progress: ' + (c.progress || 'unknown') + '. Memory in use: ' + c.memoryMB + ' of ' + c.limitMB + ' MB. Please send this line when you report it.'),
+        el('button', { className: 'btn sm', text: 'Dismiss', onclick: function () { api('/api/last-crash/dismiss', 'POST', {}); box.remove(); } }));
+      var host = document.querySelector('header');
+      if (host && host.parentNode) host.parentNode.insertBefore(box, host.nextSibling);
+    }).catch(function () {});
+  }
+  setTimeout(showLastCrash, 1200);

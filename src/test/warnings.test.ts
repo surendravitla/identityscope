@@ -206,6 +206,8 @@ describe('warnings', () => {
       assert.deepEqual((nu['rows'] as { user: string }[]).map((x) => x.user), ['Carl Diaz']);
       for (const k of ['sync', 'sessions', 'risk']) await job(`/api/nerm/${k}/run`, {});
       assert.ok(mock.log.filter((l) => l.path.startsWith('/nerm/')).every((l) => l.method === 'GET' && l.status !== 401), 'NERM got the ISC token and only GETs');
+      // 0.25.3: if the program died last time, the next start says where (crash trail).
+      assert.deepEqual((await call('/api/last-crash')).data, { crash: null });
       const again = await done(String((await call('/api/warnings/admins/run', 'POST', {})).data['job']));
       assert.ok((again['extra'] as { since: string | null }).since, 'the second look knows when the first was');
       assert.equal((await call('/api/warnings/nope/run', 'POST', {})).status, 404);

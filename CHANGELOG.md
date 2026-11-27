@@ -2,6 +2,20 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.25.3
+
+For the program window closing by itself during *Check all tenants*:
+
+- **Memory guard.** When memory is nearly full, running work is stopped with a clear message instead
+  of the program dying. (`IDENTITYSCOPE_MEMORY_STOP_MB` sets the limit by hand.)
+- **One tenant at a time** in *Check all tenants*, so three large tenants do not need three times
+  the memory.
+- **Crash trail.** While something runs, a small file records what it is doing (no personal data).
+  If the program closes unexpectedly, the next start shows a red line: what it was doing, which
+  tenant and check, and how much memory was in use.
+- The progress line names the check that is running ("acme-qa: 7 of 16 checks, now Leavers with
+  enabled accounts").
+
 ## 0.25.2
 
 - Docs only: the README and user guide explain the Windows SmartScreen warning and how to check a

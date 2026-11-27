@@ -455,6 +455,7 @@ export async function runChecks(o: RunChecksOptions): Promise<CheckResult[]> {
       const s = { ...spec.defaults, ...(o.settings?.[spec.id] ?? {}) } as Required<Pick<CheckSetting, 'warn' | 'bad'>> & CheckSetting & { days: number | undefined };
       const prev = o.previous?.[spec.id];
       const started = Date.now();
+      o.onProgress?.(`Checking: ${spec.label}`);
       const params: Record<string, unknown> = {};
       if (spec.daysParam && s.days !== undefined) params[spec.daysParam] = s.days;
       const base = {
