@@ -66,6 +66,8 @@ const READ_ONLY: { method: Request['method']; pattern: RegExp }[] = [
   { method: 'GET', pattern: /^\/connector-rules\/v1$/ },
   { method: 'GET', pattern: /^\/identity-attributes\/v1$/ },
   { method: 'GET', pattern: /^\/workgroups\/v1$/ },
+  { method: 'GET', pattern: /^\/workgroups\/v1\/[A-Za-z0-9-]+\/members$/ },
+  { method: 'GET', pattern: /^\/sources\/v1\/[A-Za-z0-9-]+\/attribute-sync-config$/ },
   { method: 'GET', pattern: /^\/sod-policies\/v1$/ },
   { method: 'GET', pattern: /^\/password-policies\/v1$/ },
   { method: 'GET', pattern: /^\/trigger-subscriptions\/v1$/ },
@@ -261,6 +263,9 @@ async function* pageKnown(
 }
 
 /** Offset paging (at most 250 per page) up to ISC's 10,000 limit. */
+/** Lists whose page size is smaller than the usual 250 (from the API specification). */
+const PAGE_LIMITS: Record<string, number> = { '/roles/v1': 50 };
+
 async function* pageOffset(
   t: Transport,
   path: string,
@@ -272,6 +277,7 @@ async function* pageOffset(
   let seen = 0;
   let total: number | undefined = opts.knownTotal;
   let previousIds = new Set<string>();
+  const pageSize = PAGE_LIMITS[path] ?? PAGE_SIZE;
   for (;;) {
     const first = offset === 0;
     if (offset >= LIST_CAP) {
@@ -281,7 +287,7 @@ async function* pageOffset(
     const res = await t.request({
       method: 'GET',
       path,
-      query: { ...query, limit: Math.min(PAGE_SIZE, LIST_CAP - offset), offset, ...(first && opts.withCount ? { count: true } : {}) },
+      query: { ...query, limit: Math.min(pageSize, LIST_CAP - offset), offset, ...(first && opts.withCount ? { count: true } : {}) },
     });
     if (first && opts.withCount) {
       const header = Number(res.headers['x-total-count']);
@@ -302,7 +308,7 @@ async function* pageOffset(
       yield item;
       if (++seen >= max) return;
     }
-    if (page.length < Math.min(PAGE_SIZE, LIST_CAP - offset)) return;
+    if (page.length < Math.min(pageSize, LIST_CAP - offset)) return;
     offset += page.length;
     if (total !== undefined && offset >= total) return;
   }

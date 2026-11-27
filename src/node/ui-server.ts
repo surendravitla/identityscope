@@ -9,6 +9,9 @@ import { DATASETS } from '../core/datasets.js';
 import { CHECKS, checksHeadline, checksTable, runChecks, type CheckSetting } from '../core/checks.js';
 import { discoverFields, pickOptions } from '../core/discover.js';
 import { findPeople, personDetail, sourceDetail, sourcesOverview } from '../core/lookup.js';
+import { attributeChanges } from './attribute-history.js';
+import { assertNermReadOnly, nermBaseUrl, nermOverview, nermRisk, nermSessions, nermSync, nermUsers, type NermProfileRow } from '../core/nerm.js';
+import { attributeSyncDrift, changesOutsideIsc, deletedAccessItems, entitlementOwners, groupApprovals, leaverRemovalTimes, managerLeft, massChange, provisioningLoops, ruleUsage } from '../core/operations-watch.js';
 import { accountExpiry, approverChain, personTimeline, requestTrail, revokesNotDone, TRAIL_HEADERS, trailRows } from '../core/governance-trail.js';
 import { certificationsOverview } from '../core/certs.js';
 import { COMPARE_KINDS, applyIgnore, compareTenants, settingKey, type CompareKind } from '../core/compare.js';
@@ -215,6 +218,8 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
   const evidencePacks = new Map<string, EvidencePack>();
   let partnerLast: { at: string; headline: string; results: TenantCheck[] } | undefined;
   let transport: Transport | undefined;
+  /** The signed-in ISC transport itself (not wrapped), whose token NERM accepts. */
+  let rawIsc: HttpTransport | undefined;
   let tenant: string | undefined;
   // A second tenant, only for comparing configuration (in memory only).
   let transportB: Transport | undefined;
@@ -336,6 +341,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       }
     }
     transport = counted(t);
+    rawIsc = t instanceof HttpTransport ? t : undefined;
     tenant = t.label;
     apiBase = normalizeBaseUrl(c.baseUrl);
     signedInAs = undefined;
@@ -440,6 +446,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       transportB = undefined;
       tenantB = undefined;
       transport = undefined;
+      rawIsc = undefined;
       tenant = undefined;
       creds = undefined;
       signedInAs = undefined;
@@ -1065,6 +1072,168 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         }
       };
       return send(res, 202, { job: background('reading ' + kind.replace('-', ' '), work) });
+    }
+
+    // ---------- 0.23.0: drift, incidents and cleanup ----------
+    const ow = /^POST \/api\/watch\/(mass-change|loops|outside|leaver-times|rules|sync-drift|deleted|group-approvals|owners|manager-left|attr-history)\/run$/.exec(route);
+    if (ow) {
+      const t = need();
+      const b = await readJson(req);
+      const num = (k: string, min: number, max: number, dflt: number) => {
+        const v = Number(b[k]);
+        return Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : dflt;
+      };
+      const ids = (Array.isArray(b['sourceIds']) ? (b['sourceIds'] as unknown[]) : []).map(String).filter((x) => /^[A-Za-z0-9-]{1,64}$/.test(x)).slice(0, 20);
+      const kind = ow[1]!;
+      if ((kind === 'outside' || kind === 'sync-drift') && !ids.length) return send(res, 400, { error: 'Pick a source.' });
+      const attrs = (Array.isArray(b['attributes']) ? (b['attributes'] as unknown[]) : []).map(String).map((x) => x.trim()).filter(Boolean);
+      if (kind === 'attr-history' && (!attrs.length || attrs.some((a) => !ATTRIBUTE_NAME.test(a)))) return send(res, 400, { error: 'Name one to ten attributes (letters, digits and _).' });
+      const query = typeof b['query'] === 'string' ? (b['query'] as string).slice(0, 500) : undefined;
+      const now = opts.now?.() ?? new Date();
+      const key = tenant ?? t.label ?? 'tenant';
+      const work = async (progress: (m: string) => void) => {
+        switch (kind) {
+          case 'mass-change': {
+            const o = await massChange(t, { now, days: num('days', 7, 90, 30), factor: num('factor', 2, 20, 3), min: num('min', 5, 100_000, 50), onProgress: progress });
+            const rows = o.series.flatMap((x) => x.daily.map((d) => [x.label, d.day, d.count] as Cell[]));
+            return { extra: o, table: tableResult('Provisioning per day', ['Kind', 'Day', 'Changes'], rows, Date.now(), o.notes) };
+          }
+          case 'loops': {
+            const o = await provisioningLoops(t, { now, days: num('days', 1, 30, 7), min: num('min', 3, 1000, 5), onProgress: progress });
+            const rows = o.rows.map((x) => [x.person, x.source, x.op, x.change, x.times, x.first.slice(0, 16).replace('T', ' '), x.last.slice(0, 16).replace('T', ' '), x.lastStatus ?? null] as Cell[]);
+            return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('Provisioning loops', ['Person', 'Source', 'Operation', 'Change', 'Times', 'First', 'Last', 'Last result'], rows, Date.now(), o.notes) };
+          }
+          case 'outside': {
+            const o = await changesOutsideIsc(t, { now, days: num('days', 1, 365, 30), sourceIds: ids, onProgress: progress });
+            const rows = o.rows.map((x) => [x.person, x.personState, x.account, x.source, x.finding] as Cell[]);
+            return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('Changes made outside ISC', ['Person', 'Person state', 'Account', 'Source', 'Finding'], rows, Date.now(), o.notes) };
+          }
+          case 'leaver-times': {
+            const o = await leaverRemovalTimes(t, { now, days: num('days', 1, 90, 30), limitHours: num('limitHours', 1, 720, 24), onProgress: progress });
+            const rows = o.rows.map((x) => [x.person, x.lifecycle ?? null, x.started ? x.started.slice(0, 16).replace('T', ' ') : null, x.startedBy, x.accounts, x.slowestHours, x.stillEnabled.join(', ') || null, x.late ? 'late' : 'on time'] as Cell[]);
+            return { extra: o, table: tableResult('Leaver removal times', ['Person', 'Lifecycle state', 'Started', 'Started by', 'Accounts', 'Slowest removal (hours)', 'Still enabled on', 'Result'], rows, Date.now(), o.notes) };
+          }
+          case 'rules': {
+            const o = await ruleUsage(t, { cloudRules: b['cloudRules'] === true, onProgress: progress });
+            const rows = o.rows.map((x) => [x.rule, x.kind, x.usedBy.join('; ') || null, x.finding ?? null] as Cell[]);
+            return { extra: o, table: tableResult('Where rules are used', ['Rule', 'Kind', 'Used by', 'Finding'], rows, Date.now(), o.notes) };
+          }
+          case 'sync-drift': {
+            const o = await attributeSyncDrift(t, { sourceId: ids[0]!, now, days: num('days', 1, 90, 14), onProgress: progress });
+            const rows = o.rows.map((x) => [x.person, x.account, x.identityAttribute, x.accountAttribute, x.inIsc, x.onAccount] as Cell[]);
+            return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult(`Attribute sync drift: ${o.source}`, ['Person', 'Account', 'Identity attribute', 'Account attribute', 'Value in ISC', 'Value on the account'], rows, Date.now(), o.notes) };
+          }
+          case 'deleted': {
+            const o = await deletedAccessItems(t, { now, days: num('days', 1, 365, 90), onProgress: progress });
+            const rows = o.rows.map((x) => [x.when.slice(0, 16).replace('T', ' '), x.type, x.item, x.by, x.event] as Cell[]);
+            return { extra: o, table: tableResult('Deleted access items', ['When', 'Type', 'Item', 'Deleted by', 'Event'], rows, Date.now(), o.notes) };
+          }
+          case 'group-approvals': {
+            const o = await groupApprovals(t, { now, onProgress: progress });
+            const rows = o.rows.map((x) => [x.group, x.request, x.requestedFor, x.waitingDays, x.members, x.activeMembers, x.leftMembers.join(', ') || null] as Cell[]);
+            return { extra: o, table: tableResult('Approvals waiting on governance groups', ['Group', 'Access', 'Requested for', 'Waiting (days)', 'Members', 'Active members', 'Members who left'], rows, Date.now(), o.notes) };
+          }
+          case 'owners': {
+            const o = await entitlementOwners(t, { onProgress: progress });
+            const rows = o.rows.map((x) => [x.owner, x.entitlement, x.source, x.privileged ? 'yes' : null, x.holders] as Cell[]);
+            return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('Entitlements by owner', ['Owner', 'Entitlement', 'Source', 'Privileged', 'Holders'], rows, Date.now(), o.notes) };
+          }
+          case 'manager-left': {
+            const o = await managerLeft(t, { query, onProgress: progress });
+            const rows = o.rows.map((x) => [x.person, x.lifecycle ?? null, x.profile ?? null, x.manager, x.managerState] as Cell[]);
+            return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('People whose manager left', ['Person', 'Lifecycle state', 'Identity profile', 'Manager', 'Manager state'], rows, Date.now(), o.notes) };
+          }
+          default: {
+            const o = await attributeChanges(t, home, key, { attributes: attrs, now, onProgress: progress });
+            const rows = o.changes.map((x) => [x.at.slice(0, 16).replace('T', ' '), x.person, x.attribute, x.from, x.to] as Cell[]);
+            return { extra: { ...o, changes: o.changes.slice(0, 5000), more: Math.max(0, o.changes.length - 5000) }, table: tableResult('Attribute changes', ['Seen at', 'Person', 'Attribute', 'From', 'To'], rows, Date.now(), o.notes) };
+          }
+        }
+      };
+      return send(res, 202, { job: background('reading ' + kind.replace('-', ' '), work) });
+    }
+
+    // ---------- 0.23.0: Non-Employee Risk Management (read-only) ----------
+    const nermFile = join(home, 'nerm.json');
+    const nermAddress = (): string | undefined => {
+      const e = env()['ISC_NERM_URL'];
+      if (e) return e;
+      try {
+        return (JSON.parse(readFileSync(nermFile, 'utf8')) as Record<string, string>)[tenant ?? ''];
+      } catch {
+        return undefined;
+      }
+    };
+    if (route === 'GET /api/nerm/settings') {
+      const a = nermAddress();
+      return send(res, 200, { address: a ?? null, base: a ? nermBaseUrl(a) : null });
+    }
+    if (route === 'PUT /api/nerm/settings') {
+      need();
+      const b = await readJson(req);
+      const a = typeof b['address'] === 'string' ? b['address'].trim() : '';
+      if (a) {
+        try {
+          nermBaseUrl(a);
+        } catch (e) {
+          return send(res, 400, { error: (e as Error).message });
+        }
+      }
+      let all: Record<string, string> = {};
+      try {
+        all = JSON.parse(readFileSync(nermFile, 'utf8')) as Record<string, string>;
+      } catch {
+        /* first save */
+      }
+      if (a) all[tenant ?? ''] = a;
+      else delete all[tenant ?? ''];
+      writeFileSync(nermFile, JSON.stringify(all, null, 2), { mode: 0o600 });
+      return send(res, 200, { address: a || null, base: a ? nermBaseUrl(a) : null });
+    }
+    const nm = /^POST \/api\/nerm\/(overview|sync|sessions|risk|users)\/run$/.exec(route);
+    if (nm) {
+      const t = need();
+      const a = nermAddress();
+      if (!a) return send(res, 400, { error: 'Enter your NERM address first (for example acme, or https://acme.nonemployee.com).' });
+      if (!rawIsc) return send(res, 400, { error: 'NERM needs a sign-in with an API client or personal access token.' });
+      const isc = rawIsc;
+      const nerm = counted(new HttpTransport({ baseUrl: nermBaseUrl(a), tokenProvider: (force) => isc.accessToken(force), allow: assertNermReadOnly }));
+      const b = await readJson(req);
+      const now = opts.now?.() ?? new Date();
+      const kind = nm[1]!;
+      const work = async (progress: (m: string) => void) => {
+        switch (kind) {
+          case 'overview': {
+            const days = Math.min(365, Math.max(1, Math.round(Number(b['days'])) || 30));
+            const endAttribute = typeof b['endAttribute'] === 'string' ? (b['endAttribute'] as string).slice(0, 100) : undefined;
+            const o = await nermOverview(nerm, t, { now, days, endAttribute, onProgress: progress });
+            const row = (g: string, x: NermProfileRow) => [g, x.name, x.type, x.status, x.endDate ?? null, x.daysLeft ?? null, x.sponsors || null, x.sponsorProblem ?? null] as Cell[];
+            const rows = [...o.pastEnd.map((x) => row('Past end date', x)), ...o.ending.map((x) => row('Ending soon', x)), ...o.sponsorIssues.map((x) => row('Sponsor', x))];
+            return { extra: o, table: tableResult('Non-employees: end dates and sponsors', ['Finding', 'Profile', 'Type', 'Status', 'End date', 'Days left', 'Sponsor', 'Sponsor problem'], rows, Date.now(), o.notes) };
+          }
+          case 'sync': {
+            const o = await nermSync(nerm, t, { onProgress: progress });
+            const rows = o.rows.map((x) => [x.profile, x.type, x.nermStatus, x.iscPerson ?? null, x.iscState ?? null, x.problem] as Cell[]);
+            return { extra: o, table: tableResult('NERM and ISC out of step', ['Profile', 'Type', 'Status in NERM', 'Identity in ISC', 'State in ISC', 'Problem'], rows, Date.now(), o.notes) };
+          }
+          case 'sessions': {
+            const o = await nermSessions(nerm, { now, minDays: Math.max(0, Math.round(Number(b['minDays'])) || 0), onProgress: progress });
+            const rows = o.waiting.map((x) => [x.workflow, x.status, x.profile ?? null, x.age ?? null, x.id] as Cell[]);
+            return { extra: o, table: tableResult('NERM workflow sessions waiting', ['Workflow', 'Status', 'Profile', 'Age (days)', 'Session ID'], rows, Date.now(), o.notes) };
+          }
+          case 'risk': {
+            const o = await nermRisk(nerm, { onProgress: progress });
+            const rows = o.rows.map((x) => [x.profile, x.type, x.status, x.level, x.score] as Cell[]);
+            return { extra: o, table: tableResult('High-risk non-employees', ['Profile', 'Type', 'Status', 'Risk level', 'Score'], rows, Date.now(), o.notes) };
+          }
+          default: {
+            const o = await nermUsers(nerm, t, { onProgress: progress });
+            const rows = o.rows.map((x) => [x.user, x.email ?? null, x.type, x.nermStatus, x.lastLogin ?? null, x.iscState] as Cell[]);
+            return { extra: o, table: tableResult('NERM users who left', ['User', 'Email', 'Type', 'Status in NERM', 'Last login', 'State in ISC'], rows, Date.now(), o.notes) };
+          }
+        }
+      };
+      return send(res, 202, { job: background('reading NERM ' + kind, work) });
     }
 
     // ---------- joiner, mover and leaver gaps ----------
@@ -1967,6 +2136,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         ? opts.transportFactory({ baseUrl: pending.baseUrl, clientId: '', clientSecret: '', tokenProvider: session.token } as never)
         : new HttpTransport({ baseUrl: pending.baseUrl, tokenProvider: session.token, onWait: noteWait });
       transport = counted(t);
+      rawIsc = t instanceof HttpTransport ? t : undefined;
       tenant = t.label;
       apiBase = normalizeBaseUrl(pending.baseUrl);
       creds = undefined;

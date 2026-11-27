@@ -180,6 +180,29 @@ describe('warnings', () => {
       assert.ok((trail['requests'] as unknown[]).length >= 3);
       const rev = await run('revokes', { days: 90 });
       assert.equal((rev['totals'] as { revokes: number }).revokes, 1, 'Carl’s VPN revoke in Q3');
+      // 0.23.0: watch routes and NERM over HTTP with the same sign-in.
+      const job = async (path: string, body: unknown) => {
+        const r = await call(path, 'POST', body);
+        assert.equal(r.status, 202, path);
+        const s = await done(String(r.data['job']));
+        assert.equal(s['state'], 'done', `${path}: ${JSON.stringify(s).slice(0, 300)}`);
+        return s['extra'] as Record<string, unknown>;
+      };
+      for (const k of ['mass-change', 'loops', 'leaver-times', 'rules', 'deleted', 'group-approvals', 'manager-left']) await job(`/api/watch/${k}/run`, { days: 7 });
+      await job('/api/watch/outside/run', { sourceIds: ['src-ad'] });
+      assert.equal((await call('/api/watch/outside/run', 'POST', {})).status, 400);
+      assert.equal((await call('/api/watch/attr-history/run', 'POST', { attributes: ['bad name'] })).status, 400);
+      assert.equal(((await job('/api/watch/attr-history/run', { attributes: ['department'] }))['firstLook']), true);
+      assert.equal((await call('/api/nerm/overview/run', 'POST', {})).status, 400, 'no NERM address yet');
+      assert.equal((await call('/api/nerm/settings', 'PUT', { address: 'http://evil.example.com' })).status, 400);
+      assert.equal((await call('/api/nerm/settings', 'PUT', { address: `${mock.url}/nerm` })).status, 200);
+      const ov = await job('/api/nerm/overview/run', { days: 30 });
+      assert.deepEqual((ov['pastEnd'] as { name: string }[]).map((x) => x.name), ['Vera Vendor']);
+      assert.match((ov['sponsorIssues'] as { name: string; sponsorProblem: string }[])[0]!.sponsorProblem, /left/);
+      const nu = await job('/api/nerm/users/run', {});
+      assert.deepEqual((nu['rows'] as { user: string }[]).map((x) => x.user), ['Carl Diaz']);
+      for (const k of ['sync', 'sessions', 'risk']) await job(`/api/nerm/${k}/run`, {});
+      assert.ok(mock.log.filter((l) => l.path.startsWith('/nerm/')).every((l) => l.method === 'GET' && l.status !== 401), 'NERM got the ISC token and only GETs');
       const again = await done(String((await call('/api/warnings/admins/run', 'POST', {})).data['job']));
       assert.ok((again['extra'] as { since: string | null }).since, 'the second look knows when the first was');
       assert.equal((await call('/api/warnings/nope/run', 'POST', {})).status, 404);

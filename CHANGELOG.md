@@ -2,6 +2,24 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.23.0
+
+Drift, incidents, cleanup and non-employees, all read-only:
+
+- **Warnings**: Mass changes (spikes in disables, deletes, new accounts or removed access), Provisioning
+  loops, Changed outside ISC, Attribute sync drift, Group approvals (governance groups with no active
+  member), Manager left.
+- **Audit**: Leaver removal times (per person), Attribute changes (remembered between looks on this
+  computer), Deleted items, Entitlement owners.
+- **Tenant > Rule usage**: where every connector and cloud rule is used; unused and missing rules.
+- **Non-employees** (new page): NERM end dates and sponsors, NERM vs ISC, waiting workflow sessions,
+  high risk, portal users who left. Uses the same sign-in (NERM accepts the Identity Security token);
+  NERM requests have their own allow-list: `GET` on seven read endpoints only.
+- Allow-list: `GET /workgroups/v1/{id}/members` and `GET /sources/v1/{id}/attribute-sync-config` added.
+- Fixes from checking 0.22.0 against SailPoint's API specification: roles are read 50 per page (the
+  documented maximum for `/roles/v1`), and access request errors (a list of lists) are read correctly.
+- The top bar fits from 1280 to 2200 pixels wide with the new page.
+
 ## 0.22.0
 
 Five features the SailPoint developer community keeps asking for, all read-only:

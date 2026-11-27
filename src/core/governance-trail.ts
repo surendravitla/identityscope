@@ -26,9 +26,11 @@ const refName = (v: unknown) => str(obj(v)['name']) ?? str(obj(v)['displayName']
 const reason = (e: unknown) => ((e as { status?: number }).status === 403 ? 'no permission' : String((e as Error).message ?? e).split('\n')[0]);
 const isoSecond = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z');
 
-/** Error messages come as strings, {message} or {locale, message} objects. */
+/** Error messages come as strings, {text} or {message} objects, possibly nested in lists. */
 export function messagesOf(v: unknown): string[] {
+  // errorMessages is a list of lists of {locale, text} in the API specification.
   return arr(v)
+    .flatMap((m) => (Array.isArray(m) ? m : [m]))
     .map((m) => (typeof m === 'string' ? m : str(obj(m)['message']) ?? str(obj(m)['text'])))
     .filter((m): m is string => !!m);
 }

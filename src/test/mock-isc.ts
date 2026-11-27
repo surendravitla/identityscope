@@ -352,6 +352,22 @@ export const SP_CONFIG = {
 export const CONNECTOR_RULES = [
   { id: 'cr-1', name: 'AD After Create', type: 'ConnectorAfterCreate', signature: { input: [], output: null }, sourceCode: { version: '1.0', script: 'import java.util.*;\nlog.info("created " + plan);\nreturn null;' }, created: daysAgo(90) },
 ];
+export const NERM_DATA = {
+  profile_types: [{ id: 'pt1', name: 'Contractor', category: 'non-employee', isc_synced: true }],
+  ne_attributes: [
+    { uid: 'end_date', label: 'End Date', type: 'DateAttribute', date_format: 'mm/dd/yyyy' },
+    { uid: 'sponsor', label: 'Sponsor', type: 'OwnerSelectAttribute' },
+  ],
+  profiles: [
+    { id: 'np1', name: 'Vera Vendor', profile_type_id: 'pt1', status: 'Active', attributes: { end_date: '01/01/2020', sponsor: 'Carl Diaz (carl@example.com)' } },
+    { id: 'np2', name: 'Tom Temp', profile_type_id: 'pt1', status: 'Active', attributes: { end_date: '12/31/2099', sponsor: 'Alice Ng (alice@example.com)' } },
+  ],
+  users: [{ id: 'nu1', name: 'Carl Diaz', email: 'carl@example.com', status: 'Active', type: 'NeprofileUser', sailpoint_identity_id: 'id-carl' }],
+  workflow_sessions: [{ id: 'ns1', workflow_id: 'w1', status: 'pending_approval' }],
+  risk_levels: [{ id: 'rl1', label: 'High', points: 3 }],
+  risk_scores: [{ object_type: 'Profile', object_id: 'np1', overall_score: 80, overall_risk_level_id: 'rl1' }],
+};
+
 export const CONFIG_LISTS: Record<string, Record<string, unknown>[]> = {
   '/identity-attributes/v1': [
     { name: 'department', displayName: 'Department', standard: false, type: 'string', multi: false, searchable: true, system: false, sources: [{ type: 'rule', properties: { ruleType: 'IdentityAttribute', ruleName: 'Cloud Promote Department' } }] },
@@ -695,6 +711,16 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
         tokens.delete(token);
         return reply(401, { error: 'expired' });
       }
+      // NERM (same token as ISC), under /nerm: GET only, like a read-only token would see it.
+      if (url.pathname.startsWith('/nerm/')) {
+        if (req.method !== 'GET') return reply(403, { error: 'read-only token' });
+        const key = url.pathname.slice(6).replace(/^profile_types\/[^/]+\//, '');
+        const items = (NERM_DATA as Record<string, unknown[]>)[key];
+        if (!items) return reply(404, { error: 'not found' });
+        const off = Number(url.searchParams.get('offset') ?? 0);
+        const lim = Number(url.searchParams.get('limit') ?? 100);
+        return reply(200, { [key]: items.slice(off, off + lim), _metadata: { total: items.length, limit: lim, offset: off } });
+      }
       const n = (hits.get(url.pathname) ?? 0) + 1;
       hits.set(url.pathname, n);
       if (opts.rateLimitFirst && n <= opts.rateLimitFirst) return reply(429, { message: ' Rate Limit Exceeded ' }, { 'retry-after': '2' });
@@ -821,6 +847,7 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
       const role = /^\/roles\/v1\/([^/]+)$/.exec(url.pathname);
       if (role) return ROLE_DEFINITIONS[role[1]!] ? reply(200, ROLE_DEFINITIONS[role[1]!]) : reply(404, { messages: [{ text: 'role not found' }] });
       if (/^\/entitlements\/v1\/[^/]+\/entitlement-request-config$/.test(url.pathname)) return reply(200, { accessRequestConfig: { approvalSchemes: [{ approverType: 'ENTITLEMENT_OWNER', approverId: null }] }, revocationRequestConfig: { approvalSchemes: [] } });
+      if (url.pathname === '/sources/v1/src-ad/attribute-sync-config') return reply(200, { source: { id: 'src-ad', name: 'Active Directory' }, attributes: [{ name: 'email', displayName: 'Email', enabled: true, target: 'mail' }, { name: 'department', displayName: 'Department', enabled: true, target: 'department' }] });
       const m = /^\/certifications\/v1\/([^/]+)\/access-review-items$/.exec(url.pathname);
       if (m) return list((REVIEW_ITEMS[m[1]!] ?? []) as Record<string, unknown>[]);
       return reply(404, { error: 'not found' });

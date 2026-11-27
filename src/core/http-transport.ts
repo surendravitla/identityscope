@@ -24,6 +24,8 @@ export interface HttpTransportOptions {
   /** How long one request may take, answer included, before it is tried again. Default 90 seconds. */
   timeoutMs?: number;
   sleep?: (ms: number) => Promise<void>;
+  /** The read-only check for every request. Default: the ISC allow-list (assertReadOnly). */
+  allow?: (req: Request) => void;
 }
 
 /**
@@ -87,7 +89,7 @@ export class HttpTransport implements Transport {
   }
 
   async request(req: Request): Promise<Response> {
-    assertReadOnly(req);
+    (this.opts.allow ?? assertReadOnly)(req);
     if (req.signal?.aborted) throw cancelled();
     await this.acquire();
     try {
@@ -110,6 +112,11 @@ export class HttpTransport implements Transport {
   private release(): void {
     this.active--;
     this.queue.shift()?.();
+  }
+
+  /** The current access token, for a second API that accepts it (NERM). Never logged or shown. */
+  accessToken(force = false): Promise<string> {
+    return this.getToken(force);
   }
 
   private async getToken(force = false): Promise<string> {

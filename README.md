@@ -99,8 +99,22 @@ which is what makes trends and "new since the previous check" work; scheduled in
 the same history.
 
 **Warnings** (top menu): things that break on a date or stall quietly, found before someone notices
-the hard way. Seven tabs:
+the hard way. Its tabs:
 
+- **Mass changes**: provisioning per day (all changes, disables, deletes, new accounts, removed access),
+  with today or yesterday flagged when it is far above the usual day, and the sources behind a spike.
+  A bad HR file or transform can change thousands of accounts overnight.
+- **Provisioning loops**: the same change for the same person and source sent again and again (an
+  attribute sync that never sticks, a request ISC keeps re-sending).
+- **Changed outside ISC**: accounts disabled on the application although ISC never disabled them, and
+  accounts enabled again after ISC disabled them.
+- **Attribute sync drift**: for a source with attribute sync, values on the account that differ from
+  ISC, plus attribute syncs that failed. Target attributes that no account has a value for (not
+  aggregated) are left out and named.
+- **Group approvals**: access approvals waiting on a governance group, with how many members can
+  still approve; "nobody can approve" when all have left.
+- **Manager left**: active people, contractors included, whose manager or sponsor has left or is not
+  in ISC. Narrow it with a search query.
 - **Missed joiners**: active people missing an account on a source that nearly everyone in their
   identity profile has (birthright accounts are worked out per profile, nothing to set up), and
   optionally people past their start date still in a pre-hire lifecycle state.
@@ -157,6 +171,17 @@ All of it uses scopes you already have (`sp:search:read`, `idn:access-request-st
   access profile, role and requestable entitlement (at most 300, one call each). Flags requestable
   access that needs no approval, owner steps without an owner, and governance groups that are empty
   or deleted.
+- **Leaver removal times**: per leaver, when leaving started (the lifecycle state change event, or
+  the first disable ISC sent), how long each account took to be disabled, and which accounts are
+  still enabled. The per-person figure auditors ask for.
+- **Attribute changes**: who changed manager, department, title, lifecycle state or any attribute you
+  name, from what to what. ISC keeps no attribute history without the Identity History add-on, so
+  IdentityScope remembers the values at each look (on this computer, owner-only, values of the chosen
+  attributes only) and lists the changes between looks.
+- **Deleted items**: roles, access profiles and entitlements deleted in ISC, with who deleted them and
+  when (from audit events). ISC does not keep who held an item after it is deleted.
+- **Entitlement owners**: each owner with what they own and how many people hold each item; owners
+  who left come first. Filter by owner and download to give each owner their own list.
 - **Exceptions**: a register of accepted findings. Accept an item from an instant check tile with a
   reason, who accepted it and an end date (at most two years); until then it is left out of that
   tile, here and in scheduled and all-tenant checks. Expired and ended exceptions stay on record.
@@ -264,6 +289,9 @@ this computer or only reads ISC: nothing is created, changed, tested or started 
 
 **Tenant** (top menu) also has, one home each:
 
+- **Rule usage**: every connector rule (and, with the opt-in SP-Config export, every cloud rule) with
+  the sources, provisioning policies, transforms, identity profiles and identity attributes that use
+  it. Unused rules are cleanup candidates; rules used but missing fail when they are called.
 - **Transforms** (where each is used): before you change a transform, every identity profile mapping, other transform
   and source provisioning policy that uses it, also through chains of transforms ("through Clean
   Name → Build Email"), and how many people those identity profiles cover. Lists transforms nothing
@@ -280,6 +308,23 @@ this computer or only reads ISC: nothing is created, changed, tested or started 
 **Ownership** (Lookup tab): who owns every source, role, access profile, entitlement, workflow and
 identity profile; how many have no owner; and everything owned by people who left or no longer
 exist, ready to hand over. Click an owner to see everything they own.
+
+**Non-employees** (top menu) reads Non-Employee Risk Management (NERM) with the same sign-in and
+checks it against ISC. Enter the NERM address once per tenant (`acme`, or
+`https://acme.nonemployee.com`). Only `GET` requests on seven NERM read endpoints are sent (profiles,
+profile types and their attributes, users, workflow sessions, risk levels and risk scores); anything
+else is refused before it leaves your computer.
+
+- **End dates and sponsors**: active non-employees past their end date or ending soon, and those
+  without a sponsor or whose sponsor has left ISC. The end date comes from a date attribute with end,
+  expiry or termination in its name, unless you name one; sponsors are owner attributes, matched to
+  ISC by email.
+- **NERM vs ISC**: profiles terminated in NERM but active in ISC, the reverse, and active profiles
+  with no identity in ISC (matched through the accounts on the NERM source in ISC).
+- **Waiting workflows**: NERM workflow sessions still waiting on an approval, review or another step.
+- **High risk**: profiles at the highest NERM risk level, active ones first.
+- **Portal users who left**: sponsors, managers and admins who can still sign in to NERM although
+  their identity in ISC has left.
 
 **Lookup** (top menu) puts one person or one source on one page:
 
@@ -558,7 +603,13 @@ idn:remote-client:read
 sp:workflow:read
 sp:workflow-execution:read
 idn:transform:read
+idn:access-profile:read
+idn:workgroup:read
+idn:attr-sync-source-config:read
 ```
+
+For the **Non-employees** page (NERM), add a NERM scope to the same token: `nerm:api:read-only` is
+enough. NERM accepts the Identity Security token, so no second secret is needed.
 
 Optional, for the **API credentials** tab (when tokens expire, who owns them): `sp:all-personal-access-tokens:read`
 (or `sp:my-personal-access-tokens:read` to see only the token's own owner's tokens) and `sp:oauth-client:read`.
@@ -594,8 +645,9 @@ returns certifications the token's identity may review, so run it with a certifi
 
 ## Security
 
-- **Read-only**: every request is checked against a fixed allow-list of thirty-six read endpoints (plus three opt-in connector diagnostics, see below) before it
-  is sent; anything else is refused, including in the UI Development Kit adapter.
+- **Read-only**: every request is checked against a fixed allow-list of thirty-eight read endpoints (plus three opt-in connector diagnostics, see below) before it
+  is sent; anything else is refused, including in the UI Development Kit adapter. Requests to NERM
+  go through their own allow-list: `GET` only, on seven read endpoints.
 - **No other servers involved**: data travels only between ISC and where you run the tool.
 - **Secrets**: read from environment variables; the config loader warns when one is written in a file.
   Tokens and secrets are never logged or included in error messages.
