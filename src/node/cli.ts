@@ -10,6 +10,7 @@ import { builtinReports, builtinSource } from '../reports/library.js';
 import { loadConfig } from './config.js';
 import { mergedEnv } from './secrets.js';
 import { runDoctor } from './doctor.js';
+import { redact } from './support.js';
 import { startUiServer } from './ui-server.js';
 import { spawn } from 'node:child_process';
 
@@ -105,6 +106,13 @@ async function main(argv: string[]): Promise<number> {
         console.log(`Port ${port} is in use (is IdentityScope already open?). Using another port; "Sign in with SailPoint" needs port ${port}.`);
         ui = await startUiServer({ ...uiOpts, port: 0 });
       }
+      // One failed background read must not close the tool. Say what happened (secrets redacted) and keep serving.
+      const survive = (kind: string) => (err: unknown) => {
+        const text = redact(String((err as Error)?.stack ?? err)).split('\n').slice(0, 6).join('\n');
+        console.error(`\n[${new Date().toISOString().slice(11, 19)}] ${kind} (IdentityScope keeps running):\n${text}\n`);
+      };
+      process.on('unhandledRejection', survive('A background task failed'));
+      process.on('uncaughtException', survive('Unexpected error'));
       console.log(`IdentityScope is running at:\n  ${ui.url}\n`);
       console.log('Keep this window open while you use it. Close it (or press Ctrl+C) to stop.');
       if (!values['no-open']) openBrowser(ui.url);

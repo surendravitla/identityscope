@@ -402,6 +402,25 @@ async function measure(spec: CheckSpec, s: CheckSetting, o: RunChecksOptions): P
       return { value: rows.length, columns: ['Type', 'Name', 'Owner', 'Why', 'Expires', 'Last used'], rows, top: topBy(rows, 3) };
     }
     case 'uncorrelated-growth': {
+      // Ask ISC for the counts (documented: filter "uncorrelated eq true" with count=true) instead of
+      // reading every account, which takes many minutes on a tenant with hundreds of thousands.
+      const countOf = async (filters: string): Promise<number | null> => {
+        const res = await t.request({ method: 'GET', path: '/accounts/v1', query: { filters, limit: 1, offset: 0, count: true } });
+        const n = Number(res.headers['x-total-count']);
+        return res.headers['x-total-count'] !== undefined && Number.isFinite(n) ? n : null;
+      };
+      const all = await countOf('uncorrelated eq true').catch(() => null);
+      if (all !== null) {
+        const rows: Cell[][] = [];
+        if (all > 0) {
+          for await (const s of pageList(t, '/sources/v1', {})) {
+            const n = await countOf(`sourceId eq ${JSON.stringify(String(s['id']))} and uncorrelated eq true`).catch(() => null);
+            if (n) rows.push([String(s['name'] ?? s['id']), n]);
+          }
+          rows.sort((a, b) => Number(b[1]) - Number(a[1]));
+        }
+        return { value: all, columns: ['Source', 'Uncorrelated accounts'], rows, top: rows.slice(0, 3).map((x) => ({ label: String(x[0]), count: Number(x[1]) })) };
+      }
       const r = await runReport(o.loadReport('accounts-by-source'), { transport: t, now });
       const cols = r.columns.map((c) => c.label);
       const u = cols.findIndex((c) => /uncorrelated/i.test(c));

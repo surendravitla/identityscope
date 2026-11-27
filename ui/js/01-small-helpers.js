@@ -106,7 +106,8 @@
       });
     });
   }
-  function errorText(e) { return e.message + (e.problems && e.problems.length ? '\n- ' + e.problems.join('\n- ') : ''); }
+  var NOT_ANSWERING = 'IdentityScope on this computer is not answering. If its window was closed or shows an error, start it again and reload this page.';
+  function errorText(e) { if (e && e.name === 'TypeError' && /fetch|network|load failed/i.test(e.message || '')) return NOT_ANSWERING; return e.message + (e.problems && e.problems.length ? '\n- ' + e.problems.join('\n- ') : ''); }
   var toastTimer;
   function toast(text) {
     var t = $('toast');

@@ -2,6 +2,21 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.25.1
+
+Fixes for *All tenants* on large tenants:
+
+- The **Uncorrelated accounts** check asks ISC for the counts (one call per source) instead of
+  reading every account. On a tenant with hundreds of thousands of accounts this took many minutes
+  and a lot of memory; it now takes seconds. The Instant check uses the same faster check.
+- **Progress from the first second**: the line shows where every tenant is ("acme-sb: 5 of 16 checks ·
+  Demo: done · acme-qa: waiting") instead of "Starting..." until the first tenant finishes.
+- Each tenant's result is saved as soon as that tenant is done.
+- A failed background read no longer closes the tool: the error is printed in its window (secrets
+  redacted) and it keeps running.
+- If the page cannot reach the tool it waits and retries for about a minute, then says plainly that
+  IdentityScope is not answering, instead of "Failed to fetch".
+
 ## 0.25.0
 
 Only what ISC documents, a last set of features, and a user guide.

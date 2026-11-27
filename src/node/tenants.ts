@@ -184,6 +184,10 @@ export async function checkAllTenants(o: {
   const out: TenantCheck[] = new Array(tenants.length);
   let next = 0;
   let done = 0;
+  // One line that says where every tenant is, from the first second on.
+  const where = new Map<string, string>(tenants.map((t) => [t.name, 'waiting']));
+  const tell = () => o.onProgress?.(`${done} of ${tenants.length} tenants done · ${[...where.entries()].map(([n, w]) => `${n}: ${w}`).join(' · ')}`);
+  tell();
   const work = async () => {
     for (;;) {
       const i = next++;
@@ -195,6 +199,8 @@ export async function checkAllTenants(o: {
       try {
         const creds = o.registry.credentials(t.id);
         if (!creds) throw new Error('No client secret saved for this tenant.');
+        where.set(t.name, 'signing in');
+        tell();
         const previous = o.history?.previousChecks(key) ?? {};
         const transport = o.makeTransport(creds);
         try {
@@ -209,8 +215,13 @@ export async function checkAllTenants(o: {
         } catch {
           /* not every token may read its own record */
         }
-        const results = await runChecks({ transport, loadReport: o.loadReport, settings: o.settings, previous, only: o.only, now: o.now, concurrency: 2, accepted: o.acceptedFor?.(key) });
+        const results = await runChecks({ transport, loadReport: o.loadReport, settings: o.settings, previous, only: o.only, now: o.now, concurrency: 2, accepted: o.acceptedFor?.(key), onProgress: (m) => {
+          const p = /^Checked (\d+) of (\d+)/.exec(m);
+          where.set(t.name, p ? `${p[1]} of ${p[2]} checks` : m);
+          tell();
+        } });
         o.history?.recordChecks(key, results);
+        o.history?.save(); // keep each tenant's result as soon as it is done
         out[i] = {
           ...base,
           status: worstStatus(results),
@@ -227,7 +238,8 @@ export async function checkAllTenants(o: {
         out[i] = { ...base, status: 'error', headline: msg, results: [], worse: [], first: false, error: msg, durationMs: Date.now() - started };
       }
       done++;
-      o.onProgress?.(`Checked ${done} of ${tenants.length} tenants (${t.name})...`);
+      where.set(t.name, out[i]?.status === 'error' ? 'failed' : 'done');
+      tell();
     }
   };
   await Promise.all(Array.from({ length: Math.max(1, Math.min(o.concurrency ?? 3, tenants.length)) }, work));

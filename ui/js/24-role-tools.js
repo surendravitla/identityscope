@@ -1,11 +1,16 @@
   // ---------- role tools ----------
-  function pollJob(id, onProgress, onDone, onError) {
+  function pollJob(id, onProgress, onDone, onError, misses) {
     state.activeJob = id;
     api('/api/jobs/' + id).then(function (s) {
       if (s.state === 'running') { onProgress(s.progress + ' · ' + s.seconds + 's'); setTimeout(function () { pollJob(id, onProgress, onDone, onError); }, 800); }
       else if (s.state === 'error') onError(s.error);
       else onDone(s);
-    }).catch(function (e) { onError(errorText(e)); });
+    }).catch(function (e) {
+      // The local program may be busy for a moment: try again for about a minute before giving up.
+      var n = (misses || 0) + 1;
+      if (e && e.name === 'TypeError' && n <= 20) { onProgress('Waiting for IdentityScope to answer...'); setTimeout(function () { pollJob(id, onProgress, onDone, onError, n); }, 3000); }
+      else onError(errorText(e));
+    });
   }
   function downloads(job) {
     var dl = function (f, label, primary) { return el('a', { className: 'btn sm' + (primary ? ' primary' : ''), href: '/api/jobs/' + job + '/download?format=' + f + '&k=' + encodeURIComponent(KEY), download: '' }, icon('download'), label); };
