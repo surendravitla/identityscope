@@ -1359,7 +1359,8 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       const kind = lm[1]!;
       return send(res, 202, {
         job: background('lifecycle: ' + kind, async (progress) => {
-          const people = await readPeople(t, { onProgress: progress });
+          // Only Mover leftovers compares entitlements; joiners and leavers need roles and access profiles.
+          const people = await readPeople(t, { access: kind === 'movers' ? true : 'model', onProgress: progress });
           progress('Comparing...');
           if (kind === 'joiners') {
             const graceDays = num('graceDays', 0, 90, 3);

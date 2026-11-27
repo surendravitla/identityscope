@@ -306,7 +306,7 @@ export async function provisioningSpeed(t: Transport, o: { now?: Date; days?: nu
   let undated = 0;
   o.onProgress?.('Reading account activity...');
   let n = 0;
-  for await (const a of pageSearch(t, ['accountactivities'], `created:>=${since}`, { includeNested: true, max: o.max ?? 200_000 })) {
+  for await (const a of pageSearch(t, ['accountactivities'], `created:>=${since}`, { includeNested: true, fields: ['created', 'modified', 'stage', 'status', 'action', 'sources', 'recipient', 'accountRequests'], max: o.max ?? 200_000 })) {
     n++;
     if (n % 10_000 === 0) o.onProgress?.(`Reading account activity... ${n.toLocaleString('en-US')}`);
     const created = Date.parse(String(a['created'] ?? ''));

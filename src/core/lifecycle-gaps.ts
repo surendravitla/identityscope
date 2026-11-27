@@ -69,15 +69,29 @@ function person(d: Record<string, unknown>): Person {
 }
 
 /** Every identity with its accounts and access, read once. */
-export async function readPeople(t: Transport, o: { query?: string; onProgress?: (m: string) => void } = {}): Promise<Person[]> {
+/**
+ * Reads every person. On a large tenant this is the heaviest read in the tool, so ask only for
+ * what is needed: `access: false` leaves out everyone's access list (by far the largest part),
+ * `access: 'model'` keeps only roles and access profiles,
+ * and `attributes` keeps only the named identity attributes.
+ */
+export async function readPeople(t: Transport, o: { query?: string; access?: boolean | 'model'; attributes?: string[]; onProgress?: (m: string) => void } = {}): Promise<Person[]> {
   const out: Person[] = [];
-  o.onProgress?.('Reading people with their accounts and access...');
+  const withAccess = o.access !== false;
+  const what = withAccess ? 'people with their accounts and access' : 'people with their accounts';
+  o.onProgress?.(`Reading ${what}...`);
+  const attrFields = o.attributes ? ['attributes.cloudLifecycleState', ...o.attributes.map((a) => `attributes.${a}`)] : ['attributes'];
   for await (const d of pageSearch(t, ['identities'], o.query ?? '*', {
     includeNested: true,
-    fields: ['id', 'name', 'displayName', 'email', 'inactive', 'attributes', 'identityProfile', 'created', 'modified', 'source', 'accounts', 'access'],
+    fields: ['id', 'name', 'displayName', 'email', 'inactive', ...attrFields, 'identityProfile', 'created', 'modified', 'source', 'accounts', ...(withAccess ? ['access'] : [])],
   })) {
-    out.push(person(d));
-    if (out.length % 5000 === 0) o.onProgress?.(`Reading people with their accounts and access... ${out.length.toLocaleString('en-US')}`);
+    const p = person(d);
+    if (!withAccess) p.access = [];
+    // 'model': keep roles and access profiles, drop the (far more numerous) entitlements.
+    else if (o.access === 'model') p.access = p.access.filter((a) => a.type === 'ROLE' || a.type === 'ACCESS_PROFILE');
+    if (o.attributes) p.attributes = Object.fromEntries(['cloudLifecycleState', ...o.attributes].filter((k) => k in p.attributes).map((k) => [k, p.attributes[k]]));
+    out.push(p);
+    if (out.length % 5000 === 0) o.onProgress?.(`Reading ${what}... ${out.length.toLocaleString('en-US')}`);
   }
   return out;
 }

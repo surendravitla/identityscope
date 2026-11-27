@@ -379,7 +379,8 @@ async function measure(spec: CheckSpec, s: CheckSetting, o: RunChecksOptions): P
       return { value: rows.length, columns: ['Person', 'End date', 'Manager', 'Lifecycle state', 'Days past'], rows, top: topBy(rows, 2) };
     }
     case 'lifecycle-gaps': {
-      const people = await readPeople(t);
+      // Accounts only: this check never looks at access, and reading everyone's access needs gigabytes on a large tenant.
+      const people = await readPeople(t, { access: false, attributes: [] });
       const j = missedJoiners(people, { now });
       const l = missedLeavers(people);
       const rows: Cell[][] = [

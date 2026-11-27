@@ -1,6 +1,6 @@
 # IdentityScope user guide
 
-Version 0.25.4. This guide lists every screen and report, where to find it, how to run it, an
+Version 0.25.5. This guide lists every screen and report, where to find it, how to run it, an
 example of what you get, how to read it and what to do next. It is built from the same help text
 the tool shows under **? Help**, so it matches what you see.
 

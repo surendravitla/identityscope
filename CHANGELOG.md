@@ -2,6 +2,17 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.25.5
+
+Memory on large tenants (the program closing during *Check all tenants* and *Instant check*):
+
+- The **Joiner and leaver gaps** check read every person with all their accounts **and all their
+  access** into memory. It never used the access. It now reads accounts only and one identity
+  attribute, which is a small fraction of the data.
+- **Missed joiners** and **Missed leavers** keep only roles and access profiles in memory, not every
+  entitlement. *Mover leftovers* still needs entitlements.
+- **Provisioning speed** asks ISC only for the fields it uses.
+
 ## 0.25.4
 
 - New reports: **Managers and their direct reports** (one row per person, no access) and **Direct
