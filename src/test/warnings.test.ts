@@ -190,6 +190,9 @@ describe('warnings', () => {
       };
       for (const k of ['mass-change', 'loops', 'leaver-times', 'rules', 'deleted', 'group-approvals', 'manager-left']) await job(`/api/watch/${k}/run`, { days: 7 });
       await job('/api/watch/outside/run', { sourceIds: ['src-ad'] });
+      for (const k of ['outside-model', 'composition', 'agg-safety', 'multi-accounts', 'password-failures', 'reassigned']) await job(`/api/watch/${k}/run`, {});
+      const svc = await job('/api/watch/service-accounts/run', {});
+      assert.deepEqual((svc['totals'] as { noOwner: number; ownerLeft: number }), { ...(svc['totals'] as object), noOwner: 1, ownerLeft: 1 });
       assert.equal((await call('/api/watch/outside/run', 'POST', {})).status, 400);
       assert.equal((await call('/api/watch/attr-history/run', 'POST', { attributes: ['bad name'] })).status, 400);
       assert.equal(((await job('/api/watch/attr-history/run', { attributes: ['department'] }))['firstLook']), true);

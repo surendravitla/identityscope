@@ -152,7 +152,7 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,.navbtn:focus-visi
 .rhead h2{margin:0;font-size:22px;letter-spacing:-.015em;line-height:1.25}
 .rhead .desc{color:var(--muted);margin:6px 0 0;max-width:860px}
 .tabs{display:flex;flex-wrap:wrap;gap:2px;border-bottom:1px solid var(--line);margin:18px 0 18px}
-.tab{display:flex;align-items:center;gap:7px;background:none;border:none;border-bottom:2px solid transparent;padding:9px 14px;cursor:pointer;color:var(--muted);font-weight:500;margin-bottom:-1px}
+.tab{display:flex;align-items:center;gap:6px;background:none;border:none;border-bottom:2px solid transparent;padding:8px 12px;font-size:13.5px;white-space:nowrap;cursor:pointer;color:var(--muted);font-weight:500;margin-bottom:-1px}
 .tab:hover{color:var(--text)}
 .tab.active{color:var(--accent);border-bottom-color:var(--accent);font-weight:650}
 .runbar{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
@@ -338,3 +338,13 @@ details > summary{cursor:pointer;color:var(--accent,#2563eb)}
 .finder-list{list-style:none;margin:0;padding:6px 0;max-height:52vh;overflow:auto}
 .finder-opt{display:flex;flex-direction:column;gap:2px;padding:8px 14px;cursor:pointer}
 .finder-opt.active,.finder-opt:hover{background:var(--accent-soft,#eef2ff)}
+
+/* two-level tabs: sections, then the tabs of the open section */
+.seg{display:inline-flex;flex-wrap:wrap;gap:3px;background:#e6ebf2;border-radius:10px;padding:3px;margin:16px 0 0;max-width:100%}
+.segbtn{display:inline-flex;align-items:center;gap:7px;border:0;background:transparent;border-radius:8px;padding:6px 13px;font-weight:600;font-size:13px;color:var(--text2);cursor:pointer;white-space:nowrap}
+.segbtn:hover{color:var(--text);background:rgba(255,255,255,.55)}
+.segbtn.active{background:#fff;color:var(--accent2);box-shadow:var(--shadow)}
+.segn{font-size:11px;font-weight:650;color:var(--text2);background:rgba(15,23,42,.08);border-radius:999px;padding:0 6px;line-height:17px}
+.segbtn.active .segn{background:var(--accent-soft);color:var(--accent2)}
+.tabs.sub{margin:8px 0 18px}
+.tab svg.i{width:15px;height:15px}

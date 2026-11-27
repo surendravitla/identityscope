@@ -1,0 +1,152 @@
+  // ---------- 0.24.0: grouped tabs, and the access model, aggregation safety, service accounts, duplicates, passwords, reassigned reviews ----------
+  /**
+   * Two-level navigation for pages with many tabs: a short row of sections,
+   * then only the tabs of the section that is open.
+   * groups: [[section label, [tab ids]]]; tabs: [[id, label, icon, ...]].
+   */
+  function groupedTabs(w, key, groups, tabs, current, pick) {
+    var memo = state.tabMemo || (state.tabMemo = {});
+    var gi = 0;
+    groups.forEach(function (g, i) { if (g[1].indexOf(current) >= 0) gi = i; });
+    memo[key + gi] = current;
+    var seg = el('div', { className: 'seg' });
+    groups.forEach(function (g, i) {
+      seg.appendChild(el('button', { className: 'segbtn' + (i === gi ? ' active' : ''), 'aria-pressed': String(i === gi), onclick: function () {
+        var last = memo[key + i];
+        pick(last && g[1].indexOf(last) >= 0 ? last : g[1][0]);
+      } }, g[0], el('span', { className: 'segn', text: String(g[1].length) })));
+    });
+    w.appendChild(seg);
+    var row = el('div', { className: 'tabs sub' });
+    groups[gi][1].forEach(function (id) {
+      var t = tabs.filter(function (x) { return x[0] === id; })[0];
+      if (t) row.appendChild(el('button', { className: 'tab' + (current === id ? ' active' : ''), onclick: function () { pick(id); } }, icon(t[2]), t[1]));
+    });
+    w.appendChild(row);
+  }
+  var WN_GROUPS = [
+    ['Joiners, movers, leavers', ['joiners', 'movers', 'leavers', 'mgrleft', 'people', 'expiry']],
+    ['Accounts', ['outside', 'syncdrift', 'multi', 'svc', 'admins']],
+    ['Provisioning', ['massch', 'loops', 'aggsafe', 'pwfail']],
+    ['Requests and reviews', ['ending', 'stuck', 'groupappr', 'reminders', 'revokes']],
+    ['Tenant health', ['catalog', 'growth', 'quality']]
+  ];
+  var AU_TABS = [['certs', 'Certifications', 'cert'], ['sod', 'Separation of duties', 'shield'], ['coverage', 'Review coverage', 'eye'], ['reassigned', 'Reassigned reviews', 'people'], ['exceptions', 'Exceptions', 'file'],
+    ['outliers', 'Access outliers', 'people'], ['outmodel', 'Outside roles', 'eye'], ['composition', 'What is in every role', 'cols'], ['adminaccts', 'Admin accounts', 'shield'], ['owners', 'Entitlement owners', 'people'],
+    ['trail', 'Request trail', 'file'], ['chain', 'Approver chain', 'people'],
+    ['speed', 'Provisioning speed', 'pulse'], ['leavertimes', 'Leaver removal times', 'clock'], ['attrhist', 'Attribute changes', 'lifecycle'],
+    ['changes', 'Change history', 'clock'], ['deleted', 'Deleted items', 'file'], ['evidence', 'Evidence pack', 'download']];
+  var AU_GROUPS = [
+    ['Reviews', ['certs', 'coverage', 'reassigned', 'sod', 'exceptions']],
+    ['Who has what', ['outliers', 'outmodel', 'composition', 'adminaccts', 'owners']],
+    ['Requests', ['trail', 'chain']],
+    ['Speed and history', ['speed', 'leavertimes', 'attrhist']],
+    ['Changes and evidence', ['changes', 'deleted', 'evidence']]
+  ];
+  function mdState() {
+    if (!state.md) state.md = { outmodel: { query: '', view: 'ent' }, composition: {}, aggsafe: { days: 14 }, svc: { unusedDays: 90 }, multi: {}, pwfail: { days: 14 }, reassigned: { days: 180 } };
+    return state.md;
+  }
+  function mdRun(w, H, kind, label, desc, extras, body, rerender) { return owRunBar(w, H, '/api/watch/' + kind + '/run', label, desc, extras, body, rerender); }
+  function pct(a, b) { return b ? Math.round(a * 100 / b) : 0; }
+
+  // Audit > Outside roles
+  function renderOutsideModel(w) {
+    var H = mdState().outmodel;
+    var q = el('input', { className: 'input', value: H.query || '', placeholder: 'e.g. attributes.department:Finance', style: 'max-width:300px', 'aria-label': 'Only people matching (search query, optional)' });
+    q.addEventListener('input', function () { H.query = q.value; });
+    var extras = el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'Only people matching (optional)' }), q);
+    if (!mdRun(w, H, 'outside-model', 'Find direct access', 'Entitlements people hold on their own, not through any role or access profile: the access nobody designed. Shows which entitlements are mostly given directly and who holds them.', extras, function () { return { query: H.query || undefined }; }, renderAudit)) return;
+    var d = H.data, T = d.totals;
+    w.appendChild(el('div', { className: 'bigstats' }, stat(T.people, 'active people'), stat(T.assignments, 'entitlements held'), stat(T.direct, 'held directly', 'lose'), stat(pct(T.direct, T.assignments), '% held directly'), stat(T.peopleWithDirect, 'people with direct access'), stat(T.entitlementsOnlyDirect, 'entitlements never given by a role')));
+    var sw = el('div', { className: 'seg', style: 'margin:0 0 10px' }, [['ent', 'By entitlement'], ['people', 'By person']].map(function (v) {
+      return el('button', { className: 'segbtn' + (H.view === v[0] ? ' active' : ''), 'aria-pressed': String(H.view === v[0]), onclick: function () { H.view = v[0]; renderAudit(); } }, v[1]);
+    }));
+    w.appendChild(sw);
+    if (H.view === 'ent') w.appendChild(section('Entitlements given directly', d.entitlements.length, filteredTable(H.e || (H.e = { data: d, job: H.job }), d.entitlements, ['Entitlement', 'Source', 'Privileged', 'Holders', 'Directly', 'Through a role or access profile'], function (r) {
+      return [r.entitlement, r.source, r.privileged ? pill('privileged', 'lose') : '', fmtNum(r.holders), el('span', {}, fmtNum(r.direct), el('span', { className: 'muted small', text: ' (' + pct(r.direct, r.holders) + '%)' })), fmtNum(r.viaModel)];
+    }, 'Entitlements given directly')));
+    else w.appendChild(section('People with direct access', d.people.length + (d.morePeople || 0), filteredTable(H, d.people, ['Person', 'Entitlement', 'Source', 'Privileged'], function (r) { return [r.person, r.entitlement, r.source, r.privileged ? pill('privileged', 'lose') : '']; }, 'Access held directly')));
+  }
+
+  // Audit > What is in every role
+  function renderComposition(w) {
+    var H = mdState().composition;
+    if (!mdRun(w, H, 'composition', 'Read every role', 'Every role with its access profiles and the entitlements inside them, as one table to filter and download. Flags empty roles and access profiles.', null, null, renderAudit)) return;
+    var d = H.data, T = d.totals;
+    w.appendChild(el('div', { className: 'bigstats' }, stat(T.roles, 'roles'), stat(T.accessProfiles, 'access profiles'), stat(T.emptyRoles, 'empty roles', 'lose'), stat(T.emptyProfiles, 'access profiles without entitlements', 'lose'), stat(T.profilesNotInARole, 'access profiles in no role'), stat(T.disabledRoles, 'disabled roles')));
+    if (!d.rows.length) return;
+    w.appendChild(section('Composition', d.rows.length + (d.more || 0), filteredTable(H, d.rows, ['Role', 'Owner', 'Assigned', 'Access profile', 'Entitlement', 'Source', 'Note'], function (r) {
+      return [el('span', {}, r.role, r.roleState === 'disabled' ? el('span', {}, ' ', pill('disabled', 'off')) : null), r.roleOwner, r.assignment, r.accessProfile, r.entitlement, r.source, r.note ? pill(r.note, 'lose') : ''];
+    }, 'What is in every role')));
+  }
+
+  // Audit > Reassigned reviews
+  function renderReassigned(w) {
+    var H = mdState().reassigned;
+    var extras = el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'Campaigns of the last' }), numSelect(H, 'days', [[90, '90 days'], [180, '180 days'], [365, '365 days']], 'Campaign period'));
+    if (!mdRun(w, H, 'reassigned', 'Find reassigned reviews', 'Certifications that were passed on: from whom, to whom, the reason given, and whether the new reviewer is still here.', extras, function () { return { days: H.days }; }, renderAudit)) return;
+    var d = H.data, T = d.totals;
+    w.appendChild(el('div', { className: 'bigstats' }, stat(d.campaigns, 'campaigns checked'), stat(T.certifications, 'certifications'), stat(T.reassigned, 'reassigned'), stat(T.withoutComment, 'without a reason', 'lose'), stat(T.toSomeoneWhoLeft, 'now with someone who left', 'lose')));
+    if (!d.rows.length) { w.appendChild(el('p', { className: 'muted', text: 'No review was reassigned.' })); return; }
+    if (d.byReceiver.length > 1) w.appendChild(section('Who received them', d.byReceiver.length, simpleTable(['Reviewer', 'Reviews received'], d.byReceiver.slice(0, 50).map(function (r) { return [r.reviewer, fmtNum(r.received)]; }), 'Reviews received by reviewer')));
+    w.appendChild(section('Reassigned reviews', d.rows.length, filteredTable(H, d.rows, ['Campaign', 'Certification', 'From', 'Now with', 'Reason given', 'Decisions', 'Signed off'], function (r) {
+      return [r.campaign, r.certification, r.from, el('span', {}, r.to, r.toState && r.toState !== 'active' ? el('span', {}, ' ', pill(r.toState, 'lose')) : null), r.comment || el('span', { className: 'muted', text: 'none' }), r.decisions, r.signed || '—'];
+    }, 'Reassigned reviews')));
+  }
+
+  // Warnings > Aggregation safety
+  function wnAggSafety(w, _H, desc) {
+    var H = mdState().aggsafe;
+    var extras = el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'Aggregations of the last' }), numSelect(H, 'days', [[7, '7 days'], [14, '14 days'], [30, '30 days']], 'Period'));
+    if (!mdRun(w, H, 'agg-safety', 'Check aggregations', desc, extras, function () { return { days: H.days }; }, renderWarnings)) return;
+    var d = H.data, T = d.totals;
+    w.appendChild(el('div', { className: 'bigstats' }, stat(T.sources, 'sources'), stat(T.flagged, 'with a finding', 'lose'), stat(T.failed, 'with failed aggregations', 'lose'), stat(T.thresholdHits, 'hit the delete threshold', 'lose'), stat(T.stale, 'did not aggregate')));
+    var V = H.view || (H.view = { only: 'flagged' });
+    var only = el('select', { className: 'input', style: 'width:auto', 'aria-label': 'Show' }, [['flagged', 'Only with findings'], ['all', 'All sources']].map(function (o) { return el('option', { value: o[0], text: o[1] }); }));
+    only.value = V.only;
+    only.addEventListener('change', function () { V.only = only.value; renderWarnings(); });
+    var rows = d.rows.filter(function (r) { return V.only === 'all' || r.findings.length; });
+    w.appendChild(section('Sources', rows.length, filteredTable(H, rows, ['Source', 'Delete threshold', 'Aggregations', 'Failed', 'Last good one', 'Removed last run', 'Findings'], function (r) {
+      return [el('span', {}, r.source, r.authoritative ? el('span', {}, ' ', pill('authoritative', 'blue')) : null, el('div', { className: 'small muted', text: r.type })), r.deleteThreshold === null ? '—' : r.deleteThreshold + '%', r.runs, r.failed ? pill(String(r.failed), 'lose') : '0', when16(r.lastOk) || '—', r.lastRemoved === null ? '—' : fmtNum(r.lastRemoved),
+        r.findings.length ? el('div', {}, r.findings.map(function (f) { return el('div', { className: 'small', style: 'color:var(--danger)', text: f }); })) : ''];
+    }, 'Aggregation safety', only)));
+  }
+
+  // Warnings > Service accounts
+  function wnServiceAccounts(w, _H, desc) {
+    var H = mdState().svc;
+    var extras = el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'Unused after' }), numSelect(H, 'unusedDays', [[30, '30 days'], [90, '90 days'], [180, '180 days'], [365, '365 days']], 'Unused after'));
+    if (!mdRun(w, H, 'service-accounts', 'Check service accounts', desc, extras, function () { return { unusedDays: H.unusedDays }; }, renderWarnings)) return;
+    var d = H.data, T = d.totals;
+    w.appendChild(el('div', { className: 'bigstats' }, stat(T.accounts, 'service and machine accounts'), stat(T.noOwner, 'without an owner', 'lose'), stat(T.enabledNoOwner, 'of them enabled', 'lose'), stat(T.ownerLeft, 'whose owner left', 'lose'), stat(T.unused, 'not used for ' + H.unusedDays + ' days')));
+    if (!d.rows.length) return;
+    if (d.byOwner.length) w.appendChild(section('Who owns them', d.byOwner.length, simpleTable(['Owner', 'State', 'Accounts owned'], d.byOwner.slice(0, 200).map(function (o) { return [o.owner, o.ownerState === 'active' ? 'active' : pill(o.ownerState, 'lose'), fmtNum(o.accounts)]; }), 'Service account owners')));
+    w.appendChild(section('Accounts', d.rows.length + (d.more || 0), filteredTable(H, d.rows, ['Account', 'Source', 'Owner', 'Account', 'Last used', 'Findings'], function (r) {
+      return [el('span', {}, r.account, r.subtype ? el('div', { className: 'small muted', text: r.subtype }) : null), r.source, r.owner || el('span', { className: 'muted', text: 'none' }), r.enabled ? 'enabled' : 'disabled', r.lastUsed ? String(r.lastUsed).slice(0, 10) : '—', r.findings.length ? el('div', {}, r.findings.map(function (f) { return el('div', {}, pill(f, 'lose')); })) : ''];
+    }, 'Service and machine accounts')));
+  }
+
+  // Warnings > Several accounts
+  function wnMultiAccounts(w, _H, desc) {
+    var H = mdState().multi;
+    if (!mdRun(w, H, 'multi-accounts', 'Find people with several accounts', desc, null, null, renderWarnings)) return;
+    var d = H.data, T = d.totals;
+    w.appendChild(el('div', { className: 'bigstats' }, stat(T.people, 'active people'), stat(T.withDuplicates, 'with several accounts on one source'), stat(T.onAuthoritative, 'on the authoritative source', 'lose')));
+    if (!d.rows.length) { w.appendChild(el('p', { className: 'muted', text: 'Nobody has more than one account on the same source.' })); return; }
+    w.appendChild(section('By source', d.bySource.length, simpleTable(['Source', 'People with several accounts'], d.bySource.map(function (s) { return [s.source, fmtNum(s.people)]; }), 'Several accounts by source')));
+    w.appendChild(section('People', d.rows.length + (d.more || 0), filteredTable(H, d.rows, ['Person', 'Lifecycle state', 'Source', 'Accounts', 'Account names'], function (r) {
+      return [r.person, r.personState, el('span', {}, r.source, r.authoritative ? el('span', {}, ' ', pill('authoritative', 'lose')) : null), r.accounts + ' (' + r.enabled + ' enabled)', el('span', { className: 'small', text: r.names })];
+    }, 'People with several accounts on one source')));
+  }
+
+  // Warnings > Password failures
+  function wnPasswordFailures(w, _H, desc) {
+    var H = mdState().pwfail;
+    var extras = el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'In the last' }), numSelect(H, 'days', [[7, '7 days'], [14, '14 days'], [30, '30 days'], [90, '90 days']], 'Period'));
+    if (!mdRun(w, H, 'password-failures', 'Find failed password changes', desc, extras, function () { return { days: H.days }; }, renderWarnings)) return;
+    var d = H.data, T = d.totals;
+    w.appendChild(el('div', { className: 'bigstats' }, stat(T.events, 'password events'), stat(T.passed, 'passed'), stat(T.failed, 'failed', 'lose'), stat(T.people, 'people affected', 'lose')));
+    if (d.bySource.length) w.appendChild(section('By source', d.bySource.length, simpleTable(['Source', 'Passed', 'Failed'], d.bySource.map(function (s) { return [s.source, fmtNum(s.passed), s.failed ? pill(fmtNum(s.failed), 'lose') : '0']; }), 'Password events by source')));
+    if (d.rows.length) w.appendChild(section('Failures', d.rows.length + (d.more || 0), filteredTable(H, d.rows, ['When', 'Person', 'Source', 'Event', 'Error'], function (r) { return [when16(r.when), r.person, r.source, r.event, el('span', { className: 'small', text: r.error })]; }, 'Password failures')));
+  }

@@ -2,6 +2,22 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.24.0
+
+Seven more features the community asks for, and tidier pages. All read-only.
+
+- **Audit > Outside roles**: entitlements held directly, not through a role or access profile.
+- **Audit > What is in every role**: roles, their access profiles and entitlements as one table.
+- **Audit > Reassigned reviews**: certifications passed on to another reviewer.
+- **Warnings > Aggregation safety**: delete thresholds, failed and skipped aggregations, account drops.
+- **Warnings > Service accounts**: no owner, owner left, unused; who owns which.
+- **Warnings > Several accounts**: more than one account on the same source.
+- **Warnings > Password failures**: failed password changes and syncs per source.
+- **Tabs are grouped into sections.** Warnings (24 tabs) and Audit (18 tabs) now show five sections
+  and only the tabs of the open section, in one row. Each section remembers its last tab. Tabs are
+  slightly smaller.
+- Allow-list: `GET /machine-accounts/v1` added.
+
 ## 0.23.2
 
 Fixes from testing on a real tenant:

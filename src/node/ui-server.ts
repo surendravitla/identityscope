@@ -12,6 +12,7 @@ import { findPeople, personDetail, sourceDetail, sourcesOverview } from '../core
 import { attributeChanges } from './attribute-history.js';
 import { assertNermReadOnly, nermBaseUrl, nermOverview, nermRisk, nermSessions, nermSync, nermUsers, type NermProfileRow } from '../core/nerm.js';
 import { attributeSyncDrift, changesOutsideIsc, deletedAccessItems, entitlementOwners, groupApprovals, leaverRemovalTimes, managerLeft, massChange, provisioningLoops, ruleUsage } from '../core/operations-watch.js';
+import { accessOutsideModel, aggregationSafety, multipleAccounts, passwordFailures, reassignedReviews, roleComposition, serviceAccounts } from '../core/model-insights.js';
 import { accountExpiry, approverChain, personTimeline, requestTrail, revokesNotDone, TRAIL_HEADERS, trailRows } from '../core/governance-trail.js';
 import { certificationsOverview } from '../core/certs.js';
 import { COMPARE_KINDS, applyIgnore, compareTenants, settingKey, type CompareKind } from '../core/compare.js';
@@ -1075,7 +1076,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     }
 
     // ---------- 0.23.0: drift, incidents and cleanup ----------
-    const ow = /^POST \/api\/watch\/(mass-change|loops|outside|leaver-times|rules|sync-drift|deleted|group-approvals|owners|manager-left|attr-history)\/run$/.exec(route);
+    const ow = /^POST \/api\/watch\/(mass-change|loops|outside|leaver-times|rules|sync-drift|deleted|group-approvals|owners|manager-left|attr-history|outside-model|composition|agg-safety|service-accounts|multi-accounts|password-failures|reassigned)\/run$/.exec(route);
     if (ow) {
       const t = need();
       const b = await readJson(req);
@@ -1093,6 +1094,41 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       const key = tenant ?? t.label ?? 'tenant';
       const work = async (progress: (m: string) => void) => {
         switch (kind) {
+          case 'outside-model': {
+            const o = await accessOutsideModel(t, { query, onProgress: progress });
+            const rows = o.people.map((x) => [x.person, x.entitlement, x.source, x.privileged ? 'yes' : null] as Cell[]);
+            return { extra: { ...o, people: o.people.slice(0, 5000), entitlements: o.entitlements.slice(0, 5000), morePeople: Math.max(0, o.people.length - 5000) + o.more }, table: tableResult('Access held directly (outside roles and access profiles)', ['Person', 'Entitlement', 'Source', 'Privileged'], rows, Date.now(), o.notes) };
+          }
+          case 'composition': {
+            const o = await roleComposition(t, { onProgress: progress });
+            const rows = o.rows.map((x) => [x.role, x.roleOwner ?? null, x.roleState, x.assignment, x.accessProfile ?? null, x.entitlement ?? null, x.source ?? null, x.note ?? null] as Cell[]);
+            return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('What is in every role', ['Role', 'Role owner', 'Role state', 'Assigned', 'Access profile', 'Entitlement', 'Source', 'Note'], rows, Date.now(), o.notes) };
+          }
+          case 'agg-safety': {
+            const o = await aggregationSafety(t, { now, days: num('days', 1, 90, 14), onProgress: progress });
+            const rows = o.rows.map((x) => [x.source, x.type, x.authoritative ? 'yes' : null, x.deleteThreshold, x.runs, x.failed, x.thresholdHits, x.lastOk ? x.lastOk.slice(0, 16).replace('T', ' ') : null, x.lastRemoved, x.findings.join('; ') || null] as Cell[]);
+            return { extra: o, table: tableResult('Aggregation safety', ['Source', 'Type', 'Authoritative', 'Delete threshold (%)', 'Aggregations', 'Failed', 'Threshold reached', 'Last good aggregation', 'Accounts removed last run', 'Findings'], rows, Date.now(), o.notes) };
+          }
+          case 'service-accounts': {
+            const o = await serviceAccounts(t, { now, unusedDays: num('unusedDays', 7, 730, 90), onProgress: progress });
+            const rows = o.rows.map((x) => [x.account, x.source, x.subtype ?? null, x.owner ?? null, x.ownerState ?? null, x.enabled ? 'enabled' : 'disabled', x.hasAccess === null ? null : x.hasAccess ? 'yes' : 'no', x.lastUsed ? x.lastUsed.slice(0, 10) : null, x.findings.join('; ') || null] as Cell[]);
+            return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('Service and machine accounts: ownership', ['Account', 'Source', 'Kind', 'Owner', 'Owner state', 'Account', 'Has access', 'Last used', 'Findings'], rows, Date.now(), o.notes) };
+          }
+          case 'multi-accounts': {
+            const o = await multipleAccounts(t, { activeOnly: b['activeOnly'] !== false, onProgress: progress });
+            const rows = o.rows.map((x) => [x.person, x.personState, x.source, x.authoritative ? 'yes' : null, x.accounts, x.enabled, x.names] as Cell[]);
+            return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('People with several accounts on one source', ['Person', 'Lifecycle state', 'Source', 'Authoritative source', 'Accounts', 'Enabled', 'Account names'], rows, Date.now(), o.notes) };
+          }
+          case 'password-failures': {
+            const o = await passwordFailures(t, { now, days: num('days', 1, 90, 14), onProgress: progress });
+            const rows = o.rows.map((x) => [x.when.slice(0, 16).replace('T', ' '), x.person, x.source, x.event, x.by || null, x.error || null] as Cell[]);
+            return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('Password changes and syncs that failed', ['When', 'Person', 'Source', 'Event', 'Started by', 'Error'], rows, Date.now(), o.notes) };
+          }
+          case 'reassigned': {
+            const o = await reassignedReviews(t, { now, days: num('days', 7, 730, 180), onProgress: progress });
+            const rows = o.rows.map((x) => [x.campaign, x.certification, x.from, x.to, x.toState || null, x.comment || null, x.decisions, x.signed || null] as Cell[]);
+            return { extra: o, table: tableResult('Reassigned reviews', ['Campaign', 'Certification', 'Reassigned from', 'Now with', 'Their state', 'Reason given', 'Decisions made', 'Signed off'], rows, Date.now(), o.notes) };
+          }
           case 'mass-change': {
             const o = await massChange(t, { now, days: num('days', 7, 90, 30), factor: num('factor', 2, 20, 3), min: num('min', 5, 100_000, 50), onProgress: progress });
             const rows = o.series.flatMap((x) => x.daily.map((d) => [x.label, d.day, d.count] as Cell[]));

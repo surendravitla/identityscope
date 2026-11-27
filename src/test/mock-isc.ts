@@ -373,6 +373,10 @@ export const CONFIG_LISTS: Record<string, Record<string, unknown>[]> = {
     { name: 'department', displayName: 'Department', standard: false, type: 'string', multi: false, searchable: true, system: false, sources: [{ type: 'rule', properties: { ruleType: 'IdentityAttribute', ruleName: 'Cloud Promote Department' } }] },
     { name: 'email', displayName: 'Email', standard: true, type: 'string', multi: false, searchable: true, system: false },
   ],
+  '/machine-accounts/v1': [
+    { id: 'ma-1', name: 'svc-backup', source: { id: 'src-ad', name: 'Active Directory' }, subtype: { displayName: 'Service account' }, ownerIdentity: { id: 'id-carl', name: 'Carl Diaz' }, enabled: true, hasEntitlements: true, lastUsedAt: daysAgo(200) },
+    { id: 'ma-2', name: 'svc-reports', source: { id: 'src-ad', name: 'Active Directory' }, enabled: true, hasEntitlements: true, lastUsedAt: daysAgo(3) },
+  ],
   '/access-profiles/v1': [
     { id: 'ap-vpn', name: 'VPN', requestable: true, owner: { type: 'IDENTITY', id: 'id-bob', name: 'Bob Stone' }, source: { id: 'src-ad', name: 'Active Directory' }, accessRequestConfig: { commentsRequired: true, approvalSchemes: [{ approverType: 'MANAGER', approverId: null }, { approverType: 'GOVERNANCE_GROUP', approverId: 'wg-1' }] }, revocationRequestConfig: { approvalSchemes: [{ approverType: 'OWNER', approverId: null }] } },
     { id: 'ap-fin', name: 'Finance Apps', requestable: true, source: { id: 'src-sf', name: 'Salesforce' }, accessRequestConfig: { approvalSchemes: [] } },

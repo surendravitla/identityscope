@@ -101,6 +101,15 @@ the same history.
 **Warnings** (top menu): things that break on a date or stall quietly, found before someone notices
 the hard way. Its tabs:
 
+- **Aggregation safety**: per source, the delete threshold, failed aggregations, runs where ISC
+  skipped deletions because the threshold was reached, sudden drops in accounts, and sources that
+  did not aggregate at all.
+- **Service accounts**: service and machine accounts without an owner, with an owner who left, or
+  not used for a long time, and who owns which. Uses Machine Identity Security when the tenant has
+  it; otherwise the accounts ISC marks as machine accounts.
+- **Several accounts**: people with more than one account on the same source; on the authoritative
+  source this usually means a duplicate HR record or a rehire.
+- **Password failures**: password changes, resets and syncs that failed, per person and source.
 - **Mass changes**: provisioning per day (all changes, disables, deletes, new accounts, removed access),
   with today or yesterday flagged when it is far above the usual day, and the sources behind a spike.
   A bad HR file or transform can change thousands of accounts overnight.
@@ -175,6 +184,13 @@ All of it uses scopes you already have (`sp:search:read`, `idn:access-request-st
   access profile, role and requestable entitlement (at most 300, one call each). Flags requestable
   access that needs no approval, owner steps without an owner, and governance groups that are empty
   or deleted.
+- **Outside roles**: entitlements active people hold directly instead of through a role or access
+  profile, by entitlement (how many holders got it directly) and by person. Privileged first.
+- **What is in every role**: one row per role, access profile and entitlement, with owner and source,
+  to filter and download. Flags empty roles, empty access profiles and references that no longer
+  exist.
+- **Reassigned reviews**: certifications that were passed on, from whom to whom, the reason given,
+  and whether the new reviewer is still here.
 - **Leaver removal times**: per leaver, when leaving started (the lifecycle state change event, or
   the first disable ISC sent), how long each account took to be disabled, and which accounts are
   still enabled. The per-person figure auditors ask for.
@@ -610,6 +626,7 @@ idn:transform:read
 idn:access-profile:read
 idn:workgroup:read
 idn:attr-sync-source-config:read
+idn:mis-account:read
 ```
 
 For the **Non-employees** page (NERM), add a NERM scope to the same token: `nerm:api:read-only` is
@@ -649,7 +666,7 @@ returns certifications the token's identity may review, so run it with a certifi
 
 ## Security
 
-- **Read-only**: every request is checked against a fixed allow-list of thirty-eight read endpoints (plus three opt-in connector diagnostics, see below) before it
+- **Read-only**: every request is checked against a fixed allow-list of thirty-nine read endpoints (plus three opt-in connector diagnostics, see below) before it
   is sent; anything else is refused, including in the UI Development Kit adapter. Requests to NERM
   go through their own allow-list: `GET` only, on seven read endpoints.
 - **No other servers involved**: data travels only between ISC and where you run the tool.

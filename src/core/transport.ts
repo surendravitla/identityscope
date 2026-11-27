@@ -66,6 +66,7 @@ const READ_ONLY: { method: Request['method']; pattern: RegExp }[] = [
   { method: 'GET', pattern: /^\/connector-rules\/v1$/ },
   { method: 'GET', pattern: /^\/identity-attributes\/v1$/ },
   { method: 'GET', pattern: /^\/workgroups\/v1$/ },
+  { method: 'GET', pattern: /^\/machine-accounts\/v1$/ },
   { method: 'GET', pattern: /^\/workgroups\/v1\/[A-Za-z0-9-]+\/members$/ },
   { method: 'GET', pattern: /^\/sources\/v1\/[A-Za-z0-9-]+\/attribute-sync-config$/ },
   { method: 'GET', pattern: /^\/sod-policies\/v1$/ },

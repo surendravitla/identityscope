@@ -29,7 +29,7 @@ async function searchCount(t: Transport, index: string, query: string): Promise<
   return Number.isFinite(n) ? n : Array.isArray(r.data) ? r.data.length : 0;
 }
 
-interface PersonState {
+export interface PersonState {
   id: string;
   name: string;
   username?: string;
@@ -44,7 +44,7 @@ const personOf = (d: Record<string, unknown>): PersonState => {
   return { id: String(d['id']), name: String(d['displayName'] ?? d['name'] ?? d['id']), username: str(d['name']), active: d['inactive'] !== true && !LEFT.test(lc ?? ''), lifecycle: lc, manager: d['manager'] ? { id: str(obj(d['manager'])['id']), name: refName(d['manager']) } : undefined, attributes: attrs };
 };
 
-async function peopleById(t: Transport, ids: string[], onProgress?: (m: string) => void): Promise<Map<string, PersonState>> {
+export async function peopleById(t: Transport, ids: string[], onProgress?: (m: string) => void): Promise<Map<string, PersonState>> {
   const out = new Map<string, PersonState>();
   const list = [...new Set(ids)].filter((x) => /^[A-Za-z0-9-]+$/.test(x));
   for (let i = 0; i < list.length; i += 100) {
