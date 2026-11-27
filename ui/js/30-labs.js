@@ -245,7 +245,7 @@
 
   // Tenant > Credential map
   function renderCredentialMap(w) {
-    var H = labState().c, rr = renderBuild;
+    var H = labState().c, rr = rerenderHost;
     w.appendChild(el('div', { className: 'bar', style: 'margin-bottom:14px' }, el('span', { className: 'muted', style: 'flex:1;min-width:260px', text: 'Every place a client ID, user or endpoint is used in workflows and source connections: a checklist for rotating a secret or promoting to production. Secret values are never read or shown; only whether one is typed in.' }),
       el('button', { className: 'btn primary', disabled: !!H.busy, onclick: function () { runJobInto(H, '/api/lab/credentials/run', {}, rr); } }, icon('search'), H.data ? 'Read again' : 'Map credentials')));
     if (H.busy) { w.appendChild(busyBox(H.busy)); return; }

@@ -1,10 +1,17 @@
   // ---------- Build & test: try changes before making them in ISC (read-only) ----------
   state.bt = { tab: 'tlab', impact: {}, pick: '', policy: { usageType: 'CREATE', person: '' }, health: { days: 30 }, drift: {} };
+  // Build & test holds the tools for trying a change before making it. Where transforms and credentials
+  // are used and workflow health live on the Tenant page, drift on Audit > Change history, and the role
+  // change preview on Role tools: one home each.
   var BUILD_TABS = [
-    ['tlab', 'Transform lab', 'sliders'], ['impact', 'Transform impact', 'search'], ['policy', 'Account create preview', 'plus'],
-    ['wlab', 'Workflow lab', 'play'], ['health', 'Workflow health', 'heart'], ['roles', 'Role change preview', 'layers'],
-    ['drift', 'Drift check', 'cols'], ['cmap', 'Credential map', 'eye'],
+    ['tlab', 'Transform lab', 'sliders'], ['policy', 'Account create preview', 'plus'], ['wlab', 'Workflow lab', 'play'],
   ];
+  /** Redraws whichever page the shared tools are on. */
+  function rerenderHost() {
+    if (state.page === 'tenant') renderTenant();
+    else if (state.page === 'certs') renderAudit();
+    else renderBuild();
+  }
   function renderBuild() {
     var B = state.bt;
     var outer = $('build');
@@ -18,17 +25,11 @@
       tabs.appendChild(el('button', { className: 'tab' + (B.tab === t[0] ? ' active' : ''), onclick: function () { B.tab = t[0]; renderBuild(); } }, icon(t[2]), t[1]));
     });
     w.appendChild(tabs);
-    if (B.tab === 'tlab') renderTransformLab(w);
-    else if (B.tab === 'impact') renderImpactMap(w);
-    else if (B.tab === 'policy') renderPolicyPreview(w);
+    if (!BUILD_TABS.some(function (t) { return t[0] === B.tab; })) B.tab = 'tlab';
+    if (B.tab === 'policy') renderPolicyPreview(w);
     else if (B.tab === 'wlab') renderWorkflowLab(w);
-    else if (B.tab === 'health') renderWorkflowHealth(w);
-    else if (B.tab === 'roles') {
-      w.appendChild(el('div', { className: 'note', text: 'Who would gain or lose a role if its membership criteria changed, worked out from today\'s identities. The same tool is under Role tools.' }));
-      renderImpact(w);
-    }
-    else if (B.tab === 'drift') renderDrift(w);
-    else renderCredentialMap(w);
+    else renderTransformLab(w);
+    w.appendChild(el('p', { className: 'muted small', style: 'margin-top:18px', text: 'Also: where each transform is used (Tenant > Transforms), workflow runs and failures (Tenant > Workflows), where credentials are used (Tenant > Credential map), drift from an approved baseline (Audit > Change history), and who a role change would affect (Role tools > Preview a role change).' }));
   }
 
   // Transform impact
@@ -36,7 +37,7 @@
     var B = state.bt, H = B.impact;
     w.appendChild(el('div', { className: 'bar', style: 'margin-bottom:14px' },
       el('span', { className: 'muted', style: 'flex:1;min-width:260px', text: 'Before you change a transform: every identity profile, other transform and provisioning policy that uses it, also through other transforms, and how many people that covers. Also lists transforms nothing uses.' }),
-      el('button', { className: 'btn primary', disabled: !!H.busy, onclick: function () { runJobInto(H, '/api/build/impact/run', {}, renderBuild); } }, icon('search'), H.data ? 'Read again' : 'Find where transforms are used')));
+      el('button', { className: 'btn primary', disabled: !!H.busy, onclick: function () { runJobInto(H, '/api/build/impact/run', {}, rerenderHost); } }, icon('search'), H.data ? 'Read again' : 'Find where transforms are used')));
     if (H.busy) { w.appendChild(busyBox(H.busy)); return; }
     if (H.error) { w.appendChild(el('div', { className: 'error', text: H.error })); return; }
     if (!H.data) return;
@@ -46,7 +47,7 @@
     var pick = el('select', { className: 'input', style: 'max-width:420px', 'aria-label': 'Transform' }, el('option', { value: '', text: 'Pick a transform to see where it is used...' }));
     d.transforms.forEach(function (t) { pick.appendChild(el('option', { value: t.name, text: t.name + ' (' + t.uses.length + ' use' + (t.uses.length === 1 ? '' : 's') + ')' })); });
     pick.value = B.pick;
-    pick.addEventListener('change', function () { B.pick = pick.value; renderBuild(); });
+    pick.addEventListener('change', function () { B.pick = pick.value; rerenderHost(); });
     w.appendChild(el('div', { className: 'bar', style: 'margin-bottom:12px' }, pick));
     var t = d.transforms.filter(function (x) { return x.name === B.pick; })[0];
     if (t) {
@@ -59,7 +60,7 @@
     }
     if (d.unused.length) w.appendChild(section('Used by nothing', d.unused.length, el('p', { className: 'muted', text: d.unused.join(', ') + '. Check rules before deleting: a rule can use a transform in its own code.' })));
     w.appendChild(section('All transforms', d.transforms.length, filteredTable(H, d.transforms, ['Transform', 'Type', 'Used directly', 'All uses', 'People'], function (x) {
-      return [el('button', { className: 'linkbtn', text: x.name, onclick: function () { B.pick = x.name; renderBuild(); } }), x.type, x.direct, x.uses.length ? x.uses.length : pill('not used', 'lose'), x.people === null ? null : x.people];
+      return [el('button', { className: 'linkbtn', text: x.name, onclick: function () { B.pick = x.name; rerenderHost(); } }), x.type, x.direct, x.uses.length ? x.uses.length : pill('not used', 'lose'), x.people === null ? null : x.people];
     }, 'Transforms and their uses')));
   }
 
@@ -120,7 +121,7 @@
     var days = numSelect(H, 'days', [[7, 'Last 7 days'], [30, 'Last 30 days'], [60, 'Last 60 days'], [90, 'Last 90 days']], 'Period');
     w.appendChild(el('div', { className: 'bar', style: 'margin-bottom:14px' },
       el('span', { className: 'muted', style: 'flex:1;min-width:260px', text: 'Runs and failures of every workflow per week, and why runs failed, grouped: the same error with different IDs or names counts as one cause.' }),
-      days, el('button', { className: 'btn primary', disabled: !!H.busy, onclick: function () { runJobInto(H, '/api/build/health/run', { days: H.days }, renderBuild); } }, icon('heart'), H.data ? 'Read again' : 'Check workflow health')));
+      days, el('button', { className: 'btn primary', disabled: !!H.busy, onclick: function () { runJobInto(H, '/api/build/health/run', { days: H.days }, rerenderHost); } }, icon('heart'), H.data ? 'Read again' : 'Check workflow health')));
     if (H.busy) { w.appendChild(busyBox(H.busy)); return; }
     if (H.error) { w.appendChild(el('div', { className: 'error', text: H.error })); return; }
     if (!H.data) return;
@@ -129,7 +130,7 @@
     var rate = T.runs ? Math.round(1000 * T.failed / T.runs) / 10 : null;
     w.appendChild(el('div', { className: 'bigstats' }, stat(T.runs, 'runs'), stat(T.failed, 'failed', T.failed ? 'lose' : undefined), stat(rate, 'failure rate (%)'), stat(T.failingEveryRun, 'fail every run', T.failingEveryRun ? 'lose' : undefined), stat(T.worse, 'failing more this week', T.worse ? 'lose' : undefined), stat(T.quiet, 'enabled, never ran')));
     w.appendChild(section('Workflows', d.workflows.length, filteredTable(H, d.workflows, ['Workflow', 'Runs', 'Failed', 'Failure rate', 'Per week (grey: runs, red: failed)', 'Last run', 'Flags', 'Most common cause'], function (x) {
-      return [el('span', {}, x.name, x.enabled ? null : el('div', { className: 'muted small', text: 'disabled' })), x.failedOnly ? '—' : x.runs, x.failed, x.rate === null ? null : x.rate + '%', weekBars(x.weeks), x.lastRun ? x.lastRun.slice(0, 16).replace('T', ' ') + (x.lastStatus ? ' · ' + x.lastStatus : '') : null,
+      return [el('span', {}, x.name, el('div', { className: 'muted small', text: [x.enabled ? null : 'disabled', x.trigger, x.owner ? 'owner ' + x.owner : null].filter(Boolean).join(' · ') })), x.failedOnly ? '—' : x.runs, x.failed, x.rate === null ? null : x.rate + '%', weekBars(x.weeks), x.lastRun ? x.lastRun.slice(0, 16).replace('T', ' ') + (x.lastStatus ? ' · ' + x.lastStatus : '') : null,
         x.flags.length ? el('span', {}, x.flags.map(function (f) { return el('div', {}, pill(f, /Enabled/.test(f) ? 'keep-other' : 'lose')); })) : null, x.topCause || null];
     }, 'Workflow health')));
     if (d.causes.length) w.appendChild(section('Why runs failed', d.causes.length, simpleTable(['Workflow', 'Step', 'Cause', 'Runs', 'Last'], d.causes.map(function (c) {
@@ -142,18 +143,18 @@
     var D = state.bt.drift;
     if (!D.info && !D.loading) {
       D.loading = true;
-      api('/api/build/drift').then(function (r) { D.info = r; }, function (e) { D.infoError = errorText(e); }).then(function () { D.loading = false; if (state.bt.tab === 'drift') renderBuild(); });
+      api('/api/build/drift').then(function (r) { D.info = r; }, function (e) { D.infoError = errorText(e); }).then(function () { D.loading = false; if (state.bt.tab === 'drift') rerenderHost(); });
     }
     w.appendChild(el('div', { className: 'note', text: 'Approve a configuration snapshot as the baseline (for example the day a release went live), then check at any time what changed since: sources, transforms, identity profiles, roles, access profiles and workflows added, removed or changed outside a release. The baseline is kept on this computer.' }));
     if (D.infoError) { w.appendChild(el('div', { className: 'error', text: D.infoError })); return; }
     if (!D.info) { w.appendChild(busyBox('Reading saved snapshots...')); return; }
     var I = D.info;
-    var reload = function () { D.info = null; renderBuild(); };
+    var reload = function () { D.info = null; rerenderHost(); };
     var takeSnap = el('button', { className: 'btn', disabled: !!D.snapBusy, onclick: function () {
-      D.snapBusy = 'Taking a snapshot...'; renderBuild();
+      D.snapBusy = 'Taking a snapshot...'; rerenderHost();
       api('/api/changes/snapshot', 'POST', {}).then(function (r) {
-        pollJob(r.job, function (p) { D.snapBusy = p; renderBuild(); }, function () { D.snapBusy = null; toast('Snapshot saved'); reload(); }, function (e) { D.snapBusy = null; toast(e); renderBuild(); });
-      }, function (e) { D.snapBusy = null; toast(errorText(e)); renderBuild(); });
+        pollJob(r.job, function (p) { D.snapBusy = p; rerenderHost(); }, function () { D.snapBusy = null; toast('Snapshot saved'); reload(); }, function (e) { D.snapBusy = null; toast(e); rerenderHost(); });
+      }, function (e) { D.snapBusy = null; toast(errorText(e)); rerenderHost(); });
     } }, icon('save'), D.snapBusy ? D.snapBusy : 'Take a snapshot now');
     if (!I.baseline || D.changing) {
       var card = el('section', { className: 'card' }, el('div', { className: 'card-h' }, el('h3', { text: I.baseline ? 'Change the baseline' : 'Approve a baseline' })));
@@ -168,7 +169,7 @@
           el('button', { className: 'btn primary', onclick: function () {
             api('/api/build/drift/baseline', 'POST', { day: day.value, note: note.value }).then(function () { D.changing = false; D.data = null; toast('Baseline approved'); reload(); }, function (e) { toast(errorText(e)); });
           } }, icon('save'), 'Approve as baseline'), takeSnap,
-          D.changing ? el('button', { className: 'btn', onclick: function () { D.changing = false; renderBuild(); } }, 'Cancel') : null));
+          D.changing ? el('button', { className: 'btn', onclick: function () { D.changing = false; rerenderHost(); } }, 'Cancel') : null));
       }
       w.appendChild(card);
       return;
@@ -177,8 +178,8 @@
     w.appendChild(el('section', { className: 'card' }, el('div', { className: 'card-h' }, el('h3', { text: 'Baseline: ' + b.day })),
       el('p', { className: 'muted', text: (b.note ? b.note + ' · ' : '') + 'approved by ' + b.by + ' on ' + b.approvedAt.slice(0, 16).replace('T', ' ') }),
       el('div', { className: 'bar' },
-        el('button', { className: 'btn primary', disabled: !!D.busy, onclick: function () { runJobInto(D, '/api/build/drift/run', {}, renderBuild); } }, icon('cols'), 'Check for drift now'),
-        el('button', { className: 'btn', onclick: function () { D.changing = true; renderBuild(); } }, 'Change baseline'),
+        el('button', { className: 'btn primary', disabled: !!D.busy, onclick: function () { runJobInto(D, '/api/build/drift/run', {}, rerenderHost); } }, icon('cols'), 'Check for drift now'),
+        el('button', { className: 'btn', onclick: function () { D.changing = true; rerenderHost(); } }, 'Change baseline'),
         el('button', { className: 'btn', onclick: function () { api('/api/build/drift/baseline', 'POST', { day: '' }).then(function () { D.data = null; reload(); }); } }, icon('trash'), 'Remove'))));
     if (D.busy) { w.appendChild(busyBox(D.busy)); return; }
     if (D.error) { w.appendChild(el('div', { className: 'error', text: D.error })); return; }

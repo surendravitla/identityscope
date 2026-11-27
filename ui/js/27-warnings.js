@@ -5,6 +5,7 @@
   }
   var WN_TABS = [
     ['joiners', 'Missed joiners', 'up', 'Active people missing an account that nearly everyone in their identity profile has, and people past their start date still in a pre-hire state.'],
+    ['movers', 'Mover leftovers', 'people', 'Access that almost no one else in the person\u2019s group has: often left over from a previous job (movers) or given as a one-off.'],
     ['leavers', 'Missed leavers', 'people', 'People whose HR account is disabled but who are active in ISC, and leavers who still have enabled accounts, roles or access profiles.'],
     ['ending', 'Access ending', 'clock', 'Access granted with an end date. ISC removes it on that date; renew it before then if it is still needed.'],
     ['stuck', 'Waiting on leavers', 'people', 'Certification reviews and access approvals assigned to someone who left. They do not move until someone reassigns them.'],
@@ -33,7 +34,7 @@
       W.settings = 'loading';
       api('/api/warnings/settings').then(function (s) { W.settings = s; }, function () { W.settings = {}; }).then(function () { if (state.page === 'warnings') renderWarnings(); });
     }
-    ({ ending: wnEnding, stuck: wnStuck, reminders: wnReminders, people: wnPeople, admins: wnAdmins, catalog: wnCatalog, growth: wnGrowth, quality: wnQuality, joiners: wnJoiners, leavers: wnLeavers })[W.tab](w, W[W.tab] || {}, spec[3]);
+    ({ ending: wnEnding, stuck: wnStuck, reminders: wnReminders, people: wnPeople, admins: wnAdmins, catalog: wnCatalog, growth: wnGrowth, quality: wnQuality, joiners: wnJoiners, leavers: wnLeavers, movers: function (w) { renderMovers(w); } })[W.tab](w, W[W.tab] || {}, spec[3]);
   }
   function wnRunBar(w, H, path, label, desc, extras, body) {
     w.appendChild(el('div', { className: 'bar', style: 'margin-bottom:14px' }, el('span', { className: 'muted', style: 'flex:1;min-width:260px', text: desc }), extras || null,
@@ -95,7 +96,8 @@
       simpleTable(['Reviewer', 'Email', 'Certifications', 'Decisions left', 'Soonest deadline', 'Campaigns'], d.reviewers.map(function (r) {
         return [el('span', {}, r.reviewer, ' ', statusPill(r.status)), r.email, r.certifications, r.decisionsLeft, r.soonest === null ? null : pill(daysText(r.soonest), r.soonest <= 2 ? 'lose' : 'off'), r.campaigns.join(', ')];
       })))));
-    w.appendChild(el('p', { className: 'muted small', text: 'Reviewers who left are not in the copied emails; reassign their reviews instead (see "Waiting on leavers").' }));
+    w.appendChild(el('p', { className: 'muted small' }, 'Reviewers who left are not in the copied emails; reassign their reviews instead (see "Waiting on leavers"). For progress, approve rates and rubber-stamped reviews, see ',
+      el('button', { className: 'btn link', style: 'padding:0', text: 'Audit > Certifications', onclick: function () { state.au.tab = 'certs'; showPage('certs'); } }), '.'));
   }
 
   function wnPeople(w, H, desc) {
@@ -148,6 +150,12 @@
     var d = H.data, T = d.totals;
     w.appendChild(el('div', { className: 'bigstats' }, stat(T.score === null ? null : T.score, 'quality score (% complete)'), stat(T.items, 'requestable items'), stat(T.noDescription, 'without a description', 'lose'), stat(T.noOwner, 'without an owner', 'lose'), stat(T.ownerLeft, 'owner has left', 'lose')));
     w.appendChild(section('By source', d.bySource.length, simpleTable(['Source', 'Requestable items', 'Complete', 'Score'], d.bySource.map(function (s) { return [s.source, s.items, s.complete, progressBar(s.score, s.score < 60)]; }))));
+    if (d.unused) {
+      w.appendChild(section('Nobody has it', d.unused.length, d.unused.length ? el('div', {},
+        el('p', { className: 'muted', text: 'Roles and access profiles that no identity holds, out of ' + fmtNum(T.unusedChecked || 0) + ' checked. Candidates to retire, or roles whose membership criteria match nobody (check those with Role tools > Preview a role change).' }),
+        simpleTable(['Type', 'Name', 'Source', 'Owner', 'Requestable', 'Enabled'], d.unused.slice(0, 2000).map(function (r) { return [r.type, r.name, r.source || null, r.owner || null, r.requestable ? 'yes' : 'no', r.enabled ? 'yes' : pill('disabled', 'off')]; }), 'Roles and access profiles nobody has'))
+        : el('p', { className: 'muted', text: 'Every role and access profile checked (' + fmtNum(T.unusedChecked || 0) + ') is held by at least one identity.' })));
+    }
     if (!d.rows.length) return;
     var f = el('input', { className: 'input', placeholder: 'Filter by name, source or owner...', value: H.q || '', style: 'max-width:300px', 'aria-label': 'Filter' });
     var box = el('div');

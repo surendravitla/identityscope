@@ -8,7 +8,7 @@
     w.appendChild(el('div', { className: 'rhead', style: 'margin-bottom:4px' }, el('span', { className: 'cat-ico', style: 'color:#be185d;background:#fce8f1' }, icon('cert')),
       el('div', {}, el('h2', { text: 'Audit' }), el('p', { className: 'desc', text: 'Certifications, separation of duties, review coverage, access outliers, provisioning speed, configuration changes and a ready-made evidence pack for auditors. Read-only.' }))));
     var tabs = el('div', { className: 'tabs', style: 'flex-wrap:wrap' });
-    [['certs', 'Certifications', 'cert'], ['sod', 'Separation of duties', 'shield'], ['coverage', 'Review coverage', 'eye'], ['outliers', 'Access outliers', 'people'], ['speed', 'Provisioning speed', 'pulse'], ['movers', 'Mover leftovers', 'people'], ['adminaccts', 'Admin accounts', 'shield'], ['exceptions', 'Exceptions', 'file'], ['changes', 'Change history', 'clock'], ['evidence', 'Evidence pack', 'download']].forEach(function (t) {
+    [['certs', 'Certifications', 'cert'], ['sod', 'Separation of duties', 'shield'], ['coverage', 'Review coverage', 'eye'], ['outliers', 'Access outliers', 'people'], ['speed', 'Provisioning speed', 'pulse'], ['adminaccts', 'Admin accounts', 'shield'], ['exceptions', 'Exceptions', 'file'], ['changes', 'Change history', 'clock'], ['evidence', 'Evidence pack', 'download']].forEach(function (t) {
       tabs.appendChild(el('button', { className: 'tab' + (state.au.tab === t[0] ? ' active' : ''), onclick: function () { state.au.tab = t[0]; renderAudit(); } }, icon(t[2]), t[1]));
     });
     w.appendChild(tabs);
@@ -18,7 +18,6 @@
     else if (state.au.tab === 'coverage') renderCoverage(w);
     else if (state.au.tab === 'outliers') renderOutliers(w);
     else if (state.au.tab === 'speed') renderSpeed(w);
-    else if (state.au.tab === 'movers') renderMovers(w);
     else if (state.au.tab === 'adminaccts') renderAdminAccounts(w);
     else if (state.au.tab === 'exceptions') renderExceptions(w);
     else certsTab(w);
@@ -103,6 +102,15 @@
     return box;
   }
   function renderChanges(w) {
+    // What changed between two snapshots, then drift from the approved baseline (the release that went live).
+    var top = el('div');
+    w.appendChild(top);
+    renderChangesBetween(top);
+    var drift = el('div', { style: 'margin-top:26px' }, el('h3', { style: 'margin:0 0 8px', text: 'Drift from an approved baseline' }));
+    w.appendChild(drift);
+    renderDrift(drift);
+  }
+  function renderChangesBetween(w) {
     var H = state.ch;
     if (!H.days) {
       w.appendChild(el('div', { className: 'progress' }, el('span', { className: 'spinner' }), 'Loading...'));
@@ -119,8 +127,8 @@
       w.appendChild(el('div', { className: 'empty' }, el('b', { text: H.days.length ? 'One snapshot so far (' + H.days[0] + ')' : 'No snapshots yet' }), 'Take a snapshot now and another one later (or schedule the instant check daily); then pick two days to compare.'));
       return;
     }
-    var mk = function (v, set) { var s = el('select', { className: 'input', style: 'width:auto' }, H.days.map(function (d) { return el('option', { value: d, text: d }); })); s.value = v; s.addEventListener('change', function () { set(s.value); }); return s; };
-    w.appendChild(el('section', { className: 'card' }, el('div', { className: 'bar' }, el('span', { text: 'What changed from' }), mk(H.from, function (v) { H.from = v; }), el('span', { text: 'to' }), mk(H.to, function (v) { H.to = v; }),
+    var mk = function (v, set, label) { var s = el('select', { className: 'input', style: 'width:auto', 'aria-label': label }, H.days.map(function (d) { return el('option', { value: d, text: d }); })); s.value = v; s.addEventListener('change', function () { set(s.value); }); return s; };
+    w.appendChild(el('section', { className: 'card' }, el('div', { className: 'bar' }, el('span', { text: 'What changed from' }), mk(H.from, function (v) { H.from = v; }, 'From snapshot'), el('span', { text: 'to' }), mk(H.to, function (v) { H.to = v; }, 'To snapshot'),
       el('button', { className: 'btn primary', onclick: function () {
         H.diff = 'loading'; renderAudit();
         api('/api/changes/diff?from=' + H.from + '&to=' + H.to).then(function (r) { H.diff = r; renderAudit(); }).catch(function (e) { H.diff = null; H.error = errorText(e); renderAudit(); });
@@ -143,7 +151,7 @@
       api('/api/evidence').then(function (r) { E.sections = r.sections; E.chosen = r.sections.map(function (s) { return s.id; }); renderAudit(); });
       return;
     }
-    var period = el('select', { className: 'input', style: 'width:auto' }, [[90, 'Last 90 days'], [180, 'Last 180 days'], [365, 'Last year'], [730, 'Last 2 years']].map(function (o) { return el('option', { value: String(o[0]), text: o[1] }); }));
+    var period = el('select', { className: 'input', style: 'width:auto', 'aria-label': 'Period' }, [[90, 'Last 90 days'], [180, 'Last 180 days'], [365, 'Last year'], [730, 'Last 2 years']].map(function (o) { return el('option', { value: String(o[0]), text: o[1] }); }));
     period.value = String(E.days);
     period.addEventListener('change', function () { E.days = Number(period.value); });
     w.appendChild(section('What goes into the pack', null, el('div', {},

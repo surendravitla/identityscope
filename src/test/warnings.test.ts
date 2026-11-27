@@ -63,6 +63,8 @@ describe('warnings', () => {
     assert.equal(c.totals.ownerLeft, 600, 'Frank is no longer in ISC');
     assert.deepEqual(c.rows.find((r) => r.name === 'VPN')?.issues, ['No description', 'No owner']);
     assert.ok(c.bySource.some((s) => s.source === 'Active Directory' && s.items === 601), '600 groups and the VPN access profile');
+    assert.deepEqual(c.unused, [{ type: 'Role', name: 'Operations', requestable: false, enabled: true }], 'roles and access profiles nobody holds');
+    assert.equal(c.totals.unusedChecked, 4);
   });
 
   it('people past and near their end date', async () => {

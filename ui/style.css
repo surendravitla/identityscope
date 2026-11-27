@@ -331,3 +331,9 @@ pre.json{margin:0;max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0
 .evlist{margin:6px 0 0;padding-left:16px;font-size:13px}
 .evlist li{margin-bottom:4px}
 details > summary{cursor:pointer;color:var(--accent,#2563eb)}
+.finder-back{position:fixed;inset:0;background:rgba(15,23,42,.35);z-index:60;display:flex;justify-content:center;align-items:flex-start;padding-top:12vh}
+.finder{background:var(--card,#fff);border-radius:12px;box-shadow:0 20px 50px rgba(0,0,0,.25);width:min(640px,92vw);overflow:hidden}
+.finder > .input{border:0;border-bottom:1px solid var(--line,#e5e7eb);border-radius:0;font-size:16px;padding:14px 16px;width:100%;max-width:none}
+.finder-list{list-style:none;margin:0;padding:6px 0;max-height:52vh;overflow:auto}
+.finder-opt{display:flex;flex-direction:column;gap:2px;padding:8px 14px;cursor:pointer}
+.finder-opt.active,.finder-opt:hover{background:var(--accent-soft,#eef2ff)}

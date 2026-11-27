@@ -9,7 +9,7 @@
       return;
     }
     var d = M.data;
-    var sel = el('select', { className: 'input', style: 'width:auto' }, (d.months.length ? d.months : [d.month]).map(function (m) { return el('option', { value: m, text: m }); }));
+    var sel = el('select', { className: 'input', style: 'width:auto', 'aria-label': 'Month' }, (d.months.length ? d.months : [d.month]).map(function (m) { return el('option', { value: m, text: m }); }));
     sel.value = d.month;
     sel.addEventListener('change', function () { M.month = sel.value; M.data = null; renderMonthly(); });
     w.appendChild(el('div', { className: 'bar', style: 'margin-bottom:14px' }, el('span', { style: 'flex:1' }, el('b', { text: 'Monthly report: ' + d.monthLabel }), el('span', { className: 'muted', text: ' — from the instant checks recorded on this computer. Lower is better for every check.' })), sel, el('a', { className: 'btn primary', href: '/api/monthly/download?month=' + d.month + '&k=' + encodeURIComponent(KEY), download: '' }, icon('download'), 'Download (open and print to PDF)')));

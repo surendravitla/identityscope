@@ -134,7 +134,7 @@
     'campaigns-at-risk': ['report', 'campaign-progress', 'the Campaign progress report'],
     'va-clusters': ['tenant', 'clusters', 'Tenant > Virtual Appliances'],
     'api-credentials': ['tenant', 'credentials', 'Tenant > API credentials'],
-    'workflow-failures': ['build', 'health', 'Build & test > Workflow health'],
+    'workflow-failures': ['tenant', 'workflows', 'Tenant > Workflows'],
     'access-ending': ['warnings', 'ending', 'Warnings > Access ending'],
     'stuck-on-leavers': ['warnings', 'stuck', 'Warnings > Waiting on leavers'],
     'admins-left': ['warnings', 'admins', 'Warnings > ISC admins'],

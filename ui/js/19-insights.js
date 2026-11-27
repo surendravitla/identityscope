@@ -28,15 +28,15 @@
     var sources = R.sources;
     if (!sources) loadPick('sources').then(function (list) { R.sources = list; if (state.page === 'monthly' && state.inz.tab === 'reclaim') renderInsights(); }).catch(function (e) { toast(errorText(e)); });
     var msg = el('div');
-    var days = el('input', { className: 'input', type: 'number', min: '7', value: String(F.dormantDays), style: 'width:100px' });
+    var days = el('input', { className: 'input', type: 'number', min: '7', value: String(F.dormantDays), style: 'width:100px', 'aria-label': 'Dormant after (days)' });
     days.addEventListener('input', function () { F.dormantDays = Number(days.value); });
-    var cur = el('input', { className: 'input', value: F.currency, placeholder: 'USD', style: 'width:90px' });
+    var cur = el('input', { className: 'input', value: F.currency, placeholder: 'USD', style: 'width:90px', 'aria-label': 'Currency' });
     cur.addEventListener('input', function () { F.currency = cur.value; });
     var rows = (sources || []).map(function (s) {
       var one = F.sources[s.label] || {};
-      var cost = el('input', { className: 'input', type: 'number', min: '0', step: '0.01', value: one.cost === undefined ? '' : String(one.cost), placeholder: 'e.g. 12.50', style: 'width:120px' });
+      var cost = el('input', { className: 'input', type: 'number', min: '0', step: '0.01', 'aria-label': 'Cost per account per month for ' + s.label, value: one.cost === undefined ? '' : String(one.cost), placeholder: 'e.g. 12.50', style: 'width:120px' });
       cost.addEventListener('input', function () { F.sources[s.label] = F.sources[s.label] || {}; F.sources[s.label].cost = cost.value === '' ? undefined : Number(cost.value); });
-      var ll = el('input', { className: 'input', value: one.lastLogin || '', placeholder: s.hint && /active directory/i.test(s.hint) ? 'lastLogonTimestamp' : 'attribute name', style: 'width:220px' });
+      var ll = el('input', { className: 'input', 'aria-label': 'Last login attribute for ' + s.label, value: one.lastLogin || '', placeholder: s.hint && /active directory/i.test(s.hint) ? 'lastLogonTimestamp' : 'attribute name', style: 'width:220px' });
       ll.addEventListener('input', function () { F.sources[s.label] = F.sources[s.label] || {}; F.sources[s.label].lastLogin = ll.value; });
       return [s.label, s.hint, cost, ll];
     });
@@ -77,7 +77,7 @@
   state.rq = { days: 90 };
   function renderRequests(w) {
     var Q = state.rq;
-    var period = el('select', { className: 'input', style: 'width:auto' }, [[30, 'Last 30 days'], [90, 'Last 90 days'], [180, 'Last 180 days'], [365, 'Last year']].map(function (o) { return el('option', { value: String(o[0]), text: o[1] }); }));
+    var period = el('select', { className: 'input', style: 'width:auto', 'aria-label': 'Period' }, [[30, 'Last 30 days'], [90, 'Last 90 days'], [180, 'Last 180 days'], [365, 'Last year']].map(function (o) { return el('option', { value: String(o[0]), text: o[1] }); }));
     period.value = String(Q.days);
     period.addEventListener('change', function () { Q.days = Number(period.value); });
     w.appendChild(el('div', { className: 'bar', style: 'margin-bottom:14px' }, el('span', { className: 'muted', style: 'flex:1', text: 'How long requests wait for approval, which approvers are slow or have requests waiting, and which access is requested and rejected most. An admin sign-in sees everyone’s requests.' }), period,

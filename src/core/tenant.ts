@@ -4,6 +4,7 @@
  * configuration (secrets hidden) and links into the ISC admin console. Read-only,
  * except the opt-in connector diagnostics at the end.
  */
+import { listExecutions, TooMuchData } from './lab/workflow-health.js';
 import { pageList, type Transport } from './transport.js';
 
 const str = (v: unknown) => (typeof v === 'string' && v !== '' ? v : undefined);
@@ -129,7 +130,21 @@ export async function workflowsOverview(t: Transport, now = new Date(), days = 1
       runsRecently: 0,
     };
     if (enabled) {
-      const runs = await optional(() => all(t, `/workflows/v1/${encodeURIComponent(info.id)}/executions`, {}, 250), [], notes, `Runs of ${name}`);
+      // Same reader as Workflow health: small pages, and failed runs only when ISC refuses to list them all.
+      const runs = await optional(
+        async () => {
+          try {
+            return await listExecutions(t, info.id, { max: 250 });
+          } catch (e) {
+            if (!(e instanceof TooMuchData)) throw e;
+            notes.push(`${name}: ISC refused to list all runs, so only failed runs were read.`);
+            return await listExecutions(t, info.id, { max: 250, filters: 'status eq "Failed"' });
+          }
+        },
+        [],
+        notes,
+        `Runs of ${name}`,
+      );
       const mapped = runs
         .map((r) => ({ workflow: name, id: String(r['id']), status: str(r['status']), started: str(r['startTime']), closed: str(r['closeTime']) }))
         .sort((a, b) => String(b.started ?? '').localeCompare(String(a.started ?? '')));
@@ -149,54 +164,6 @@ export async function workflowsOverview(t: Transport, now = new Date(), days = 1
   out.sort((a, b) => b.failedRecently - a.failedRecently || Number(b.enabled) - Number(a.enabled) || a.name.localeCompare(b.name));
   failed.sort((a, b) => String(b.started ?? '').localeCompare(String(a.started ?? '')));
   return { workflows: out, failed, notes };
-}
-
-// ---------------------------------------------------------------- transforms
-
-export interface TransformUse {
-  id: string;
-  name: string;
-  type?: string;
-  internal: boolean;
-  usedByProfiles: string[];
-  usedByTransforms: string[];
-}
-
-/** Names of saved transforms referenced anywhere inside a transform definition. */
-export function referencedTransforms(def: unknown, out = new Set<string>()): Set<string> {
-  if (Array.isArray(def)) for (const x of def) referencedTransforms(x, out);
-  else if (def && typeof def === 'object') {
-    const o = def as Record<string, unknown>;
-    if (o['type'] === 'reference') {
-      const id = obj(o['attributes'])['id'];
-      if (typeof id === 'string') out.add(id);
-    }
-    for (const v of Object.values(o)) referencedTransforms(v, out);
-  }
-  return out;
-}
-
-/** Transforms with the identity profiles and other transforms that use them. */
-export async function transformsOverview(t: Transport): Promise<{ transforms: TransformUse[]; notes: string[] }> {
-  const notes: string[] = [];
-  const transforms = await all(t, '/transforms/v1');
-  const profiles = await optional(() => all(t, '/identity-profiles/v1'), [], notes, 'Identity profiles');
-  const byName = new Map<string, TransformUse>();
-  for (const x of transforms) {
-    const name = String(x['name'] ?? x['id']);
-    byName.set(name, { id: String(x['id']), name, type: str(x['type']), internal: x['internal'] === true, usedByProfiles: [], usedByTransforms: [] });
-  }
-  for (const p of profiles) {
-    for (const ref of referencedTransforms(p['identityAttributeConfig'])) byName.get(ref)?.usedByProfiles.push(String(p['name']));
-  }
-  for (const x of transforms) {
-    const name = String(x['name'] ?? x['id']);
-    for (const ref of referencedTransforms(x['attributes'])) if (ref !== name) byName.get(ref)?.usedByTransforms.push(name);
-  }
-  const out = [...byName.values()].map((u) => ({ ...u, usedByProfiles: [...new Set(u.usedByProfiles)].sort(), usedByTransforms: [...new Set(u.usedByTransforms)].sort() }));
-  out.sort((a, b) => Number(a.usedByProfiles.length + a.usedByTransforms.length > 0) - Number(b.usedByProfiles.length + b.usedByTransforms.length > 0) || a.name.localeCompare(b.name));
-  if (out.length) notes.push('Transforms can also be used in provisioning policies, source settings and rules, which are not checked here. "Not referenced" means: not used by an identity profile or another transform.');
-  return { transforms: out, notes };
 }
 
 // ---------------------------------------------------------------- overview

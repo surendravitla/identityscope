@@ -86,12 +86,12 @@
   function tokenInput(opts) {
     var values = Array.isArray(opts.value) ? opts.value.slice() : opts.value ? String(opts.value).split(',').map(function (s) { return s.trim(); }).filter(Boolean) : [];
     var id = 'dl' + Math.random().toString(36).slice(2);
-    var input = el('input', { placeholder: values.length ? '' : (opts.placeholder || 'Type and press Enter'), list: opts.suggestions && opts.suggestions.length ? id : null });
+    var input = el('input', { placeholder: values.length ? '' : (opts.placeholder || 'Type and press Enter'), 'aria-label': opts.label || opts.placeholder || 'Add a value (press Enter)', list: opts.suggestions && opts.suggestions.length ? id : null });
     var box = el('div', { className: 'tokinput' });
     function draw() {
       box.textContent = '';
       values.forEach(function (v) {
-        box.appendChild(el('span', { className: 'tok' }, el('span', { text: v }), el('button', { type: 'button', text: '×', onclick: function () { values = values.filter(function (x) { return x !== v; }); draw(); opts.onChange(values.slice()); } })));
+        box.appendChild(el('span', { className: 'tok' }, el('span', { text: v }), el('button', { type: 'button', text: '×', 'aria-label': 'Remove ' + v, onclick: function () { values = values.filter(function (x) { return x !== v; }); draw(); opts.onChange(values.slice()); } })));
       });
       input.placeholder = values.length ? '' : (opts.placeholder || 'Type and press Enter');
       box.appendChild(input);

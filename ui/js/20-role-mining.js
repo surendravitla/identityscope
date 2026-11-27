@@ -5,12 +5,12 @@
     var attrs = identityAttrs();
     var names = attrs.map(function (a) { return a.name; });
     if (names.indexOf(M.attribute) < 0) names.unshift(M.attribute);
-    var attr = el('select', { className: 'input', style: 'width:auto' }, names.map(function (n) { return el('option', { value: n, text: n }); }));
+    var attr = el('select', { className: 'input', style: 'width:auto', 'aria-label': 'Group people by' }, names.map(function (n) { return el('option', { value: n, text: n }); }));
     attr.value = M.attribute;
     attr.addEventListener('change', function () { M.attribute = attr.value; });
-    var minG = el('input', { className: 'input', type: 'number', min: '1', value: String(M.minGroup), style: 'width:80px' });
+    var minG = el('input', { className: 'input', type: 'number', min: '1', value: String(M.minGroup), style: 'width:80px', 'aria-label': 'Smallest group size' });
     minG.addEventListener('input', function () { M.minGroup = Number(minG.value); });
-    var share = el('select', { className: 'input', style: 'width:auto' }, [60, 70, 80, 90, 100].map(function (n) { return el('option', { value: String(n), text: n + '%' }); }));
+    var share = el('select', { className: 'input', style: 'width:auto', 'aria-label': 'Held by at least' }, [60, 70, 80, 90, 100].map(function (n) { return el('option', { value: String(n), text: n + '%' }); }));
     share.value = String(M.minShare);
     share.addEventListener('change', function () { M.minShare = Number(share.value); });
     w.appendChild(el('section', { className: 'card' },

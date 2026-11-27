@@ -63,6 +63,14 @@ releases do in `SHA256SUMS.txt`) lets people check they have the original.
 
 ## Report screen
 
+**Finding your way**: press **Ctrl+K** (Cmd+K on a Mac), or use the button at the top of Help, to
+search every page, tab and report by name or by what you need ("rotate secret", "drift", "joiner").
+Each tool has one home: reports for anything you schedule or export regularly; Instant check for the
+health tiles (each tile links to the report or tab behind it); Warnings for what needs action soon
+(joiners, movers, leavers, deadlines, catalog); Tenant for configuration (appliances, workflows,
+transforms, credentials, comparison); Build & test for trying a change before you make it; Audit for
+evidence; Role tools and Insights for analysis.
+
 ```bash
 identityscope ui
 ```
@@ -109,8 +117,12 @@ the hard way. Seven tabs:
 - **ISC admins**: everyone with a user level in ISC itself (Org admin, Source admin, Help desk and
   others), who of them has left, and who is new since the last look. Evidence for a yearly admin
   review.
+- **Mover leftovers**: access that almost no one else in the person's group has, often left over from a
+  previous job.
 - **Access catalog**: requestable entitlements, access profiles and roles without a description or
-  owner, or whose owner left, with a score per source.
+  owner, or whose owner left, with a score per source; and **Nobody has it**: roles and access profiles
+  that no identity holds (counted one by one with ISC's search), candidates to retire or roles whose
+  criteria match nobody.
 - **Identity data**: active people without a manager, email or an attribute you choose, and emails
   used by more than one person (often duplicates or test accounts).
 - **Identity count**: identities and active identities, new identities per month for a year, and
@@ -129,8 +141,6 @@ All of it uses scopes you already have (`sp:search:read`, `idn:access-request-st
 - **Provisioning speed**: how long account changes take per source (median, 90%, longest), and access
   removals (disable, delete) that took longer than your limit or are still not done.
 
-- **Mover leftovers**: access that almost no one else in the person's group has, often left over from a
-  previous job.
 - **Admin accounts**: admin, service and test accounts (by words in the account name) linked to a person.
 - **Exceptions**: a register of accepted findings. Accept an item from an instant check tile with a
   reason, who accepted it and an end date (at most two years); until then it is left out of that
@@ -160,6 +170,9 @@ within minutes, or a large review without a single revoke). Excel download of th
   this computer in the `changes` folder for up to 400 days. Pick two days to see what was added,
   removed or changed: the quickest answer to "something broke yesterday". Scheduled instant checks
   save one snapshot a day by themselves (`configSnapshot: false` on the job turns that off).
+  **Drift from an approved baseline**, on the same tab: approve the snapshot of a release (for example
+  the day it went to production; IdentityScope keeps a copy) and **Check for drift now** lists what was
+  added, removed or changed since, setting by setting.
 - **Evidence pack**: one zip for auditors with an Excel file per part (accounts per application,
   leavers with enabled accounts, leavers in the period, privileged access, orphan accounts,
   certification campaigns and decisions, access requests, separation of duties violations), a README
@@ -229,23 +242,21 @@ this computer or only reads ISC: nothing is created, changed, tested or started 
   attributes and an aggregation alert, plus trigger input samples in the shapes SailPoint documents
   (Identity Attributes Changed, Identity Created, Access Request Submitted, Account Aggregation
   Completed).
-- **Transform impact**: before you change a transform, every identity profile mapping, other transform
-  and source provisioning policy that uses it, also through chains of transforms ("through Clean
-  Name → Build Email"), and how many people those identity profiles cover. Lists transforms nothing
-  uses. Rules run code IdentityScope cannot read, so anything a rule does is not included.
 - **Account create preview**: what a source's create (or update, enable, disable) policy would produce
   for one person, field by field, worked out with the Transform lab engine. Required fields that would
   be empty are flagged; password fields are never worked out or shown; generators and rules are marked
   as only known to ISC.
-- **Workflow health**: runs and failures of every workflow per week over 7 to 90 days, flags (fails
+
+**Tenant** (top menu) also has, one home each:
+
+- **Transforms** (where each is used): before you change a transform, every identity profile mapping, other transform
+  and source provisioning policy that uses it, also through chains of transforms ("through Clean
+  Name → Build Email"), and how many people those identity profiles cover. Lists transforms nothing
+  uses. Rules run code IdentityScope cannot read, so anything a rule does is not included.
+- **Workflows** (health): runs and failures of every workflow per week over 7 to 90 days, flags (fails
   every run, failing more this week, enabled but never ran, last run failed) and why runs failed,
   read from the history of failed runs and grouped, with IDs, numbers and names taken out so the
   same problem counts once.
-- **Role change preview**: the same tool as under Role tools, here too.
-- **Drift check**: approve a configuration snapshot from the change history as the baseline (for
-  example the day a release went to production); IdentityScope keeps a copy. **Check for drift now**
-  reads the configuration again and lists what was added, removed or changed since, setting by
-  setting.
 - **Credential map**: every client ID, user and endpoint used in workflow steps and source
   connections, grouped by credential, with secrets typed into a step, steps too old to use Parameter
   Storage, calls to another ISC tenant and credential providers marked: a checklist for rotating a
@@ -551,7 +562,7 @@ needs a user level that allows these calls; Org admin covers all of them.
 | accessRequests | `idn:access-request-status:read` | Org admin |
 | identityProfiles | `idn:identity-profile:read` | Org admin |
 | Tenant page (clusters, workflows, transforms) | `idn:remote-client:read`, `sp:workflow:read`, `sp:workflow-execution:read`, `idn:transform:read` | Org admin |
-| Build & test | Transform lab and impact: `idn:transform:read`, `idn:identity-profile:read`, `idn:sources:read`, `sp:search:read`; on people and account preview also `idn:accounts:read`; workflow lab, replay and health: `sp:workflow:read`, `sp:workflow-execution:read`; drift check: the scopes of Change history; role preview: those of Role tools | Org admin |
+| Build & test, Tenant > Transforms, Workflows and Credential map | Transform lab and impact: `idn:transform:read`, `idn:identity-profile:read`, `idn:sources:read`, `sp:search:read`; on people and account preview also `idn:accounts:read`; workflow lab, replay and health: `sp:workflow:read`, `sp:workflow-execution:read`; drift check: the scopes of Change history; role preview: those of Role tools | Org admin |
 | Certifications page | `idn:campaign:read`, `idn:certification:read` (a certification admin sees every reviewer) | Org admin, Certification admin |
 | API credentials (Tenant page) | `sp:all-personal-access-tokens:read` or `sp:my-personal-access-tokens:read`, `sp:oauth-client:read` | Any (all tokens: Org admin) |
 | Connector diagnostics (opt-in) | `idn:source-connector:manage` (only needed if you turn diagnostics on) | Org admin |

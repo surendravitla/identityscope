@@ -2,6 +2,29 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.21.0
+
+One home for every tool, a quick finder, and one new check:
+
+- **Duplicates removed.** Each tool now lives in one place:
+  - Tenant > **Workflows** is Workflow health (weekly runs and failures, failure causes, trigger and
+    owner); the older workflow list, which hit ISC's "too much data" limit, is gone.
+  - Tenant > **Transforms** is Transform impact (profiles, transforms, provisioning policies, chains,
+    people); the older list, which missed provisioning policies, is gone.
+  - Tenant > **Credential map** (moved from Build & test), next to API credentials.
+  - Audit > **Change history** includes the drift check from an approved baseline.
+  - **Role change preview** only under Role tools.
+  - Warnings > **Mover leftovers** (moved from Audit), next to missed joiners and leavers.
+  - Build & test keeps the tools for trying a change: Transform lab, Account create preview, Workflow
+    lab.
+- **Quick finder**: Ctrl+K (or Help > Find) searches every page, tab and report.
+- **Access catalog: Nobody has it**: roles and access profiles that no identity holds.
+- The Instant check "Failed workflow runs" tile uses the same run reader as Workflow health, so it no
+  longer fails on large tenants.
+- Certifications and Review deadlines link to each other.
+- Accessibility: every page and tab passes the automated check (labels on the remaining drop-downs,
+  number fields and tag inputs; unique table names on Virtual Appliances).
+
 ## 0.20.0
 
 Fixes from the first run on real tenants (a sandbox and a QA tenant):

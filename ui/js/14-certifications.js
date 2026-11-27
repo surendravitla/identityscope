@@ -28,7 +28,7 @@
   function renderCerts() { renderAudit(); }
   function certsTab(w) {
     var C = state.ct;
-    var period = el('select', { className: 'input', style: 'width:auto' }, [[90, 'Last 90 days'], [180, 'Last 180 days'], [365, 'Last year']].map(function (o) { return el('option', { value: String(o[0]), text: o[1] }); }));
+    var period = el('select', { className: 'input', style: 'width:auto', 'aria-label': 'Period' }, [[90, 'Last 90 days'], [180, 'Last 180 days'], [365, 'Last year']].map(function (o) { return el('option', { value: String(o[0]), text: o[1] }); }));
     period.value = String(C.days);
     period.addEventListener('change', function () { C.days = Number(period.value); });
     var items = el('input', { type: 'checkbox', checked: C.items });
@@ -51,7 +51,7 @@
       var flag = c.overdue ? el('span', { className: 'chg lose', text: 'Overdue' }) : c.atRisk ? el('span', { className: 'chg lose', text: 'At risk' }) : null;
       return [c.name, c.type, c.status, c.deadline ? c.deadline.slice(0, 10) + (c.status === 'ACTIVE' && c.daysLeft !== null ? ' (' + (c.daysLeft >= 0 ? c.daysLeft + ' days left' : -c.daysLeft + ' days late') + ')' : '') : null, progressBar(c.percent, c.overdue || c.atRisk), flag];
     }))));
-    w.appendChild(section('Reviewers', d.reviewers.length, el('div', {}, el('div', { className: 'bar', style: 'justify-content:flex-end;margin-bottom:8px' }, downloads(C.job)),
+    w.appendChild(section('Reviewers', d.reviewers.length, el('div', {}, el('div', { className: 'bar', style: 'justify-content:flex-end;margin-bottom:8px' }, el('button', { className: 'btn sm', onclick: function () { wnState().tab = 'reminders'; showPage('warnings'); } }, icon('clock'), 'Remind reviewers before the deadline'), downloads(C.job)),
       simpleTable(['Reviewer', 'Campaigns', 'Reviews', 'Decisions', 'Approved', 'Revoked', 'Approve %', 'Overdue reviews'], d.reviewers.map(function (r) {
         var pct = r.decisionsTotal ? Math.round(r.decisionsMade * 100 / r.decisionsTotal) : 0;
         return [r.name, r.campaigns.join(', '), r.certifications, r.decisionsTotal ? progressBar(pct, r.overdueOpen > 0) : null, r.approved, r.revoked, r.approveRate === null ? null : r.approveRate + '%', r.overdueOpen ? el('span', { className: 'chg lose', text: String(r.overdueOpen) }) : 0];

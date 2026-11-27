@@ -10,6 +10,8 @@ export interface WorkflowTrend {
   id: string;
   name: string;
   enabled: boolean;
+  trigger?: string;
+  owner?: string;
   runs: number;
   failed: number;
   /** Failure rate in percent, null without runs. */
@@ -141,7 +143,8 @@ export async function workflowHealth(
   for (const [i, w] of wfs.entries()) {
     o.onProgress?.(`Reading runs... ${i + 1} of ${wfs.length} workflows`);
     const id = String(w['id'] ?? '');
-    const tr: WorkflowTrend = { id, name: String(w['name'] ?? id), enabled: w['enabled'] === true, runs: 0, failed: 0, rate: null, weeks: Array.from({ length: weeks }, () => ({ runs: 0, failed: 0 })), flags: [], capped: false };
+    const trig = (w['trigger'] ?? {}) as Record<string, unknown>;
+    const tr: WorkflowTrend = { id, name: String(w['name'] ?? id), enabled: w['enabled'] === true, trigger: String((trig['attributes'] as Record<string, unknown> | undefined)?.['id'] ?? trig['type'] ?? '') || undefined, owner: ((w['owner'] ?? {}) as Record<string, unknown>)['name'] as string | undefined, runs: 0, failed: 0, rate: null, weeks: Array.from({ length: weeks }, () => ({ runs: 0, failed: 0 })), flags: [], capped: false };
     trends.push(tr);
     if (!/^[A-Za-z0-9-]+$/.test(id)) continue;
     let newest = -Infinity;

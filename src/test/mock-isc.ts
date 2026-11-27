@@ -579,6 +579,12 @@ function matchFilter(doc: Record<string, unknown>, filters: string | undefined):
 
 function matchQuery(doc: Record<string, unknown>, q: string): boolean {
   if (q === '*' || q.trim() === '') return true;
+  // Nested search, as ISC: @access(id:"x") matches identities holding that access item.
+  const nested = /^@(\w+)\(([\w.]+):"([^"]*)"\)$/.exec(q.trim());
+  if (nested) {
+    const items = doc[nested[1]!];
+    return Array.isArray(items) && items.some((x) => String((x as Record<string, unknown>)[nested[2]!]).toLowerCase() === nested[3]!.toLowerCase());
+  }
   const m = /^([\w.]+):(?:"((?:[^"\\]|\\.)*)"|(\S+))$/.exec(q.trim());
   if (!m) return true; // free text: accept everything in the mock
   const wanted = m[2] !== undefined ? m[2].replace(/\\(.)/g, '$1') : m[3]!;

@@ -172,7 +172,9 @@ describe('report screen server', () => {
     const cfg = await call('/api/sources/src-ad/config');
     assert.match(JSON.stringify(cfg.data), /hidden/);
     assert.doesNotMatch(JSON.stringify(cfg.data), /secret-pw/);
-    for (const w of ['overview', 'workflows', 'transforms']) assert.equal((await call(`/api/tenant/${w}`)).status, 200, w);
+    for (const w of ['overview', 'clusters']) assert.equal((await call(`/api/tenant/${w}`)).status, 200, w);
+    // Workflows and transforms moved to Workflow health and Transform impact; their old views are gone.
+    for (const w of ['workflows', 'transforms']) assert.equal((await call(`/api/tenant/${w}`)).status, 404, w);
   });
 
   it('runs with parameters, previews and counts', async () => {

@@ -368,15 +368,67 @@ export interface CatalogIssue {
   issues: string[];
 }
 
+/** A role or access profile nobody holds: a clean-up candidate (or criteria that match nobody). */
+export interface UnusedAccess {
+  type: 'Access profile' | 'Role';
+  name: string;
+  source?: string;
+  owner?: string;
+  requestable: boolean;
+  enabled: boolean;
+}
+
 export interface CatalogQuality {
-  totals: { items: number; complete: number; noDescription: number; noOwner: number; ownerLeft: number; score: number | null };
+  totals: { items: number; complete: number; noDescription: number; noOwner: number; ownerLeft: number; score: number | null; unused?: number; unusedChecked?: number };
+  unused?: UnusedAccess[];
   bySource: { source: string; items: number; complete: number; score: number }[];
   rows: CatalogIssue[];
   notes: string[];
 }
 
 /** Requestable access without a description, without an owner, or whose owner left: what makes people request the wrong thing and approvals stall. */
-export async function catalogQuality(t: Transport, o: { onProgress?: (m: string) => void; max?: number } = {}): Promise<CatalogQuality> {
+/**
+ * Roles and access profiles that nobody holds, counted with one search per item (ISC's nested search
+ * @access(id:"...")). Roles whose membership criteria match nobody show up here too.
+ */
+export async function nobodyHolds(t: Transport, notes: string[], onProgress: ((m: string) => void) | undefined, max: number): Promise<{ rows: UnusedAccess[]; checked: number }> {
+  const items: (UnusedAccess & { id: string })[] = [];
+  for (const [index, type] of [['roles', 'Role'], ['accessprofiles', 'Access profile']] as const) {
+    onProgress?.(`Reading all ${type.toLowerCase()}s...`);
+    try {
+      for await (const d of pageSearch(t, [index], '*', { includeNested: false, max, fields: ['id', 'name', 'displayName', 'owner', 'source', 'requestable', 'enabled'] })) {
+        items.push({ id: String(d['id']), type, name: str(d['displayName']) ?? str(d['name']) ?? String(d['id']), source: str(obj(d['source'])['name']), owner: str(obj(d['owner'])['name']), requestable: d['requestable'] === true, enabled: d['enabled'] !== false });
+      }
+    } catch (e) {
+      notes.push(`${type}s nobody has: ${reason(e)}.`);
+    }
+  }
+  const checkable = items.slice(0, max);
+  if (items.length > max) notes.push(`Only the first ${max} roles and access profiles were checked for holders.`);
+  const rows: UnusedAccess[] = [];
+  let checked = 0;
+  for (const [i, it] of checkable.entries()) {
+    if (i % 25 === 0) onProgress?.(`Counting who holds each role and access profile... ${i} of ${checkable.length}`);
+    if (!/^[\w-]+$/.test(it.id)) continue;
+    try {
+      const r = await t.request({ method: 'POST', path: '/search/v1', query: { limit: 1, count: true }, body: { indices: ['identities'], query: { query: `@access(id:"${it.id}")` }, includeNested: false } });
+      const n = Number(r.headers['x-total-count']);
+      checked++;
+      if (n === 0) {
+        const { id: _id, ...row } = it;
+        void _id;
+        rows.push(Object.fromEntries(Object.entries(row).filter(([, v]) => v !== undefined)) as unknown as UnusedAccess);
+      }
+    } catch (e) {
+      notes.push(`Holders could not be counted: ${reason(e)}.`);
+      break;
+    }
+  }
+  rows.sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
+  return { rows, checked };
+}
+
+export async function catalogQuality(t: Transport, o: { onProgress?: (m: string) => void; max?: number; unused?: boolean; maxUnused?: number } = {}): Promise<CatalogQuality> {
   const notes: string[] = [];
   const items: (CatalogIssue & { ownerId?: string; hasDescription: boolean })[] = [];
   const read = async (index: string, type: CatalogIssue['type']) => {
@@ -418,6 +470,7 @@ export async function catalogQuality(t: Transport, o: { onProgress?: (m: string)
       if (p && p.status === 'left') i.owner = p.name;
     }
   }
+  const unused = o.unused === false ? undefined : await nobodyHolds(t, notes, o.onProgress, o.maxUnused ?? 3000);
   const bs = new Map<string, { source: string; items: number; complete: number; score: number }>();
   for (const i of items) {
     const k = i.type === 'Role' ? '(roles)' : i.source ?? '(no source)';
@@ -436,8 +489,10 @@ export async function catalogQuality(t: Transport, o: { onProgress?: (m: string)
       noOwner: items.filter((i) => i.issues.includes('No owner')).length,
       ownerLeft: items.filter((i) => i.issues.some((x) => x.startsWith('Owner '))).length,
       score: items.length ? Math.round((complete * 100) / items.length) : null,
+      ...(unused ? { unused: unused.rows.length, unusedChecked: unused.checked } : {}),
     },
     bySource,
+    ...(unused ? { unused: unused.rows } : {}),
     rows: items.filter((i) => i.issues.length).map(({ ownerId: _o, hasDescription: _h, ...x }) => x),
     notes,
   };

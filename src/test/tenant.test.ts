@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { HttpTransport } from '../core/http-transport.js';
-import { clusterHealth, consoleUrl, redactSecrets, sourceConfiguration, sourceDiagnostic, tenantOverview, transformsOverview, workflowsOverview } from '../core/tenant.js';
+import { clusterHealth, consoleUrl, redactSecrets, sourceConfiguration, sourceDiagnostic, tenantOverview, workflowsOverview } from '../core/tenant.js';
 import { assertReadOnly } from '../core/transport.js';
 import { NOW, startMockIsc, type MockIsc } from './mock-isc.js';
 
@@ -29,15 +29,6 @@ describe('tenant views', () => {
     assert.ok(!mock.log.slice(before).some((l) => l.path.includes('wf-2')));
   });
 
-  it('shows where transforms are used', async () => {
-    const r = await transformsOverview(t);
-    assert.deepEqual(r.transforms.map((x) => [x.name, x.usedByProfiles, x.usedByTransforms]), [
-      ['Email Lower', [], []],
-      ['Unused Trim', [], []],
-      ['Department Lookup', ['Employees'], ['Email Lower']],
-    ]);
-    assert.match(r.notes.join(), /provisioning policies/);
-  });
 
   it('counts the tenant', async () => {
     const o = await tenantOverview(t);

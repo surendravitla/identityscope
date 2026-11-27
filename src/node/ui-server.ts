@@ -36,7 +36,7 @@ import { acceptedFor, addException, endException, readExceptions, stateOf, valid
 import { accessOutliers, identityDataQuality, provisioningSpeed, reviewCoverage } from '../core/audit-readiness.js';
 import { checkAllTenants, lastKnown, overviewHeadline, overviewTable, TenantRegistry, type TenantCheck } from './tenants.js';
 import { monthlyData, monthlyHtml } from './monthly.js';
-import { clusterHealth, consoleUrl, sourceConfiguration, sourceDiagnostic, tenantOverview, transformsOverview, workflowsOverview, type DiagnosticAction, type TenantCounts } from '../core/tenant.js';
+import { clusterHealth, consoleUrl, sourceConfiguration, sourceDiagnostic, tenantOverview, type DiagnosticAction, type TenantCounts } from '../core/tenant.js';
 import { History } from './history.js';
 import { compareRoles, criteriaProblems, getRole, roleImpact, sourceNameMap, tableResult, type Criteria } from '../core/roles.js';
 import { DefinitionError, parseDefinition, toYaml, validateDefinition } from '../core/definition.js';
@@ -1020,7 +1020,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
           }
           case 'catalog': {
             const o = await catalogQuality(t, { onProgress: progress });
-            const rows = o.rows.map((x) => [x.type, x.name, x.source ?? null, x.owner ?? null, x.issues.join(', ')] as Cell[]);
+            const rows = [...o.rows.map((x) => [x.type, x.name, x.source ?? null, x.owner ?? null, x.issues.join(', ')] as Cell[]), ...(o.unused ?? []).map((x) => [x.type, x.name, x.source ?? null, x.owner ?? null, 'Nobody has it'] as Cell[])];
             return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('Access catalog gaps', ['Type', 'Name', 'Source', 'Owner', 'Missing'], rows, Date.now(), o.notes) };
           }
           case 'people': {
@@ -1338,8 +1338,8 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       return send(res, 202, {
         job: background('reading workflow health', async (progress) => {
           const o = await workflowHealth(t, { days: Number(b['days']) || 30, now: opts.now?.() ?? new Date(), onProgress: progress });
-          const rows = o.workflows.map((w) => [w.name, w.enabled ? 'yes' : 'no', w.runs, w.failed, w.rate, w.weeks.map((x) => `${x.failed}/${x.runs}`).join(' '), w.lastRun ?? null, w.flags.join('; ') || null, w.topCause ?? null] as Cell[]);
-          return { extra: o, table: tableResult(`Workflow health, last ${o.days} days`, ['Workflow', 'Enabled', 'Runs', 'Failed', 'Failure %', 'Failed/runs per week', 'Last run', 'Flags', 'Most common cause'], rows, Date.now(), o.notes) };
+          const rows = o.workflows.map((w) => [w.name, w.enabled ? 'yes' : 'no', w.trigger ?? null, w.owner ?? null, w.failedOnly ? null : w.runs, w.failed, w.rate, w.weeks.map((x) => `${x.failed}/${x.runs}`).join(' '), w.lastRun ?? null, w.flags.join('; ') || null, w.topCause ?? null] as Cell[]);
+          return { extra: o, table: tableResult(`Workflow health, last ${o.days} days`, ['Workflow', 'Enabled', 'Trigger', 'Owner', 'Runs', 'Failed', 'Failure %', 'Failed/runs per week', 'Last run', 'Flags', 'Most common cause'], rows, Date.now(), o.notes) };
         }),
       });
     }
@@ -1481,15 +1481,13 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       return;
     }
     // ---------- tenant ----------
-    const tenantRoute = /^GET \/api\/tenant\/(overview|clusters|workflows|transforms)$/.exec(route);
+    const tenantRoute = /^GET \/api\/tenant\/(overview|clusters)$/.exec(route);
     if (tenantRoute) {
       const t = need();
       const what = tenantRoute[1]!;
       try {
         if (what === 'overview') return send(res, 200, await cached('tenant:overview', () => tenantOverview(t)));
-        if (what === 'clusters') return send(res, 200, { clusters: await clusterHealth(t) });
-        if (what === 'workflows') return send(res, 200, await workflowsOverview(t, new Date(), Math.min(30, Math.max(1, Number(url.searchParams.get('days')) || 1))));
-        return send(res, 200, await transformsOverview(t));
+        return send(res, 200, { clusters: await clusterHealth(t) });
       } catch (e) {
         const st = (e as { status?: number }).status;
         throw new HttpProblem(st === 403 ? 403 : 502, `Could not read ${what}: ${(e as Error).message}`);
