@@ -97,14 +97,42 @@ describe('approver chain', () => {
 });
 
 describe('account expiry', () => {
-  it('reads FILETIME, ISO and US dates; never values are skipped', () => {
-    assert.equal(parseExpiry('0'), null);
-    assert.equal(parseExpiry('9223372036854775807'), null);
+  it('reads every form an expiry value comes in', () => {
     const ft = (d: Date) => String((d.getTime() + 11_644_473_600_000) * 10_000);
-    assert.equal((parseExpiry(ft(new Date('2026-12-01T00:00:00Z'))) as Date).toISOString().slice(0, 10), '2026-12-01');
-    assert.equal((parseExpiry('12/24/2026') as Date).toISOString().slice(0, 10), '2026-12-24');
-    assert.equal((parseExpiry('2026-12-24') as Date).toISOString().slice(0, 10), '2026-12-24');
-    assert.equal(parseExpiry('next tuesday'), 'unreadable');
+    const day = (v: unknown, df = false) => {
+      const d = parseExpiry(v, df);
+      return d instanceof Date ? d.toISOString().slice(0, 10) : d;
+    };
+    for (const never of ['0', '-1', '9223372036854775807', 'never', 'Never', 'NEVER', 'Never Expires', 'none', 'N/A', 'null', '', null, undefined, false, 'No expiry', 'does not expire', '9999-12-31', '12/31/9999', ft(new Date('1601-01-01T00:00:00Z')), '30828-09-14T02:48:05Z', '1970-01-01T00:00:00Z', ['never']]) assert.equal(day(never), null, `never: ${String(never)}`);
+    const want = '2026-12-24';
+    const D = new Date('2026-12-24T00:00:00Z');
+    for (const v of [
+      ft(D), String(D.getTime()), String(D.getTime() / 1000), `${D.getTime()}.0`, D.getTime(),
+      '20261224', '20261224000000Z', '20261224000000.0Z', '20261224000000', '20261224000000+0000',
+      '2026-12-24', '2026-12-24T00:00:00Z', '2026-12-24T00:00:00.000+00:00', '2026-12-24T10:15:00', '2026-12-24 10:15:00', '2026/12/24',
+      '12/24/2026', '12/24/2026 12:00:00 AM', '12/24/2026 11:59 PM', '12-24-2026', '24/12/2026', '24.12.2026', '24-12-2026 08:00',
+      '24-Dec-2026', '24 Dec 2026', 'Dec 24, 2026', 'December 24, 2026', 'Thu Dec 24 00:00:00 UTC 2026', 'Thu, 24 Dec 2026 00:00:00 GMT', 'Thursday, December 24, 2026 12:00:00 AM', '"2026-12-24"',
+    ]) assert.equal(day(v), want, `date: ${String(v)}`);
+    assert.equal(day('05/06/2026'), '2026-05-06', 'month first unless the source shows otherwise');
+    assert.equal(day('05/06/2026', true), '2026-06-05', 'day first when the source writes 31/12/2026 somewhere');
+    for (const bad of ['next tuesday', 'soonish', '123', '13/13/2026', 'abc']) assert.equal(day(bad), 'unreadable', `unreadable: ${bad}`);
+  });
+
+  it('tells never, missing and day-first sources apart', async () => {
+    const t = fake({
+      '/sources/v1': () => [{ id: 's1', name: 'AD' }, { id: 's2', name: 'HR' }],
+      '/accounts/v1': (r) =>
+        String(r.query?.['filters']).includes('s2')
+          ? [{ name: 'x', attributes: { contractEndDate: '2026-12-01' } }]
+          : [{ name: 'a', attributes: { accountExpires: 'never' } }, { name: 'b', attributes: { accountExpires: 'Never' } }, { name: 'c', attributes: { accountExpires: '25/11/2026' } }, { name: 'd', attributes: { accountExpires: '05/12/2026' } }],
+    });
+    const o = await accountExpiry(t, { now: NOW, days: 30, sourceIds: ['s1'] });
+    assert.equal(o.totals.never, 2);
+    assert.deepEqual(o.rows.map((r) => [r.account, r.expires]), [['c', '2026-11-25'], ['d', '2026-12-05']], '05/12 is 5 December because the source writes the day first');
+    assert.ok(o.notes.some((n) => /never expiring/.test(n)));
+    const none = await accountExpiry(t, { now: NOW, days: 30, sourceIds: ['s2'] });
+    assert.equal(none.totals.missing, 1);
+    assert.ok(none.notes.some((n) => /contractEndDate/.test(n)), 'suggests the attribute that looks like an end date');
   });
 
   it('lists accounts expiring soon and expired accounts still enabled', async () => {

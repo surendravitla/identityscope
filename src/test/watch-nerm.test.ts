@@ -272,10 +272,12 @@ describe('operations watch', () => {
           { id: 'm', displayName: 'Moe', name: 'moe', inactive: true, modified: ago(2), attributes: { cloudLifecycleState: 'terminated' }, accounts: [{ source: { name: 'AD' }, disabled: true }, { source: { name: 'SF' }, disabled: false }] },
         ],
         events: (q) =>
-          q.startsWith('operation')
+          q.includes('operation')
             ? [
                 { created: ago(3), name: 'Delete Role Passed', target: { name: 'Finance' }, actor: { name: 'admin' } },
                 { created: ago(3), name: 'Remove Role Assignment Passed', target: { name: 'x' } },
+                { created: ago(3), name: 'Remove Role Passed', technicalName: 'ROLE_REMOVE_PASSED', target: { name: 'Aisla Astred' }, actor: { name: 'SYSTEM' } },
+                { created: ago(3), name: 'Remove Entitlement Passed', target: { name: 'Anny Fit' }, actor: { name: 'SYSTEM' } },
                 { created: ago(4), name: 'Delete Access Profile Failed', status: 'FAILED', target: { name: 'y' } },
               ]
             : [{ name: 'Lifecycle State Changed', created: ago(2) }],

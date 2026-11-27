@@ -123,8 +123,11 @@ the hard way. Its tabs:
   active, and leavers who still have enabled accounts, roles or access profiles.
 - **Accounts expiring**: accounts whose expiry date is close (Active Directory `accountExpires`, or
   any date attribute you name, on the sources you pick), and expired accounts ISC still shows as
-  enabled. Reads FILETIME, ISO dates, yyyyMMdd, MM/dd/yyyy and Unix times; 0 and the AD maximum mean
-  never.
+  enabled. Reads every form the value comes in: never (the word, 0, -1, the AD maximum, year 9999),
+  FILETIME, Unix seconds or milliseconds, LDAP time (yyyyMMddHHmmssZ), yyyyMMdd, ISO dates,
+  MM/dd/yyyy and dd/MM/yyyy with or without a time (day-first is detected per source), and dates
+  with a month name (24-Dec-2026, Thu Dec 24 00:00:00 UTC 2026). The result says how many accounts
+  never expire, how many have no value, and shows any value it could not read.
 - **Revokes not done**: items a reviewer revoked in a certification that the person still holds after
   sign-off (the removal failed, is still running, or the item also comes another way), and revokes
   still waiting for sign-off.

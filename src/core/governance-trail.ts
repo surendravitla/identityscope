@@ -14,7 +14,6 @@
  *
  * Everything here only reads (GET, or POST /search/v1).
  */
-import { parseLoginDate } from './insights.js';
 import type { PersonDetail } from './lookup.js';
 import { pageList, pageSearch, type Transport } from './transport.js';
 
@@ -137,6 +136,11 @@ export async function requestTrail(
   };
   try {
     await read({ filters: `created ge "${isoSecond(since)}"`, sorters: '-created' });
+    if (!out.length) {
+      // Some tenants answer the date filter with nothing instead of an error: read without it to be sure.
+      await read({});
+      if (out.length) notes.push('The date filter returned nothing on this tenant, so every request was read and filtered here.');
+    }
   } catch (e) {
     if ((e as { status?: number }).status !== 400) throw e;
     out.length = 0;
@@ -155,7 +159,7 @@ export async function requestTrail(
       }
     }
   }
-  if (!out.length) notes.push(`No access requests matched in the last ${days} days, or this sign-in only sees its own requests (an org admin sees everyone’s).`);
+  if (!out.length) notes.push(item || person ? `No access request of the last ${days} days matched the filters.` : `ISC returned no access requests for the last ${days} days. Either nothing was requested through ISC in that time (access given by roles, lifecycle states or directly on the source is not a request), or this sign-in only sees its own requests: an org admin’s personal access token sees everyone’s.`);
   notes.push('From the Access Request Status API. Requests without approval steps were auto-approved or needed no approval.');
   return { days, item: o.item, person: o.person, totals, requests: out, notes };
 }
@@ -331,22 +335,82 @@ export interface AccountExpiry {
   days: number;
   attribute: string;
   rows: ExpiryRow[];
-  totals: { accounts: number; withDate: number; never: number; unreadable: number; expiring: number; expiredEnabled: number };
+  totals: { accounts: number; withDate: number; never: number; missing: number; unreadable: number; expiring: number; expiredEnabled: number };
   unreadableSamples: string[];
   notes: string[];
 }
 
-/** Reads an expiry value; "never" values (0, AD maximum, empty) give null. */
-export function parseExpiry(v: unknown): Date | null | 'unreadable' {
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const NEVER = /^(0|-1|9223372036854775807|never(\s+expires?)?|none|null|nil|n\/?a|no\s+expir\w*|does\s+not\s+expire|doesn'?t\s+expire|not\s+set|unlimited|indefinite|permanent|false)$/i;
+
+/** A date is only an expiry when it is a real calendar date; year 1601/1970 and far-future years mean "never". */
+function sane(d: Date): Date | null | 'unreadable' {
+  if (Number.isNaN(d.getTime())) return 'unreadable';
+  const y = d.getUTCFullYear();
+  return y <= 1970 || y > 2200 ? null : d;
+}
+
+/** True when a d/m/y value can only be day-first (first number above 12). */
+export function looksDayFirst(v: unknown): boolean {
+  const m = /^(\d{1,2})[\/.-](\d{1,2})[\/.-]\d{4}/.exec(String(Array.isArray(v) ? v[0] : v ?? '').trim());
+  return !!m && +m[1]! > 12 && +m[2]! <= 12;
+}
+
+/**
+ * Reads an expiry value in the forms sources send it:
+ * never (the word, 0, -1, the AD maximum, year 1601/9999), Active Directory
+ * FILETIME, Unix seconds or milliseconds, LDAP generalized time
+ * (yyyyMMddHHmmss[.f]Z), yyyyMMdd, ISO dates, yyyy/MM/dd, MM/dd/yyyy or
+ * dd/MM/yyyy with or without a time, and dates with a month name
+ * (31-Dec-2026, Dec 31, 2026, Thu Dec 31 00:00:00 UTC 2026).
+ * null = never expires; 'unreadable' = a value that is none of these.
+ */
+export function parseExpiry(v: unknown, dayFirst = false): Date | null | 'unreadable' {
   if (v === null || v === undefined || v === '') return null;
-  const s = String(Array.isArray(v) ? v[0] : v).trim();
-  if (/^(0|9223372036854775807|-1|never)$/i.test(s)) return null;
-  const d = parseLoginDate(s);
-  if (d) return d;
-  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
-  if (m) return new Date(Date.UTC(+m[3]!, +m[1]! - 1, +m[2]!));
-  if (/^\d+$/.test(s) && Number(s) > 1e16) return null;
-  return 'unreadable';
+  if (typeof v === 'boolean') return null;
+  const s = String(Array.isArray(v) ? v[0] : v).trim().replace(/^["']|["']$/g, '');
+  if (s === '' || NEVER.test(s)) return null;
+  if (/^-?\d+(\.0+)?$/.test(s)) {
+    const digits = s.replace(/\.0+$/, '');
+    const n = Number(digits);
+    if (n <= 0 || n >= 9e18) return null;
+    if (digits.length >= 16) return sane(new Date(n / 1e4 - 11_644_473_600_000)); // FILETIME (100 ns since 1601)
+    if (digits.length === 14) {
+      const g = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})$/.exec(digits)!;
+      return sane(new Date(Date.UTC(+g[1]!, +g[2]! - 1, +g[3]!, +g[4]!, +g[5]!, +g[6]!)));
+    }
+    if (digits.length >= 12) return sane(new Date(n)); // Unix milliseconds
+    if (digits.length === 8 && /^(19|2\d)\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$/.test(digits)) return sane(new Date(Date.UTC(+digits.slice(0, 4), +digits.slice(4, 6) - 1, +digits.slice(6, 8))));
+    if (digits.length >= 9) return sane(new Date(n * 1000)); // Unix seconds
+    return 'unreadable';
+  }
+  if (/^\+?\d{5,}-\d{2}-\d{2}/.test(s)) return null; // a five-digit year (AD maximum written as a date)
+  let g = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(?:[.,]\d+)?(?:Z|[+-]\d{4})?$/i.exec(s); // LDAP generalized time
+  if (g) return sane(new Date(Date.UTC(+g[1]!, +g[2]! - 1, +g[3]!, +g[4]!, +g[5]!, +g[6]!)));
+  const time = /(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?\s*([AP]M)?/i.exec(s);
+  let hh = time ? +time[1]! : 0;
+  if (time?.[4] && /pm/i.test(time[4]) && hh < 12) hh += 12;
+  if (time?.[4] && /am/i.test(time[4]) && hh === 12) hh = 0;
+  const at = (y: number, mo: number, d: number) => (mo < 1 || mo > 12 || d < 1 || d > 31 ? ('unreadable' as const) : sane(new Date(Date.UTC(y, mo - 1, d, hh, time ? +time[2]! : 0, time?.[3] ? +time[3] : 0))));
+  if (/^\d{4}-\d{2}-\d{2}T/.test(s)) return sane(new Date(/[zZ]|[+-]\d{2}:?\d{2}$/.test(s) ? s : `${s}Z`)); // ISO with time
+  g = /^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})(?!\d)/.exec(s); // yyyy-MM-dd, yyyy/MM/dd
+  if (g) return at(+g[1]!, +g[2]!, +g[3]!);
+  g = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})(?!\d)/.exec(s); // MM/dd/yyyy or dd/MM/yyyy
+  if (g) {
+    const [a1, b1] = [+g[1]!, +g[2]!];
+    return a1 > 12 || (dayFirst && b1 <= 12) ? at(+g[3]!, b1, a1) : at(+g[3]!, a1, b1);
+  }
+  const mon = /[a-z]{3,}/gi;
+  for (let w = mon.exec(s); w; w = mon.exec(s)) {
+    const mi = MONTHS.indexOf(w[0].slice(0, 3).toLowerCase());
+    if (mi < 0) continue;
+    const rest = s.replace(time?.[0] ?? '\u0000', ' ');
+    const year = /(?<!\d)(\d{4})(?!\d)/.exec(rest);
+    const day = /(?<!\d)(\d{1,2})(?!\d)/.exec(rest.replace(year?.[0] ?? '\u0000', ' '));
+    if (year && day) return at(+year[1]!, mi + 1, +day[1]!);
+  }
+  const d = new Date(s);
+  return Number.isNaN(d.getTime()) ? 'unreadable' : sane(d);
 }
 
 export async function accountExpiry(
@@ -358,26 +422,41 @@ export async function accountExpiry(
   const attribute = o.attribute?.trim() || 'accountExpires';
   const notes: string[] = [];
   const rows: ExpiryRow[] = [];
-  const totals = { accounts: 0, withDate: 0, never: 0, unreadable: 0, expiring: 0, expiredEnabled: 0 };
+  const totals = { accounts: 0, withDate: 0, never: 0, missing: 0, unreadable: 0, expiring: 0, expiredEnabled: 0 };
   const unreadable: string[] = [];
+  const neverValues = new Map<string, number>();
+  const otherNames = new Map<string, number>();
   const names = new Map<string, string>();
   for await (const s of pageList(t, '/sources/v1', {})) names.set(String(s['id']), String(s['name'] ?? s['id']));
   for (const id of o.sourceIds) {
     const source = names.get(id) ?? id;
     o.onProgress?.(`Reading accounts on ${source}...`);
+    const held: { a: Record<string, unknown>; v: unknown }[] = [];
     for await (const a of pageList(t, '/accounts/v1', { filters: `sourceId eq ${JSON.stringify(id)}` }, { max: 500_000 })) {
       totals.accounts++;
       const attrs = obj(a['attributes']);
       const key = attribute in attrs ? attribute : Object.keys(attrs).find((k) => k.toLowerCase() === attribute.toLowerCase());
       const v = key === undefined ? undefined : attrs[key];
-      const d = parseExpiry(v);
+      if (v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length)) {
+        totals.missing++;
+        if (key === undefined) for (const k of Object.keys(attrs)) if (/expir|enddate|end_date|valid|until|termin/i.test(k)) otherNames.set(k, (otherNames.get(k) ?? 0) + 1);
+        continue;
+      }
+      held.push({ a: { name: a['name'], nativeIdentity: a['nativeIdentity'], id: a['id'], identity: a['identity'], identityName: a['identityName'], disabled: a['disabled'] }, v });
+    }
+    // 31/12/2026 anywhere on the source means the source writes the day first.
+    const dayFirst = held.some((h) => looksDayFirst(h.v));
+    for (const { a, v } of held) {
+      const d = parseExpiry(v, dayFirst);
       if (d === null) {
         totals.never++;
+        const raw = String(Array.isArray(v) ? v[0] : v).slice(0, 40);
+        neverValues.set(raw, (neverValues.get(raw) ?? 0) + 1);
         continue;
       }
       if (d === 'unreadable') {
         totals.unreadable++;
-        if (unreadable.length < 5) unreadable.push(String(v));
+        if (unreadable.length < 5 && !unreadable.includes(String(v))) unreadable.push(String(v).slice(0, 60));
         continue;
       }
       totals.withDate++;
@@ -391,8 +470,13 @@ export async function accountExpiry(
     }
   }
   rows.sort((a, b) => a.daysLeft - b.daysLeft || a.account.localeCompare(b.account));
-  if (!totals.withDate) notes.push(`No account had a readable date in “${attribute}”. Check the attribute name in the source’s account schema.`);
-  if (totals.unreadable) notes.push(`${totals.unreadable} value${totals.unreadable > 1 ? 's' : ''} could not be read as a date, for example: ${unreadable.join(', ')}.`);
+  const top = (m: Map<string, number>) => [...m.entries()].sort((x, y) => y[1] - x[1]).slice(0, 4);
+  if (totals.accounts && totals.missing === totals.accounts) {
+    const others = top(otherNames).map(([k]) => k);
+    notes.push(`No account has a value in “${attribute}”: the attribute is not in the account schema of the chosen source, or it is empty everywhere.${others.length ? ` Attributes that look like an end date on these accounts: ${others.join(', ')}.` : ''}`);
+  } else if (!totals.withDate && totals.never) notes.push(`Every account with a value in “${attribute}” is set to never expire (${top(neverValues).map(([k, n]) => `“${k}” on ${n}`).join(', ')}).`);
+  else if (totals.never) notes.push(`Counted as never expiring: ${top(neverValues).map(([k, n]) => `“${k}” on ${n}`).join(', ')}.`);
+  if (totals.unreadable) notes.push(`${totals.unreadable} value${totals.unreadable > 1 ? 's' : ''} could not be read as a date, for example: ${unreadable.join(', ')}. Send these examples to have the format added.`);
   notes.push('Accounts that already expired are listed only while still enabled in ISC: the application may still accept them, or the account was never disabled.');
   return { days, attribute, rows, totals, unreadableSamples: unreadable, notes };
 }

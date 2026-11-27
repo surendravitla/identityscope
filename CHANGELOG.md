@@ -2,6 +2,19 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.23.2
+
+Fixes from testing on a real tenant:
+
+- **Accounts expiring** reads every form an expiry value comes in (never in words, epoch seconds and
+  milliseconds, FILETIME, LDAP time, ISO, MM/dd/yyyy and dd/MM/yyyy with times, month names). It now
+  counts "set to never expire" and "without a value" separately, shows which never-values it saw,
+  and suggests the right attribute when the named one is not on the accounts.
+- **Deleted items** no longer lists "Remove Role Passed" and "Remove Entitlement Passed" events:
+  those record access taken from one person, not a deleted item.
+- **Request trail** reads again without the date filter when the filter returns nothing, and says
+  plainly when ISC returned no requests at all.
+
 ## 0.23.1
 
 - **Warnings > Changed outside ISC** now compares with every disable and enable ISC still has on
