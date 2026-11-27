@@ -107,7 +107,8 @@ the hard way. Its tabs:
 - **Provisioning loops**: the same change for the same person and source sent again and again (an
   attribute sync that never sticks, a request ISC keeps re-sending).
 - **Changed outside ISC**: accounts disabled on the application although ISC never disabled them, and
-  accounts enabled again after ISC disabled them.
+  accounts enabled again after ISC disabled them. Compared with every disable and enable ISC still
+  has on record (not only recent ones), and the last one ISC sent is shown per account.
 - **Attribute sync drift**: for a source with attribute sync, values on the account that differ from
   ISC, plus attribute syncs that failed. Target attributes that no account has a value for (not
   aggregated) are left out and named.

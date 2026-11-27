@@ -183,11 +183,16 @@ export interface OutsideRow {
   account: string;
   source: string;
   finding: string;
+  /** The last disable or enable ISC itself sent to this account, if any. */
+  lastIsc: string;
 }
 
 export async function changesOutsideIsc(t: Transport, o: { now?: Date; days?: number; sourceIds: string[]; onProgress?: (m: string) => void }): Promise<{ days: number; rows: OutsideRow[]; totals: { accounts: number; disabledOutside: number; enabledOutside: number }; notes: string[] }> {
   const now = o.now ?? new Date();
-  const days = o.days ?? 30;
+  // 0 = everything ISC still has on record (the default): a disable sent months ago must count.
+  const days = o.days ?? 0;
+  const since = days > 0 ? ` AND created:>=${ymd(now.getTime() - days * DAY)}` : '';
+  const span = days > 0 ? `in the last ${days} days` : 'on record';
   const notes: string[] = [];
   const names = new Map<string, string>();
   for await (const s of pageList(t, '/sources/v1', {})) names.set(String(s['id']), String(s['name'] ?? s['id']));
@@ -215,7 +220,7 @@ export async function changesOutsideIsc(t: Transport, o: { now?: Date; days?: nu
   const ids = [...new Set(capped.map((c) => c.identityId))];
   for (let i = 0; i < ids.length; i += 50) {
     o.onProgress?.(`Reading what ISC sent (${Math.min(i + 50, ids.length)} of ${ids.length} people)...`);
-    for await (const a of pageSearch(t, ['accountactivities'], `recipient.id:(${quoteList(ids.slice(i, i + 50))}) AND created:>=${ymd(now.getTime() - days * DAY)}`, { includeNested: true, fields: ['recipient', 'accountRequests', 'created'], max: 20_000 })) {
+    for await (const a of pageSearch(t, ['accountactivities'], `recipient.id:(${quoteList(ids.slice(i, i + 50))})${since}`, { includeNested: true, fields: ['recipient', 'accountRequests', 'created'], max: 50_000 })) {
       const rid = String(obj(a['recipient'])['id'] ?? '');
       for (const r of arr(a['accountRequests']).map(obj)) {
         const c = changeOf(r);
@@ -232,12 +237,14 @@ export async function changesOutsideIsc(t: Transport, o: { now?: Date; days?: nu
   for (const c of capped) {
     const p = people.get(c.identityId)!;
     const s = sent.get(`${c.identityId}|${c.source}`) ?? {};
-    const base = { person: p.name, personState: p.lifecycle ?? (p.active ? 'active' : 'inactive'), account: c.account, source: c.source };
-    if (c.disabled && (!s.disable || (s.enable && s.enable > s.disable))) rows.push({ ...base, finding: `Disabled, but ISC sent no disable in the last ${days} days` });
+    const last = [s.disable ? `Disable on ${s.disable.slice(0, 10)}` : '', s.enable ? `Enable on ${s.enable.slice(0, 10)}` : ''].filter(Boolean).sort((x, y) => y.slice(-10).localeCompare(x.slice(-10)))[0];
+    const base = { person: p.name, personState: p.lifecycle ?? (p.active ? 'active' : 'inactive'), account: c.account, source: c.source, lastIsc: last ?? `Nothing ${span}` };
+    if (c.disabled && !s.disable) rows.push({ ...base, finding: `Disabled, but ISC has sent no disable ${span}` });
+    else if (c.disabled && s.enable && s.enable > s.disable!) rows.push({ ...base, finding: `Disabled again after ISC enabled it on ${s.enable.slice(0, 10)}` });
     else if (!c.disabled && s.disable && (!s.enable || s.enable < s.disable)) rows.push({ ...base, finding: `Enabled again after ISC disabled it on ${s.disable.slice(0, 10)}` });
   }
   rows.sort((a, b) => a.finding.localeCompare(b.finding) || a.person.localeCompare(b.person));
-  notes.push('Based on the account state from the last aggregation and what ISC sent. A disable older than the period also shows as “sent no disable”: widen the period if that is likely.');
+  notes.push(days > 0 ? `Based on the account state from the last aggregation and what ISC sent in the last ${days} days. A disable ISC sent before that also shows as “sent no disable”: choose “All history” to rule that out.` : 'Based on the account state from the last aggregation and every disable and enable ISC still has on record for these people. A disable older than the history ISC keeps, or an account that was already disabled when ISC first read it, also shows here.');
   return { days, rows, totals: { accounts: total, disabledOutside: rows.filter((r) => r.finding.startsWith('Disabled')).length, enabledOutside: rows.filter((r) => r.finding.startsWith('Enabled')).length }, notes };
 }
 

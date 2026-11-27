@@ -2,6 +2,13 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.23.1
+
+- **Warnings > Changed outside ISC** now compares with every disable and enable ISC still has on
+  record by default ("All history"), so an account ISC disabled months ago is no longer reported.
+  A new column shows the last disable or enable ISC sent to each account. Accounts disabled again
+  after ISC enabled them are reported as such.
+
 ## 0.23.0
 
 Drift, incidents, cleanup and non-employees, all read-only:

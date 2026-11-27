@@ -204,9 +204,11 @@ describe('operations watch', () => {
         ],
       }),
     });
-    const o = await changesOutsideIsc(t, { now: NOW, days: 30, sourceIds: ['s1'] });
+    const o = await changesOutsideIsc(t, { now: NOW, sourceIds: ['s1'] });
+    assert.ok(t.calls.filter((c) => c.path === '/search/v1' && JSON.stringify(c.body).includes('accountactivities')).every((c) => !JSON.stringify(c.body).includes('created:')), 'all history by default: no date limit');
+    assert.equal(o.rows.find((r) => r.person === 'Ann')!.lastIsc, 'Nothing on record');
     const by = Object.fromEntries(o.rows.map((r) => [r.person, r.finding]));
-    assert.match(by['Ann']!, /^Disabled, but ISC sent no disable/);
+    assert.match(by['Ann']!, /^Disabled, but ISC has sent no disable on record/);
     assert.equal(by['Cat'], `Enabled again after ISC disabled it on ${ago(5).slice(0, 10)}`);
     assert.equal(by['Ben'], undefined, 'ISC disabled Ben itself');
     assert.equal(by['Dan'], undefined, 'Dan was never disabled by ISC: covered by the leaver checks');

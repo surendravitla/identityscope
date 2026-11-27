@@ -1104,9 +1104,9 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
             return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('Provisioning loops', ['Person', 'Source', 'Operation', 'Change', 'Times', 'First', 'Last', 'Last result'], rows, Date.now(), o.notes) };
           }
           case 'outside': {
-            const o = await changesOutsideIsc(t, { now, days: num('days', 1, 365, 30), sourceIds: ids, onProgress: progress });
-            const rows = o.rows.map((x) => [x.person, x.personState, x.account, x.source, x.finding] as Cell[]);
-            return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('Changes made outside ISC', ['Person', 'Person state', 'Account', 'Source', 'Finding'], rows, Date.now(), o.notes) };
+            const o = await changesOutsideIsc(t, { now, days: num('days', 0, 3650, 0), sourceIds: ids, onProgress: progress });
+            const rows = o.rows.map((x) => [x.person, x.personState, x.account, x.source, x.finding, x.lastIsc] as Cell[]);
+            return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('Changes made outside ISC', ['Person', 'Person state', 'Account', 'Source', 'Finding', 'Last disable or enable ISC sent'], rows, Date.now(), o.notes) };
           }
           case 'leaver-times': {
             const o = await leaverRemovalTimes(t, { now, days: num('days', 1, 90, 30), limitHours: num('limitHours', 1, 720, 24), onProgress: progress });

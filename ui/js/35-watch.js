@@ -1,7 +1,7 @@
   // ---------- 0.23.0: drift, incidents, cleanup, and Non-employees (NERM) ----------
   function owState() {
     if (!state.wt) state.wt = {
-      massch: { days: 30, factor: 3, min: 50 }, loops: { days: 7, min: 5 }, outside: { days: 30, sourceIds: [] }, syncdrift: { sourceIds: [] },
+      massch: { days: 30, factor: 3, min: 50 }, loops: { days: 7, min: 5 }, outside: { days: 0, sourceIds: [] }, syncdrift: { sourceIds: [] },
       groupappr: {}, mgrleft: { query: '' }, leavertimes: { days: 30, limitHours: 24 }, deleted: { days: 90 }, attrhist: { attributes: 'manager, department, title, cloudLifecycleState' },
       owners: {}, rules: { cloudRules: false }
     };
@@ -75,12 +75,12 @@
   function wnOutside(w, _H, desc) {
     var H = owState().outside;
     var extras = el('div', { className: 'bar' }, sourcePick(H, true, warnRerender, 'Sources'),
-      el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'What ISC sent in the last' }), numSelect(H, 'days', [[30, '30 days'], [90, '90 days'], [180, '180 days']], 'Period')));
+      el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'Compare with what ISC sent in' }), numSelect(H, 'days', [[0, 'All history'], [30, 'the last 30 days'], [90, 'the last 90 days'], [180, 'the last 180 days'], [365, 'the last 365 days']], 'Period')));
     if (!owRunBar(w, H, '/api/watch/outside/run', 'Find changes made outside ISC', desc, extras, function () { return { days: H.days, sourceIds: H.sourceIds }; }, renderWarnings)) return;
     var d = H.data, T = d.totals;
     w.appendChild(el('div', { className: 'bigstats' }, stat(T.accounts, 'accounts read'), stat(T.disabledOutside, 'disabled outside ISC', 'lose'), stat(T.enabledOutside, 'enabled again outside ISC', 'lose')));
     if (!d.rows.length) { w.appendChild(el('p', { className: 'muted', text: 'Every account state matches what ISC sent.' })); return; }
-    w.appendChild(section('Accounts', d.rows.length + (d.more || 0), filteredTable(H, d.rows, ['Person', 'Person state', 'Account', 'Source', 'Finding'], function (r) { return [r.person, r.personState, r.account, r.source, r.finding]; }, 'Changes made outside ISC')));
+    w.appendChild(section('Accounts', d.rows.length + (d.more || 0), filteredTable(H, d.rows, ['Person', 'Person state', 'Account', 'Source', 'Finding', 'Last disable or enable ISC sent'], function (r) { return [r.person, r.personState, r.account, r.source, r.finding, r.lastIsc]; }, 'Changes made outside ISC')));
   }
 
   // Warnings > Attribute sync drift
