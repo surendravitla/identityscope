@@ -1,0 +1,23 @@
+id: managers-and-direct-reports
+name: Managers and their direct reports
+description: >-
+  Every manager with the people who report to them, one row per person. No access, just who
+  reports to whom. Filter by manager on the screen, or use Count by Manager for team sizes.
+category: People
+tags: [manager, organisation]
+from:
+  dataset: identities
+where:
+  all:
+    - { field: identity.inactive, op: isFalse }
+    - { field: identity.manager, op: exists }
+columns:
+  - { field: identity.manager.displayName, label: Manager }
+  - { field: identity.manager.name, label: Manager username }
+  - { field: identity.displayName, label: Person }
+  - { field: identity.name, label: Username }
+  - { field: identity.email, label: Email }
+  - { field: identity.attributes.title, label: Title }
+  - { field: identity.attributes.department, label: Department }
+  - { field: identity.attributes.cloudLifecycleState, label: Lifecycle state }
+sort: [identity.manager.displayName, identity.displayName]

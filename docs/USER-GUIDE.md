@@ -1,6 +1,6 @@
 # IdentityScope user guide
 
-Version 0.25.3. This guide lists every screen and report, where to find it, how to run it, an
+Version 0.25.4. This guide lists every screen and report, where to find it, how to run it, an
 example of what you get, how to read it and what to do next. It is built from the same help text
 the tool shows under **? Help**, so it matches what you see.
 
@@ -1100,7 +1100,7 @@ NERM users who can still sign in although their ISC identity has left.
 
 ## Ready-made reports
 
-43 reports under **Reports**. To run one: pick it in the list, fill in its options, press **Preview** (first 500 records) or **Run report** (everything), then download. Any of them can be scheduled under **Schedules** and sent to active ISC identities. You can also build your own with **New report**.
+45 reports under **Reports**. To run one: pick it in the list, fill in its options, press **Preview** (first 500 records) or **Run report** (everything), then download. Any of them can be scheduled under **Schedules** and sent to active ISC identities. You can also build your own with **New report**.
 
 ### Access model
 
@@ -1174,9 +1174,11 @@ NERM users who can still sign in although their ISC identity has left.
 | Report | What it lists | Options |
 |---|---|---|
 | Active people missing key attributes | Active identities with no email, manager, department or lifecycle state. These break notifications, approvals, role criteria and leaver processing, and usually point to a mapping or HR data problem. | none |
+| Direct reports per manager | How many active people report to each manager, largest teams first. Managers with very large teams are slow reviewers in manager certifications. | none |
 | Email addresses used by more than one identity | Email addresses shared by two or more identities: often duplicates created by a second authoritative source or a re-hire. Duplicates confuse correlation, notifications and reviews. | none |
 | Everything a person can access | All roles, access profiles and entitlements of the people you name (username or email), with how each was granted. Useful for investigations and access reviews. | Usernames or emails |
 | Identities with processing errors | Identities that ISC could not process (refresh) cleanly, with the error it recorded. Their attributes, roles and access may be out of date until the cause is fixed. | none |
+| Managers and their direct reports | Every manager with the people who report to them, one row per person. No access, just who reports to whom. Filter by manager on the screen, or use Count by Manager for team sizes. | none |
 | My team's access | The access of everyone who reports to a manager, one row per person and access item. Give the manager's username or display name. | Manager (username or display name) |
 | New people (joiners) | Identities created in the last few days, with their manager and how many accounts they already have. | Created in the last how many days (default 30) |
 | People by lifecycle state | How many identities are in each lifecycle state, per identity profile. A quick picture of joiners, movers and leavers, and of identities with no lifecycle state at all. | none |

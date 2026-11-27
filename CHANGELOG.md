@@ -2,6 +2,12 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.25.4
+
+- New reports: **Managers and their direct reports** (one row per person, no access) and **Direct
+  reports per manager** (team sizes). Both can be scheduled.
+- README: a *Large tenants* section on how big tenants are handled and what the limits are.
+
 ## 0.25.3
 
 For the program window closing by itself during *Check all tenants*:

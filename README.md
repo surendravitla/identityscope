@@ -7,7 +7,7 @@ made for two groups:
 
 - **Customers on the ISC Standard suite.** There, Access Intelligence Center is view-only and the
   number of workflows is limited. IdentityScope lets you build your own reports with point-and-click
-  filters (43 ready-made), export them to Excel, CSV or HTML, deliver them on a schedule by email,
+  filters (45 ready-made), export them to Excel, CSV or HTML, deliver them on a schedule by email,
   Teams or Slack, get alerts that explain *why* things fail, preview a role change before saving it,
   and hand auditors an evidence pack.
 - **Partners and consultants who look after several customer tenants.** ISC works one tenant at a
@@ -31,7 +31,7 @@ It has four parts that share one engine:
 | Part | For | What it does |
 | --- | --- | --- |
 | Report screen (`identityscope ui`, or double-click `launcher/IdentityScope.cmd` on Windows) | Everyone | Connect, pick a report, run it, see the table, download Excel/CSV/HTML, design your own, health check |
-| Report library | Everyone | 43 ready-made reports |
+| Report library | Everyone | 45 ready-made reports |
 | `identityscope` command line and scheduler | Admins, ops | Run reports, save files, email them or post to Teams or Slack on a schedule (Docker, cron, GitHub Actions) |
 | Report Builder in the SailPoint UI Development Kit | Admins, auditors | Pick or design a report on screen, preview it, export it |
 
@@ -705,6 +705,23 @@ See [SECURITY.md](SECURITY.md).
   the same page twice, so a run can never loop forever. Press Ctrl+C to stop a run.
 - Filters can be given as a list; parts that use an optional parameter without a value are left out.
 - Data is as current as ISC's search index, which can trail changes by a few minutes.
+
+### Large tenants
+
+- **Reading** is always in pages (250 records per call) and only the fields a report needs are
+  asked for, so the size of the tenant sets how long a run takes, not whether it works.
+- **Counting** uses ISC's own totals where ISC documents them (for example uncorrelated accounts
+  per source), instead of reading every record.
+- **Results are held in memory** until you download them. That is the real limit: a report with a
+  few hundred thousand rows is fine on a normal laptop; several million rows may not be. When
+  memory is nearly full, the run is stopped with a message and the program stays open.
+- **Keep runs small:** pick sources or add a search query where a screen offers it, and choose a
+  shorter period. Screens that need one call per item (entitlement owners, approver chain) stop at
+  a stated number and say so.
+- **The screen shows the first rows** (500 for reports, 5,000 for the other screens); the downloads
+  always contain everything.
+- **All tenants** checks one tenant at a time and saves each result when that tenant is done.
+- For very large exports, schedule the report at night; it runs without the browser.
 
 ## Using the engine in your own code
 

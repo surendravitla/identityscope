@@ -1,0 +1,20 @@
+id: direct-reports-per-manager
+name: Direct reports per manager
+description: >-
+  How many active people report to each manager, largest teams first. Managers with very large
+  teams are slow reviewers in manager certifications.
+category: People
+tags: [manager, organisation, overview]
+from:
+  dataset: identities
+where:
+  all:
+    - { field: identity.inactive, op: isFalse }
+    - { field: identity.manager, op: exists }
+group:
+  by: [identity.manager.displayName, identity.manager.name]
+  countLabel: Direct reports
+columns:
+  - { field: identity.manager.displayName, label: Manager }
+  - { field: identity.manager.name, label: Manager username }
+sort: [-count, identity.manager.displayName]
