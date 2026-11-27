@@ -1,6 +1,6 @@
 # IdentityScope user guide
 
-Version 0.25.1. This guide lists every screen and report, where to find it, how to run it, an
+Version 0.25.2. This guide lists every screen and report, where to find it, how to run it, an
 example of what you get, how to read it and what to do next. It is built from the same help text
 the tool shows under **? Help**, so it matches what you see.
 
@@ -34,6 +34,8 @@ IdentityScope only reads from Identity Security Cloud. It never changes anything
 ## Getting started
 
 1. **Start it.** Windows: unzip and double-click `IdentityScope.exe`. Node.js edition: `node bin/identityscope.js ui`. Your browser opens the local page; nothing is installed and nothing leaves your computer except calls to your own tenant.
+   - **Windows says "Windows protected your PC".** This is expected: the exe is not code-signed, so SmartScreen shows "Unknown publisher". It is not a virus warning. First check the download is the original: in PowerShell run `Get-FileHash IdentityScope-<version>-windows.zip -Algorithm SHA256` and compare the result with that file's line in `SHA256SUMS.txt`. If they match, click **More info**, then **Run anyway**.
+   - **Your company blocks unknown exe files.** Use the Node.js edition (`IdentityScope-<version>-node.zip`): the same program for an installed Node.js 22 or later, with no exe.
 2. **Create a sign-in in ISC.** In ISC, create a personal access token (Preferences > Personal Access Tokens) or an API client with the read scopes listed under *Permissions* in the README. An org admin's token sees everything; a narrower one sees less and the tool tells you what it could not read.
 3. **Connect.** Enter the tenant address (for example `acme.api.identitynow.com`), the client ID and the client secret. The secret is kept only in memory, or in an encrypted file only you can read if you tick *Remember*.
 4. **Run the health check.** Press **Health check** at the top right. It tells you which features your sign-in can use.

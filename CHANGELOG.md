@@ -2,6 +2,11 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.25.2
+
+- Docs only: the README and user guide explain the Windows SmartScreen warning and how to check a
+  download against `SHA256SUMS.txt` before running it.
+
 ## 0.25.1
 
 Fixes for *All tenants* on large tenants:

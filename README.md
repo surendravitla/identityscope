@@ -48,6 +48,17 @@ also works from a command prompt with every command below, for example `"Identit
 Automatic schedules created from the screen run this file, so keep it in a permanent folder
 (for example `C:\Tools\IdentityScope`) before turning schedules on.
 
+**"Windows protected your PC" is expected.** It is not a virus warning: SmartScreen shows it for any
+program without a publisher's signature ("Unknown publisher"). Before you run a download, check that
+it is the original. In PowerShell, in the folder with the zip:
+
+```
+Get-FileHash IdentityScope-<version>-windows.zip -Algorithm SHA256
+```
+
+The result must match the line for that file in `SHA256SUMS.txt` from the same release. If it does,
+click **More info** → **Run anyway**. If it does not, delete the file and download it again.
+
 To build it yourself: `npm run build`, then
 `node scripts/build-exe.mjs --target <node.exe> --blob-node <node of the same version> --out "IdentityScope.exe"`
 (the Windows `node.exe` can come from the `node-win-x64` npm package).
