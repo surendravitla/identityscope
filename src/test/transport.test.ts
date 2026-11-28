@@ -243,3 +243,60 @@ describe('lists longer than 10,000', () => {
     assert.equal(warned.length, 1);
   });
 });
+
+describe('search answers ISC refuses as too large (HTTP 413)', () => {
+  it('asks for smaller pages and still reads every record once', async () => {
+    const mock = await startMockIsc({ searchLimitBytes: 60_000 });
+    try {
+      const t = new HttpTransport({ baseUrl: mock.url, clientId: 'test-client', clientSecret: 'test-secret' });
+      const ids = new Set<string>();
+      const { pageSearch } = await import('../core/transport.js');
+      for await (const d of pageSearch(t, ['identities'], '*')) ids.add(String(d['id']));
+      const all = await startMockIsc();
+      try {
+        const t2 = new HttpTransport({ baseUrl: all.url, clientId: 'test-client', clientSecret: 'test-secret' });
+        let n = 0;
+        for await (const _ of pageSearch(t2, ['identities'], '*')) n++;
+        assert.equal(ids.size, n, 'the same records as without the limit');
+      } finally {
+        await all.close();
+      }
+      const searches = mock.log.filter((l) => l.path === '/search/v1');
+      assert.ok(searches.some((l) => l.status === 413), 'the first, large page was refused');
+      assert.ok(searches.filter((l) => l.status === 413).length < 12, 'the smaller size is kept, not rediscovered for every page');
+    } finally {
+      await mock.close();
+    }
+  });
+
+  it('says so plainly when a single record is too large', async () => {
+    const mock = await startMockIsc({ searchLimitBytes: 10 });
+    try {
+      const t = new HttpTransport({ baseUrl: mock.url, clientId: 'test-client', clientSecret: 'test-secret' });
+      const { pageSearch } = await import('../core/transport.js');
+      await assert.rejects(async () => {
+        for await (const _ of pageSearch(t, ['identities'], '*')) void _;
+      }, /too large on its own/);
+    } finally {
+      await mock.close();
+    }
+  });
+
+  it('a report asks only for the fields it names, and still pages by id', async () => {
+    const mock = await startMockIsc();
+    try {
+      const t = new HttpTransport({ baseUrl: mock.url, clientId: 'test-client', clientSecret: 'test-secret' });
+      const r = await runReport(findBuiltin('direct-reports-per-manager')!, { transport: t });
+      assert.ok(r.rows.length > 0);
+      const asked = mock.log.filter((l) => l.path === '/search/v1').map((l) => ((l.body as { queryResultFilter?: { includes?: string[] } }).queryResultFilter?.includes ?? []).slice().sort());
+      assert.deepEqual(asked[0], ['id', 'inactive', 'manager'], 'not the accounts and access of every identity');
+      // Summarising by another field in the screen asks for that field too.
+      const g = await runReport(findBuiltin('new-joiners') ?? findBuiltin('direct-reports-per-manager')!, { transport: t, groupBy: ['identity.attributes.department'] });
+      assert.ok(g.rows.length > 0);
+      const last = mock.log.filter((l) => l.path === '/search/v1').pop()!;
+      assert.ok(((last.body as { queryResultFilter: { includes: string[] } }).queryResultFilter.includes).includes('attributes'));
+    } finally {
+      await mock.close();
+    }
+  });
+});

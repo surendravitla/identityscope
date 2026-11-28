@@ -35,6 +35,8 @@ export interface FetchContext {
   onProgress?: (dataset: DatasetName, count: number, total?: number) => void;
   /** Told when part of a list could not be read. */
   onWarning?: (message: string) => void;
+  /** Search-based datasets: only these top-level fields of each document are asked for. */
+  fields?: string[];
 }
 
 const f = (path: string, label: string, type: FieldInfo['type'] = 'string', extra: Partial<FieldInfo> = {}): FieldInfo => ({
@@ -519,7 +521,9 @@ export async function* fetchDataset(spec: SourceSpec, ctx: FetchContext): AsyncG
   const index = SEARCH_INDEX[name];
   if (index) {
     const q = Array.isArray(spec.query) ? spec.query.map((x) => `(${x})`).join(' AND ') : spec.query;
-    for await (const doc of pageSearch(ctx.transport, [index], q ?? '*', { max: ctx.max })) {
+    // "errorItems" is worked out here from "errors".
+    const fields = ctx.fields?.length ? [...new Set(['id', ...ctx.fields.flatMap((x) => (x === 'errorItems' ? ['errors'] : [x]))])] : undefined;
+    for await (const doc of pageSearch(ctx.transport, [index], q ?? '*', { max: ctx.max, fields })) {
       count++;
       tick();
       yield name === 'accountActivities' ? { ...doc, errorItems: errorItems(doc['errors']) } : doc;

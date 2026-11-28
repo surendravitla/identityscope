@@ -343,7 +343,9 @@ export async function* pageSearch(
   query: string,
   options: { includeNested?: boolean; pageSize?: number; max?: number; fields?: string[] } = {},
 ): AsyncGenerator<Record<string, unknown>> {
-  const pageSize = Math.min(options.pageSize ?? 1000, 10_000);
+  // ISC refuses a search page whose answer is too large (HTTP 413). The page is then asked for
+  // again at half the size, down to one document, and the smaller size is kept.
+  let pageSize = Math.min(options.pageSize ?? 1000, 10_000);
   const max = options.max ?? Infinity;
   let after: string | undefined;
   let seen = 0;
@@ -356,7 +358,15 @@ export async function* pageSearch(
     };
     if (options.fields) body['queryResultFilter'] = { includes: options.fields };
     if (after !== undefined) body['searchAfter'] = [after];
-    const res = await t.request({ method: 'POST', path: '/search/v1', query: { limit: pageSize }, body });
+    let res;
+    try {
+      res = await t.request({ method: 'POST', path: '/search/v1', query: { limit: pageSize }, body });
+    } catch (e) {
+      if ((e as { status?: number }).status !== 413) throw e;
+      if (pageSize <= 1) throw Object.assign(new Error('ISC refuses to return one of these records because it is too large on its own (HTTP 413). Narrow the report to fewer fields, or leave that record out with a search query.'), { status: 413 });
+      pageSize = Math.max(1, Math.floor(pageSize / 2));
+      continue;
+    }
     const page = Array.isArray(res.data) ? (res.data as Record<string, unknown>[]) : [];
     for (const doc of page) {
       yield doc;

@@ -559,6 +559,8 @@ export interface MockOptions {
   repeatPages?: boolean;
   /** Ignore the filters on /accounts/v1 (a server that does not apply them). */
   ignoreAccountFilters?: boolean;
+  /** Search answers larger than this many characters are refused with HTTP 413, as ISC does. */
+  searchLimitBytes?: number;
   /** Sign-in: the OAuth client that may use the authorization code flow. */
   oauthClientId?: string;
   /** Sign-in: the user refuses or the tenant denies the sign-in. */
@@ -777,10 +779,32 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
         if (body.searchAfter?.[0] !== undefined) start = sorted.findIndex((d) => String(d['id']) > body.searchAfter![0]!);
         if (start < 0) start = sorted.length;
         if (!body.searchAfter && offset + limit > 10_000) return reply(400, { messages: [{ text: 'result window is too large' }] });
+        // queryResultFilter.includes: only the named fields come back, as in ISC.
+        const inc = (body as { queryResultFilter?: { includes?: string[] } }).queryResultFilter?.includes;
+        const only = (d: Record<string, unknown>): Record<string, unknown> => {
+          if (!inc?.length) return d;
+          const out: Record<string, unknown> = {};
+          for (const path of inc) {
+            const [top, ...rest] = path.split('.');
+            if (!(top! in d)) continue;
+            if (!rest.length || typeof d[top!] !== 'object' || d[top!] === null || Array.isArray(d[top!])) out[top!] = d[top!];
+            else {
+              const sub = (out[top!] ?? {}) as Record<string, unknown>;
+              const v = rest.reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], d[top!]);
+              if (v !== undefined) rest.reduce<Record<string, unknown>>((o, k, i) => (i === rest.length - 1 ? ((o[k] = v), o) : ((o[k] ??= {}) as Record<string, unknown>)), sub);
+              if (out[top!] === undefined || typeof out[top!] === 'object') out[top!] = sub;
+            }
+          }
+          return out;
+        };
+        if (opts.searchLimitBytes) {
+          const size = JSON.stringify(sorted.slice(start + (body.searchAfter ? 0 : offset), start + (body.searchAfter ? 0 : offset) + limit).map(only)).length;
+          if (size > opts.searchLimitBytes) return reply(413, { messages: [{ text: 'The result of this search request exceeds the size limit. Adjust the parameters of your request to reduce the size of your result.' }] });
+        }
         const countHeader: Record<string, string> = url.searchParams.get('count') === 'true' ? { 'x-total-count': String(docs.length) } : {};
         entry.status = 200;
         res.writeHead(200, { 'content-type': 'application/json', ...countHeader });
-        res.end(JSON.stringify(sorted.slice(start + (body.searchAfter ? 0 : offset), start + (body.searchAfter ? 0 : offset) + limit)));
+        res.end(JSON.stringify(sorted.slice(start + (body.searchAfter ? 0 : offset), start + (body.searchAfter ? 0 : offset) + limit).map(only)));
         return;
       }
       if (req.method !== 'GET') return reply(405, { error: 'method not allowed' });

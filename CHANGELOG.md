@@ -2,6 +2,20 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.27.2
+
+Reports failing on large tenants with *HTTP 413: The result of this search request exceeds the size
+limit*:
+
+- **Reports ask ISC only for the fields they use.** Until now every search-based report fetched
+  whole records, so "Direct reports per manager" downloaded every identity with all its accounts
+  and access just to read the manager. It now asks for the manager only. Answers are much smaller
+  and the reports are faster. All 45 built-in reports give the same result as before (checked one
+  by one); custom reports and "summarize by" are handled the same way.
+- **Pages shrink when ISC refuses them.** If an answer is still too large, the same page is asked
+  for again at half the size, down to a single record, and the smaller size is kept. This applies
+  to every screen that searches, not only reports.
+
 ## 0.27.1
 
 - **All tenants** now runs nine quick checks by default instead of all seventeen: the ones that say

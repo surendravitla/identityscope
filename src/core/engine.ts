@@ -73,10 +73,19 @@ export async function runReport(input: ReportDefinition, opts: RunOptions): Prom
   const conditions = [def.filter, opts.scope].filter((c): c is Condition => c !== undefined);
   const finalFilter = conditions.length > 0 ? compileCondition({ all: conditions }, now) : undefined;
 
+  // Ask ISC only for the parts of each record the report names. A whole identity with all its
+  // access is large; ISC refuses pages that are too large, and most reports use a few fields.
+  const everything = JSON.stringify([input, def, opts.scope ?? null, opts.groupBy ?? null]);
+  const fieldsOf = (alias: string, also: string[] = []): string[] | undefined => {
+    const found = new Set<string>(also.filter(Boolean));
+    for (const m of everything.matchAll(new RegExp(`(?<![\\w.])${alias.replace(/[^\w]/g, '\\$&')}\\.([A-Za-z_@][\\w@-]*)`, 'g'))) found.add(m[1]!);
+    return found.size ? [...found] : undefined;
+  };
+
   // Joined datasets are loaded once and indexed by their key.
   const joins: { as: string; field: string; required: boolean; index: Map<string, Row> }[] = [];
   for (const j of def.joins ?? []) {
-    const index = await loadIndex(j, j.on.equals, opts, progress, warnings);
+    const index = await loadIndex(j, j.on.equals, opts, progress, warnings, fieldsOf(j.as, [j.on.equals.split('.')[0]!]));
     joins.push({ as: j.as, field: j.on.field, required: j.required === true, index });
   }
 
@@ -87,7 +96,7 @@ export async function runReport(input: ReportDefinition, opts: RunOptions): Prom
   const max = def.limit ?? Infinity;
   let truncated = false;
   let baseCount = 0;
-  outer: for await (const doc of fetchDataset(def.from, { transport: opts.transport, max: opts.previewLimit, onProgress: progress, onWarning: (m) => warnings.push(m) })) {
+  outer: for await (const doc of fetchDataset(def.from, { transport: opts.transport, max: opts.previewLimit, onProgress: progress, onWarning: (m) => warnings.push(m), fields: fieldsOf(rootAlias) })) {
     baseCount++;
     const base: Row = { [rootAlias]: doc };
     if (where && !where(base)) continue;
@@ -211,10 +220,11 @@ async function loadIndex(
   opts: RunOptions,
   progress: (d: DatasetName, n: number, total?: number) => void,
   warnings: string[],
+  fields?: string[],
 ): Promise<Map<string, Row>> {
   const index = new Map<string, Row>();
   let duplicates = 0;
-  for await (const doc of fetchDataset(spec, { transport: opts.transport, onProgress: progress, onWarning: (m) => warnings.push(m) })) {
+  for await (const doc of fetchDataset(spec, { transport: opts.transport, onProgress: progress, onWarning: (m) => warnings.push(m), fields })) {
     const key = keyOf(getPath(doc, keyPath));
     if (key === undefined) continue;
     if (index.has(key)) duplicates++;

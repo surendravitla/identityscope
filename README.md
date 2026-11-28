@@ -782,6 +782,8 @@ See [SECURITY.md](SECURITY.md).
   always contain everything.
 - **All tenants** checks one tenant at a time and saves each result when that tenant is done.
 - For very large exports, schedule the report at night; it runs without the browser.
+- **Answers ISC refuses as too large (HTTP 413).** Reports ask only for the fields they use, and
+  any search page ISC still refuses is asked for again at half the size, down to one record.
 - **Lists longer than 10,000.** ISC refuses to page a list past 10,000 items. Accounts,
   entitlements, access requests, roles and access profiles are therefore read in creation-date
   slices, each item once. Any other list that reaches the limit, or any item that could not be
