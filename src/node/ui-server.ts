@@ -7,7 +7,7 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { OPERATORS } from '../core/conditions.js';
 import { DATASETS } from '../core/datasets.js';
-import { CHECKS, checksHeadline, checksTable, runChecks, type CheckSetting } from '../core/checks.js';
+import { CHECKS, OVERVIEW_DEFAULT, checksHeadline, checksTable, runChecks, type CheckSetting } from '../core/checks.js';
 import { discoverFields, pickOptions } from '../core/discover.js';
 import { findPeople, personDetail, sourceDetail, sourcesOverview } from '../core/lookup.js';
 import { attributeChanges } from './attribute-history.js';
@@ -60,7 +60,7 @@ import { builtinReports, builtinSource } from '../reports/library.js';
 import { parseConfig } from './config.js';
 import { createMailer, type Mailer } from './delivery.js';
 import { runDoctor } from './doctor.js';
-import { ALL_TENANTS_CHECK, INSTANT_CHECK, isSpecialJob, readCheckSettings, readPeopleSettings, runJob, type JobOutcome } from './runner.js';
+import { ALL_TENANTS_CHECK, INSTANT_CHECK, isSpecialJob, readCheckSettings, readOverviewChecks, readPeopleSettings, runJob, type JobOutcome } from './runner.js';
 import {
   cronToWhen,
   describeWhen,
@@ -817,9 +817,19 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         tenants: r.list().map((t) => ({ ...t, hasSecret: r.hasSecret(t.id) })),
         lastKnown: lastKnown(r, history),
         lastRun: partnerLast,
-        checks: CHECKS.map((c) => ({ id: c.id, label: c.label, unit: c.unit })),
+        checks: CHECKS.filter((c) => readOverviewChecks(home).includes(c.id)).map((c) => ({ id: c.id, label: c.label, unit: c.unit })),
+        allChecks: CHECKS.map((c) => ({ id: c.id, label: c.label, quick: OVERVIEW_DEFAULT.includes(c.id) })),
         connectedTo: tenant ?? null,
       });
+    }
+    if (route === 'PUT /api/tenants/checks') {
+      const b = await readJson(req);
+      const known = new Set(CHECKS.map((c) => c.id));
+      const ids = (Array.isArray(b['ids']) ? (b['ids'] as unknown[]) : []).map(String).filter((x) => known.has(x));
+      if (!ids.length) throw new HttpProblem(400, 'Pick at least one check.');
+      const same = ids.length === OVERVIEW_DEFAULT.length && OVERVIEW_DEFAULT.every((x) => ids.includes(x));
+      writeFileSync(settingsFile, JSON.stringify({ ...readSettings(), overviewChecks: same ? undefined : ids }, null, 2));
+      return send(res, 200, { checks: readOverviewChecks(home) });
     }
     if (route === 'POST /api/tenants') {
       const b = await readJson(req);
@@ -886,6 +896,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
               return f.definition;
             },
             settings: readCheckSettings(home),
+            only: readOverviewChecks(home),
             history,
             ids,
             // One tenant at a time: three large tenants side by side need three times the memory.
@@ -896,7 +907,8 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
           const fresh = ids && partnerLast ? [...partnerLast.results.filter((x) => !ids.includes(x.id)), ...results] : results;
           partnerLast = { at: new Date().toISOString(), headline: overviewHeadline(fresh), results: fresh };
           log(`partner overview: ${partnerLast.headline}`);
-          return { extra: partnerLast, table: overviewTable(fresh, CHECKS.map((c) => ({ id: c.id, label: c.label })), started) };
+          const shown = readOverviewChecks(home);
+          return { extra: partnerLast, table: overviewTable(fresh, CHECKS.filter((c) => shown.includes(c.id)).map((c) => ({ id: c.id, label: c.label })), started) };
         }),
       });
     }

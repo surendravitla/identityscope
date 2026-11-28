@@ -35,7 +35,26 @@
     w.appendChild(el('div', { className: 'bar', style: 'margin-bottom:14px' },
       el('button', { className: 'btn', onclick: function () { P.form = { isNew: true }; renderPartner(); } }, icon('plus'), 'Add a tenant'),
       el('label', { className: 'inline small' }, only, 'Only tenants that need attention'),
-      el('span', { style: 'flex:1' }), runBtn));
+      el('span', { style: 'flex:1' }),
+      el('button', { className: 'btn', 'aria-expanded': String(!!P.pick), onclick: function () { P.pick = P.pick ? null : d.checks.map(function (c) { return c.id; }); renderPartner(); } }, icon('cols'), 'Checks (' + d.checks.length + ' of ' + (d.allChecks || d.checks).length + ')'), runBtn));
+    if (P.pick) {
+      var boxes = el('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px 18px;margin:10px 0' });
+      (d.allChecks || []).forEach(function (c) {
+        var cb = el('input', { type: 'checkbox', checked: P.pick.indexOf(c.id) >= 0 });
+        cb.addEventListener('change', function () { P.pick = cb.checked ? P.pick.concat([c.id]) : P.pick.filter(function (x) { return x !== c.id; }); });
+        boxes.appendChild(el('label', { className: 'inline small' }, cb, c.label, c.quick ? null : el('span', { className: 'muted', text: ' (reads every identity or account; slow on large tenants)' })));
+      });
+      var savePick = function (ids) {
+        api('/api/tenants/checks', 'PUT', { ids: ids }).then(function () { P.pick = null; P.data = null; renderPartner(); }, function (e) { toast(errorText(e)); });
+      };
+      w.appendChild(el('div', { className: 'card', style: 'padding:14px 16px' },
+        el('b', { text: 'Checks on this page' }),
+        el('p', { className: 'muted small', style: 'margin:4px 0 0', text: 'The quick checks show whether each tenant is running. The others stay on each tenant\u2019s own Instant check; tick one here only if you want it across all customers. This also applies to the scheduled All tenants summary.' }),
+        boxes,
+        el('div', { className: 'bar' }, el('button', { className: 'btn primary', onclick: function () { savePick(P.pick); } }, 'Save'),
+          el('button', { className: 'btn', onclick: function () { savePick((d.allChecks || []).filter(function (c) { return c.quick; }).map(function (c) { return c.id; })); } }, 'Back to the quick checks'),
+          el('button', { className: 'btn', onclick: function () { P.pick = null; renderPartner(); } }, 'Cancel'))));
+    }
     if (P.form) w.appendChild(partnerForm(P));
     if (R.busy) w.appendChild(busyBox(R.busy));
     if (R.error) w.appendChild(el('div', { className: 'error', text: R.error }));
@@ -54,7 +73,7 @@
     var rows = d.tenants.map(function (t) {
       var r = byId[t.id];
       var k = known[t.id] || { status: {}, values: {} };
-      var overall = r ? r.status : worstOf(Object.keys(k.status).map(function (x) { return k.status[x]; }));
+      var overall = r ? r.status : worstOf(d.checks.map(function (c) { return k.status[c.id]; }).filter(Boolean));
       return { t: t, r: r, k: k, overall: overall || 'none' };
     }).filter(function (x) { return !P.only || x.overall === 'warn' || x.overall === 'bad' || x.overall === 'error'; })
       .sort(function (a, b) { return order[a.overall] - order[b.overall] || a.t.name.localeCompare(b.t.name); });

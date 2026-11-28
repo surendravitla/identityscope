@@ -33,6 +33,14 @@ export interface CheckSpec {
   optIn?: boolean;
 }
 
+/**
+ * The checks of the All tenants overview unless the user picks others: whether each tenant is
+ * running (provisioning, aggregation, appliances, workflows, processing, requests, credentials).
+ * They are quick on a tenant of any size. The checks that read every identity or account stay on
+ * each tenant's own Instant check.
+ */
+export const OVERVIEW_DEFAULT = ['provisioning-errors', 'aggregation-failures', 'stale-sources', 'va-clusters', 'workflow-failures', 'sources-in-error', 'identity-errors', 'stuck-requests', 'api-credentials'];
+
 export const CHECKS: CheckSpec[] = [
   {
     id: 'provisioning-errors',

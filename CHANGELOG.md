@@ -2,6 +2,13 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.27.1
+
+- **All tenants** now runs nine quick checks by default instead of all seventeen: the ones that say
+  whether a tenant is running. They do not read every identity or account, so a large tenant no
+  longer holds up the page. The other checks are unchanged on each tenant's own Instant check, and
+  **Checks** on the All tenants page adds any of them back (for the scheduled summary too).
+
 ## 0.27.0
 
 New page, **Logs**:

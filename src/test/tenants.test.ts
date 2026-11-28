@@ -102,8 +102,9 @@ describe('checking all tenants', () => {
 describe('partner screen', () => {
   let ui: UiServer;
   let base: string;
+  const home = mkdtempSync(join(tmpdir(), 'iscr-tn-h-'));
   before(async () => {
-    ui = await startUiServer({ reportsDir: mkdtempSync(join(tmpdir(), 'iscr-tn-r-')), home: mkdtempSync(join(tmpdir(), 'iscr-tn-h-')), version: '9.9.9', env: {} });
+    ui = await startUiServer({ reportsDir: mkdtempSync(join(tmpdir(), 'iscr-tn-r-')), home, version: '9.9.9', env: {} });
     base = ui.url.split('/#')[0]!;
   });
   after(() => ui.close());
@@ -138,7 +139,18 @@ describe('partner screen', () => {
     assert.equal(extra.results.length, 2);
     assert.match(extra.headline, /of 2 tenants/);
     const known = (await call('/api/tenants')).data['lastKnown'] as { status: Record<string, string> }[];
-    assert.equal(Object.keys(known[0]!.status).length, 17, 'the last results are kept per tenant');
+    assert.equal(Object.keys(known[0]!.status).length, 9, 'the last results are kept per tenant: the nine quick checks');
+    // 0.27.1: the overview runs the quick checks unless others are picked.
+    const shown = (await call('/api/tenants')).data;
+    assert.equal((shown['checks'] as unknown[]).length, 9);
+    assert.equal((shown['allChecks'] as { quick: boolean }[]).filter((c) => !c.quick).length, 9);
+    assert.ok(!(shown['checks'] as { id: string }[]).some((c) => c.id === 'lifecycle-gaps' || c.id === 'leavers-with-access'));
+    assert.equal((await call('/api/tenants/checks', 'PUT', { ids: ['nope'] })).status, 400);
+    assert.deepEqual((await call('/api/tenants/checks', 'PUT', { ids: ['leavers-with-access', 'va-clusters', 'nope'] })).data['checks'], ['va-clusters', 'leavers-with-access']);
+    const two = await done(String((await call('/api/tenants/run', 'POST', {})).data['job']));
+    assert.deepEqual((two['extra'] as { results: { results: { id: string }[] }[] }).results[0]!.results.map((c) => c.id), ['va-clusters', 'leavers-with-access']);
+    assert.equal(((await call('/api/tenants/checks', 'PUT', { ids: ['provisioning-errors', 'aggregation-failures', 'stale-sources', 'va-clusters', 'workflow-failures', 'sources-in-error', 'identity-errors', 'stuck-requests', 'api-credentials'] })).data['checks'] as unknown[]).length, 9);
+    assert.equal(JSON.parse(readFileSync(join(home, 'settings.json'), 'utf8')).overviewChecks, undefined, 'the default set is not written down');
     assert.equal((await call('/api/state')).data['connected'], false);
     const open = await call(`/api/tenants/${id}/open`, 'POST', {});
     assert.equal(open.status, 200);

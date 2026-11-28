@@ -1,7 +1,7 @@
 import { appendFileSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { Cron } from 'croner';
-import { CHECKS, checkLines, checksHeadline, checksTable, gotWorse, runChecks, type CheckSetting } from '../core/checks.js';
+import { CHECKS, OVERVIEW_DEFAULT, checkLines, checksHeadline, checksTable, gotWorse, runChecks, type CheckSetting } from '../core/checks.js';
 import { countIdentities, type PeopleEndingSettings } from '../core/warnings.js';
 import { recordCount } from './keep.js';
 import { acceptedFor } from './exceptions.js';
@@ -56,6 +56,19 @@ export function readCheckSettings(dir: string): Record<string, CheckSetting> {
   }
 }
 
+/** The checks the All tenants overview runs: the ones picked on its screen, else the quick default set. */
+export function readOverviewChecks(dir: string): string[] {
+  let picked: unknown;
+  try {
+    picked = (JSON.parse(readFileSync(join(dir, 'settings.json'), 'utf8')) as { overviewChecks?: unknown }).overviewChecks;
+  } catch {
+    picked = undefined;
+  }
+  const known = new Set(CHECKS.map((c) => c.id));
+  const ids = Array.isArray(picked) ? picked.map(String).filter((x) => known.has(x)) : [];
+  return ids.length ? CHECKS.map((c) => c.id).filter((id) => ids.includes(id)) : OVERVIEW_DEFAULT;
+}
+
 /** Where people's end date is kept, as saved on the Warnings page. */
 export function readPeopleSettings(dir: string): PeopleEndingSettings {
   try {
@@ -94,12 +107,14 @@ export async function runJob(config: RunnerConfig, job: Job, deps: RunnerDeps = 
         makeTransport: deps.tenantTransport ?? ((c) => transportFor(c, (ms, reason) => log(`[${job.name}] waiting ${Math.round(ms / 1000)}s (${reason})`))),
         loadReport: (id) => loadReport(id, dirs),
         settings: readCheckSettings(dirname(config.file)),
+        only: readOverviewChecks(dirname(config.file)),
         history,
         acceptedFor: (k) => acceptedFor(dirname(config.file), k, deps.now?.()),
         now: deps.now?.(),
         onProgress: (m) => log(`[${job.name}] ${m}`),
       });
-      result = overviewTable(all, CHECKS.map((c) => ({ id: c.id, label: c.label })), started);
+      const shown = readOverviewChecks(dirname(config.file));
+      result = overviewTable(all, CHECKS.filter((c) => shown.includes(c.id)).map((c) => ({ id: c.id, label: c.label })), started);
       extra = overviewLines(all);
       headline = overviewHeadline(all);
       const attention = all.filter((t) => t.status !== 'ok' && t.status !== 'off');

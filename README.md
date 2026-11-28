@@ -454,8 +454,14 @@ in ISC is easy to spot.
 **All tenants** (for partners): look after several customer tenants in one place. Open it from the
 sign-in page (**Open the partner overview**) or with **All tenants** in the header. Add each customer
 tenant with a read-only personal access token or API client from that tenant; IdentityScope tests it
-before saving. **Check all tenants** runs the instant check on every tenant (three at a time) and shows
-one row per customer and one column per check, problems first. Click a number for the cause and how to
+before saving. **Check all tenants** checks one tenant after the other and shows one row per customer
+and one column per check, problems first. The page runs the **nine quick checks** that say whether a
+tenant is running (provisioning errors, failed aggregations, sources not aggregated, Virtual
+Appliances, failed workflow runs, sources in error, identities with processing errors, stuck access
+requests, API credentials); they take about the same time on a tenant of any size. The checks that
+read every identity or account (leavers with enabled accounts, uncorrelated accounts, joiner and
+leaver gaps and the rest) stay on each tenant's own **Instant check**; **Checks** on this page adds
+any of them back, for the screen and the scheduled summary alike. Click a number for the cause and how to
 fix it, or **Open** to switch to that tenant with every page. A tenant that cannot be checked (for
 example an expired token) shows why and does not stop the others. Schedule **All tenants** on the
 Schedules page for one daily summary by email, Teams or Slack, sent only when something is new or worse
