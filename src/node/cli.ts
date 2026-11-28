@@ -38,6 +38,7 @@ const HELP = `identityscope ${VERSION} - custom reports for SailPoint Identity S
 
 Usage:
   identityscope ui [--port <n>] [--no-open]      Open the report screen in your browser
+  identityscope ui --demo                        The same on a made-up tenant: try it without signing in
   identityscope doctor [--out <folder>]          Check the connection, permissions and data; prints a summary safe to share
   identityscope list [--dir <folder>]            Built-in and custom reports
   identityscope show <report>                    Print a report definition (YAML), to copy and customize
@@ -76,6 +77,7 @@ async function main(argv: string[]): Promise<number> {
       once: { type: 'boolean' },
       port: { type: 'string' },
       'no-open': { type: 'boolean' },
+      demo: { type: 'boolean' },
       job: { type: 'string', multiple: true },
       help: { type: 'boolean', short: 'h' },
       version: { type: 'boolean', short: 'v' },
@@ -97,7 +99,7 @@ async function main(argv: string[]): Promise<number> {
       // A fixed port, so the sign-in redirect URL registered in ISC (http://localhost:4317/callback) matches.
       const port = values.port !== undefined ? Number(values.port) : 4317;
       if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('--port needs a number between 1 and 65535');
-      const uiOpts = { version: VERSION, reportsDir: dirs[0], log: (l: string) => console.log(`  ${l}`) };
+      const uiOpts = { version: VERSION, reportsDir: dirs[0], log: (l: string) => console.log(`  ${l}`), demo: values.demo === true };
       let ui;
       try {
         ui = await startUiServer({ ...uiOpts, port });

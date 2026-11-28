@@ -2,6 +2,16 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.28.0
+
+- **Demo tenant.** Click **Try the demo tenant** on the sign-in screen (or run
+  `identityscope ui --demo`) to use every screen on a made-up tenant: about 2,600 people with
+  sources, accounts, roles, access requests, certifications, Virtual Appliances and non-employees,
+  dated around today. No sign-in and no internet needed. A bar across the top says the data is made
+  up; Disconnect leaves the demo. The made-up tenant runs inside the program on this computer only,
+  and nothing about it is remembered as your own tenant.
+- The release's `SHA256SUMS.txt` now lists only the files of the release.
+
 ## 0.27.3
 
 Reports no longer read every identity when their own conditions say they need few:

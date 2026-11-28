@@ -87,8 +87,13 @@ import { listCustom } from './loader.js';
 import { UI_PAGE } from './ui-page.js';
 import { fileName, MIME, render, type Format } from './write.js';
 
+/** The name the demo tenant goes by on screen and in files kept on this computer. */
+export const DEMO_TENANT = 'demo-tenant';
+
 export interface UiServerOptions {
   port?: number;
+  /** Start connected to the made-up demo tenant. */
+  demo?: boolean;
   /** Folder for reports saved from the screen. Default ~/.identityscope/reports */
   reportsDir?: string;
   env?: NodeJS.ProcessEnv;
@@ -398,7 +403,33 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     throw new HttpProblem(400, 'Give a report id, definition or yaml');
   };
 
-  const connect = async (c: { baseUrl?: string; clientId?: string; clientSecret?: string }) => {
+  // Demo mode: a made-up tenant served from inside this program, so the tool can be tried without
+  // connecting anything. It listens on this computer only and is stopped on disconnect.
+  let demo: { url: string; close(): Promise<void> } | undefined;
+  const stopDemo = async () => {
+    const d = demo;
+    demo = undefined;
+    if (d) await d.close().catch(() => undefined);
+  };
+  const startDemo = async () => {
+    await stopDemo();
+    // The made-up data is dated relative to this moment (see demo/tenant.ts).
+    if (!process.env['IDENTITYSCOPE_DEMO_NOW']) process.env['IDENTITYSCOPE_DEMO_NOW'] = new Date().toISOString();
+    const { startMockIsc } = await import('../demo/tenant.js');
+    const d = await startMockIsc({ keepLog: false });
+    try {
+      await connect({ baseUrl: d.url, clientId: 'test-client', clientSecret: 'test-secret' }, true);
+    } catch (e) {
+      await d.close().catch(() => undefined);
+      throw e;
+    }
+    demo = d;
+    tenant = DEMO_TENANT;
+    log('connected to the demo tenant (made-up data)');
+  };
+
+  const connect = async (c: { baseUrl?: string; clientId?: string; clientSecret?: string }, forDemo = false) => {
+    if (!forDemo) await stopDemo();
     if (!c.baseUrl || !c.clientId || !c.clientSecret) throw new HttpProblem(400, 'Enter the tenant, client ID and client secret.');
     let t: Transport;
     try {
@@ -445,10 +476,11 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         version: opts.version ?? '',
         connected: Boolean(transport),
         tenant,
+        demo: Boolean(demo),
         reportsDir,
         remembered: Boolean(readSecrets(home)['ISC_CLIENT_SECRET']),
         signedInAs,
-        consoleUrl: apiBase ? consoleUrl(apiBase) : null,
+        consoleUrl: apiBase && !demo ? consoleUrl(apiBase) : null,
         compareWith: tenantB ?? null,
         apiCalls,
         diagnostics: diagnosticsOn(),
@@ -456,6 +488,10 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         windows: process.platform === 'win32' || opts.exec !== undefined,
         saved: { baseUrl: e.baseUrl ?? '', hasCredentials: Boolean(e.baseUrl && e.clientId && e.clientSecret) },
       });
+    }
+    if (route === 'POST /api/demo/start') {
+      await startDemo();
+      return send(res, 200, { connected: true, tenant, demo: true });
     }
     if (route === 'POST /api/connect') {
       const b = await readJson(req);
@@ -492,6 +528,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         writeSecrets({ ISC_BASE_URL: undefined, ISC_CLIENT_ID: undefined, ISC_CLIENT_SECRET: undefined }, home);
         return send(res, 200, { remembered: false });
       }
+      if (demo) throw new HttpProblem(400, 'This is the demo tenant; there is nothing to remember. Connect to your own tenant first.');
       if (!creds && signedInAs !== undefined) {
         throw new HttpProblem(400, 'Automatic runs cannot use a sign-in, because sign-ins expire. Connect with a personal access token of a reporting identity, then remember it.');
       }
@@ -524,6 +561,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       }
     }
     if (route === 'POST /api/disconnect') {
+      await stopDemo();
       lookups.clear();
       transportB = undefined;
       tenantB = undefined;
@@ -1448,6 +1486,8 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     // ---------- 0.23.0: Non-Employee Risk Management (read-only) ----------
     const nermFile = join(home, 'nerm.json');
     const nermAddress = (): string | undefined => {
+      // The demo tenant comes with a made-up NERM of its own; no other address is used with it.
+      if (demo) return `${demo.url}/nerm`;
       const e = env()['ISC_NERM_URL'];
       if (e) return e;
       try {
@@ -1462,6 +1502,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     }
     if (route === 'PUT /api/nerm/settings') {
       need();
+      if (demo) throw new HttpProblem(400, 'The demo tenant comes with its own made-up NERM. Connect to your own tenant to set a NERM address.');
       const b = await readJson(req);
       const a = typeof b['address'] === 'string' ? b['address'].trim() : '';
       if (a) {
@@ -2434,6 +2475,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       const t = opts.transportFactory
         ? opts.transportFactory({ baseUrl: pending.baseUrl, clientId: '', clientSecret: '', tokenProvider: session.token } as never)
         : new HttpTransport({ baseUrl: pending.baseUrl, tokenProvider: session.token, onWait: noteWait });
+      await stopDemo();
       transport = counted(t);
       rawIsc = t instanceof HttpTransport ? t : undefined;
       tenant = t.label;
@@ -2490,11 +2532,13 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     server.listen(opts.port ?? 0, '127.0.0.1', () => resolve());
   });
   port = (server.address() as AddressInfo).port;
+  if (opts.demo) await startDemo();
   return {
     url: `http://127.0.0.1:${port}/#k=${token}`,
     token,
     close: () =>
       new Promise<void>((r) => {
+        void stopDemo();
         clearInterval(guard);
         try {
           unlinkSync(activityFile);

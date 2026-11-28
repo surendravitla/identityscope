@@ -555,6 +555,15 @@ several); on the command line give IDs, for example `--param sources=2c91...,2c9
 
 `identityscope show <id>` prints any of them as YAML to copy and adapt.
 
+## Try it without a tenant
+
+Start the program and click **Try the demo tenant** on the sign-in screen, or run
+`identityscope ui --demo`. You get every screen on a made-up tenant of about 2,600 people with
+sources, roles, requests, certifications and non-employees, dated around today. No sign-in, no
+internet, nothing to set up. A yellow bar says the data is made up for as long as you are in the
+demo; **Disconnect** leaves it. The made-up tenant runs inside the program on this computer only
+and is the same one the automated tests use.
+
 ## Quick start
 
 ```bash

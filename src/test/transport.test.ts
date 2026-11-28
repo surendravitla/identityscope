@@ -291,7 +291,7 @@ describe('search answers ISC refuses as too large (HTTP 413)', () => {
       const asked = mock.log.filter((l) => l.path === '/search/v1').map((l) => ((l.body as { queryResultFilter?: { includes?: string[] } }).queryResultFilter?.includes ?? []).slice().sort());
       assert.deepEqual(asked[0], ['id', 'inactive', 'manager'], 'not the accounts and access of every identity');
       // Summarising by another field in the screen asks for that field too.
-      const g = await runReport(findBuiltin('new-joiners') ?? findBuiltin('direct-reports-per-manager')!, { transport: t, groupBy: ['identity.attributes.department'] });
+      const g = await runReport(findBuiltin('new-identities')!, { transport: t, groupBy: ['identity.attributes.department'] });
       assert.ok(g.rows.length > 0);
       const last = mock.log.filter((l) => l.path === '/search/v1').pop()!;
       assert.ok(((last.body as { queryResultFilter: { includes: string[] } }).queryResultFilter.includes).includes('attributes'));

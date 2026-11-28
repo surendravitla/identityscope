@@ -4,6 +4,7 @@
     $('app').classList.add('hidden');
     $('partner').classList.add('hidden');
     $('btn-partner-nav').classList.add('hidden');
+    $('demo-bar').classList.add('hidden');
     ['btn-doctor', 'btn-disconnect', 'nav', 'schedules', 'roles', 'checks', 'lookup', 'tenant-page', 'certs', 'monthly', 'warnings', 'nerm', 'logs', 'tenant-chip', 'calls-chip', 'token-chip', 'btn-help'].forEach(function (id) { $(id).classList.add('hidden'); });
     if (st && st.signIn) {
       if (st.signIn.baseUrl && !$('si-base').value) $('si-base').value = st.signIn.baseUrl;
@@ -18,7 +19,7 @@
   function showApp(tenant, user) {
     $('connect').classList.add('hidden');
     ['btn-doctor', 'btn-disconnect', 'nav', 'tenant-chip', 'calls-chip', 'btn-help'].forEach(function (id) { $(id).classList.remove('hidden'); });
-    api('/api/state').then(function (st) { state.consoleUrl = st.consoleUrl; state.diagnostics = st.diagnostics; });
+    api('/api/state').then(function (st) { state.consoleUrl = st.consoleUrl; state.diagnostics = st.diagnostics; state.demo = !!st.demo; $('demo-bar').classList.toggle('hidden', !st.demo); });
     state.tn.data = {};
     state.ins = null; state.sd = {}; state.ch = {}; state.rc = {}; state.rq = { days: 90 }; state.mn.data = null; state.ev = { days: 365 };
     state.wn = null;
@@ -136,6 +137,13 @@
     });
   });
   $('btn-use-saved').addEventListener('click', function () { doConnect({ useSaved: true }, $('btn-use-saved')); });
+  $('btn-demo').addEventListener('click', function () {
+    var b = $('btn-demo'), err = $('connect-error');
+    err.classList.add('hidden');
+    b.disabled = true; b.textContent = 'Starting the demo...';
+    api('/api/demo/start', 'POST', {}).then(function (r) { state.signedIn = false; showApp(r.tenant); }, function (e) { err.textContent = errorText(e); err.classList.remove('hidden'); })
+      .then(function () { b.disabled = false; b.textContent = 'Try the demo tenant'; });
+  });
   $('btn-disconnect').addEventListener('click', function () {
     api('/api/disconnect', 'POST', {}).then(function () { return api('/api/state'); }).then(showConnect);
   });
