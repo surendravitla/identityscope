@@ -127,6 +127,16 @@ the hard way. Its tabs:
 - **Several accounts**: people with more than one account on the same source; on the authoritative
   source this usually means a duplicate HR record or a rehire.
 - **Password failures**: password changes, resets and syncs that failed, per person and source.
+- **Threat signals** (four tabs; signals to look at, not verdicts):
+  - **Sign-in signals**: many failed sign-ins for one person in a day, a successful sign-in right
+    after a run of failures, sign-ins by people who have left, and (when the events carry one) a
+    network address trying many people. From ISC's own sign-in events; sign-ins handled by a
+    separate identity provider are recorded there, not in ISC.
+  - **Self-approvals**: access requests approved by the person who gets the access, or by whoever
+    requested it for someone else.
+  - **Admin activity**: changes to tenant settings, sources, users and access items by who made
+    them, with people who have left and non-person actors (API clients, tokens) marked.
+  - **Access spikes**: people given unusually many access items in one day.
 - **Mass changes**: provisioning per day (all changes, disables, deletes, new accounts, removed access),
   with today or yesterday flagged when it is far above the usual day, and the sources behind a spike.
   A bad HR file or transform can change thousands of accounts overnight.
@@ -722,6 +732,42 @@ See [SECURITY.md](SECURITY.md).
   always contain everything.
 - **All tenants** checks one tenant at a time and saves each result when that tenant is done.
 - For very large exports, schedule the report at night; it runs without the browser.
+- **Lists longer than 10,000.** ISC refuses to page a list past 10,000 items. Accounts,
+  entitlements, access requests, roles and access profiles are therefore read in creation-date
+  slices, each item once. Any other list that reaches the limit, or any item that could not be
+  read, is said in a note on the result. Nothing is cut off silently.
+- **Work in passes.** The heaviest comparisons (joiner and leaver gaps in the health check, missed
+  leavers, mover leftovers) read ISC person by person, twice where needed, and keep nobody in
+  memory. They take longer and need little memory, whatever the tenant size.
+
+#### Stress test
+
+`npm run stress -- --people 1000000 --memory 2048` runs the heavy features against a made-up
+tenant generated on the fly (no ISC involved), each in its own process with the given memory limit,
+and prints time and peak memory. It behaves like ISC where it matters: pages of 250, search windows,
+totals, creation-date filters, and a refusal to page past 10,000.
+
+Result for 0.26.0 with **1,000,000 people, 4,000,000 accounts and 40,000,000 access assignments**,
+2 GB memory limit (about what the program gets on a laptop with 8 GB of memory; more on bigger
+machines): all 26 features finished. Peak memory, a selection:
+
+| Feature | Peak memory |
+| --- | --- |
+| Instant check, all 17 checks | 105 MB |
+| Mover leftovers | 147 MB |
+| Missed leavers (550,000 findings) | 413 MB |
+| Attribute sync drift | 656 MB |
+| Report: managers and direct reports (950,000 rows) | 842 MB |
+| Missed joiners with evidence | 1,797 MB |
+
+What this does and does not show: it shows the program's own memory and logic at that size. It does
+**not** show speed against a real tenant, where every page is a network call and ISC's rate limits
+apply (a million identities is 4,000 calls per pass), and a made-up tenant cannot contain every odd
+record a real one does. *Missed joiners* is the one screen that still keeps everyone in memory (the evidence check needs
+them): in the program itself the memory guard steps in at about four fifths of the limit, so at a
+million identities on a 2 GB limit that screen would be stopped with the message. It is fine at
+500,000 (about 1.2 GB at 300,000 in the test).
+If a run does need more memory than there is, it stops with a message and the program stays open.
 
 ## Using the engine in your own code
 

@@ -1,6 +1,6 @@
 {
   "name": "identityscope",
-  "version": "0.25.5",
+  "version": "0.26.0",
   "description": "IdentityScope: daily checks, investigations, reports, certifications and configuration insight for SailPoint Identity Security Cloud. Read-only.",
   "type": "module",
   "license": "MIT",
@@ -41,7 +41,8 @@
     "test": "npm run clean && npm run build && node --test --test-reporter=spec \"dist/test/**/*.test.js\"",
     "prepack": "npm run build",
     "check-ui": "node scripts/embed-reports.mjs && node --check build/page.js",
-    "guide": "node scripts/build-guide.mjs"
+    "guide": "node scripts/build-guide.mjs",
+    "stress": "node scripts/stress.mjs"
   },
   "keywords": [
     "sailpoint",

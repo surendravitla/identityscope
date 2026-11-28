@@ -248,6 +248,17 @@ export async function joinerEvidence(
   const accounts = chosen.length && mappings.length ? await accountsOf(t, chosen.map((p) => p.id), o.onProgress) : new Map();
   if (!mappings.length) notes.push('No identity profile maps cloudLifecycleState with a transform IdentityScope can read, so the criteria could not be checked.');
 
+  // The people list is read without identity attributes to save memory on large tenants; the
+  // lifecycle mapping needs them, so they are read here for the people being checked only.
+  const fullAttrs = new Map<string, Record<string, unknown>>();
+  const chosenIds = chosen.map((p) => p.id).filter((id) => /^[A-Za-z0-9-]+$/.test(id));
+  for (let i = 0; i < chosenIds.length; i += 100) {
+    try {
+      for await (const d of pageSearch(t, ['identities'], `id:(${chosenIds.slice(i, i + 100).map((x) => JSON.stringify(x)).join(' OR ')})`, { fields: ['id', 'attributes'], max: 200 })) fullAttrs.set(String(d['id']), obj(d['attributes']));
+    } catch {
+      break; // fall back to what the people list has
+    }
+  }
   const rows: JoinerCheck[] = [];
   for (const [i, p] of chosen.entries()) {
     o.onProgress?.(`Reading what ISC recorded... ${i + 1} of ${chosen.length}`);
@@ -255,7 +266,7 @@ export async function joinerEvidence(
     let criteria: string | undefined;
     let criteriaNote: string | undefined;
     if (m) {
-      const r = engine.run(m.transformDefinition, identityInput({ name: p.username, email: p.email, displayName: p.name, attributes: p.attributes }, accounts.get(p.id) ?? []));
+      const r = engine.run(m.transformDefinition, identityInput({ name: p.username, email: p.email, displayName: p.name, attributes: fullAttrs.get(p.id) ?? p.attributes }, accounts.get(p.id) ?? []));
       if (r.status === 'ok' && typeof r.value === 'string' && r.value) criteria = r.value;
       else criteriaNote = r.status === 'isc-only' ? 'The lifecycle mapping uses a rule, which only ISC can run.' : r.error ? `The lifecycle mapping could not be worked out: ${r.error}` : 'The lifecycle mapping gives no value for this person.';
     }

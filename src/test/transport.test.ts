@@ -160,3 +160,86 @@ describe('unreachable tenants', () => {
     await assert.rejects(t.request({ method: 'GET', path: '/sources/v1' }), /Cannot reach 127\.0\.0\.1:1( \(\w+\))?\. Check the tenant address/);
   });
 });
+
+describe('lists longer than 10,000', () => {
+  // A list like ISC's: refuses offsets from 10,000, honours created ranges, returns a count.
+  const big = (all: number, undated = 0) => {
+    const STEP = 60_000;
+    const T0 = Math.floor((Date.now() - (all + 10) * STEP) / 1000) * 1000;
+    const calls: string[] = [];
+    const t = {
+      async request(req: { method: string; path: string; query?: Record<string, string | number | boolean | undefined> }) {
+        assertReadOnly(req as never);
+        const q = req.query ?? {};
+        const f = String(q['filters'] ?? '');
+        calls.push(f);
+        const off = Number(q['offset'] ?? 0);
+        const lim = Number(q['limit'] ?? 250);
+        if (off >= 10_000) throw Object.assign(new Error('offset too large'), { status: 400 });
+        let lo = 0;
+        let hi = all;
+        const ranged = /created (ge|lt|le) /.test(f);
+        for (const m of f.matchAll(/created ge ([^) ]+)/g)) lo = Math.max(lo, Math.ceil((Date.parse(m[1]!) - T0) / STEP));
+        const lt = /created lt ([^) ]+)/.exec(f);
+        const le = /created le ([^) ]+)/.exec(f);
+        if (lt) hi = Math.min(hi, Math.ceil((Date.parse(lt[1]!) - T0) / STEP));
+        if (le) hi = Math.min(hi, Math.floor((Date.parse(le[1]!) - T0) / STEP) + 1);
+        lo = Math.max(0, lo);
+        hi = Math.max(lo, hi);
+        const n = Math.max(0, Math.min(lim, hi - lo - off));
+        const total = hi - lo + (ranged ? 0 : undated);
+        const data = Array.from({ length: n }, (_, k) => ({ id: `i${lo + off + k}`, name: `Item ${lo + off + k}`, created: new Date(T0 + (lo + off + k) * STEP).toISOString() }));
+        return { status: 200, data, headers: { 'x-total-count': String(total) } };
+      },
+    };
+    return { t: t as never, calls };
+  };
+
+  for (const path of ['/roles/v1', '/access-profiles/v1', '/access-request-status/v1', '/accounts/v1']) {
+    it(`${path}: reads every item once`, async () => {
+      const { t } = big(23_456);
+      const seen = new Set<string>();
+      let n = 0;
+      for await (const item of pageList(t, path, {}, { max: 1_000_000 })) {
+        seen.add(String(item['id']));
+        n++;
+      }
+      assert.equal(n, 23_456);
+      assert.equal(seen.size, 23_456, 'no item twice');
+    });
+  }
+
+  it('keeps the caller\'s own filter', async () => {
+    const { t, calls } = big(12_000);
+    let n = 0;
+    for await (const _ of pageList(t, '/roles/v1', { filters: 'enabled eq true' }, { max: 1_000_000 })) n++;
+    assert.equal(n, 12_000);
+    assert.ok(calls.every((f) => f.includes('enabled eq true')));
+  });
+
+  it('says so when items cannot be read, to the caller or to the shared sink', async () => {
+    const { listWarnings } = await import('../core/transport.js');
+    const { t } = big(12_000, 7);
+    const own: string[] = [];
+    for await (const _ of pageList(t, '/roles/v1', {}, { max: 1_000_000, onWarning: (m) => own.push(m) })) void _;
+    assert.equal(own.length, 1);
+    assert.match(own[0]!, /7 of 12,007/);
+    const shared: string[] = [];
+    listWarnings.sink = (m) => shared.push(m);
+    try {
+      for await (const _ of pageList(t, '/roles/v1', {}, { max: 1_000_000 })) void _;
+    } finally {
+      listWarnings.sink = undefined;
+    }
+    assert.match(shared[0]!, /7 of 12,007/);
+  });
+
+  it('a list that cannot be split says it stopped at 10,000', async () => {
+    const { t } = big(15_000);
+    const warned: string[] = [];
+    let n = 0;
+    for await (const _ of pageList(t, '/workgroups/v1', {}, { max: 1_000_000, onWarning: (m) => warned.push(m) })) n++;
+    assert.equal(n, 10_000);
+    assert.equal(warned.length, 1);
+  });
+});

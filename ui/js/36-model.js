@@ -29,6 +29,7 @@
     ['Accounts', ['outside', 'syncdrift', 'multi', 'svc', 'admins']],
     ['Provisioning', ['massch', 'loops', 'aggsafe', 'pwfail']],
     ['Requests and reviews', ['ending', 'stuck', 'groupappr', 'reminders', 'revokes']],
+    ['Threat signals', ['signins', 'selfappr', 'adminact', 'spikes']],
     ['Tenant health', ['lcset', 'govgroups', 'catalog', 'growth', 'quality']]
   ];
   var AU_TABS = [['certs', 'Certifications', 'cert'], ['sod', 'Separation of duties', 'shield'], ['coverage', 'Review coverage', 'eye'], ['reassigned', 'Reassigned reviews', 'people'], ['exceptions', 'Exceptions', 'file'],
@@ -44,7 +45,7 @@
     ['Changes and evidence', ['changes', 'evidence']]
   ];
   function mdState() {
-    if (!state.md) state.md = { outmodel: { query: '', view: 'ent' }, composition: {}, aggsafe: { days: 14 }, lcset: {}, govgroups: {}, svc: { unusedDays: 90 }, multi: {}, pwfail: { days: 14 }, reassigned: { days: 180 } };
+    if (!state.md) state.md = { outmodel: { query: '', view: 'ent' }, composition: {}, aggsafe: { days: 14 }, signins: { days: 7, minFailed: 10 }, selfappr: { days: 90 }, adminact: { days: 7 }, spikes: { days: 7, min: 15 }, lcset: {}, govgroups: {}, svc: { unusedDays: 90 }, multi: {}, pwfail: { days: 14 }, reassigned: { days: 180 } };
     return state.md;
   }
   function mdRun(w, H, kind, label, desc, extras, body, rerender) { return owRunBar(w, H, '/api/watch/' + kind + '/run', label, desc, extras, body, rerender); }
@@ -190,3 +191,57 @@
     }).catch(function () {});
   }
   setTimeout(showLastCrash, 1200);
+
+  // ---------- Warnings > Threat signals ----------
+  var THREAT_NOTE = 'Signals to look into, not proof of an attack. IdentityScope reads them when you press the button; it does not watch in real time.';
+  function threatNote(w) { w.appendChild(el('p', { className: 'muted small', style: 'margin:-6px 0 12px', text: THREAT_NOTE })); }
+  function sigList(xs) { return el('div', {}, xs.map(function (f) { return el('div', { className: 'small', style: 'color:var(--danger)', text: f }); })); }
+  function wnSignIns(w, _H, desc) {
+    var H = mdState().signins;
+    var extras = el('div', { className: 'bar' },
+      el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'In the last' }), numSelect(H, 'days', [[1, '24 hours'], [7, '7 days'], [14, '14 days'], [30, '30 days']], 'Period')),
+      el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'Flag from' }), numSelect(H, 'minFailed', [[5, '5 failures a day'], [10, '10 failures a day'], [25, '25 failures a day'], [50, '50 failures a day']], 'Failures per day')));
+    threatNote(w);
+    if (!mdRun(w, H, 'signins', 'Read sign-ins', desc, extras, function () { return { days: H.days, minFailed: H.minFailed }; }, renderWarnings)) return;
+    var d = H.data, T = d.totals;
+    w.appendChild(el('div', { className: 'bigstats' }, stat(T.events, 'sign-in events'), stat(T.failed, 'failed'), stat(T.people, 'people'), stat(T.flagged, 'people with a signal', 'lose'), stat(T.leaversSignedIn, 'leavers who signed in', 'lose')));
+    if (d.byAddress.length) w.appendChild(section('One address, many people', d.byAddress.length, simpleTable(['Network address', 'People tried', 'Failed sign-ins'], d.byAddress.map(function (a) { return [a.address, fmtNum(a.people), fmtNum(a.failed)]; }), 'Addresses with failures for many people')));
+    if (d.rows.length) w.appendChild(section('People', d.rows.length + (d.more || 0), filteredTable(H, d.rows, ['Person', 'State', 'Failed', 'Successful', 'Worst day', 'Signals'], function (r) {
+      return [el('span', {}, r.person, el('div', { className: 'small muted', text: r.username })), r.state === 'active' ? 'active' : pill(r.state, 'lose'), fmtNum(r.failed), fmtNum(r.passed), r.worstDay + ' (' + r.worstDayFailed + ')', sigList(r.signals)];
+    }, 'Sign-in signals')));
+    else if (T.events) w.appendChild(el('p', { className: 'muted', text: 'No sign-in signal in this period.' }));
+  }
+  function wnSelfApprovals(w, _H, desc) {
+    var H = mdState().selfappr;
+    var extras = el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'Requests of the last' }), numSelect(H, 'days', [[30, '30 days'], [90, '90 days'], [180, '180 days'], [365, '365 days']], 'Period'));
+    threatNote(w);
+    if (!mdRun(w, H, 'self-approvals', 'Find self-approvals', desc, extras, function () { return { days: H.days }; }, renderWarnings)) return;
+    var d = H.data, T = d.totals;
+    w.appendChild(el('div', { className: 'bigstats' }, stat(T.requests, 'requests'), stat(T.approvedSteps, 'approvals'), stat(T.selfApproved, 'approved their own access', 'lose'), stat(T.requesterApproved, 'approved what they requested for someone', 'lose')));
+    if (d.rows.length) w.appendChild(section('Self-approvals', d.rows.length + (d.more || 0), filteredTable(H, d.rows, ['Approved at', 'Access', 'Requested for', 'Requested by', 'Approved by', 'Finding'], function (r) { return [when16(r.when), r.access, r.requestedFor, r.requestedBy, r.approver, pill(r.kind, 'lose')]; }, 'Self-approvals')));
+    else if (T.requests) w.appendChild(el('p', { className: 'muted', text: 'Nobody approved their own request.' }));
+  }
+  function wnAdminActivity(w, _H, desc) {
+    var H = mdState().adminact;
+    var extras = el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'In the last' }), numSelect(H, 'days', [[1, '24 hours'], [7, '7 days'], [30, '30 days'], [90, '90 days']], 'Period'));
+    threatNote(w);
+    if (!mdRun(w, H, 'admin-activity', 'Read admin activity', desc, extras, function () { return { days: H.days }; }, renderWarnings)) return;
+    var d = H.data, T = d.totals;
+    w.appendChild(el('div', { className: 'bigstats' }, stat(T.events, 'changes by people'), stat(T.actors, 'who made them'), stat(T.byLeavers, 'are people who left', 'lose'), stat(T.unknownActors, 'are not a person in ISC')));
+    if (d.actors.length) w.appendChild(section('Who made changes', d.actors.length, simpleTable(['Who', 'State', 'Changes', 'To what', 'Last change', 'Signals'], d.actors.slice(0, 300).map(function (a) {
+      return [a.actor, a.state === 'active' ? 'active' : pill(a.state, a.state === 'not a person in ISC' ? 'off' : 'lose'), fmtNum(a.changes), a.kinds, when16(a.last), a.signals.length ? sigList(a.signals) : ''];
+    }), 'Who made changes')));
+    if (d.events.length) w.appendChild(section('Changes', d.events.length + (d.more || 0), filteredTable(H, d.events, ['When', 'Who', 'Event', 'On'], function (r) { return [when16(r.when), r.actor, r.event, r.target]; }, 'Administration changes')));
+  }
+  function wnAccessSpikes(w, _H, desc) {
+    var H = mdState().spikes;
+    var extras = el('div', { className: 'bar' },
+      el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'In the last' }), numSelect(H, 'days', [[1, '24 hours'], [7, '7 days'], [14, '14 days'], [30, '30 days']], 'Period')),
+      el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'Flag from' }), numSelect(H, 'min', [[5, '5 items a day'], [15, '15 items a day'], [30, '30 items a day'], [100, '100 items a day']], 'Items per day')));
+    threatNote(w);
+    if (!mdRun(w, H, 'access-spikes', 'Find access spikes', desc, extras, function () { return { days: H.days, min: H.min }; }, renderWarnings)) return;
+    var d = H.data, T = d.totals;
+    w.appendChild(el('div', { className: 'bigstats' }, stat(T.activities, 'provisioning activities read'), stat(T.people, 'people who gained access'), stat(T.flagged, 'with ' + d.min + ' or more in one day', 'lose')));
+    if (d.rows.length) w.appendChild(section('Access spikes', d.rows.length, filteredTable(H, d.rows, ['Person', 'State', 'Day', 'Added', 'Sources', 'Requested by', 'Examples'], function (r) { return [r.person, r.personState, r.day, pill(String(r.added), 'lose'), r.sources, r.requestedBy, el('span', { className: 'small', text: r.examples })]; }, 'Access spikes per person')));
+    else w.appendChild(el('p', { className: 'muted', text: 'Nobody was given that much access in one day.' }));
+  }

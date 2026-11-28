@@ -1,6 +1,6 @@
 # IdentityScope user guide
 
-Version 0.25.5. This guide lists every screen and report, where to find it, how to run it, an
+Version 0.26.0. This guide lists every screen and report, where to find it, how to run it, an
 example of what you get, how to read it and what to do next. It is built from the same help text
 the tool shows under **? Help**, so it matches what you see.
 
@@ -17,6 +17,7 @@ IdentityScope only reads from Identity Security Cloud. It never changes anything
 - [Warnings: accounts](#warnings-accounts)
 - [Warnings: provisioning](#warnings-provisioning)
 - [Warnings: requests and reviews](#warnings-requests-and-reviews)
+- [Warnings: threat signals](#warnings-threat-signals)
 - [Warnings: tenant health](#warnings-tenant-health)
 - [Audit: reviews](#audit-reviews)
 - [Audit: who has what](#audit-who-has-what)
@@ -456,6 +457,63 @@ Items a reviewer revoked in a certification that the person still holds.
 - **What to do next:**
   - Look at the account activity for the person (Person lookup), fix the source or connector, and remove the item again.
 - **Needs:** A certification admin token sees every campaign; others only see their own reviews.
+
+## Warnings: threat signals
+
+### Sign-in signals
+
+Sign-ins to ISC that deserve a look: many failures for one person, a success right after a run of failures, sign-ins by people who have left, and one network address trying many people.
+
+- **Where:** Warnings > Threat signals > Sign-in signals
+- **Run it:** press **Read sign-ins**
+- **Example:** “ann · 42 failed sign-ins on 2026-11-19 · signed in after 5 or more failures the same day”.
+- **How to read it:**
+  - From ISC audit events of type AUTH. Sign-ins handled by a separate identity provider are recorded there, not here.
+  - The address table appears only if the events carry a network address.
+- **What to do next:**
+  - Check with the person; reset the password and sign-in method if they did not do it; disable identities that left.
+- **Needs:** sp:search:read on events and identities.
+
+### Self-approvals
+
+Access requests approved by the person who gets the access, or by whoever requested it for someone else.
+
+- **Where:** Warnings > Threat signals > Self-approvals
+- **Run it:** press **Find self-approvals**
+- **Example:** “Domain Admins for Dan, requested by Dan, approved by Dan · approved their own access”.
+- **How to read it:**
+  - Approvals by a governance group are not attributed to a member.
+- **What to do next:**
+  - Change the approval settings so the owner or manager step cannot be the requester; review what was granted.
+- **Needs:** An org admin token (idn:access-request-status:read).
+
+### Admin activity
+
+Changes to tenant settings, sources, users and access items, by who made them.
+
+- **Where:** Warnings > Threat signals > Admin activity
+- **Run it:** press **Read admin activity**
+- **Example:** “Carl Diaz (terminated) · 6 changes to sources · last 2026-11-18”.
+- **How to read it:**
+  - Changes ISC made itself are left out.
+  - "Not a person in ISC" is an API client, a token or a deleted identity.
+  - Event names are shown as ISC wrote them.
+- **What to do next:**
+  - Confirm each change was planned; remove admin rights and tokens of people who left.
+- **Needs:** sp:search:read on events and identities.
+
+### Access spikes
+
+People who were given many access items in one day.
+
+- **Where:** Warnings > Threat signals > Access spikes
+- **Run it:** press **Find access spikes**
+- **Example:** “Pat · 2026-11-19 · 48 access items added on Active Directory · requested by Pat”.
+- **How to read it:**
+  - New joiners and role changes do this legitimately.
+- **What to do next:**
+  - Check who requested it and whether the person changed job; review what was added.
+- **Needs:** sp:search:read on account activities and identities.
 
 ## Warnings: tenant health
 

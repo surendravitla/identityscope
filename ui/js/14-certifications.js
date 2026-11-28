@@ -5,7 +5,12 @@
     api(path, 'POST', body || {}).then(function (r) {
       holder.job = r.job;
       pollJob(r.job, function (m) { holder.busy = m; var p = document.querySelector('[data-progress]'); if (p) p.textContent = m; },
-        function (s) { holder.busy = null; holder.data = s.extra; rerender(); },
+        function (s) {
+          holder.busy = null; holder.data = s.extra;
+          // Anything ISC cut short is shown as a note on the result.
+          if (s.warnings && s.warnings.length && holder.data && typeof holder.data === 'object') holder.data.notes = (holder.data.notes || []).concat(s.warnings);
+          rerender();
+        },
         function (e) { holder.busy = null; holder.error = e; rerender(); });
     }).catch(function (e) { holder.busy = null; holder.error = errorText(e); rerender(); });
   }

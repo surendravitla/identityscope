@@ -150,6 +150,26 @@ describe('NERM features', () => {
   });
 });
 
+describe('mover leftovers, two passes', () => {
+  it('gives the same result as the in-memory version', async () => {
+    const { startMockIsc } = await import('./mock-isc.js');
+    const { HttpTransport } = await import('../core/http-transport.js');
+    const { moverLeftovers, moverLeftoversStreamed, readPeople } = await import('../core/lifecycle-gaps.js');
+    const m = await startMockIsc();
+    try {
+      const t = new HttpTransport({ baseUrl: m.url, clientId: 'test-client', clientSecret: 'test-secret' });
+      const a = moverLeftovers(await readPeople(t), { groupBy: 'department' });
+      const b = await moverLeftoversStreamed(t, { groupBy: 'department' });
+      assert.equal(b.people, a.people);
+      assert.equal(b.groups, a.groups);
+      const key = (r: { person: string; access: string; group: string; holders: number }) => `${r.person}|${r.group}|${r.access}|${r.holders}`;
+      assert.deepEqual(b.rows.map(key).sort(), a.rows.map(key).sort());
+    } finally {
+      await m.close();
+    }
+  });
+});
+
 describe('operations watch', () => {
   it('flags a spike in disables and breaks it down by source', async () => {
     const t = fake({

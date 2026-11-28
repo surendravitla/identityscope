@@ -5,7 +5,7 @@
  */
 import { credentialsOverview } from './credentials.js';
 import { provisioningSpeed } from './audit-readiness.js';
-import { missedJoiners, missedLeavers, readPeople } from './lifecycle-gaps.js';
+import { eachPerson, joinerWork, leaverWork } from './lifecycle-gaps.js';
 import { runReport } from './engine.js';
 import { accessEnding, iscAdmins, levelLabel, peopleEnding, stuckOnLeavers, type PeopleEndingSettings } from './warnings.js';
 import { clusterHealth, workflowsOverview } from './tenant.js';
@@ -379,10 +379,17 @@ async function measure(spec: CheckSpec, s: CheckSetting, o: RunChecksOptions): P
       return { value: rows.length, columns: ['Person', 'End date', 'Manager', 'Lifecycle state', 'Days past'], rows, top: topBy(rows, 2) };
     }
     case 'lifecycle-gaps': {
-      // Accounts only: this check never looks at access, and reading everyone's access needs gigabytes on a large tenant.
-      const people = await readPeople(t, { access: false, attributes: [] });
-      const j = missedJoiners(people, { now });
-      const l = missedLeavers(people);
+      // Accounts only: this check never looks at access.
+      // Two passes over ISC, keeping nobody in memory: count first, then compare.
+      const jw = joinerWork({ now });
+      const lw = leaverWork();
+      for await (const p of eachPerson(t, { access: false, attributes: [] })) jw.count(p);
+      for await (const p of eachPerson(t, { access: false, attributes: [] })) {
+        jw.check(p);
+        lw.add(p);
+      }
+      const j = jw.done();
+      const l = lw.done();
       const rows: Cell[][] = [
         ...j.rows.map((x) => [x.person, 'Missed joiner', x.missing.length ? `no account on ${x.missing.join(', ')}` : x.reason, x.profile] as Cell[]),
         ...l.rows.filter((x) => x.kind === 'HR account disabled, identity active').map((x) => [x.person, 'HR says gone', x.detail, x.lifecycle ?? null] as Cell[]),

@@ -2,6 +2,37 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.26.0
+
+Large tenants:
+
+- **Stress test** (`npm run stress`): runs the heavy features against a made-up tenant of any size
+  with a memory limit, and prints time and peak memory. With 1,000,000 people, 4,000,000 accounts
+  and 40,000,000 access assignments under a 2 GB limit, all 26 features finish. See *Large tenants*
+  in the README for the numbers and for what the test cannot show.
+- The **Joiner and leaver gaps** check and **Missed leavers** now read ISC person by person and keep
+  nobody in memory. The Instant check on the million-person test tenant peaks at about 105 MB (it
+  was about 1 GB at 300,000 people).
+- **Mover leftovers** reads ISC in two passes instead of holding everyone's entitlements.
+- People kept in memory share repeated texts (source names, role names, states), and only the
+  identity attributes a screen uses are read.
+- **Lists longer than 10,000**: access requests, roles and access profiles are now read in
+  creation-date slices like accounts and entitlements already were, so request trail, approver
+  speed, self-approvals and role contents are complete on large tenants.
+- **Nothing is cut off silently**: when ISC's 10,000 limit stops any other list, or items could not
+  be read, the result carries a note saying so.
+
+New, under Warnings > **Threat signals**:
+
+- **Sign-in signals**: many failed sign-ins for one person, success right after a run of failures,
+  sign-ins by people who left, one network address trying many people.
+- **Self-approvals**: requests approved by the person who gets the access or who asked for it.
+- **Admin activity**: who changed tenant settings, sources, users and access items; leavers and
+  non-person actors marked.
+- **Access spikes**: people given many access items in one day.
+
+No new ISC endpoints: the allow-list is unchanged at thirty-nine reads.
+
 ## 0.25.5
 
 Memory on large tenants (the program closing during *Check all tenants* and *Instant check*):

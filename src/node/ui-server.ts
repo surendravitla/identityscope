@@ -13,6 +13,7 @@ import { findPeople, personDetail, sourceDetail, sourcesOverview } from '../core
 import { attributeChanges } from './attribute-history.js';
 import { assertNermReadOnly, nermBaseUrl, nermOverview, nermRisk, nermSessions, nermSync, nermUsers, type NermProfileRow } from '../core/nerm.js';
 import { attributeSyncDrift, changesOutsideIsc, entitlementOwners, groupApprovals, leaverRemovalTimes, managerLeft, massChange, provisioningLoops, ruleUsage } from '../core/operations-watch.js';
+import { accessSpikes, adminActivity, selfApprovals, signInSignals } from '../core/threat-signals.js';
 import { accessOutsideModel, aggregationSafety, governanceGroups, lifecycleSettings, multipleAccounts, passwordFailures, reassignedReviews, roleComposition, serviceAccounts } from '../core/model-insights.js';
 import { accountExpiry, approverChain, personTimeline, requestTrail, revokesNotDone, TRAIL_HEADERS, trailRows } from '../core/governance-trail.js';
 import { certificationsOverview } from '../core/certs.js';
@@ -33,10 +34,10 @@ import { transformImpact } from '../core/lab/transform-impact.js';
 import { policyPreview } from '../core/lab/policy-preview.js';
 import { listExecutions, workflowHealth } from '../core/lab/workflow-health.js';
 import { Baselines, drift } from './drift.js';
-import { pageList } from '../core/transport.js';
+import { pageList, listWarnings } from '../core/transport.js';
 import { accessEnding, ATTRIBUTE_NAME, catalogQuality, identityGrowth, iscAdmins, levelLabel, peopleEnding, reviewerReminders, stuckOnLeavers, type PeopleEndingSettings } from '../core/warnings.js';
 import { newAdmins, readCounts, recordCount } from './keep.js';
-import { linkedAdminAccounts, missedJoiners, missedLeavers, moverLeftovers, readPeople } from '../core/lifecycle-gaps.js';
+import { eachPerson, leaverWork, linkedAdminAccounts, missedJoiners, moverLeftoversStreamed, readPeople } from '../core/lifecycle-gaps.js';
 import { joinerEvidence } from '../core/joiner-evidence.js';
 import { acceptedFor, addException, endException, readExceptions, stateOf, validateException } from './exceptions.js';
 import { accessOutliers, identityDataQuality, provisioningSpeed, reviewCoverage } from '../core/audit-readiness.js';
@@ -123,6 +124,8 @@ interface Job {
   stopped?: boolean;
   /** Stopped by the memory guard, not by the person. */
   memoryStop?: boolean;
+  /** Things the person must know about the result, such as a list ISC cut short. */
+  warnings?: string[];
   /** Cancels the job's requests that are still waiting for ISC when Stop is pressed. */
   abort?: AbortController;
   /** Its error was added to the support file's list. */
@@ -223,6 +226,13 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
   };
   const scheduleRuns = new Map<string, { state: 'running' | 'done'; outcome?: JobOutcome }>();
   const jobs = new Map<string, Job>();
+  // A list ISC cut short must never pass silently: it becomes a yellow note on the result.
+  listWarnings.sink = (m) => {
+    const j = jobContext.getStore();
+    if (!j) return;
+    j.warnings ??= [];
+    if (j.warnings.length < 20 && !j.warnings.includes(m)) j.warnings.push(m);
+  };
   // ---------- staying alive on very large tenants ----------
   // 1. While something runs, a small file says what it was doing. If the program dies (the window
   //    just closes), the next start can say where it stopped. Nothing about people is in it.
@@ -1144,7 +1154,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     }
 
     // ---------- 0.23.0: drift, incidents and cleanup ----------
-    const ow = /^POST \/api\/watch\/(mass-change|loops|outside|leaver-times|rules|sync-drift|group-approvals|owners|manager-left|attr-history|lifecycle-settings|gov-groups|outside-model|composition|agg-safety|service-accounts|multi-accounts|password-failures|reassigned)\/run$/.exec(route);
+    const ow = /^POST \/api\/watch\/(mass-change|loops|outside|leaver-times|rules|sync-drift|group-approvals|owners|manager-left|attr-history|lifecycle-settings|gov-groups|signins|self-approvals|admin-activity|access-spikes|outside-model|composition|agg-safety|service-accounts|multi-accounts|password-failures|reassigned)\/run$/.exec(route);
     if (ow) {
       const t = need();
       const b = await readJson(req);
@@ -1162,6 +1172,26 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       const key = tenant ?? t.label ?? 'tenant';
       const work = async (progress: (m: string) => void) => {
         switch (kind) {
+          case 'signins': {
+            const o = await signInSignals(t, { now, days: num('days', 1, 90, 7), minFailed: num('minFailed', 3, 1000, 10), onProgress: progress });
+            const rows = o.rows.map((x) => [x.person, x.username, x.state, x.failed, x.passed, x.worstDay, x.worstDayFailed, x.addresses, x.lastFailed ? x.lastFailed.slice(0, 16).replace('T', ' ') : null, x.signals.join('; ')] as Cell[]);
+            return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('Sign-in signals', ['Person', 'Username', 'State', 'Failed sign-ins', 'Successful sign-ins', 'Worst day', 'Failed that day', 'Network addresses', 'Last failure', 'Signals'], rows, Date.now(), o.notes) };
+          }
+          case 'self-approvals': {
+            const o = await selfApprovals(t, { now, days: num('days', 1, 730, 90), onProgress: progress });
+            const rows = o.rows.map((x) => [x.when.slice(0, 16).replace('T', ' '), x.access, x.requestedFor, x.requestedBy, x.approver, x.kind, x.state] as Cell[]);
+            return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('Self-approvals', ['Approved at', 'Access', 'Requested for', 'Requested by', 'Approved by', 'Finding', 'Request state'], rows, Date.now(), o.notes) };
+          }
+          case 'admin-activity': {
+            const o = await adminActivity(t, { now, days: num('days', 1, 90, 7), onProgress: progress });
+            const rows = o.events.map((x) => [x.when.slice(0, 16).replace('T', ' '), x.actor, x.event, x.target, x.type] as Cell[]);
+            return { extra: { ...o, events: o.events.slice(0, 3000), more: o.more + Math.max(0, o.events.length - 3000) }, table: tableResult('Administration changes by people', ['When', 'Who', 'Event', 'On', 'Kind'], rows, Date.now(), o.notes) };
+          }
+          case 'access-spikes': {
+            const o = await accessSpikes(t, { now, days: num('days', 1, 30, 7), min: num('min', 3, 1000, 15), onProgress: progress });
+            const rows = o.rows.map((x) => [x.person, x.personState || null, x.day, x.added, x.sources, x.requestedBy, x.examples] as Cell[]);
+            return { extra: o, table: tableResult('Access spikes per person', ['Person', 'State', 'Day', 'Access items added', 'Sources', 'Requested by', 'Examples'], rows, Date.now(), o.notes) };
+          }
           case 'lifecycle-settings': {
             const o = await lifecycleSettings(t, { onProgress: progress });
             const rows = o.rows.map((x) => [x.profile, x.state, x.kind === 'leaver' ? 'leaver state' : 'active state', x.enabled ? 'on' : 'off', x.people, x.accounts, x.removesAccess ? 'yes' : 'no', x.grants, x.findings.join('; ') || null] as Cell[]);
@@ -1359,8 +1389,23 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       const kind = lm[1]!;
       return send(res, 202, {
         job: background('lifecycle: ' + kind, async (progress) => {
-          // Only Mover leftovers compares entitlements; joiners and leavers need roles and access profiles.
-          const people = await readPeople(t, { access: kind === 'movers' ? true : 'model', onProgress: progress });
+          if (kind === 'movers') {
+            // Two passes over ISC instead of holding everyone's entitlements in memory.
+            const o = await moverLeftoversStreamed(t, { groupBy: attr('groupBy'), maxShare: num('maxShare', 1, 25, 5) / 100, maxHolders: num('maxHolders', 1, 50, 3), onProgress: progress });
+            const rows = o.rows.map((x) => [x.person, x.email ?? null, x.group, x.access, x.type, x.source ?? null, `${x.holders} of ${x.groupSize}`, x.privileged ? 'yes' : null] as Cell[]);
+            return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('Unusual access for the group', ['Person', 'Email', `Group (${o.groupBy})`, 'Access', 'Type', 'Source', 'Holders in group', 'Privileged'], rows, Date.now(), o.notes) };
+          }
+          if (kind === 'leavers') {
+            // One person at a time: nobody is kept in memory.
+            const lw = leaverWork();
+            for await (const p of eachPerson(t, { access: 'model', attributes: [], onProgress: progress })) lw.add(p);
+            const o = lw.done();
+            const rows = o.rows.map((x) => [x.person, x.email ?? null, x.lifecycle ?? null, x.kind, x.detail, x.source ?? null, x.lastChanged ? x.lastChanged.slice(0, 10) : null] as Cell[]);
+            return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('Missed leavers', ['Person', 'Email', 'Lifecycle state', 'Gap', 'Detail', 'Source', 'Identity last changed'], rows, Date.now(), o.notes) };
+          }
+          // Joiners and leavers need accounts, roles and access profiles, and at most one identity attribute.
+          const startAttr = attr('startDateAttribute');
+          const people = await readPeople(t, { access: 'model', attributes: startAttr ? [startAttr] : [], onProgress: progress });
           progress('Comparing...');
           if (kind === 'joiners') {
             const graceDays = num('graceDays', 0, 90, 3);
@@ -1376,16 +1421,6 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
               extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000), evidence: ev },
               table: tableResult('Joiner check', ['Person', 'Email', 'Identity profile', 'Lifecycle state in ISC', 'Lifecycle state by the criteria', 'Created', 'Verdict', 'Why', 'Missing', 'Recorded by ISC', 'Checked because'], rows, Date.now(), [...ev.notes, ...o.notes]),
             };
-          }
-          if (kind === 'leavers') {
-            const o = missedLeavers(people);
-            const rows = o.rows.map((x) => [x.person, x.email ?? null, x.lifecycle ?? null, x.kind, x.detail, x.source ?? null, x.lastChanged ? x.lastChanged.slice(0, 10) : null] as Cell[]);
-            return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('Missed leavers', ['Person', 'Email', 'Lifecycle state', 'Gap', 'Detail', 'Source', 'Identity last changed'], rows, Date.now(), o.notes) };
-          }
-          if (kind === 'movers') {
-            const o = moverLeftovers(people, { groupBy: attr('groupBy'), maxShare: num('maxShare', 1, 25, 5) / 100, maxHolders: num('maxHolders', 1, 50, 3) });
-            const rows = o.rows.map((x) => [x.person, x.email ?? null, x.group, x.access, x.type, x.source ?? null, `${x.holders} of ${x.groupSize}`, x.privileged ? 'yes' : null] as Cell[]);
-            return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('Unusual access for the group', ['Person', 'Email', `Group (${o.groupBy})`, 'Access', 'Type', 'Source', 'Holders in group', 'Privileged'], rows, Date.now(), o.notes) };
           }
           const words = Array.isArray(b['words']) ? (b['words'] as unknown[]).map(String).filter((w) => /^[A-Za-z0-9]{1,20}$/.test(w)).slice(0, 30) : undefined;
           const o = linkedAdminAccounts(people, { words: words?.length ? words : undefined });
@@ -1982,6 +2017,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         error: job.memoryStop && job.state === "error" ? MEMORY_STOP : job.error,
         seconds: Math.round((Date.now() - job.started) / 100) / 10,
         extra: job.state === 'done' ? job.extra : undefined,
+        warnings: job.warnings,
         result: r && {
           name: r.definition.name,
           columns: r.columns,

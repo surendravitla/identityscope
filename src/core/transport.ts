@@ -136,13 +136,26 @@ export interface PageListOptions {
 /** ISC list endpoints refuse offset + limit beyond this many items. */
 export const LIST_CAP = 10_000;
 
-/** Lists that can be split by creation date (documented created ge/lt filters and count=true). */
-const SPLITTABLE = /^\/(accounts|entitlements)\/v1$/;
+/**
+ * Lists that can be read past 10,000 items by splitting on creation date. Each one documents
+ * count=true and a created filter with ge and an upper bound (lt, or only le), and whether it can
+ * be sorted by id (needed to read several pages at once).
+ */
+const SPLIT: Record<string, { upper: 'lt' | 'le'; byId: boolean }> = {
+  '/accounts/v1': { upper: 'lt', byId: true },
+  '/entitlements/v1': { upper: 'lt', byId: true },
+  '/access-request-status/v1': { upper: 'lt', byId: false },
+  '/roles/v1': { upper: 'le', byId: false },
+  '/access-profiles/v1': { upper: 'le', byId: false },
+};
+
+/** Where warnings go when the caller gave no onWarning (the local server points this at the running job). */
+export const listWarnings: { sink?: (message: string) => void } = {};
 
 const isoSecond = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z');
 
-function withRange(filters: string | undefined, from: number, to: number): string {
-  const range = `created ge ${isoSecond(from)} and created lt ${isoSecond(to)}`;
+function withRange(filters: string | undefined, from: number, to: number, upper: 'lt' | 'le' = 'lt'): string {
+  const range = `created ge ${isoSecond(from)} and created ${upper} ${isoSecond(to)}`;
   if (!filters || !filters.trim()) return range;
   return `(${filters}) and ${range}`;
 }
@@ -161,7 +174,8 @@ export async function* pageList(
 ): AsyncGenerator<Record<string, unknown>> {
   const opts: PageListOptions = typeof maxOrOptions === 'number' ? { max: maxOrOptions } : maxOrOptions;
   const max = opts.max ?? Infinity;
-  if (!SPLITTABLE.test(path) || max <= LIST_CAP) {
+  const split = SPLIT[path];
+  if (!split || max <= LIST_CAP) {
     yield* pageOffset(t, path, query, opts);
     return;
   }
@@ -190,18 +204,22 @@ export async function* pageList(
   const ranges: { a: number; b: number; n: number | undefined }[] = [{ a: from, b: to, n: total }];
   while (ranges.length) {
     const r = ranges.shift()!;
-    const n = r.n ?? (await countOf(withRange(filters, r.a, r.b)));
+    const n = r.n ?? (await countOf(withRange(filters, r.a, r.b, split.upper)));
     if (!n) continue;
     if (n > LIST_CAP && r.b - r.a > 1000) {
       const mid = r.a + Math.floor((r.b - r.a) / 2000) * 1000;
-      const left = await countOf(withRange(filters, r.a, mid));
-      ranges.unshift({ a: r.a, b: mid, n: left }, { a: mid, b: r.b, n: left === undefined ? undefined : n - left });
+      const left = await countOf(withRange(filters, r.a, mid, split.upper));
+      // With "le" both halves include the middle second, so the right half is counted again (and items are de-duplicated by id below).
+      ranges.unshift({ a: r.a, b: mid, n: left }, { a: mid, b: r.b, n: left === undefined || split.upper === 'le' ? undefined : n - left });
       continue;
     }
-    if (n > LIST_CAP) opts.onWarning?.(`More than ${LIST_CAP.toLocaleString('en-US')} items of ${path} were created in the same second (${isoSecond(r.a)}); only the first ${LIST_CAP.toLocaleString('en-US')} of them were read.`);
-    for await (const item of pageKnown(t, path, { ...query, filters: withRange(filters, r.a, r.b) }, n, Infinity)) {
+    if (n > LIST_CAP) (opts.onWarning ?? listWarnings.sink)?.(`More than ${LIST_CAP.toLocaleString('en-US')} items of ${path} were created in the same second (${isoSecond(r.a)}); only the first ${LIST_CAP.toLocaleString('en-US')} of them were read.`);
+    const ranged = { ...query, filters: withRange(filters, r.a, r.b, split.upper) };
+    // Lists that cannot be sorted by id are read one page after another, oldest first.
+    const items = split.byId ? pageKnown(t, path, ranged, n, Infinity) : pageOffset(t, path, { ...ranged, sorters: 'created' }, { ...opts, max: LIST_CAP, withCount: false, onTotal: undefined, onWarning: () => {} });
+    for await (const item of items) {
       read++;
-      const id = typeof item['id'] === 'string' ? item['id'] : undefined;
+      const id = typeof item['id'] === 'string' ? item['id'] : typeof item['accessRequestId'] === 'string' ? `${item['accessRequestId']}|${item['name'] ?? ''}|${(item['requestedFor'] as { id?: string } | undefined)?.id ?? ''}|${item['created'] ?? ''}` : undefined;
       if (id) {
         if (ids.has(id)) continue;
         ids.add(id);
@@ -211,7 +229,7 @@ export async function* pageList(
     }
   }
   if (read < total) {
-    opts.onWarning?.(`${(total - read).toLocaleString('en-US')} of ${total.toLocaleString('en-US')} items of ${path} could not be read by creation date (no date, or changed while reading).`);
+    (opts.onWarning ?? listWarnings.sink)?.(`${(total - read).toLocaleString('en-US')} of ${total.toLocaleString('en-US')} items of ${path} could not be read by creation date (no date, or changed while reading).`);
   }
 }
 
@@ -282,7 +300,7 @@ async function* pageOffset(
   for (;;) {
     const first = offset === 0;
     if (offset >= LIST_CAP) {
-      opts.onWarning?.(`ISC lists stop at ${LIST_CAP.toLocaleString('en-US')} items; only the first ${LIST_CAP.toLocaleString('en-US')} of ${path} were read.`);
+      (opts.onWarning ?? listWarnings.sink)?.(`ISC lists stop at ${LIST_CAP.toLocaleString('en-US')} items; only the first ${LIST_CAP.toLocaleString('en-US')} of ${path} were read.`);
       return;
     }
     const res = await t.request({

@@ -50,7 +50,7 @@ describe('access model', () => {
     const t = fake({
       '/access-profiles/v1': () => [{ id: 'ap1', name: 'VPN', source: { name: 'AD' }, entitlements: [{ id: 'e1', name: 'vpn-users' }, { id: 'e2', name: 'vpn-admins' }] }, { id: 'ap2', name: 'Hollow', entitlements: [] }, { id: 'ap3', name: 'Loose', entitlements: [{ name: 'x' }] }],
       '/roles/v1': (r) => {
-        assert.equal(r.query?.['limit'], 50, 'roles are paged 50 at a time');
+        if (r.query?.['limit'] !== 1) assert.equal(r.query?.['limit'], 50, 'roles are paged 50 at a time'); // limit 1 is the count call
         return [
           { id: 'r1', name: 'Sales', owner: { name: 'Olga' }, membership: { type: 'STANDARD' }, accessProfiles: [{ id: 'ap1' }, { id: 'ap2' }, { id: 'gone', name: 'Old AP' }], entitlements: [{ name: 'crm', source: { name: 'SF' } }] },
           { id: 'r2', name: 'Empty', enabled: false, accessProfiles: [] },
