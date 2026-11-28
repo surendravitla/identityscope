@@ -4,6 +4,7 @@
   "description": "IdentityScope: daily checks, investigations, reports, certifications and configuration insight for SailPoint Identity Security Cloud. Read-only.",
   "type": "module",
   "license": "MIT",
+  "author": "Surendra Vitla <surendravitla@gmail.com>",
   "main": "dist/core/index.js",
   "types": "dist/core/index.d.ts",
   "exports": {
