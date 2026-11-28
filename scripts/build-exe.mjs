@@ -6,7 +6,7 @@
 // The target and blob-node must be the same Node.js version. Run "npm run build" first.
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync, chmodSync, statSync, truncateSync, openSync, readSync, writeSync, closeSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { build } from 'esbuild';
 
@@ -38,8 +38,10 @@ await build({
 // 2. The blob Node.js loads at start-up.
 const blob = join(work, 'sea-prep.blob');
 const config = join(work, 'sea-config.json');
-writeFileSync(config, JSON.stringify({ main: bundle, output: blob, disableExperimentalSEAWarning: true, useCodeCache: false, useSnapshot: false }));
-execFileSync(values['blob-node'], ['--experimental-sea-config', config], { stdio: 'inherit' });
+// Relative names, run from the work folder: the path of the main script is stored in the program,
+// and it should not carry the folder of whoever built it.
+writeFileSync(config, JSON.stringify({ main: basename(bundle), output: basename(blob), disableExperimentalSEAWarning: true, useCodeCache: false, useSnapshot: false }));
+execFileSync(resolve(values['blob-node']), ['--experimental-sea-config', basename(config)], { stdio: 'inherit', cwd: work });
 
 // 3. A copy of the Node.js binary with the blob injected.
 const out = resolve(values.out);

@@ -5,6 +5,9 @@
   "type": "module",
   "license": "MIT",
   "author": "Surendra Vitla <surendravitla@gmail.com>",
+  "repository": { "type": "git", "url": "git+https://github.com/surendravitla/identityscope.git" },
+  "homepage": "https://github.com/surendravitla/identityscope#readme",
+  "bugs": { "url": "https://github.com/surendravitla/identityscope/issues" },
   "main": "dist/core/index.js",
   "types": "dist/core/index.d.ts",
   "exports": {
