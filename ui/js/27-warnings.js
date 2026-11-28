@@ -25,6 +25,12 @@
     ['selfappr', 'Self-approvals', 'eye', 'Access requests approved by the person who gets the access, or by the person who asked for it on someone’s behalf.'],
     ['adminact', 'Admin activity', 'code', 'Who changed tenant settings, sources, admins and access items, with changes made by people who have left or by something that is not a person.'],
     ['spikes', 'Access spikes', 'pulse', 'People who were given an unusual number of access items in one day.'],
+    ['privgain', 'Privileged access gained', 'shield', 'Privileged entitlements people hold now and did not hold at the previous look, and whether ISC provisioned them or they appeared on the application.'],
+    ['outacct', 'Accounts created outside ISC', 'eye', 'New accounts ISC found on a source and did not create itself, with the ones nobody owns or that already have access first.'],
+    ['sensitive', 'Sensitive changes', 'code', 'Configuration changes that touch a control (rules, lifecycle states, sources, password and SOD policies, event subscriptions) and new API credentials, with who made them where ISC says.'],
+    ['risk', 'Risk by person', 'people', 'The signals of all threat screens added up per person: someone who shows on several screens comes first.'],
+    ['upcoming', 'Coming up', 'clock', 'Who starts or ends in the next days, the lifecycle state they are in now and what the states of their identity profile are set to do. Before the day, not after.'],
+    ['stuckreq', 'Stuck requests', 'pulse', 'Access requests still running after a day or more: the phase each waits in and on whom, next to the sources ISC keeps re-sending the same change to.'],
     ['ending', 'Access ending', 'clock', 'Access granted with an end date. ISC removes it on that date; renew it before then if it is still needed.'],
     ['stuck', 'Waiting on leavers', 'people', 'Certification reviews and access approvals assigned to someone who left. They do not move until someone reassigns them.'],
     ['reminders', 'Review deadlines', 'cert', 'Certifications still open close to their deadline, per reviewer, so you can send reminders in time.'],
@@ -48,7 +54,7 @@
       W.settings = 'loading';
       api('/api/warnings/settings').then(function (s) { W.settings = s; }, function () { W.settings = {}; }).then(function () { if (state.page === 'warnings') renderWarnings(); });
     }
-    ({ ending: wnEnding, stuck: wnStuck, reminders: wnReminders, people: wnPeople, admins: wnAdmins, catalog: wnCatalog, growth: wnGrowth, quality: wnQuality, joiners: wnJoiners, leavers: wnLeavers, expiry: wnExpiry, revokes: wnRevokes, massch: wnMassChange, signins: wnSignIns, selfappr: wnSelfApprovals, adminact: wnAdminActivity, spikes: wnAccessSpikes, lcset: wnLifecycleSettings, govgroups: wnGovGroups, aggsafe: wnAggSafety, svc: wnServiceAccounts, multi: wnMultiAccounts, pwfail: wnPasswordFailures, loops: wnLoops, outside: wnOutside, syncdrift: wnSyncDrift, groupappr: wnGroupApprovals, mgrleft: wnManagerLeft, movers: function (w) { renderMovers(w); } })[W.tab](w, W[W.tab] || {}, spec[3]);
+    ({ ending: wnEnding, stuck: wnStuck, reminders: wnReminders, people: wnPeople, admins: wnAdmins, catalog: wnCatalog, growth: wnGrowth, quality: wnQuality, joiners: wnJoiners, leavers: wnLeavers, expiry: wnExpiry, revokes: wnRevokes, massch: wnMassChange, signins: wnSignIns, selfappr: wnSelfApprovals, adminact: wnAdminActivity, spikes: wnAccessSpikes, lcset: wnLifecycleSettings, govgroups: wnGovGroups, aggsafe: wnAggSafety, svc: wnServiceAccounts, multi: wnMultiAccounts, pwfail: wnPasswordFailures, loops: wnLoops, outside: wnOutside, syncdrift: wnSyncDrift, groupappr: wnGroupApprovals, mgrleft: wnManagerLeft, privgain: wnPrivGained, outacct: wnOutsideAccounts, sensitive: wnSensitive, risk: wnRisk, upcoming: wnUpcoming, stuckreq: wnStuckReq, movers: function (w) { renderMovers(w); } })[W.tab](w, W[W.tab] || {}, spec[3]);
   }
   function wnRunBar(w, H, path, label, desc, extras, body) {
     w.appendChild(el('div', { className: 'bar', style: 'margin-bottom:14px' }, el('span', { className: 'muted', style: 'flex:1;min-width:260px', text: desc }), extras || null,

@@ -18,6 +18,7 @@
       ['workflows', 'Workflows', 'workflow health runs failures failed causes errors trends'], ['transforms', 'Transforms', 'transform impact where used unused references provisioning policies'],
       ['credentials', 'API credentials', 'pat personal access token oauth client expiry expiring'], ['cmap', 'Credential map', 'client id secret rotate promote parameter storage servicenow http'],
       ['compare', 'Compare tenants', 'sandbox production diff rules cloud rules connector rules promote'], ['rules', 'Rule usage', 'unused rules cleanup connector rule cloud rule where used missing']]);
+    add('logs', 'Logs', lgState, 'tab', LG_TABS.map(function (t) { return [t[0], t[1], t[3] + ' log ccg virtual appliance va connector error aggregation']; }));
     add('nerm', 'Non-employees', nmState, 'tab', NM_TABS.map(function (t) { return [t[0], t[1], t[3] + ' nerm contractor vendor sponsor non-employee risk management']; }));
     add('build', 'Build & test', function () { return state.bt; }, 'tab', BUILD_TABS.map(function (t) {
       return [t[0], t[1], { tlab: 'transform test velocity offline try draft reference account attribute', policy: 'provisioning policy create account preview joiner fields', wlab: 'workflow simulate trigger replay test without disabling' }[t[0]]];

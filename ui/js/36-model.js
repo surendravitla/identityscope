@@ -25,11 +25,11 @@
     w.appendChild(row);
   }
   var WN_GROUPS = [
-    ['Joiners, movers, leavers', ['joiners', 'movers', 'leavers', 'mgrleft', 'people', 'expiry']],
+    ['Joiners, movers, leavers', ['upcoming', 'joiners', 'movers', 'leavers', 'mgrleft', 'people', 'expiry']],
     ['Accounts', ['outside', 'syncdrift', 'multi', 'svc', 'admins']],
     ['Provisioning', ['massch', 'loops', 'aggsafe', 'pwfail']],
-    ['Requests and reviews', ['ending', 'stuck', 'groupappr', 'reminders', 'revokes']],
-    ['Threat signals', ['signins', 'selfappr', 'adminact', 'spikes']],
+    ['Requests and reviews', ['ending', 'stuckreq', 'stuck', 'groupappr', 'reminders', 'revokes']],
+    ['Threat signals', ['risk', 'privgain', 'outacct', 'sensitive', 'signins', 'selfappr', 'adminact', 'spikes']],
     ['Tenant health', ['lcset', 'govgroups', 'catalog', 'growth', 'quality']]
   ];
   var AU_TABS = [['certs', 'Certifications', 'cert'], ['sod', 'Separation of duties', 'shield'], ['coverage', 'Review coverage', 'eye'], ['reassigned', 'Reassigned reviews', 'people'], ['exceptions', 'Exceptions', 'file'],

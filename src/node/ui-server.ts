@@ -14,6 +14,11 @@ import { attributeChanges } from './attribute-history.js';
 import { assertNermReadOnly, nermBaseUrl, nermOverview, nermRisk, nermSessions, nermSync, nermUsers, type NermProfileRow } from '../core/nerm.js';
 import { attributeSyncDrift, changesOutsideIsc, entitlementOwners, groupApprovals, leaverRemovalTimes, managerLeft, massChange, provisioningLoops, ruleUsage } from '../core/operations-watch.js';
 import { accessSpikes, adminActivity, selfApprovals, signInSignals } from '../core/threat-signals.js';
+import { accountsOutsideIsc, privilegedGained, riskByPerson, sensitiveChanges, type PersonSignal } from '../core/threat-watch.js';
+import { jmlPreview, stuckRequests } from '../core/preview.js';
+import { ccgReader, sourceLog, type CcgFilter, type CcgResult } from '../core/logs.js';
+import { linesOfFiles, linesOfStream, logFilesAt } from './log-files.js';
+import { loadPrivileged, savePrivileged } from './privileged-seen.js';
 import { accessOutsideModel, aggregationSafety, governanceGroups, lifecycleSettings, multipleAccounts, passwordFailures, reassignedReviews, roleComposition, serviceAccounts } from '../core/model-insights.js';
 import { accountExpiry, approverChain, personTimeline, requestTrail, revokesNotDone, TRAIL_HEADERS, trailRows } from '../core/governance-trail.js';
 import { certificationsOverview } from '../core/certs.js';
@@ -1153,8 +1158,48 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       return send(res, 202, { job: background('reading ' + kind.replace('-', ' '), work) });
     }
 
+    // ---------- logs: ccg.log from a file on this computer or an uploaded copy ----------
+    const ccgFilter = (get: (k: string) => unknown): CcgFilter => {
+      const s = (k: string, max = 200) => (typeof get(k) === 'string' && String(get(k)).trim() ? String(get(k)).trim().slice(0, max) : undefined);
+      const level = s('level')?.toUpperCase();
+      const date = (k: string) => (s(k) && Number.isFinite(Date.parse(s(k)!)) ? new Date(Date.parse(s(k)!)).toISOString() : undefined);
+      return { source: s('source'), text: s('text'), operation: s('operation'), level: level === 'ERROR' || level === 'WARN' || level === 'INFO' || level === 'DEBUG' ? level : undefined, from: date('from'), to: date('to') };
+    };
+    const ccgJob = (o: CcgResult, files: string[]) => {
+      const rows = o.groups.map((g) => [g.level, g.source, g.operation, g.count, g.first ? g.first.slice(0, 19).replace('T', ' ') : null, g.last ? g.last.slice(0, 19).replace('T', ' ') : null, g.example, g.exception ?? null, g.logger] as Cell[]);
+      return { extra: { ...o, groups: o.groups.slice(0, 1000), moreGroups: Math.max(0, o.groups.length - 1000), files }, table: tableResult('Errors and warnings in the connector log', ['Level', 'Source', 'Operation', 'Times', 'First', 'Last', 'Message', 'Error detail', 'Logger'], rows, Date.now(), o.notes) };
+    };
+    if (route === 'POST /api/logs/ccg/run') {
+      const b = await readJson(req);
+      const path = typeof b['path'] === 'string' ? (b['path'] as string).trim().replace(/^"|"$/g, '') : '';
+      if (!path || path.length > 1000) return send(res, 400, { error: 'Give the path of ccg.log, or of the folder that holds it, on this computer.' });
+      let files: { file: string; size: number }[];
+      try {
+        files = logFilesAt(path);
+      } catch (e) {
+        throw new HttpProblem(400, (e as Error).message);
+      }
+      const filter = ccgFilter((k) => b[k]);
+      return send(res, 202, {
+        job: background('reading a connector log', async (progress) => {
+          const r = ccgReader(filter);
+          for await (const line of linesOfFiles(files, progress)) r.add(line);
+          return ccgJob(r.done(), files.map((f) => f.file));
+        }),
+      });
+    }
+    if (route === 'POST /api/logs/ccg/upload') {
+      // The file itself is the request body; it is read as it arrives and never written to disk.
+      const filter = ccgFilter((k) => url.searchParams.get(k) ?? undefined);
+      const name = (url.searchParams.get('name') ?? 'uploaded file').slice(0, 200);
+      const r = ccgReader(filter);
+      for await (const line of linesOfStream(req, /\.gz$/i.test(name))) r.add(line);
+      const out = r.done();
+      return send(res, 202, { job: background('reading an uploaded connector log', async () => ccgJob(out, [name])) });
+    }
+
     // ---------- 0.23.0: drift, incidents and cleanup ----------
-    const ow = /^POST \/api\/watch\/(mass-change|loops|outside|leaver-times|rules|sync-drift|group-approvals|owners|manager-left|attr-history|lifecycle-settings|gov-groups|signins|self-approvals|admin-activity|access-spikes|outside-model|composition|agg-safety|service-accounts|multi-accounts|password-failures|reassigned)\/run$/.exec(route);
+    const ow = /^POST \/api\/watch\/(mass-change|loops|outside|leaver-times|rules|sync-drift|group-approvals|owners|manager-left|attr-history|lifecycle-settings|gov-groups|signins|self-approvals|admin-activity|access-spikes|outside-model|composition|agg-safety|service-accounts|multi-accounts|password-failures|reassigned|priv-gained|outside-accounts|sensitive|risk|jml-preview|stuck-requests|source-log)\/run$/.exec(route);
     if (ow) {
       const t = need();
       const b = await readJson(req);
@@ -1172,6 +1217,102 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       const key = tenant ?? t.label ?? 'tenant';
       const work = async (progress: (m: string) => void) => {
         switch (kind) {
+          case 'priv-gained': {
+            const before = loadPrivileged(home, key);
+            const o = await privilegedGained(t, { now, previous: before ? { taken: before.taken, keys: before.keys } : undefined, onProgress: progress });
+            // "Look without remembering" compares again with the same earlier look.
+            const findings = b['remember'] === false ? [...o.fresh, ...(before?.findings ?? []).filter((f) => !o.fresh.some((x) => x.key === f.key))] : savePrivileged(home, key, o.taken, o.keys, o.fresh, before?.findings);
+            const rows = findings.map((x) => [x.found.slice(0, 10), x.person, x.personState, x.entitlement, x.source, x.via, x.how, x.when ? x.when.slice(0, 16).replace('T', ' ') : null, x.requestedBy ?? null, x.newPerson ? 'new identity' : null] as Cell[]);
+            return { extra: { ...o, keys: undefined, fresh: undefined, findings: findings.slice(0, 5000), more: Math.max(0, findings.length - 5000), freshKeys: o.fresh.slice(0, 5000).map((f) => f.key), remembered: b['remember'] !== false }, table: tableResult('Privileged access gained', ['Found on', 'Person', 'State', 'Privileged entitlement', 'Source', 'Held', 'How it got there', 'Provisioned at', 'Requested by', 'Note'], rows, Date.now(), o.notes) };
+          }
+          case 'outside-accounts': {
+            const o = await accountsOutsideIsc(t, { now, days: num('days', 1, 90, 7), onProgress: progress });
+            const rows = o.rows.map((x) => [x.created.slice(0, 16).replace('T', ' '), x.account, x.source, x.owner || null, x.ownerState || null, x.hasEntitlements ? 'yes' : 'no', x.disabled ? 'disabled' : 'enabled', x.signals.join('; ') || null, x.nativeIdentity] as Cell[]);
+            return { extra: { ...o, rows: o.rows.slice(0, 5000), more: o.more + Math.max(0, o.rows.length - 5000) }, table: tableResult('Accounts created outside ISC', ['Appeared', 'Account', 'Source', 'Owner', 'Owner state', 'Has access', 'Account state', 'Signals', 'Native identity'], rows, Date.now(), o.notes) };
+          }
+          case 'sensitive': {
+            const days = num('days', 1, 365, 7);
+            const history = new ChangeHistory(join(home, 'changes'));
+            const key = tenant ?? 'tenant'; // the same name Change history uses
+            const today = now.toISOString().slice(0, 10);
+            const wanted = new Date(now.getTime() - days * 86_400_000).toISOString().slice(0, 10);
+            const earlier = history.list(key).filter((d) => d < today);
+            // The newest snapshot that is at least `days` old; failing that, the oldest there is.
+            const baseDay = earlier.find((d) => d <= wanted) ?? earlier[earlier.length - 1];
+            const snap = await takeSnapshot(t, key, now, progress);
+            history.save(snap);
+            const notes: string[] = [];
+            if (!baseDay) {
+              notes.push('This is the first configuration snapshot of this tenant on this computer, so there is nothing to compare with yet. Run it again tomorrow or later, or schedule a daily snapshot under Tenant > Change history.');
+              return { extra: { baseline: true, rows: [], totals: { high: 0, medium: 0, credentials: 0, areas: 0 }, notes }, table: tableResult('Sensitive changes', ['Severity', 'Area', 'Object', 'Change', 'Why it matters', 'Who (from audit events)', 'When'], [], Date.now(), notes) };
+            }
+            const base = history.load(key, baseDay)!;
+            progress('Reading API credentials...');
+            const clientId = signedInAs === undefined ? creds?.clientId : undefined;
+            const cr = await credentialsOverview(t, { clientId, onProgress: progress }).catch(() => undefined);
+            if (!cr) notes.push('API credentials could not be read with this sign-in, so new tokens and API clients are not included.');
+            const since = Math.max(1, Math.min(90, Math.ceil((now.getTime() - Date.parse(base.taken)) / 86_400_000)));
+            const ev = await adminActivity(t, { now, days: since, onProgress: progress }).catch(() => undefined);
+            if (!ev) notes.push('Audit events could not be searched with this sign-in, so who made each change is not shown.');
+            const o = sensitiveChanges(diffSnapshots(base, snap), { from: base.taken, to: snap.taken, credentials: cr?.credentials, events: ev?.events });
+            for (const x of o.skipped) notes.push(`Not compared: ${x}`);
+            notes.push(`Configuration now compared with the snapshot of ${baseDay}. “Who” is the last person ISC's audit log names for an object of the same name in that period; it is empty when the log names nobody.`);
+            notes.push('Every other kind of change (roles, access profiles, forms, email templates) is under Tenant > Change history. New ISC admins are under Warnings > ISC admins.');
+            const rows = o.rows.map((x) => [x.severity, x.area, x.object, x.change, x.why, x.who || null, x.when ? x.when.slice(0, 16).replace('T', ' ') : null] as Cell[]);
+            return { extra: { baseline: false, from: baseDay, rows: o.rows.slice(0, 3000), more: Math.max(0, o.rows.length - 3000), totals: o.totals, notes }, table: tableResult('Sensitive changes', ['Severity', 'Area', 'Object', 'Change', 'Why it matters', 'Who (from audit events)', 'When'], rows, Date.now(), notes) };
+          }
+          case 'risk': {
+            const days = num('days', 1, 30, 7);
+            const sig: PersonSignal[] = [];
+            const notes: string[] = [];
+            const part = async (label: string, work: () => Promise<void>) => {
+              try {
+                await work();
+              } catch (e) {
+                notes.push(`${label} could not be read: ${(e as { status?: number }).status === 403 ? 'no permission with this sign-in' : (e as Error).message}`);
+              }
+            };
+            await part('Sign-in signals', async () => {
+              for (const r of (await signInSignals(t, { now, days, onProgress: progress })).rows) for (const s of r.signals) sig.push({ person: r.person, signal: s, from: 'Sign-in', weight: /left|after/i.test(s) ? 5 : 2 });
+            });
+            await part('Self-approvals', async () => {
+              for (const r of (await selfApprovals(t, { now, days: Math.max(days, 30), onProgress: progress })).rows) sig.push({ person: r.approver, signal: `${r.kind}: ${r.access}`, from: 'Self-approval', weight: 3 });
+            });
+            await part('Admin activity', async () => {
+              for (const a of (await adminActivity(t, { now, days, onProgress: progress })).actors) for (const s of a.signals) if (/left/i.test(s)) sig.push({ person: a.actor, signal: `${s}; ${a.changes} changes`, from: 'Admin activity', weight: 5 });
+            });
+            await part('Access spikes', async () => {
+              for (const r of (await accessSpikes(t, { now, days, onProgress: progress })).rows) sig.push({ person: r.person, signal: `${r.added} access items on ${r.day}`, from: 'Access spike', weight: 2 });
+            });
+            await part('Accounts created outside ISC', async () => {
+              for (const r of (await accountsOutsideIsc(t, { now, days, onProgress: progress })).rows) if (r.owner && !r.signals.includes('Source newly connected')) sig.push({ person: r.owner, signal: `${r.account} on ${r.source}${r.hasEntitlements ? ', already has access' : ''}`, from: 'Account created outside ISC', weight: r.hasEntitlements ? 3 : 2 });
+            });
+            const seen = loadPrivileged(home, key);
+            const cutoff = new Date(now.getTime() - Math.max(days, 30) * 86_400_000).toISOString();
+            for (const f of seen?.findings ?? []) if (f.how === 'No ISC record' && f.found >= cutoff && !f.newPerson) sig.push({ person: f.person, signal: `${f.entitlement} on ${f.source}`, from: 'Privileged access outside ISC', weight: 5 });
+            if (!seen) notes.push('Privileged access gained has not been run on this computer yet, so it is not part of the score.');
+            const all = riskByPerson(sig);
+            notes.push(`Signals of the last ${days} days (self-approvals and privileged access: at least 30) from the threat screens, added up per person by display name. A person on several screens comes first. The score orders the list; it is not a measure of guilt, and two people with the same name are counted as one.`);
+            const rows = all.map((x) => [x.person, x.score, x.screens, x.signals.join(' | ')] as Cell[]);
+            return { extra: { days, rows: all.slice(0, 3000), more: Math.max(0, all.length - 3000), totals: { people: all.length, several: all.filter((x) => x.screens > 1).length, signals: sig.length }, notes }, table: tableResult('Risk by person', ['Person', 'Score', 'Screens', 'Signals'], rows, Date.now(), notes) };
+          }
+          case 'jml-preview': {
+            const a = (k: string) => (typeof b[k] === 'string' && ATTRIBUTE_NAME.test(String(b[k])) ? String(b[k]) : undefined);
+            const o = await jmlPreview(t, { now, days: num('days', 1, 90, 14), startDateAttribute: a('startDateAttribute'), endDateAttribute: a('endDateAttribute'), query, onProgress: progress });
+            const rows = o.rows.map((x) => [x.date, x.inDays === 0 ? 'today' : `in ${x.inDays} day${x.inDays === 1 ? '' : 's'}`, x.kind, x.person, x.email ?? null, x.manager ?? null, x.profile, x.lifecycle || null, x.stateNow || null, x.accounts, x.access, x.findings.join('; ') || null] as Cell[]);
+            return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('Joiners and leavers coming up', ['Date', 'When', 'Starts or ends', 'Person', 'Email', 'Manager', 'Identity profile', 'Lifecycle state now', 'What that state does', 'Accounts', 'Access items', 'To check'], rows, Date.now(), o.notes) };
+          }
+          case 'stuck-requests': {
+            const o = await stuckRequests(t, { now, hours: num('hours', 1, 24 * 90, 24), onProgress: progress });
+            const rows = o.rows.map((x) => [x.submitted.slice(0, 16).replace('T', ' '), x.hours, x.access, x.type, x.requestedFor, x.requestedBy, x.phase, x.phaseHours, x.waitingOn || null, x.reason, x.errors || null] as Cell[]);
+            return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('Stuck access requests', ['Submitted', 'Hours running', 'Access', 'Type', 'Requested for', 'Requested by', 'Phase', 'Hours in phase', 'Waiting on', 'Why', 'Errors'], rows, Date.now(), o.notes) };
+          }
+          case 'source-log': {
+            const source = typeof b['source'] === 'string' ? (b['source'] as string).trim().slice(0, 200) : '';
+            const o = await sourceLog(t, { now, days: num('days', 1, 30, 2), source: source || undefined, failedOnly: b['failedOnly'] === true, onProgress: progress });
+            const rows = o.rows.map((x) => [x.when.slice(0, 19).replace('T', ' '), x.source, x.kind, x.status, x.what, x.detail || null, x.who || null] as Cell[]);
+            return { extra: { ...o, rows: o.rows.slice(0, 3000), more: o.more + Math.max(0, o.rows.length - 3000) }, table: tableResult('What ISC recorded about sources', ['When', 'Source', 'Kind', 'Status', 'What', 'Detail', 'Who'], rows, Date.now(), o.notes) };
+          }
           case 'signins': {
             const o = await signInSignals(t, { now, days: num('days', 1, 90, 7), minFailed: num('minFailed', 3, 1000, 10), onProgress: progress });
             const rows = o.rows.map((x) => [x.person, x.username, x.state, x.failed, x.passed, x.worstDay, x.worstDayFailed, x.addresses, x.lastFailed ? x.lastFailed.slice(0, 16).replace('T', ' ') : null, x.signals.join('; ')] as Cell[]);

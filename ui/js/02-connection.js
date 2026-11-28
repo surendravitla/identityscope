@@ -4,7 +4,7 @@
     $('app').classList.add('hidden');
     $('partner').classList.add('hidden');
     $('btn-partner-nav').classList.add('hidden');
-    ['btn-doctor', 'btn-disconnect', 'nav', 'schedules', 'roles', 'checks', 'lookup', 'tenant-page', 'certs', 'monthly', 'warnings', 'nerm', 'tenant-chip', 'calls-chip', 'token-chip', 'btn-help'].forEach(function (id) { $(id).classList.add('hidden'); });
+    ['btn-doctor', 'btn-disconnect', 'nav', 'schedules', 'roles', 'checks', 'lookup', 'tenant-page', 'certs', 'monthly', 'warnings', 'nerm', 'logs', 'tenant-chip', 'calls-chip', 'token-chip', 'btn-help'].forEach(function (id) { $(id).classList.add('hidden'); });
     if (st && st.signIn) {
       if (st.signIn.baseUrl && !$('si-base').value) $('si-base').value = st.signIn.baseUrl;
       if (st.signIn.clientId && !$('si-client').value) $('si-client').value = st.signIn.clientId;
@@ -65,12 +65,14 @@
     $('nav-monthly').classList.toggle('active', name === 'monthly');
     $('nav-warnings').classList.toggle('active', name === 'warnings');
     $('nav-nerm').classList.toggle('active', name === 'nerm');
+    $('nav-logs').classList.toggle('active', name === 'logs');
     $('app').classList.toggle('hidden', name !== 'reports');
-    ['schedules', 'roles', 'checks', 'lookup', 'certs', 'monthly', 'warnings', 'nerm', 'build'].forEach(function (p) { $(p).classList.toggle('hidden', name !== p); });
+    ['schedules', 'roles', 'checks', 'lookup', 'certs', 'monthly', 'warnings', 'nerm', 'logs', 'build'].forEach(function (p) { $(p).classList.toggle('hidden', name !== p); });
     if (name === 'certs') renderAudit();
     if (name === 'monthly') { state.mr.data = null; renderInsights(); }
     if (name === 'warnings') renderWarnings();
     if (name === 'nerm') renderNerm();
+    if (name === 'logs') renderLogs();
     $('tenant-page').classList.toggle('hidden', name !== 'tenant');
     if (name === 'tenant') renderTenant();
     if (name === 'build') renderBuild();
@@ -87,6 +89,7 @@
   $('nav-monthly').addEventListener('click', function () { showPage('monthly'); });
   $('nav-warnings').addEventListener('click', function () { showPage('warnings'); });
   $('nav-nerm').addEventListener('click', function () { showPage('nerm'); });
+  $('nav-logs').addEventListener('click', function () { showPage('logs'); });
   $('nav-roles').addEventListener('click', function () { showPage('roles'); });
   $('nav-reports').addEventListener('click', function () { showPage('reports'); });
   $('nav-schedules').addEventListener('click', function () { state.editing = null; showPage('schedules'); });

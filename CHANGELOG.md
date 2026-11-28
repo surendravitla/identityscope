@@ -2,6 +2,46 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.27.0
+
+New page, **Logs**:
+
+- **Connector log (ccg.log)**: reads a copy of a Virtual Appliance's connector log from a file or
+  folder on this computer, or a file you choose (rotated and `.gz` files too). Errors and warnings
+  are grouped and counted, per source and per hour, with the full error detail and filters.
+  Nothing is stored; passwords, tokens and keys in log lines are hidden. ISC has no API for this
+  file, which is why it is read from a copy.
+- **What ISC recorded**: aggregations, source changes, provisioning errors and the state of the
+  Virtual Appliances as one timeline per source.
+
+New under Warnings > **Threat signals**:
+
+- **Privileged access gained**: privileged entitlements held now and not at the previous look,
+  with whether ISC provisioned them or they appeared on the application.
+- **Accounts created outside ISC**: new accounts ISC found and did not create (ISC's own
+  aggregated/provisioned mark on each account).
+- **Sensitive changes**: configuration changes that touch a control and new API credentials, with
+  who made them where the audit log says.
+- **Risk by person**: all threat signals added up per person.
+
+Also new under Warnings:
+
+- **Coming up** (Joiners, movers, leavers): who starts or ends in the next days and what their
+  lifecycle states are set to do.
+- **Stuck requests** (Requests and reviews): the phase each long-running request waits in, next
+  to the sources ISC keeps re-sending the same change to.
+
+Other:
+
+- Log messages, event details and errors shown on the new screens pass a filter that hides values
+  named like passwords, tokens and keys.
+- The header fits again on every width with the extra menu item.
+- The stress test covers the new screens (see *Large tenants*).
+
+No new ISC endpoints: the allow-list is unchanged at thirty-nine reads. Not included, on purpose:
+SaaS connector logs (the endpoint is not in the published API) and a prediction of the lifecycle
+state ISC will choose for a person.
+
 ## 0.26.0
 
 Large tenants:

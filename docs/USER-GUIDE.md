@@ -1,6 +1,6 @@
 # IdentityScope user guide
 
-Version 0.26.0. This guide lists every screen and report, where to find it, how to run it, an
+Version 0.27.0. This guide lists every screen and report, where to find it, how to run it, an
 example of what you get, how to read it and what to do next. It is built from the same help text
 the tool shows under **? Help**, so it matches what you see.
 
@@ -18,6 +18,7 @@ IdentityScope only reads from Identity Security Cloud. It never changes anything
 - [Warnings: provisioning](#warnings-provisioning)
 - [Warnings: requests and reviews](#warnings-requests-and-reviews)
 - [Warnings: threat signals](#warnings-threat-signals)
+- [Logs](#logs)
 - [Warnings: tenant health](#warnings-tenant-health)
 - [Audit: reviews](#audit-reviews)
 - [Audit: who has what](#audit-who-has-what)
@@ -170,6 +171,20 @@ Who owns every source, role, access profile, entitlement, workflow and identity 
 - **Needs:** Read access to sources, roles, access profiles, entitlements, workflows and identity profiles.
 
 ## Warnings: joiners, movers, leavers
+
+### Coming up
+
+People whose start or end date falls in the next days, the lifecycle state they are in now, and what the states of their identity profile do.
+
+- **Where:** Warnings > Joiners, movers, leavers > Coming up
+- **Run it:** press **Show who is coming up**
+- **Example:** “2026-12-01 · Ends · Sam Roe · Employees · active · To check: leaver state leaves accounts on”.
+- **How to read it:**
+  - ISC decides the state from the profile’s mapping; this page does not predict it.
+  - “To check” lists what could go wrong on the day: no manager, no leaver state, a leaver state that leaves accounts on.
+- **What to do next:**
+  - Fix the lifecycle state or the manager before the date; for starters, check the birthright accounts exist.
+- **Needs:** sp:search:read on identities; idn:identity-profile:read and idn:sources:read for the states.
 
 ### Missed joiners
 
@@ -401,6 +416,20 @@ Access granted through a request with an end date. ISC removes it on that date w
   - If the access is still needed, the person requests it again with a later end date before it ends.
 - **Needs:** idn:access-request-status:read (an admin sees everyone’s requests); search on identities for managers.
 
+### Stuck requests
+
+Access requests still running after the limit, the phase each is in and on whom it waits, with the sources ISC keeps re-sending the same change to.
+
+- **Where:** Warnings > Requests and reviews > Stuck requests
+- **Run it:** press **Find stuck requests**
+- **Example:** “VPN Users for Kim · running 3.2 days · Provisioning for 3 days · waiting for the change to be made on the application”.
+- **How to read it:**
+  - ISC shows a request as pending until its last phase ends, even after it was approved.
+  - A churning source fills the queue that requests wait in.
+- **What to do next:**
+  - Waiting for an approver: remind or reassign in ISC. Waiting in provisioning: check the source, its Virtual Appliance and Warnings > Provisioning loops.
+- **Needs:** An org admin token for all requests; sp:search:read on account activities.
+
 ### Waiting on leavers
 
 Open certification reviews and pending access approvals assigned to someone who left or is no longer in ISC.
@@ -460,6 +489,65 @@ Items a reviewer revoked in a certification that the person still holds.
 
 ## Warnings: threat signals
 
+### Risk by person
+
+The signals of the threat screens added up per person.
+
+- **Where:** Warnings > Threat signals > Risk by person
+- **Run it:** press **Add up the signals**
+- **Example:** “Pat Lee · score 13 · 3 screens · Sign-in: signed in after 6 failures | Self-approval: VPN Admins | Access spike: 48 items”.
+- **How to read it:**
+  - People on more than one screen come first.
+  - The score only orders the list.
+  - Matched by display name: two people with the same name count as one.
+- **What to do next:**
+  - Start with the people on several screens; open the screen named in each signal for the detail.
+- **Needs:** Those of the threat screens; a screen this sign-in cannot read is left out and named.
+
+### Privileged access gained
+
+Privileged entitlements a person holds now and did not hold at the previous look, each checked against what ISC itself provisioned in between.
+
+- **Where:** Warnings > Threat signals > Privileged access gained
+- **Run it:** press **Find new privileged access**
+- **Example:** “Pat Lee · Domain Admins · Active Directory · direct · No ISC record”.
+- **How to read it:**
+  - The first run only remembers who holds what; findings appear from the second run.
+  - “No ISC record” means the access appeared at aggregation without ISC provisioning it: granted on the application, or arrived with a new account.
+  - Kept on this computer: identity and entitlement IDs, and the findings of the last 90 days.
+- **What to do next:**
+  - Ask the application owner who granted it; remove it or put it through a request so it is approved and reviewed.
+- **Needs:** sp:search:read on identities and account activities.
+
+### Accounts created outside ISC
+
+Accounts that appeared in the period and that ISC marks as aggregated, not provisioned, on sources that are not authoritative.
+
+- **Where:** Warnings > Threat signals > Accounts created outside ISC
+- **Run it:** press **Find accounts created outside ISC**
+- **Example:** “svc-backup2 · Active Directory · appeared 2026-11-24 · nobody (uncorrelated) · already has access”.
+- **How to read it:**
+  - A source where most accounts are new was probably just connected; its accounts are listed last.
+  - Accounts without an origin in ISC are left out and counted in a note.
+- **What to do next:**
+  - An account nobody owns that already has access: find who created it on the application, then correlate or remove it.
+- **Needs:** idn:accounts:read, idn:sources:read; sp:search:read for the owners.
+
+### Sensitive changes
+
+What changed in the configuration that touches a control, compared with an earlier snapshot on this computer, plus API clients and tokens created since.
+
+- **Where:** Warnings > Threat signals > Sensitive changes
+- **Run it:** press **Find sensitive changes**
+- **Example:** “high · Source · Active Directory · deleteThreshold: 10 → 100 · who: ann.admin”.
+- **How to read it:**
+  - Needs two snapshots: the first run takes one; schedule a daily snapshot for a steady record.
+  - “Who” is the last person ISC’s audit log names for an object of the same name; it can be empty.
+  - High: rules, lifecycle states, password and SOD policies, event subscriptions, anything removed, and source safety settings.
+- **What to do next:**
+  - Confirm each change was planned and approved; revert what was not.
+- **Needs:** The reads of Change history; sp:search:read for who; an org admin token for API credentials.
+
 ### Sign-in signals
 
 Sign-ins to ISC that deserve a look: many failures for one person, a success right after a run of failures, sign-ins by people who have left, and one network address trying many people.
@@ -514,6 +602,40 @@ People who were given many access items in one day.
 - **What to do next:**
   - Check who requested it and whether the person changed job; review what was added.
 - **Needs:** sp:search:read on account activities and identities.
+
+## Logs
+
+### Connector log (ccg.log)
+
+Reads the connector log of a Virtual Appliance from a copy on this computer and shows the errors and warnings grouped and counted, per source, with the full error detail.
+
+- **Where:** Logs > Connector log (ccg.log)
+- **Run it:** press **Read the log**
+- **Example:** “ERROR · Active Directory · Aggregate · 412 times · javax.naming.CommunicationException: dc01.acme.com:636 · first 02:10, last 03:55”.
+- **How to read it:**
+  - ISC has no API for this file: copy it from the appliance (/home/sailpoint/log/ccg.log) or point to a folder where it is dropped.
+  - Repeats are one row with a count; IDs, numbers and names are ignored when grouping.
+  - Times are as written in the log (UTC).
+  - Values that look like passwords, tokens or keys are hidden.
+- **What to do next:**
+  - Open the detail of the most frequent error for the source that fails; the first line of the error detail usually names the cause (timeout, permission, certificate, bad attribute).
+  - Compare the time with “What ISC recorded”.
+- **Needs:** None in ISC. The file must be readable on this computer.
+
+### What ISC recorded
+
+One timeline of aggregations, source changes and provisioning errors per source, and the state of the Virtual Appliances now.
+
+- **Where:** Logs > What ISC recorded
+- **Run it:** press **Read what ISC recorded**
+- **Example:** “2026-11-26 02:14 · Workday · Aggregation · FAILED · Aggregate Source Account Failed”.
+- **How to read it:**
+  - This is ISC’s summary of each error, not the full connector log.
+  - Event names and statuses are shown as ISC wrote them.
+- **What to do next:**
+  - A source failing while its cluster is not NORMAL: fix the appliance first.
+  - For the detail behind an error of a Virtual Appliance source, read its ccg.log in the other tab.
+- **Needs:** sp:search:read on events and account activities; idn:sources:read; idn:remote-client:read for the appliances.
 
 ## Warnings: tenant health
 

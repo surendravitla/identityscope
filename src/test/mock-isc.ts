@@ -168,7 +168,7 @@ export const UNCORRELATED = [
   { id: 'ua1', name: 'svc_backup', nativeIdentity: 'CN=svc_backup', sourceId: 'src-ad', sourceName: 'Active Directory', uncorrelated: true, disabled: false, hasEntitlements: true, isMachine: true, created: daysAgo(400) },
   { id: 'ua2', name: 'svc_sql', nativeIdentity: 'CN=svc_sql', sourceId: 'src-ad', sourceName: 'Active Directory', uncorrelated: true, disabled: false, hasEntitlements: true, isMachine: true, created: daysAgo(380) },
   { id: 'ua3', name: 'test01', nativeIdentity: 'CN=test01', sourceId: 'src-ad', sourceName: 'Active Directory', uncorrelated: true, disabled: true, hasEntitlements: false, isMachine: false, created: daysAgo(90) },
-  { id: 'ua4', name: 'old.admin@sf', nativeIdentity: '005xx', sourceId: 'src-sf', sourceName: 'Salesforce', uncorrelated: true, disabled: false, hasEntitlements: true, isMachine: false, created: daysAgo(30) },
+  { id: 'ua4', name: 'old.admin@sf', nativeIdentity: '005xx', sourceId: 'src-sf', sourceName: 'Salesforce', uncorrelated: true, disabled: false, hasEntitlements: true, isMachine: false, created: daysAgo(30), origin: 'AGGREGATED' },
 ];
 export const CORRELATED_ACCOUNTS = Array.from({ length: 300 }, (_, i) => ({
   id: `ca${i}`,
@@ -593,6 +593,15 @@ function matchFilter(doc: Record<string, unknown>, filters: string | undefined):
       const wanted = JSON.parse(`[${inList[2]}]`) as unknown[];
       const actual = inList[1]!.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], doc);
       if (!wanted.includes(actual)) return false;
+      continue;
+    }
+    // "created ge 2026-01-01T00:00:00Z": date comparisons, as ISC documents for created and modified.
+    const cmp = /^([\w.]+)\s+(ge|gt|le|lt)\s+"?([^"\s]+)"?$/.exec(part.trim());
+    if (cmp) {
+      const actual = Date.parse(String(cmp[1]!.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], doc) ?? ''));
+      const wanted = Date.parse(cmp[3]!);
+      if (!Number.isFinite(actual) || !Number.isFinite(wanted)) return false;
+      if (cmp[2] === 'ge' ? actual < wanted : cmp[2] === 'gt' ? actual <= wanted : cmp[2] === 'le' ? actual > wanted : actual >= wanted) return false;
       continue;
     }
     const m = /^([\w.]+)\s+eq\s+(.+)$/.exec(part.trim());

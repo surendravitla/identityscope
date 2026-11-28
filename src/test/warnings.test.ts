@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
@@ -206,6 +206,35 @@ describe('warnings', () => {
       assert.deepEqual((nu['rows'] as { user: string }[]).map((x) => x.user), ['Carl Diaz']);
       for (const k of ['sync', 'sessions', 'risk']) await job(`/api/nerm/${k}/run`, {});
       assert.ok(mock.log.filter((l) => l.path.startsWith('/nerm/')).every((l) => l.method === 'GET' && l.status !== 401), 'NERM got the ISC token and only GETs');
+      // 0.27.0: logs, more threat signals, joiner and leaver preview, stuck requests.
+      const posts = () => mock.log.filter((l) => l.method !== 'GET' && l.path !== '/search/v1' && l.path !== '/oauth/token').length;
+      const before = posts();
+      for (const k of ['jml-preview', 'stuck-requests', 'source-log', 'risk']) await job(`/api/watch/${k}/run`, { days: 7 });
+      const oa = await job('/api/watch/outside-accounts/run', { days: 90 });
+      assert.deepEqual((oa['rows'] as { account: string; signals: string[] }[]).map((r) => [r.account, r.signals]), [['old.admin@sf', ['Nobody owns it', 'Already has access']]]);
+      const first = await job('/api/watch/priv-gained/run', {});
+      assert.equal(first['baseline'], true, 'the first look only remembers');
+      assert.equal(existsSync(join(home, 'privileged-seen')), true);
+      const second = await job('/api/watch/priv-gained/run', {});
+      assert.equal(second['baseline'], false);
+      assert.deepEqual(second['findings'], [], 'nothing changed between the two looks');
+      const sens = await job('/api/watch/sensitive/run', { days: 7 });
+      assert.equal(sens['baseline'], true, 'no earlier configuration snapshot yet');
+      assert.equal(posts(), before, 'nothing but searches was posted to ISC');
+      // ccg.log: from a path on this computer, and uploaded.
+      const logDir = mkdtempSync(join(tmpdir(), 'wn-log-'));
+      const ccg = (o: Record<string, unknown>) => JSON.stringify({ '@timestamp': '2026-11-19T02:10:00Z', Application: 'Active Directory [source]', Operation: 'Aggregate', ...o });
+      writeFileSync(join(logDir, 'ccg.log'), [ccg({ level: 'ERROR', message: 'Unable to connect to dc01 password=hunter2', exception: 'javax.naming.CommunicationException: dc01:636' }), ccg({ level: 'ERROR', message: 'Unable to connect to dc02 password=hunter2' }), ccg({ level: 'INFO', message: 'ok' }), 'not json'].join('\n'));
+      assert.equal((await call('/api/logs/ccg/run', 'POST', {})).status, 400);
+      assert.equal((await call('/api/logs/ccg/run', 'POST', { path: join(logDir, 'missing.log') })).status, 400);
+      const lg = await job('/api/logs/ccg/run', { path: logDir, level: 'WARN' });
+      assert.deepEqual([(lg['totals'] as { lines: number }).lines, (lg['totals'] as { errors: number }).errors, (lg['totals'] as { unreadable: number }).unreadable], [4, 2, 1]);
+      assert.doesNotMatch(JSON.stringify(lg), /hunter2/, 'a password in a log line is never shown');
+      const up = await fetch(`${base}/api/logs/ccg/upload?name=ccg.log&level=ERROR&source=active`, { method: 'POST', headers: { 'x-isc-reports-key': ui.token, 'content-type': 'application/octet-stream' }, body: readFileSync(join(logDir, 'ccg.log')) });
+      assert.equal(up.status, 202);
+      const upDone = await done(String(((await up.json()) as { job: string }).job));
+      assert.equal(((upDone['extra'] as { totals: { errors: number } }).totals).errors, 2);
+      assert.equal((await fetch(`${base}/api/logs/ccg/upload`, { method: 'POST', body: 'x' })).status, 401, 'an upload needs the key like everything else');
       // 0.25.3: if the program died last time, the next start says where (crash trail).
       assert.deepEqual((await call('/api/last-crash')).data, { crash: null });
       const again = await done(String((await call('/api/warnings/admins/run', 'POST', {})).data['job']));

@@ -127,7 +127,22 @@ the hard way. Its tabs:
 - **Several accounts**: people with more than one account on the same source; on the authoritative
   source this usually means a duplicate HR record or a rehire.
 - **Password failures**: password changes, resets and syncs that failed, per person and source.
-- **Threat signals** (four tabs; signals to look at, not verdicts):
+- **Threat signals** (eight tabs; signals to look at, not verdicts):
+  - **Risk by person**: the signals of the other threat tabs added up per person, so someone who
+    shows on several comes first.
+  - **Privileged access gained**: privileged entitlements a person holds now and did not hold at
+    the previous look, each checked against what ISC itself provisioned in between. "No ISC record"
+    means it was granted on the application. The first run only remembers who holds what
+    (identity and entitlement IDs, in an owner-only file on this computer); findings appear from
+    the second run and stay listed for 90 days while the access is still held.
+  - **Accounts created outside ISC**: accounts that appeared in the period and that ISC marks as
+    aggregated, not provisioned, on sources that are not authoritative; the ones nobody owns or
+    that already have access come first. A source that was just connected is recognised and its
+    accounts are listed last.
+  - **Sensitive changes**: configuration changes that touch a control (rules, lifecycle states,
+    source safety settings, password and SOD policies, event subscriptions, anything removed) and
+    API clients and tokens created since, compared with an earlier configuration snapshot on this
+    computer, with who made the change where ISC's audit log names someone.
   - **Sign-in signals**: many failed sign-ins for one person in a day, a successful sign-in right
     after a run of failures, sign-ins by people who have left, and (when the events carry one) a
     network address trying many people. From ISC's own sign-in events; sign-ins handled by a
@@ -152,6 +167,13 @@ the hard way. Its tabs:
   still approve; "nobody can approve" when all have left.
 - **Manager left**: active people, contractors included, whose manager or sponsor has left or is not
   in ISC. Narrow it with a search query.
+- **Coming up**: who starts or ends in the next days (by the start-date and end-date attributes you
+  name), the lifecycle state they are in now and what the states of their identity profile are set
+  to do, with what to check before the day: no manager, no leaver state, a leaver state that leaves
+  accounts on, a starter with no account yet. It does not predict the state ISC will choose.
+- **Stuck requests**: access requests still running after a day (or the limit you pick), the phase
+  each waits in and on whom, next to the sources ISC keeps re-sending the same change to, because a
+  churning source delays everything queued behind it.
 - **Missed joiners**: active people missing an account on a source that nearly everyone in their
   identity profile has (birthright accounts are worked out per profile, nothing to set up), and
   optionally people past their start date still in a pre-hire lifecycle state.
@@ -354,6 +376,26 @@ this computer or only reads ISC: nothing is created, changed, tested or started 
 **Ownership** (Lookup tab): who owns every source, role, access profile, entitlement, workflow and
 identity profile; how many have no owner; and everything owned by people who left or no longer
 exist, ready to hand over. Click an owner to see everything they own.
+
+**Logs** (top menu): find out why a source failed without signing in to a server.
+
+- **Connector log (ccg.log)**: ISC has no API that returns the connector log of a Virtual
+  Appliance, so IdentityScope reads a copy. Copy `/home/sailpoint/log/ccg.log` from the appliance
+  to this computer or a shared folder once (or have it dropped there), then give the path of the
+  file or its folder, or choose the file in the browser. A folder reads every log file in it,
+  rotated and `.gz` files included. You get the errors and warnings **grouped and counted** (4,000
+  lines that differ only in a name or a number are one row), per source and per hour, with the
+  full error detail on a click, and filters for source, level, text and time. The file is read
+  line by line, so its size does not matter (5,000,000 lines need about 30 MB of memory). Nothing
+  from the log is stored or sent anywhere, and values that look like passwords, tokens or keys are
+  hidden. Lines that are not in the ccg.log format are counted and never shown.
+- **What ISC recorded**: one timeline per source of what ISC itself has: aggregations and source
+  changes from the audit log, provisioning that ended with an error, and the state of the Virtual
+  Appliances now. This is ISC's own summary of each error, and it works for every source, SaaS
+  connectors included, with no file.
+
+Not included: the logs of SaaS connectors. SailPoint's CLI can tail them, but the endpoint it uses
+is not in the published API, so IdentityScope does not call it.
 
 **Non-employees** (top menu) reads Non-Employee Risk Management (NERM) with the same sign-in and
 checks it against ISC. Enter the NERM address once per tenant (`acme`, or
@@ -675,6 +717,8 @@ needs a user level that allows these calls; Org admin covers all of them.
 | campaigns, certificationItems | `idn:campaign:read` | Org admin, Cert admin, Report admin |
 | accessRequests | `idn:access-request-status:read` | Org admin |
 | identityProfiles | `idn:identity-profile:read` | Org admin |
+| Logs > What ISC recorded | `sp:search:read`, `idn:sources:read`, `idn:remote-client:read` | Org admin |
+| Logs > Connector log | none (reads a file on this computer) | none |
 | Tenant page (clusters, workflows, transforms) | `idn:remote-client:read`, `sp:workflow:read`, `sp:workflow-execution:read`, `idn:transform:read` | Org admin |
 | Build & test, Tenant > Transforms, Workflows and Credential map | Transform lab and impact: `idn:transform:read`, `idn:identity-profile:read`, `idn:sources:read`, `sp:search:read`; on people and account preview also `idn:accounts:read`; workflow lab, replay and health: `sp:workflow:read`, `sp:workflow-execution:read`; drift check: the scopes of Change history; role preview: those of Role tools | Org admin |
 | Certifications page | `idn:campaign:read`, `idn:certification:read` (a certification admin sees every reviewer) | Org admin, Certification admin |
@@ -747,26 +791,29 @@ tenant generated on the fly (no ISC involved), each in its own process with the 
 and prints time and peak memory. It behaves like ISC where it matters: pages of 250, search windows,
 totals, creation-date filters, and a refusal to page past 10,000.
 
-Result for 0.26.0 with **1,000,000 people, 4,000,000 accounts and 40,000,000 access assignments**,
+Result for 0.27.0 with **1,000,000 people, 4,000,000 accounts and 40,000,000 access assignments**,
 2 GB memory limit (about what the program gets on a laptop with 8 GB of memory; more on bigger
-machines): all 26 features finished. Peak memory, a selection:
+machines): all 32 features finished. Peak memory, a selection:
 
 | Feature | Peak memory |
 | --- | --- |
-| Instant check, all 17 checks | 105 MB |
-| Mover leftovers | 147 MB |
-| Missed leavers (550,000 findings) | 413 MB |
-| Attribute sync drift | 656 MB |
-| Report: managers and direct reports (950,000 rows) | 842 MB |
-| Missed joiners with evidence | 1,797 MB |
+| ccg.log reader, 5,000,000 lines | 31 MB |
+| Privileged access gained | 54 MB |
+| Instant check, all 17 checks | 141 MB |
+| Mover leftovers | 167 MB |
+| Joiners and leavers coming up | 166 MB |
+| Missed leavers (550,000 findings) | 416 MB |
+| Attribute sync drift | 655 MB |
+| Report: managers and direct reports (950,000 rows) | 754 MB |
+| Missed joiners with evidence | 1,761 MB |
 
 What this does and does not show: it shows the program's own memory and logic at that size. It does
 **not** show speed against a real tenant, where every page is a network call and ISC's rate limits
 apply (a million identities is 4,000 calls per pass), and a made-up tenant cannot contain every odd
 record a real one does. *Missed joiners* is the one screen that still keeps everyone in memory (the evidence check needs
 them): in the program itself the memory guard steps in at about four fifths of the limit, so at a
-million identities on a 2 GB limit that screen would be stopped with the message. It is fine at
-500,000 (about 1.2 GB at 300,000 in the test).
+million identities on a 2 GB limit that screen would be stopped with the message. At 500,000 it
+needed 1.4 GB in the test, which is within the limit.
 If a run does need more memory than there is, it stops with a message and the program stays open.
 
 ## Using the engine in your own code

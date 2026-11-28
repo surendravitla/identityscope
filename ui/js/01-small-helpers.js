@@ -125,6 +125,7 @@
   add($('nav-checks'), [icon('pulse'), 'Instant check']);
   add($('nav-warnings'), [icon('clock'), 'Warnings']);
   add($('nav-nerm'), [icon('people'), 'Non-employees']);
+  add($('nav-logs'), [icon('file'), 'Logs']);
   add($('nav-lookup'), [icon('search'), 'Lookup']);
   add($('nav-tenant'), [icon('db'), 'Tenant']);
   add($('nav-build'), [icon('code'), 'Build & test']);
