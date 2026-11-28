@@ -616,20 +616,137 @@ function matchFilter(doc: Record<string, unknown>, filters: string | undefined):
   return true;
 }
 
+/**
+ * A small reading of ISC's search syntax, enough for what IdentityScope sends: AND, OR, NOT,
+ * brackets, field:value, field:"text", field:(a OR b), field:>=value, _exists_:field and
+ * @nested(...) on a list of the document. Anything it cannot read matches everything (the report
+ * checks every row itself anyway).
+ */
+type Tok = { t: 'lp' | 'rp' | 'and' | 'or' | 'not' | 'at' | 'word'; v: string };
+function lexQuery(q: string): Tok[] {
+  const out: Tok[] = [];
+  const re = /\s*(?:(\()|(\))|@(\w+)\(|((?:[^\s()":]|\\.)+:(?:"(?:[^"\\]|\\.)*"|(?=\()|[^\s()]+)|"(?:[^"\\]|\\.)*"|[^\s()]+))/gy;
+  let m: RegExpExecArray | null;
+  let last = 0;
+  while ((m = re.exec(q))) {
+    last = re.lastIndex;
+    if (m[1]) out.push({ t: 'lp', v: '(' });
+    else if (m[2]) out.push({ t: 'rp', v: ')' });
+    else if (m[3]) out.push({ t: 'at', v: m[3] });
+    else if (m[4] === 'AND') out.push({ t: 'and', v: m[4] });
+    else if (m[4] === 'OR') out.push({ t: 'or', v: m[4] });
+    else if (m[4] === 'NOT') out.push({ t: 'not', v: m[4] });
+    else out.push({ t: 'word', v: m[4]! });
+  }
+  if (q.slice(last).trim()) throw new Error('unreadable');
+  return out;
+}
+const pathValues = (doc: unknown, path: string): unknown[] => {
+  let cur: unknown[] = [doc];
+  for (const k of path.split('.')) cur = cur.flatMap((o) => (Array.isArray(o) ? o : [o])).map((o) => (o && typeof o === 'object' ? (o as Record<string, unknown>)[k] : undefined));
+  return cur.flatMap((o) => (Array.isArray(o) ? o : [o]));
+};
+const present = (v: unknown) => v !== undefined && v !== null && !(Array.isArray(v) && v.length === 0) && !(typeof v === 'object' && Object.keys(v as object).length === 0);
+function matchValue(actual: unknown[], raw: string): boolean {
+  const range = /^(>=|<=|>|<)(.+)$/.exec(raw);
+  if (range) {
+    const want = range[2]!.replace(/^"|"$/g, '');
+    return actual.some((a) => {
+      if (a === undefined || a === null) return false;
+      const [x, y] = Number.isFinite(Date.parse(String(a))) && Number.isFinite(Date.parse(want)) && Number.isNaN(Number(want)) ? [Date.parse(String(a)), Date.parse(want)] : [Number(a), Number(want)];
+      return range[1] === '>=' ? x >= y : range[1] === '<=' ? x <= y : range[1] === '>' ? x > y : x < y;
+    });
+  }
+  if (/^[\[{]/.test(raw)) return true;
+  const want = (raw.startsWith('"') ? raw.slice(1, -1).replace(/\\(.)/g, '$1') : raw.replace(/\\(.)/g, '$1')).toLowerCase();
+  if (!raw.startsWith('"') && want.includes('*')) {
+    const re = new RegExp(`^${want.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`);
+    return actual.some((a) => a !== undefined && a !== null && re.test(String(a).toLowerCase()));
+  }
+  return actual.some((a) => a !== undefined && a !== null && String(a).toLowerCase() === want);
+}
 function matchQuery(doc: Record<string, unknown>, q: string): boolean {
   if (q === '*' || q.trim() === '') return true;
-  // Nested search, as ISC: @access(id:"x") matches identities holding that access item.
-  const nested = /^@(\w+)\(([\w.]+):"([^"]*)"\)$/.exec(q.trim());
-  if (nested) {
-    const items = doc[nested[1]!];
-    return Array.isArray(items) && items.some((x) => String((x as Record<string, unknown>)[nested[2]!]).toLowerCase() === nested[3]!.toLowerCase());
+  let toks: Tok[];
+  try {
+    toks = lexQuery(q);
+  } catch {
+    return true;
   }
-  const m = /^([\w.]+):(?:"((?:[^"\\]|\\.)*)"|(\S+))$/.exec(q.trim());
-  if (!m) return true; // free text: accept everything in the mock
-  const wanted = m[2] !== undefined ? m[2].replace(/\\(.)/g, '$1') : m[3]!;
-  if (m[2] === undefined && /^[<>\[{(]/.test(wanted)) return true; // ranges and groups: the report re-checks
-  const actual = m[1]!.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], doc);
-  return String(actual).toLowerCase() === wanted.toLowerCase();
+  let i = 0;
+  const peek = () => toks[i];
+  const parseOr = (d: unknown): boolean => {
+    let v = parseAnd(d);
+    while (peek()?.t === 'or') {
+      i++;
+      const r = parseAnd(d);
+      v = v || r;
+    }
+    return v;
+  };
+  const parseAnd = (d: unknown): boolean => {
+    let v = parseNot(d);
+    while (peek() && peek()!.t !== 'rp' && peek()!.t !== 'or') {
+      if (peek()!.t === 'and') i++;
+      const r = parseNot(d);
+      v = v && r;
+    }
+    return v;
+  };
+  const parseNot = (d: unknown): boolean => {
+    if (peek()?.t === 'not') {
+      i++;
+      return !parseNot(d);
+    }
+    return parsePrimary(d);
+  };
+  const parsePrimary = (d: unknown): boolean => {
+    const t = toks[i++];
+    if (!t) throw new Error('unreadable');
+    if (t.t === 'lp') {
+      const v = parseOr(d);
+      if (toks[i++]?.t !== 'rp') throw new Error('unreadable');
+      return v;
+    }
+    if (t.t === 'at') {
+      // Each item of the list is tried on its own, as a nested query does.
+      const items = (d as Record<string, unknown>)[t.v];
+      const start = i;
+      let any = false;
+      for (const item of Array.isArray(items) && items.length ? items : [undefined]) {
+        i = start;
+        const v = parseOr(item ?? {});
+        if (item !== undefined && v) any = true;
+      }
+      if (toks[i++]?.t !== 'rp') throw new Error('unreadable');
+      return any;
+    }
+    if (t.t !== 'word') throw new Error('unreadable');
+    const colon = t.v.search(/(?<!\\):/);
+    if (colon < 0) return true; // free text
+    const field = t.v.slice(0, colon);
+    const raw = t.v.slice(colon + 1);
+    if (raw === '' && peek()?.t === 'lp') {
+      // field:(a OR b)
+      i++;
+      const options: string[] = [];
+      while (peek() && peek()!.t !== 'rp') {
+        const o = toks[i++]!;
+        if (o.t === 'word') options.push(o.v);
+      }
+      i++;
+      const actual = pathValues(d, field);
+      return options.some((o) => matchValue(actual, o));
+    }
+    if (field === '_exists_') return pathValues(d, raw).some(present);
+    return matchValue(pathValues(d, field), raw);
+  };
+  try {
+    const v = parseOr(doc);
+    return i >= toks.length ? v : true;
+  } catch {
+    return true;
+  }
 }
 
 export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {

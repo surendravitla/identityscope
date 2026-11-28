@@ -1,5 +1,6 @@
 import { compileCondition } from './conditions.js';
 import { applyParams, combineParts, pruneUnsetParams, resolveParams, validateDefinition, DefinitionError } from './definition.js';
+import { narrowing } from './narrow.js';
 import { DATASETS, fetchDataset } from './datasets.js';
 import { formatCell, getPath, labelFor, toDate } from './fields.js';
 import type { Transport } from './transport.js';
@@ -96,7 +97,40 @@ export async function runReport(input: ReportDefinition, opts: RunOptions): Prom
   const max = def.limit ?? Infinity;
   let truncated = false;
   let baseCount = 0;
-  outer: for await (const doc of fetchDataset(def.from, { transport: opts.transport, max: opts.previewLimit, onProgress: progress, onWarning: (m) => warnings.push(m), fields: fieldsOf(rootAlias) })) {
+  // Ask ISC only for records that can match the report's own conditions (see narrow.ts). The
+  // conditions are still checked on every row below. `options.narrow: false` in a report turns it off.
+  const list = (v: string | string[] | undefined) => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
+  const narrow = def.from.options?.['narrow'] === false ? { query: [], filter: [] } : narrowing(def.from.dataset, rootAlias, def.where, def.expand, now);
+  // Nothing the report already asks is asked twice: the same term, or a date range on the same field.
+  const haveQuery = list(def.from.query).join(' ');
+  const rangeOn = (term: string) => /^([\w.]+):[<>]/.exec(term)?.[1];
+  const moreQuery = narrow.query.filter((q) => !haveQuery.includes(q.replace(/^\((.*)\)$/s, '$1')) && !(rangeOn(q) && haveQuery.includes(`${rangeOn(q)}:`)));
+  // List filters are joined with a plain "and", and only when the report's own filter has no "or".
+  const haveFilter = list(def.from.filter);
+  const moreFilter = haveFilter.some((f) => /\bor\b/i.test(f)) ? [] : narrow.filter.filter((f) => !haveFilter.some((h) => h.includes(f)));
+  const from: SourceSpec = !moreQuery.length && !moreFilter.length ? def.from : {
+    ...def.from,
+    ...(moreQuery.length ? { query: [...list(def.from.query), ...moreQuery] } : {}),
+    ...(moreFilter.length ? { filter: [...haveFilter, ...moreFilter].join(' and ') } : {}),
+  };
+  const fetchCtx = { transport: opts.transport, max: opts.previewLimit, onProgress: progress, onWarning: (m: string) => warnings.push(m), fields: fieldsOf(rootAlias) };
+  // If ISC does not accept the narrower request (HTTP 400) before any record came back, the report
+  // is read the way it was written. It takes longer and gives the same rows.
+  const records = async function* (): AsyncGenerator<Record<string, unknown>> {
+    if (from === def.from) return yield* fetchDataset(def.from, fetchCtx);
+    let got = 0;
+    try {
+      for await (const doc of fetchDataset(from, fetchCtx)) {
+        got++;
+        yield doc;
+      }
+    } catch (e) {
+      if (got > 0 || (e as { status?: number }).status !== 400) throw e;
+      warnings.push('ISC did not accept the shorter request for this report, so every record was read instead. The result is the same; it only took longer.');
+      yield* fetchDataset(def.from, fetchCtx);
+    }
+  };
+  outer: for await (const doc of records()) {
     baseCount++;
     const base: Row = { [rootAlias]: doc };
     if (where && !where(base)) continue;

@@ -782,6 +782,13 @@ See [SECURITY.md](SECURITY.md).
   always contain everything.
 - **All tenants** checks one tenant at a time and saves each result when that tenant is done.
 - For very large exports, schedule the report at night; it runs without the browser.
+- **Reports ask for what they need.** A report's own conditions are sent to ISC where its search
+  can express them, so "Active people without a manager" asks for active identities without a
+  manager instead of reading every identity. Every row is still checked on this computer, what is
+  sent is never stricter than the report's condition, and if ISC does not accept the shorter
+  request the report falls back to reading everything and says so. Reports that count or compare
+  across everyone (people by lifecycle state, the joiner and leaver comparisons) still read
+  everyone.
 - **Answers ISC refuses as too large (HTTP 413).** Reports ask only for the fields they use, and
   any search page ISC still refuses is asked for again at half the size, down to one record.
 - **Lists longer than 10,000.** ISC refuses to page a list past 10,000 items. Accounts,

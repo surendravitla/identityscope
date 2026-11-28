@@ -2,6 +2,28 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.27.3
+
+Reports no longer read every identity when their own conditions say they need few:
+
+- **Reports ask ISC only for records that can match.** A report's conditions used to be checked
+  only on this computer, after reading everything: "Active people without a manager" read every
+  identity to find the few without one. The conditions are now also sent to ISC where ISC's search
+  can express them (active or not, has or lacks a manager or an attribute, lifecycle state, dates,
+  privileged or disabled items, the source of an account or entitlement, uncorrelated accounts).
+  22 of the 45 built-in reports ask for less this way; custom reports get it too.
+- **It cannot change a result.** What is sent is never stricter than the report's own condition,
+  every row is still checked here, and a condition that cannot be said with certainty is not sent.
+  All 45 built-in reports give identical rows with and without it (a test checks each one). If
+  ISC does not accept the shorter request, the report is read the old way and says so. A custom
+  report can switch it off with `options: { narrow: false }` under `from`.
+- **Leavers with enabled accounts, SOD check, role mining and the role-criteria preview** ask only
+  for the fields they read instead of whole identity records.
+
+Reports that must still read everyone, because they count or compare across all people: people by
+lifecycle state, membership counts across all roles or access profiles, duplicate emails (every
+identity with an email), and the joiner, mover and leaver comparisons.
+
 ## 0.27.2
 
 Reports failing on large tenants with *HTTP 413: The result of this search request exceeds the size

@@ -375,7 +375,10 @@ export async function roleImpact(t: Transport, input: { roleId?: string; criteri
   let checked = 0;
   let holders = 0;
   let matchNew = 0;
-  for await (const doc of pageSearch(t, ['identities'], '*', { includeNested: true })) {
+  // Only what the criteria and the result read; a criterion may name a field outside "attributes".
+  const named = [...leafList, ...(current ? leaves(current) : [])].filter((l) => l.key?.type === 'IDENTITY').map((l) => attrName(l.key!.property)).filter((n) => /^[A-Za-z0-9_]+$/.test(n));
+  const fields = [...new Set(['id', 'name', 'displayName', 'email', 'inactive', 'attributes', 'manager', 'access', ...named])];
+  for await (const doc of pageSearch(t, ['identities'], '*', { includeNested: true, fields })) {
     checked++;
     if (checked % 2000 === 0) onProgress?.(`Identities checked: ${checked.toLocaleString('en-US')}`);
     const access = Array.isArray(doc['access']) ? (doc['access'] as { id?: string }[]) : [];

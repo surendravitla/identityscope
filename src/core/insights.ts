@@ -122,7 +122,7 @@ export async function reclaimOverview(t: Transport, s: ReclaimSettings = {}, o: 
 
   o.onProgress?.('Finding people who left with enabled accounts...');
   const query = `inactive:true OR attributes.cloudLifecycleState:(${states.map((x) => `"${x.replace(/"/g, '')}"`).join(' OR ')})`;
-  for await (const p of pageSearch(t, ['identities'], query, { includeNested: true })) {
+  for await (const p of pageSearch(t, ['identities'], query, { includeNested: true, fields: ['id', 'name', 'displayName', 'email', 'inactive', 'attributes', 'manager', 'accounts'] })) {
     const lc = str(obj(p['attributes'])['cloudLifecycleState']);
     if (!(p['inactive'] === true || (lc && states.includes(lower(lc))))) continue;
     for (const a of arr(p['accounts']).map(obj)) {
@@ -265,7 +265,7 @@ export async function sodOverview(t: Transport, rules: SodRule[], o: { onProgres
   const count = new Map<string, number>();
   let people = 0;
   o.onProgress?.('Reading everyone’s access...');
-  for await (const p of pageSearch(t, ['identities'], '*', { includeNested: true })) {
+  for await (const p of pageSearch(t, ['identities'], '*', { includeNested: true, fields: ['id', 'name', 'displayName', 'email', 'inactive', 'attributes', 'manager', 'access'] })) {
     people++;
     if (people % 5000 === 0) o.onProgress?.(`Checked ${people.toLocaleString('en-US')} people...`);
     const access = arr(p['access']).map(obj).map((x) => {
@@ -466,7 +466,7 @@ export async function roleMining(t: Transport, o: { attribute?: string; minGroup
   o.onProgress?.('Reading people and their access...');
   const groups = new Map<string, { members: number; ents: Map<string, { name: string; source?: string; holders: number }> }>();
   let people = 0;
-  for await (const p of pageSearch(t, ['identities'], 'inactive:false', { includeNested: true })) {
+  for await (const p of pageSearch(t, ['identities'], 'inactive:false', { includeNested: true, fields: ['id', 'inactive', 'attributes', 'access'] })) {
     if (p['inactive'] === true) continue;
     const v = attrValue(obj(p['attributes']), attribute);
     const value = str(typeof v === 'string' ? v : undefined);
