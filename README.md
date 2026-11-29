@@ -497,8 +497,9 @@ Connect in one of two ways:
 
 1. ISC: **Admin** → **Global** → **Security Settings** → **API Management** → **New**.
 2. Grant types: **Authorization Code** and **Refresh Token**. Redirect URL: `http://localhost:4317/callback`.
-3. Scopes: the read scopes in [Permissions](#permissions) (or `sp:scopes:all`; users are still limited by
-   their own user level).
+3. Scopes: the 26 read scopes listed under [Permissions](#permissions). (`sp:scopes:all` also
+   works and is simpler to set, but it lets the client ask for everything its user may do; the
+   read scopes are the careful choice. Either way users are limited by their own user level.)
 4. Give the **client ID** to report users. If ISC created the client with a secret, users enter it under
    "Client secret"; it is used only to sign in and is not saved.
 
@@ -688,43 +689,93 @@ identityscope schedule schedules.yaml --once [--job leavers-weekly]   # for cron
 
 ## Permissions
 
-With **Sign in with SailPoint** each user's own ISC user level decides what they can read. For
-automatic runs, use a **personal access token** of a dedicated reporting identity (several ISC endpoints
-only accept user tokens). Give that identity the least access that covers your reports:
+IdentityScope only reads, so it only needs **read** scopes. This section says exactly which ones.
+They are taken from SailPoint's published API specification, one per call the tool can make.
 
-**All scopes in one list** (taken from SailPoint's published API specification). Select these when
-you create a personal access token or API client for IdentityScope. Where ISC offers both a `:read`
-and a `:manage` scope, the `:read` one is enough.
+### The short version
+
+1. Create the token as a **personal access token** of an identity with the **Org admin** user level
+   (ISC: your name > Preferences > Personal Access Tokens > New Token). A dedicated read-only
+   reporting identity is best for scheduled runs.
+2. Select the scopes in the box below. All of them end in `:read` or `read-only`.
+3. Enter the tenant, client ID and client secret on the sign-in screen.
+
+Use a personal access token, not an API client with the *Client Credentials* grant: many ISC read
+endpoints accept user tokens only, so a client-credentials client can sign in but most screens
+would be refused.
+
+**All read scopes in one list** (26). With these, every screen works:
 
 ```
 sp:search:read
+idn:sources:read
 idn:accounts:read
 idn:entitlement:read
-idn:sources:read
 idn:campaign:read
 idn:access-request-status:read
 idn:identity-profile:read
+idn:identity-profile-lifecycle-state:read
 idn:role-unchecked:read
+idn:access-profile:read
 idn:remote-client:read
 sp:workflow:read
 sp:workflow-execution:read
 idn:transform:read
-idn:access-profile:read
+idn:provisioning-policy:read
 idn:workgroup:read
 idn:attr-sync-source-config:read
 idn:mis-account:read
+idn:rule-management-connector:read
+idn:identity-profile-attribute:read
+idn:sod-policy:read
+idn:password-policy:read
+sp:trigger-service-subscriptions:read
+sp:forms:read
+idn:notification-templates:read
+idn:segment:read
 ```
 
-For the **Non-employees** page (NERM), add a NERM scope to the same token: `nerm:api:read-only` is
-enough. NERM accepts the Identity Security token, so no second secret is needed.
+### What each group is for
 
-Optional, for the **API credentials** tab (when tokens expire, who owns them): `sp:all-personal-access-tokens:read`
-(or `sp:my-personal-access-tokens:read` to see only the token's own owner's tokens) and `sp:oauth-client:read`.
-With only `sp:my-personal-access-tokens:read`, IdentityScope can still warn you before its own token expires.
+You do not need all 26 to start. A missing scope never breaks the tool: the screen that needs it
+says which permission is missing, and everything else keeps working.
 
-For roles, `idn:role-unchecked:read` is enough; `idn:role-checked:read` is for Role sub-admins and is often not offered when you create a token. Only if you turn connector diagnostics on: `idn:source-connector:manage`. The token's identity also
-needs a user level that allows these calls; Org admin covers all of them.
+| Scopes | Needed for |
+| --- | --- |
+| `sp:search:read`, `idn:sources:read` | **Signing in at all.** The connection test reads the source list, and most reports, checks and warnings search identities, events and account activity. |
+| `idn:accounts:read`, `idn:entitlement:read`, `idn:campaign:read`, `idn:access-request-status:read`, `idn:identity-profile:read`, `idn:role-unchecked:read`, `idn:access-profile:read` | **Reports and the Instant check**: accounts, entitlements, certification campaigns and review items, access requests, identity profiles, roles and access profiles. |
+| `idn:remote-client:read`, `sp:workflow:read`, `sp:workflow-execution:read`, `idn:transform:read` | **Tenant page, Logs, Build & test**: Virtual Appliances, workflows and their runs, transforms. |
+| `idn:identity-profile-lifecycle-state:read`, `idn:workgroup:read`, `idn:attr-sync-source-config:read`, `idn:mis-account:read` | **Warnings**: lifecycle settings and Coming up, governance groups and group approvals, attribute sync drift, service accounts. |
+| `idn:provisioning-policy:read`, `idn:rule-management-connector:read`, `idn:identity-profile-attribute:read`, `idn:sod-policy:read`, `idn:password-policy:read`, `sp:trigger-service-subscriptions:read`, `sp:forms:read`, `idn:notification-templates:read`, `idn:segment:read` | **Compare tenants, Change history, Drift check, Sensitive changes**, and the account create preview: the configuration kinds they compare. |
 
+### Optional scopes
+
+| Scope | Only if you want |
+| --- | --- |
+| `sp:all-personal-access-tokens:read` and `sp:oauth-client:read` | The **API credentials** tab and check: every token and API client, who owns it, when it expires. With `sp:my-personal-access-tokens:read` instead, only the token owner's own tokens are shown, which is enough for the warning before IdentityScope's own token expires. |
+| `nerm:api:read-only` | The **Non-employees** page. NERM accepts the same token, so no second secret is needed. |
+| `sp:config:read` | Comparing **cloud rules** between tenants. Off by default: it is the one feature that makes ISC create something (an export job), so you switch it on yourself. |
+| `idn:source-connector:manage` | **Connector diagnostics** (test connection, peek). Off by default, and the only scope here that is not a read scope: ISC offers no read scope for these calls. Nothing is changed in ISC or the application. |
+
+### Sign in with SailPoint
+
+For the browser sign-in an ISC admin creates one API client for everyone (see
+[One-time setup](#one-time-setup-for-sign-in-with-sailpoint-isc-admin)) with the grant types
+**Authorization Code** and **Refresh Token** and the same scopes as above. Each user then gets the
+overlap of those scopes and their own ISC user level, never more than they can see in ISC itself.
+
+### User levels
+
+Scopes say what the token may ask for; the identity's user level says what ISC will answer. **Org
+admin** covers everything. Lower levels work for parts: Report admin and Cert admin can search and
+read campaigns; Source admin can read sources and accounts; Role admin can read roles and access
+profiles. Workflows, Virtual Appliances, transforms, access-request status and the configuration
+comparison need Org admin.
+
+For roles, `idn:role-unchecked:read` is the one to pick; `idn:role-checked:read` is for Role
+sub-admins and is often not offered when you create a token.
+
+### Per screen
 
 | Dataset | Scope | ISC user levels that can read it |
 | --- | --- | --- |
@@ -739,7 +790,7 @@ needs a user level that allows these calls; Org admin covers all of them.
 | Logs > Connector log | none (reads a file on this computer) | none |
 | Tenant page (clusters, workflows, transforms) | `idn:remote-client:read`, `sp:workflow:read`, `sp:workflow-execution:read`, `idn:transform:read` | Org admin |
 | Build & test, Tenant > Transforms, Workflows and Credential map | Transform lab and impact: `idn:transform:read`, `idn:identity-profile:read`, `idn:sources:read`, `sp:search:read`; on people and account preview also `idn:accounts:read`; workflow lab, replay and health: `sp:workflow:read`, `sp:workflow-execution:read`; drift check: the scopes of Change history; role preview: those of Role tools | Org admin |
-| Certifications page | `idn:campaign:read`, `idn:certification:read` (a certification admin sees every reviewer) | Org admin, Certification admin |
+| Certifications page | `idn:campaign:read` (a certification admin sees every reviewer) | Org admin, Certification admin |
 | API credentials (Tenant page) | `sp:all-personal-access-tokens:read` or `sp:my-personal-access-tokens:read`, `sp:oauth-client:read` | Any (all tokens: Org admin) |
 | Connector diagnostics (opt-in) | `idn:source-connector:manage` (only needed if you turn diagnostics on) | Org admin |
 | License reclaim | `sp:search:read`, `idn:sources:read`, `idn:accounts:read` | Org admin, Source admin |

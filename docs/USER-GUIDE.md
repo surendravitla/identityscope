@@ -1,6 +1,6 @@
 # IdentityScope user guide
 
-Version 0.28.1. This guide lists every screen and report, where to find it, how to run it, an
+Version 0.28.2. This guide lists every screen and report, where to find it, how to run it, an
 example of what you get, how to read it and what to do next. It is built from the same help text
 the tool shows under **? Help**, so it matches what you see.
 
@@ -184,7 +184,7 @@ People whose start or end date falls in the next days, the lifecycle state they 
   - “To check” lists what could go wrong on the day: no manager, no leaver state, a leaver state that leaves accounts on.
 - **What to do next:**
   - Fix the lifecycle state or the manager before the date; for starters, check the birthright accounts exist.
-- **Needs:** sp:search:read on identities; idn:identity-profile:read and idn:sources:read for the states.
+- **Needs:** sp:search:read on identities; idn:identity-profile:read, idn:identity-profile-lifecycle-state:read and idn:sources:read for the states.
 
 ### Missed joiners
 
@@ -651,7 +651,7 @@ What each lifecycle state of each identity profile does to accounts and access.
   - Findings: leaver states that turn nothing off, or leave some sources on; states switched off that still hold people.
 - **What to do next:**
   - Add the missing sources to the state’s account settings in the identity profile, or confirm a workflow handles them.
-- **Needs:** idn:identity-profile:read and read access to sources.
+- **Needs:** idn:identity-profile:read, idn:identity-profile-lifecycle-state:read and idn:sources:read.
 
 ### Governance groups
 

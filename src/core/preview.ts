@@ -78,7 +78,7 @@ export async function jmlPreview(t: Transport, o: { now?: Date; days?: number; s
   try {
     states = (await lifecycleSettings(t, { onProgress: o.onProgress })).rows;
   } catch (e) {
-    notes.push((e as { status?: number }).status === 403 ? 'This sign-in cannot read identity profiles (needs idn:identity-profile:read), so what the lifecycle states do is not shown.' : `Lifecycle states could not be read: ${(e as Error).message}`);
+    notes.push((e as { status?: number }).status === 403 ? 'This sign-in cannot read identity profiles (needs idn:identity-profile:read and idn:identity-profile-lifecycle-state:read), so what the lifecycle states do is not shown.' : `Lifecycle states could not be read: ${(e as Error).message}`);
   }
   const byProfile = new Map<string, LifecycleRow[]>();
   for (const r of states) byProfile.set(r.profile, [...(byProfile.get(r.profile) ?? []), r]);

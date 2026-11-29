@@ -2,6 +2,17 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.28.2
+
+- **Permissions spelled out.** The README's Permissions section now lists every read scope the
+  tool can use (26), checked one by one against SailPoint's API specification, with what each
+  group is for, which two are needed to sign in at all, which are optional, and why a personal
+  access token is needed rather than a client-credentials API client. The earlier list was missing
+  ten scopes used by Compare tenants, Change history, lifecycle settings and the account create
+  preview; those screens said so when a scope was missing, but the list did not.
+- The sign-in screen shows the same scope list under "Where do I get one, and which scopes?" and
+  "Set up once".
+
 ## 0.28.1
 
 - **All tenants is for single companies too.** The wording said it was for partners. Almost every
