@@ -25,7 +25,7 @@
     var back = $('nav').classList.contains('hidden')
       ? el('button', { className: 'btn', onclick: function () { hidePartner(); api('/api/state').then(showConnect); } }, icon('logout'), 'Back to sign-in')
       : el('button', { className: 'btn', onclick: function () { hidePartner(); showPage('reports'); } }, 'Back to ' + ($('tenant').textContent || 'the tenant'));
-    pageHead(w, 'db', '#0e7c66', '#e3f5f0', 'All tenants', 'The instant check of every customer tenant in one place, for partners. Read-only: each tenant uses its own credentials, kept only on this computer.', back);
+    pageHead(w, 'db', '#0e7c66', '#e3f5f0', 'All tenants', 'The instant check of all your tenants in one place: sandbox, QA and production of one company, or the tenants of every customer a partner looks after. Read-only: each tenant uses its own credentials, kept only on this computer.', back);
     if (!P.data) { w.appendChild(el('div', { className: 'progress' }, el('span', { className: 'spinner' }), 'Loading...')); loadPartner().then(renderPartner).catch(function (e) { w.appendChild(el('div', { className: 'error', text: errorText(e) })); }); return; }
     var d = P.data;
     var R = state.ptRun;
@@ -49,7 +49,7 @@
       };
       w.appendChild(el('div', { className: 'card', style: 'padding:14px 16px' },
         el('b', { text: 'Checks on this page' }),
-        el('p', { className: 'muted small', style: 'margin:4px 0 0', text: 'The quick checks show whether each tenant is running. The others stay on each tenant\u2019s own Instant check; tick one here only if you want it across all customers. This also applies to the scheduled All tenants summary.' }),
+        el('p', { className: 'muted small', style: 'margin:4px 0 0', text: 'The quick checks show whether each tenant is running. The others stay on each tenant\u2019s own Instant check; tick one here only if you want it across all tenants. This also applies to the scheduled All tenants summary.' }),
         boxes,
         el('div', { className: 'bar' }, el('button', { className: 'btn primary', onclick: function () { savePick(P.pick); } }, 'Save'),
           el('button', { className: 'btn', onclick: function () { savePick((d.allChecks || []).filter(function (c) { return c.quick; }).map(function (c) { return c.id; })); } }, 'Back to the quick checks'),
@@ -59,7 +59,7 @@
     if (R.busy) w.appendChild(busyBox(R.busy));
     if (R.error) w.appendChild(el('div', { className: 'error', text: R.error }));
     if (!d.tenants.length) {
-      w.appendChild(el('div', { className: 'empty' }, el('b', { text: 'No customer tenants yet' }), 'Add each customer tenant with a read-only personal access token or API client from that tenant. Then check all of them with one click, or schedule "All tenants" daily for one summary by email or Teams.'));
+      w.appendChild(el('div', { className: 'empty' }, el('b', { text: 'No tenants yet' }), 'Add each tenant (your sandbox, QA and production, or each customer) with a read-only personal access token or API client from that tenant. Then check all of them with one click, or schedule "All tenants" daily for one summary by email or Teams.'));
       return;
     }
     var run = P.data.lastRun;
@@ -78,7 +78,7 @@
     }).filter(function (x) { return !P.only || x.overall === 'warn' || x.overall === 'bad' || x.overall === 'error'; })
       .sort(function (a, b) { return order[a.overall] - order[b.overall] || a.t.name.localeCompare(b.t.name); });
     var table = el('table', { className: 'grid-table ptable' });
-    var head = el('tr', {}, el('th', { text: 'Customer' }), el('th', { text: 'Overall' }), d.checks.map(function (c) { return el('th', { className: 'pcol', title: c.label, text: c.label }); }), el('th', {}, el('span', { className: 'sr-only', text: 'Actions' })));
+    var head = el('tr', {}, el('th', { text: 'Tenant' }), el('th', { text: 'Overall' }), d.checks.map(function (c) { return el('th', { className: 'pcol', title: c.label, text: c.label }); }), el('th', {}, el('span', { className: 'sr-only', text: 'Actions' })));
     table.appendChild(el('thead', {}, head));
     var body = el('tbody');
     rows.forEach(function (x) {
@@ -124,7 +124,7 @@
     });
     table.appendChild(body);
     w.appendChild(el('div', { className: 'card', style: 'padding:0;overflow-x:auto' }, table));
-    w.appendChild(el('p', { className: 'muted small', text: 'Click a number for details and a link to the report or page behind it. "new" means new or worse since that tenant\'s previous check. Limits are the ones set on the Instant check page. Schedule "All tenants" on the Schedules page for one daily summary of every customer.' }));
+    w.appendChild(el('p', { className: 'muted small', text: 'Click a number for details and a link to the report or page behind it. "new" means new or worse since that tenant\'s previous check. Limits are the ones set on the Instant check page. Schedule "All tenants" on the Schedules page for one daily summary of every tenant.' }));
   }
   state.ptRun = {};
   function partnerRun(body) {
@@ -208,14 +208,14 @@
         el('button', { className: 'btn sm ghost', onclick: function () { renderPartner(); } }, 'No')));
     } }, icon('trash'), 'Remove');
     return el('section', { className: 'card', style: 'margin-bottom:14px' },
-      el('h3', { style: 'margin-top:0', text: F.isNew ? 'Add a customer tenant' : 'Edit ' + F.name }),
+      el('h3', { style: 'margin-top:0', text: F.isNew ? 'Add a tenant' : 'Edit ' + F.name }),
       el('div', { className: 'grid', style: 'grid-template-columns:1fr 1fr' },
         el('label', { className: 'field' }, el('span', { className: 'lbl', text: 'Customer name' }), inp('name', 'e.g. Acme Corp')),
         el('label', { className: 'field' }, el('span', { className: 'lbl', text: 'Tenant' }), inp('baseUrl', 'acme, or paste the ISC address from your browser')),
         el('label', { className: 'field' }, el('span', { className: 'lbl', text: 'Client ID' }), inp('clientId')),
         el('label', { className: 'field' }, el('span', { className: 'lbl', text: F.isNew ? 'Client secret' : 'Client secret (leave empty to keep the saved one)' }), inp('clientSecret', '', 'password'))),
       el('label', { className: 'field' }, el('span', { className: 'lbl', text: 'Notes (optional)' }), inp('notes', 'e.g. contract ends June, contact: J. Smith')),
-      el('p', { className: 'muted small', text: 'Ask the customer for a personal access token or API client of a read-only identity in their tenant. The secret is kept only in the owner-only secrets file on this computer and is never shown again. IdentityScope tests the connection before saving.' }),
+      el('p', { className: 'muted small', text: 'Use a personal access token or API client of a read-only identity in that tenant (for a customer\u2019s tenant, ask the customer for one). The secret is kept only in the owner-only secrets file on this computer and is never shown again. IdentityScope tests the connection before saving.' }),
       el('div', { className: 'bar' }, save, el('button', { className: 'btn ghost', onclick: function () { P.form = null; renderPartner(); } }, 'Cancel'), el('span', { style: 'flex:1' }), remove),
       msg);
   }

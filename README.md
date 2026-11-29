@@ -3,16 +3,18 @@
 *A read-only companion for **SailPoint Identity Security Cloud (ISC)**.*
 
 IdentityScope is free, open source (MIT) and **read-only by design**: it cannot change a tenant. It is
-made for two groups:
+made for:
 
 - **Customers on the ISC Standard suite.** There, Access Intelligence Center is view-only and the
   number of workflows is limited. IdentityScope lets you build your own reports with point-and-click
   filters (45 ready-made), export them to Excel, CSV or HTML, deliver them on a schedule by email,
   Teams or Slack, get alerts that explain *why* things fail, preview a role change before saving it,
   and hand auditors an evidence pack.
-- **Partners and consultants who look after several customer tenants.** ISC works one tenant at a
-  time; the **All tenants** overview runs the daily instant check on every customer and sends one
-  summary when something is new or worse.
+- **Anyone with more than one tenant.** Almost every company has at least a sandbox or QA tenant
+  next to production, and ISC works one tenant at a time. The **All tenants** overview runs the
+  daily checks on all of them side by side and sends one summary when something is new or worse.
+- **Partners and consultants who look after several customer tenants.** The same overview, one row
+  per customer.
 
 **What ISC already gives you, depending on your suite.** The ISC home dashboard shows aggregation
 errors, Virtual Appliance status and campaign progress. Access Intelligence Center has ready-made
@@ -451,10 +453,11 @@ in ISC is easy to spot.
   hold, marking those an existing role already gives. Groups with access no role gives yet are
   candidates for a birthright role.
 
-**All tenants** (for partners): look after several customer tenants in one place. Open it from the
-sign-in page (**Open the partner overview**) or with **All tenants** in the header. Add each customer
-tenant with a read-only personal access token or API client from that tenant; IdentityScope tests it
-before saving. **Check all tenants** checks one tenant after the other and shows one row per customer
+**All tenants**: see several tenants in one place. It is for a single company as much as for a
+partner: sandbox, QA and production side by side show at once when one of them is failing or has
+drifted from the others. Open it from the sign-in page (**Open All tenants**) or with **All
+tenants** in the header. Add each tenant (your own environments, or each customer's) with a read-only personal access token or API client from that tenant; IdentityScope tests it
+before saving. **Check all tenants** checks one tenant after the other and shows one row per tenant
 and one column per check, problems first. The page runs the **nine quick checks** that say whether a
 tenant is running (provisioning errors, failed aggregations, sources not aggregated, Virtual
 Appliances, failed workflow runs, sources in error, identities with processing errors, stuck access

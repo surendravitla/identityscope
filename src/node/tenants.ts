@@ -130,7 +130,7 @@ function newId(list: TenantEntry[]): string {
 
 function validate(t: TenantEntry & { clientSecret?: string }): TenantEntry {
   const name = String(t.name ?? '').trim();
-  if (!name || name.length > 80) throw new Error('Give the customer a name (up to 80 characters).');
+  if (!name || name.length > 80) throw new Error('Give the tenant a name (up to 80 characters).');
   const clientId = String(t.clientId ?? '').trim();
   if (!/^[A-Za-z0-9._-]{1,200}$/.test(clientId)) throw new Error('Enter the client ID.');
   let baseUrl: string;
@@ -264,7 +264,7 @@ export function lastKnown(registry: TenantRegistry, history: History): { id: str
 }
 
 export function overviewTable(results: TenantCheck[], checkIds: { id: string; label: string }[], started: number): ReportResult {
-  const columns = ['Customer', 'Tenant', 'Overall', ...checkIds.map((c) => c.label)];
+  const columns = ['Name', 'Tenant', 'Overall', ...checkIds.map((c) => c.label)];
   const rows: Cell[][] = results.map((t) => [
     t.name,
     t.tenant,

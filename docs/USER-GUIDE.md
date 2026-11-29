@@ -1,6 +1,6 @@
 # IdentityScope user guide
 
-Version 0.28.0. This guide lists every screen and report, where to find it, how to run it, an
+Version 0.28.1. This guide lists every screen and report, where to find it, how to run it, an
 example of what you get, how to read it and what to do next. It is built from the same help text
 the tool shows under **? Help**, so it matches what you see.
 
@@ -108,18 +108,18 @@ Every daily check in one click. Each tile is green (fine), amber (look at it) or
 
 ### All tenants (partner overview)
 
-The instant check of every customer tenant you look after, side by side.
+The instant check of every tenant you look after, side by side: sandbox, QA and production of one company, or each customer of a partner.
 
 - **Where:** All tenants
 - **Run it:** press **Refresh**
 - **Example:** One row per saved tenant: sources down, failures, stuck requests. Click a number to open that report in that tenant.
 - **How to read it:**
-  - Each row is one customer tenant; each column one check. Green is OK, amber needs a look, red is a problem, grey could not be checked.
+  - Each row is one tenant; each column one check. Green is OK, amber needs a look, red is a problem, grey could not be checked.
   - "new" marks a check that is new or worse since that tenant's previous check.
   - Rows with problems come first. Click a number for the cause and how to fix it; Open switches to that tenant with all pages.
 - **What to do next:**
   - Schedule "All tenants" daily (Schedules page) to get one summary by email or Teams, only when something is new or worse.
-  - Ask each customer for a read-only token: the overview never changes anything, but a read-only identity keeps it that way by design.
+  - Use a read-only token for each tenant: the overview never changes anything, but a read-only identity keeps it that way by design.
 - **Needs:** Per tenant: the read scopes the instant check uses (search, sources, account activities, events, clusters, workflows, campaigns, access request status).
 
 ## Lookup

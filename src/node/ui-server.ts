@@ -876,7 +876,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       const note = await testTenant(input);
       try {
         const entry = registry().add(input);
-        log(`partner overview: added tenant ${entry.name}`);
+        log(`all tenants: added tenant ${entry.name}`);
         return send(res, 200, { tenant: entry, note });
       } catch (e) {
         throw new HttpProblem(400, (e as Error).message);
@@ -944,7 +944,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
           if (jobContext.getStore()?.stopped) throw new Stopped();
           const fresh = ids && partnerLast ? [...partnerLast.results.filter((x) => !ids.includes(x.id)), ...results] : results;
           partnerLast = { at: new Date().toISOString(), headline: overviewHeadline(fresh), results: fresh };
-          log(`partner overview: ${partnerLast.headline}`);
+          log(`all tenants: ${partnerLast.headline}`);
           const shown = readOverviewChecks(home);
           return { extra: partnerLast, table: overviewTable(fresh, CHECKS.filter((c) => shown.includes(c.id)).map((c) => ({ id: c.id, label: c.label })), started) };
         }),

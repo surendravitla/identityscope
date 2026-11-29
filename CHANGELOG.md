@@ -2,6 +2,13 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.28.1
+
+- **All tenants is for single companies too.** The wording said it was for partners. Almost every
+  company has a sandbox or QA tenant next to production, and the overview shows them side by side
+  just as it shows a partner's customers. The sign-in screen, the page itself, the help text and
+  the README now say so; the column "Customer" is now "Tenant". Nothing else changed.
+
 ## 0.28.0
 
 - **Demo tenant.** Click **Try the demo tenant** on the sign-in screen (or run
