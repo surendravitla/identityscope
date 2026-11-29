@@ -8,12 +8,16 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+// Windows checkouts may have CRLF line ends; the page is always built with LF, so it is the same
+// on every computer.
+const read = (file) => readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+
 export function buildUi(root) {
   const ui = join(root, 'ui');
-  const shell = readFileSync(join(ui, 'shell.html'), 'utf8');
-  const css = readFileSync(join(ui, 'style.css'), 'utf8');
+  const shell = read(join(ui, 'shell.html'));
+  const css = read(join(ui, 'style.css'));
   const files = readdirSync(join(ui, 'js')).filter((f) => /^\d\d-[a-z0-9-]+\.js$/.test(f)).sort();
-  const script = "\n(function () {\n  'use strict';\n" + files.map((f) => readFileSync(join(ui, 'js', f), 'utf8')).join('') + '})();\n';
+  const script = "\n(function () {\n  'use strict';\n" + files.map((f) => read(join(ui, 'js', f))).join('') + '})();\n';
   if (!shell.includes('\n/*@style*/\n') || !shell.includes('\n/*@script*/\n')) throw new Error('ui/shell.html must contain the /*@style*/ and /*@script*/ markers');
   const page = shell.replace('\n/*@style*/\n', () => css).replace('\n/*@script*/\n', () => script);
   mkdirSync(join(root, 'build'), { recursive: true });

@@ -2,6 +2,20 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.28.3
+
+Building from source:
+
+- **Four source files were missing from the repository** (`src/core/output/`: the CSV, HTML, Excel
+  and zip writers). A rule meant to ignore the `output/` folder of generated reports also ignored
+  that source folder, so a fresh clone did not compile. The downloads were not affected: they are
+  built from the complete source.
+- **The build works on Windows checkouts.** Files with Windows line ends stopped the screen from
+  being assembled (`ui/shell.html must contain the markers`). The build now reads either kind, a
+  `.gitattributes` file keeps line ends the same everywhere, and `npm test` no longer needs `rm`.
+
+The program itself is unchanged from 0.28.2.
+
 ## 0.28.2
 
 - **Permissions spelled out.** The README's Permissions section now lists every read scope the

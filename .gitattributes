@@ -1,0 +1,6 @@
+# The same line ends on every computer (Windows included), so builds and tests give the same result.
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.png binary
+*.ico binary
+*.xlsx binary

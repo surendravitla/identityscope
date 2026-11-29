@@ -130,12 +130,12 @@ describe('when ISC does not accept the narrower request', () => {
 describe('the documented scopes', () => {
   it('README and the sign-in screen list the same read scopes, and nothing but read scopes', async () => {
     const { readFileSync } = await import('node:fs');
-    const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8');
+    const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
     const block = /\*\*All read scopes in one list\*\* \(26\)[^`]*```\n([\s\S]*?)```/.exec(readme)![1]!.trim().split('\n');
     assert.equal(block.length, 26);
     assert.equal(new Set(block).size, 26);
     assert.ok(block.every((s) => /^[a-z]+:[a-z-]+:read$/.test(s)), 'read scopes only');
-    const shell = readFileSync(new URL('../../ui/shell.html', import.meta.url), 'utf8');
+    const shell = readFileSync(new URL('../../ui/shell.html', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
     const shown = [.../<code style="display:block[^>]*>([^<]+)<\/code>/g[Symbol.matchAll](shell)].map((m) => m[1]!.trim().split(/\s+/));
     assert.equal(shown.length, 2, 'under both ways to sign in');
     for (const list of shown) assert.deepEqual(list, block);
