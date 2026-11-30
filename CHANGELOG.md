@@ -2,6 +2,15 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.28.4
+
+- **The tests give the same result on any day.** The made-up tenant they run against is dated
+  around a fixed day, and a few tests compared it with today's date, so they would have started
+  failing as time passed (one did, when the made-up token "expired"). The test clock now starts at
+  a fixed moment.
+
+The program itself is unchanged from 0.28.2.
+
 ## 0.28.3
 
 Building from source:
