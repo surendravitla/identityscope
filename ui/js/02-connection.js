@@ -5,7 +5,7 @@
     $('partner').classList.add('hidden');
     $('btn-partner-nav').classList.add('hidden');
     $('demo-bar').classList.add('hidden');
-    ['btn-doctor', 'btn-disconnect', 'nav', 'schedules', 'roles', 'checks', 'lookup', 'tenant-page', 'certs', 'monthly', 'warnings', 'nerm', 'logs', 'tenant-chip', 'calls-chip', 'token-chip', 'btn-help'].forEach(function (id) { $(id).classList.add('hidden'); });
+    ['btn-doctor', 'btn-disconnect', 'nav', 'home', 'build', 'schedules', 'roles', 'checks', 'lookup', 'tenant-page', 'certs', 'monthly', 'warnings', 'nerm', 'logs', 'tenant-chip', 'calls-chip', 'token-chip', 'btn-help'].forEach(function (id) { $(id).classList.add('hidden'); });
     if (st && st.signIn) {
       if (st.signIn.baseUrl && !$('si-base').value) $('si-base').value = st.signIn.baseUrl;
       if (st.signIn.clientId && !$('si-client').value) $('si-client').value = st.signIn.clientId;
@@ -29,7 +29,7 @@
     state.disc = {};
     state.chk.meta = null; state.chk.results = null; state.chk.selected = null;
     state.lk.sources = null; state.lk.person = null; state.lk.source = null; state.lk.matches = null;
-    showPage('reports');
+    showPage('home');
     loadLibrary();
     state.pt.data = null;
     loadPartner().catch(function () {});
@@ -68,7 +68,8 @@
     $('nav-nerm').classList.toggle('active', name === 'nerm');
     $('nav-logs').classList.toggle('active', name === 'logs');
     $('app').classList.toggle('hidden', name !== 'reports');
-    ['schedules', 'roles', 'checks', 'lookup', 'certs', 'monthly', 'warnings', 'nerm', 'logs', 'build'].forEach(function (p) { $(p).classList.toggle('hidden', name !== p); });
+    ['home', 'schedules', 'roles', 'checks', 'lookup', 'certs', 'monthly', 'warnings', 'nerm', 'logs', 'build'].forEach(function (p) { $(p).classList.toggle('hidden', name !== p); });
+    if (name === 'home') renderHomePage();
     if (name === 'certs') renderAudit();
     if (name === 'monthly') { state.mr.data = null; renderInsights(); }
     if (name === 'warnings') renderWarnings();
@@ -93,6 +94,10 @@
   $('nav-logs').addEventListener('click', function () { showPage('logs'); });
   $('nav-roles').addEventListener('click', function () { showPage('roles'); });
   $('nav-reports').addEventListener('click', function () { showPage('reports'); });
+  // The name at the top left is the way back to Home, once a tenant is connected.
+  var goHomePage = function () { if (!$('nav').classList.contains('hidden')) showPage('home'); };
+  $('brand').addEventListener('click', goHomePage);
+  $('brand').addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goHomePage(); } });
   $('nav-schedules').addEventListener('click', function () { state.editing = null; showPage('schedules'); });
   function doConnect(body, button) {
     var err = $('connect-error');

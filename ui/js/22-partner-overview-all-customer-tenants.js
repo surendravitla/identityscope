@@ -6,7 +6,7 @@
     state.page = 'partner';
     $('connect').classList.add('hidden');
     $('app').classList.add('hidden');
-    ['schedules', 'roles', 'checks', 'lookup', 'tenant-page', 'certs', 'monthly', 'warnings', 'nerm', 'logs', 'build'].forEach(function (p) { $(p).classList.add('hidden'); });
+    ['home', 'schedules', 'roles', 'checks', 'lookup', 'tenant-page', 'certs', 'monthly', 'warnings', 'nerm', 'logs', 'build'].forEach(function (p) { $(p).classList.add('hidden'); });
     ['nav-reports', 'nav-schedules', 'nav-roles', 'nav-checks', 'nav-lookup', 'nav-tenant', 'nav-build', 'nav-certs', 'nav-monthly', 'nav-warnings', 'nav-nerm', 'nav-logs'].forEach(function (n) { $(n).classList.remove('active'); });
     $('partner').classList.remove('hidden');
     $('btn-help').classList.remove('hidden');
@@ -24,7 +24,7 @@
     outer.appendChild(w);
     var back = $('nav').classList.contains('hidden')
       ? el('button', { className: 'btn', onclick: function () { hidePartner(); api('/api/state').then(showConnect); } }, icon('logout'), 'Back to sign-in')
-      : el('button', { className: 'btn', onclick: function () { hidePartner(); showPage('reports'); } }, 'Back to ' + ($('tenant').textContent || 'the tenant'));
+      : el('button', { className: 'btn', onclick: function () { hidePartner(); showPage('home'); } }, 'Back to ' + ($('tenant').textContent || 'the tenant'));
     pageHead(w, 'db', '#0e7c66', '#e3f5f0', 'All tenants', 'The instant check of all your tenants in one place: sandbox, QA and production of one company, or the tenants of every customer a partner looks after. Read-only: each tenant uses its own credentials, kept only on this computer.', back);
     if (!P.data) { w.appendChild(el('div', { className: 'progress' }, el('span', { className: 'spinner' }), 'Loading...')); loadPartner().then(renderPartner).catch(function (e) { w.appendChild(el('div', { className: 'error', text: errorText(e) })); }); return; }
     var d = P.data;

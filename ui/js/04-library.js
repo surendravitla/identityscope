@@ -5,7 +5,7 @@
       state.catalog = r[1];
       var pick = selectId && state.reports.filter(function (x) { return x.definition.id === selectId; })[0];
       if (pick) select(pick);
-      else { renderLibrary(); if (!state.current) renderHome(); }
+      else { renderLibrary(); if (!state.current) renderHome(); if (state.page === 'home') renderHomePage(); }
     }).catch(function (e) { $('main').textContent = ''; $('main').appendChild(el('div', { className: 'wrap' }, el('div', { className: 'error', text: errorText(e) }))); });
   }
   function matches(r, q) {

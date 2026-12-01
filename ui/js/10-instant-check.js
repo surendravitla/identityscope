@@ -38,13 +38,19 @@
   function runAllChecks() {
     var c = state.chk;
     if (c.busy) return;
-    c.busy = 'Starting the checks...'; c.error = null; renderChecks();
+    c.busy = 'Starting the checks...'; c.error = null; c.partial = []; renderChecks();
     api('/api/checks/run', 'POST', {}).then(function (r) {
       c.job = r.job;
-      pollJob(r.job, function (m) { c.busy = m; var p = $('chk-progress'); if (p) p.textContent = m; },
-        function (s) { c.busy = null; c.results = s.extra.results; c.headline = s.extra.headline; c.at = new Date().toISOString(); loadCheckMeta().then(renderChecks, renderChecks); },
-        function (e) { c.busy = null; c.error = e; renderChecks(); });
-    }).catch(function (e) { c.busy = null; c.error = errorText(e); renderChecks(); });
+      pollJob(r.job, function (m, st) {
+          c.busy = m;
+          // Tiles fill in as each check finishes; the page is drawn again only when one more is done.
+          var part = (st && st.partial) || [];
+          if (part.length !== (c.partial || []).length) { c.partial = part; renderChecks(); return; }
+          var p = $('chk-progress'); if (p) p.textContent = m;
+        },
+        function (s) { c.busy = null; c.partial = null; c.results = s.extra.results; c.headline = s.extra.headline; c.at = new Date().toISOString(); loadCheckMeta().then(renderChecks, renderChecks); },
+        function (e) { c.busy = null; c.partial = null; c.error = e; renderChecks(); });
+    }).catch(function (e) { c.busy = null; c.partial = null; c.error = errorText(e); renderChecks(); });
   }
   function setAuto(min) {
     var c = state.chk;
@@ -70,7 +76,7 @@
     if (c.showLimits) w.appendChild(limitsCard());
     if (c.error) w.appendChild(el('div', { className: 'error', text: c.error }));
     var trends = c.meta.trends || {};
-    var results = c.results;
+    var results = c.busy ? (c.partial || []) : c.results;
     var bad = 0, warn = 0, err = 0;
     (results || []).forEach(function (r) { if (r.status === 'bad') bad++; else if (r.status === 'warn') warn++; else if (r.status === 'error') err++; });
     if (c.busy) w.appendChild(el('div', { className: 'banner run' }, el('span', { className: 'spinner' }), el('span', { id: 'chk-progress', text: c.busy, style: 'flex:1' }), stopButton()));
@@ -84,7 +90,7 @@
     } else {
       var lastAt = null;
       Object.keys(trends).forEach(function (k) { var p = trends[k].points; if (p && p.length && (!lastAt || p[p.length - 1].at > lastAt)) lastAt = p[p.length - 1].at; });
-      w.appendChild(el('div', { className: 'banner idle' }, el('b', { text: lastAt ? 'Last checked ' + ago(lastAt) : 'Not checked yet' }), el('span', { text: 'Press "Run all checks". A full check takes from a few seconds to a few minutes on large tenants.' })));
+      w.appendChild(el('div', { className: 'banner idle' }, el('b', { text: lastAt ? 'Last checked ' + ago(lastAt) : 'Not checked yet' }), el('span', { text: 'Press "Run all checks". Each tile fills in as its check finishes. Most take seconds; on a large tenant the checks that read every identity can take much longer.' })));
     }
     var grid = el('div', { className: 'tiles-chk' });
     var byId = {};
@@ -96,7 +102,7 @@
       var st = off ? 'off' : r ? r.status : (tr.status || null);
       var stale = !r && st;
       var tile = el('button', { className: 'chk ' + (st ? STATUS[st][1] : 'none') + (c.selected === m.id ? ' sel' : '') + (stale ? ' stale' : ''), onclick: function () { c.selected = c.selected === m.id ? null : m.id; renderChecks(); } });
-      tile.appendChild(el('div', { className: 'chk-top' }, el('span', { className: 'chk-dot' }), el('span', { className: 'chk-label', text: m.label }), st ? el('span', { className: 'chk-st', text: STATUS[st][0] + (stale && !off ? ' (last time)' : '') }) : null));
+      tile.appendChild(el('div', { className: 'chk-top' }, el('span', { className: 'chk-dot' }), el('span', { className: 'chk-label', text: m.label }), c.busy && !r && !off ? el('span', { className: 'chk-st', text: 'checking\u2026' }) : st ? el('span', { className: 'chk-st', text: STATUS[st][0] + (stale && !off ? ' (last time)' : '') }) : null));
       var value = r ? r.value : (tr.points && tr.points.length ? tr.points[tr.points.length - 1].value : null);
       tile.appendChild(el('div', { className: 'chk-mid' }, el('b', { text: value === null || value === undefined ? '—' : fmtNum(value) }), el('span', { className: 'muted', text: value === 1 ? (m.unit === 'people' ? 'person' : m.unit.replace(/ies$/, 'y').replace(/s$/, '')) : m.unit }),
         el('span', { style: 'flex:1' }), sparkline(tr.points, 92, 30)));

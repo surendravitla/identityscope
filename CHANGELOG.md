@@ -2,6 +2,26 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.28.9
+
+After the first complete instant check on a tenant with about 130,000 identities (it ran to the
+end; the memory stop of 0.28.5 did not come back).
+
+- **Home page.** After connecting, IdentityScope opens on a Home page: a map of what it does by
+  the question you arrive with (every day, find an answer, before you change something, audits,
+  your setup). Every card opens a page that already existed. The IS logo at the top left brings
+  you back to it.
+- **Instant check: tiles fill in as each check finishes.** Before, every tile stayed empty until
+  the last check was done, which on a large tenant can be long after the others.
+- **The progress line names the checks that are still running**, and the check that reads every
+  identity says how far it is ("pass 1 of 2: 52,000"). Before, it named the check that had just
+  finished, which read as if that one were still running.
+- **Fewer calls to ISC.**
+  - *Waiting on identities who left* reads only running access requests (ISC's documented
+    `request-state=EXECUTING`), not every request ever made.
+  - Identities with accounts or access were read 250 at a time. Since 0.28.6 the size of the answer
+    limits a page, so those pages now also grow to 1,000 while the records are small.
+
 ## 0.28.8
 
 - **The scope list is now the list to select from: 28 read scopes, each one offered by ISC when

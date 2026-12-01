@@ -134,6 +134,8 @@ interface Job {
   stopped?: boolean;
   /** Stopped by the memory guard, not by the person. */
   memoryStop?: boolean;
+  /** Results that are ready while the job still runs (the instant check fills its tiles one by one). */
+  partial?: unknown[];
   /** What the memory guard tells the person: how full the memory was and what was running. */
   memoryMessage?: string;
   /** Things the person must know about the result, such as a list ISC cut short. */
@@ -709,6 +711,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         previous: history.previousChecks(tenantKey),
         only,
         onProgress: (m) => (job.progress = m),
+        onResult: ({ keys: _k, ...r }) => (job.partial ??= []).push(r),
       })).then(
         (results) => {
           if (job.stopped) {
@@ -2223,6 +2226,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       return send(res, 200, {
         state: job.state,
         progress: job.progress,
+        partial: job.state === 'running' ? job.partial : undefined,
         error: job.memoryStop && job.state === "error" ? job.memoryMessage : job.error,
         seconds: Math.round((Date.now() - job.started) / 100) / 10,
         extra: job.state === 'done' ? job.extra : undefined,

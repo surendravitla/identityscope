@@ -246,6 +246,8 @@ export interface RunChecksOptions {
   now?: Date;
   concurrency?: number;
   onProgress?: (message: string) => void;
+  /** Called with each check's result as soon as that check is done, in the order they finish. */
+  onResult?: (result: CheckResult) => void;
   /** Where the end date of people is kept, for "Active after end date". */
   people?: PeopleEndingSettings;
   /** Accepted exceptions still in force: check id → row keys to leave out. */
@@ -283,7 +285,7 @@ function topAgain(_spec: CheckSpec, before: Measured, after: Measured): { label:
   return top;
 }
 
-async function measure(spec: CheckSpec, s: CheckSetting, o: RunChecksOptions): Promise<Measured> {
+async function measure(spec: CheckSpec, s: CheckSetting, o: RunChecksOptions, note: (text: string) => void = () => undefined): Promise<Measured> {
   const t = o.transport;
   const now = o.now ?? new Date();
   const days = s.days;
@@ -391,10 +393,16 @@ async function measure(spec: CheckSpec, s: CheckSetting, o: RunChecksOptions): P
       // Two passes over ISC, keeping nobody in memory: count first, then compare.
       const jw = joinerWork({ now });
       const lw = leaverWork();
-      for await (const p of eachPerson(t, { access: false, attributes: [] })) jw.count(p);
+      let read = 0;
+      for await (const p of eachPerson(t, { access: false, attributes: [] })) {
+        jw.count(p);
+        if (++read % 1000 === 0) note(`reading every identity, pass 1 of 2: ${read.toLocaleString('en-US')}`);
+      }
+      read = 0;
       for await (const p of eachPerson(t, { access: false, attributes: [] })) {
         jw.check(p);
         lw.add(p);
+        if (++read % 1000 === 0) note(`reading every identity, pass 2 of 2: ${read.toLocaleString('en-US')}`);
       }
       const j = jw.done();
       const l = lw.done();
@@ -464,6 +472,18 @@ export async function runChecks(o: RunChecksOptions): Promise<CheckResult[]> {
   const out: CheckResult[] = new Array(specs.length);
   let next = 0;
   let done = 0;
+  // The progress line names the checks that are still running, not the one that just finished:
+  // on a large tenant one check can run long after the others are done.
+  const running = new Map<string, string>();
+  const detail = new Map<string, string>();
+  const say = () => {
+    const names = [...running].map(([id, label]) => (detail.get(id) ? `${label} (${detail.get(id)})` : label));
+    o.onProgress?.(`Checked ${done} of ${specs.length}${names.length ? `. Still running: ${names.join(', ')}` : ''}`);
+  };
+  const note = (id: string, text: string) => {
+    detail.set(id, text);
+    say();
+  };
   const worker = async () => {
     while (next < specs.length) {
       const i = next++;
@@ -471,7 +491,8 @@ export async function runChecks(o: RunChecksOptions): Promise<CheckResult[]> {
       const s = { ...spec.defaults, ...(o.settings?.[spec.id] ?? {}) } as Required<Pick<CheckSetting, 'warn' | 'bad'>> & CheckSetting & { days: number | undefined };
       const prev = o.previous?.[spec.id];
       const started = Date.now();
-      o.onProgress?.(`Checking: ${spec.label}`);
+      running.set(spec.id, spec.label);
+      say();
       const params: Record<string, unknown> = {};
       if (spec.daysParam && s.days !== undefined) params[spec.daysParam] = s.days;
       const base = {
@@ -485,7 +506,7 @@ export async function runChecks(o: RunChecksOptions): Promise<CheckResult[]> {
         previous: prev?.value ?? null,
       };
       try {
-        const measured = await measure(spec, s, o);
+        const measured = await measure(spec, s, o, (text) => note(spec.id, text));
         const keyCols = spec.keyColumns ?? [0, 1, 2];
         const keyOf = (r: Cell[]) => keyCols.map((k) => (r[k] === null || r[k] === undefined ? '' : String(r[k]))).join(' | ');
         // Accepted exceptions: those rows are left out, and the count goes down with them
@@ -521,7 +542,10 @@ export async function runChecks(o: RunChecksOptions): Promise<CheckResult[]> {
         out[i] = { ...base, status: 'error', value: null, newCount: 0, newItems: [], summary: msg, error: msg, top: [], columns: [], rows: [], keys: prev?.keys ?? [], rowKeys: [], accepted: 0, durationMs: Date.now() - started };
       }
       done++;
-      o.onProgress?.(`Checked ${done} of ${specs.length}: ${spec.label}`);
+      running.delete(spec.id);
+      detail.delete(spec.id);
+      o.onResult?.(out[i]!);
+      say();
     }
   };
   await Promise.all(Array.from({ length: Math.min(o.concurrency ?? 3, specs.length) }, worker));

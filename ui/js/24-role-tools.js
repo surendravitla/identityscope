@@ -2,7 +2,7 @@
   function pollJob(id, onProgress, onDone, onError, misses) {
     state.activeJob = id;
     api('/api/jobs/' + id).then(function (s) {
-      if (s.state === 'running') { onProgress(s.progress + ' · ' + s.seconds + 's'); setTimeout(function () { pollJob(id, onProgress, onDone, onError); }, 800); }
+      if (s.state === 'running') { onProgress(s.progress + ' · ' + s.seconds + 's', s); setTimeout(function () { pollJob(id, onProgress, onDone, onError); }, 800); }
       else if (s.state === 'error') onError(s.error);
       else onDone(s);
     }).catch(function (e) {

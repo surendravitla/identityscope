@@ -12,6 +12,7 @@ const version = JSON.parse(readFileSync('package.json', 'utf8')).version;
 
 // key -> [where to find it, button to press, an example of what you get]
 const AT = {
+  home: ['Home (the IS logo at the top left)', 'Any card', 'Click “Preview a role change” to open that page; every card leads to one page of the top menu.'],
   reports: ['Reports', 'Preview or Run report', 'Pick “Terminated identities with active accounts”, press Run report: one row per identity and account, e.g. “Carl Diaz · Active Directory · carl.diaz · enabled”. Download as Excel.'],
   schedules: ['Schedules', 'New schedule', 'Run “Provisioning failures” every weekday at 07:00 and send it to the IAM team’s active ISC identities.'],
   checks: ['Instant check', 'Run all checks', 'A red tile “Provisioning failures: 37 (12 new)” with a link to the rows behind it.'],

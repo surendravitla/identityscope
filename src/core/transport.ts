@@ -355,10 +355,9 @@ export async function* pageSearch(
   // How large a record is differs a lot between tenants: an identity with its access, or an
   // account activity with hundreds of attribute changes, can be hundreds of kilobytes. So the
   // first page is small (100), and the size of what arrives decides the following pages: they
-  // double while pages stay small, up to 1,000 (250 for identities with accounts or access), and
-  // shrink when a page arrives larger than PAGE_BIG. One page never fills the memory.
-  const heavy = indices.includes('identities') && (!options.fields || options.fields.some((f) => /^(access|accounts|apps|ownsAccess|owns)\b/.test(f)));
-  let most = Math.min(options.pageSize ?? (heavy ? 250 : 1000), 10_000);
+  // double while pages stay small, up to 1,000, and shrink when a page arrives larger than
+  // PAGE_BIG. One page never fills the memory, and small records are read in few calls.
+  let most = Math.min(options.pageSize ?? 1000, 10_000);
   let pageSize = Math.min(most, PAGE_FIRST);
   const max = options.max ?? Infinity;
   let after: string | undefined;

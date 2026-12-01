@@ -337,6 +337,6 @@ describe('search pages of very large records', () => {
     asked.length = 0;
     sent = 0;
     for await (const _ of pageSearch(t as never, ['identities'], '*')) void _;
-    assert.deepEqual(asked.slice(0, 4), [100, 200, 250, 250], 'with accounts and access they stop at 250');
+    assert.deepEqual(asked.slice(0, 5), [100, 200, 400, 800, 1000], 'the size of the answer decides, not the kind of record');
   });
 });

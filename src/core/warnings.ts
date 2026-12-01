@@ -272,7 +272,9 @@ export async function stuckOnLeavers(t: Transport, o: { now?: Date; onProgress?:
   o.onProgress?.('Reading pending access requests...');
   try {
     const pending: { item: string; ownerId?: string; ownerName?: string; age: number }[] = [];
-    for await (const r of pageList(t, '/access-request-status/v1', {}, { max: 50_000 })) {
+    // ISC documents one state filter for this list, "request-state=EXECUTING": a request waiting
+    // on an approver is still executing, so only those are read instead of every request ever made.
+    for await (const r of pageList(t, '/access-request-status/v1', { 'request-state': 'EXECUTING' }, { max: 50_000 })) {
       if (!OPEN_REQUEST.has(String(r['state'] ?? '').toUpperCase())) continue;
       const created = str(r['created']) ? new Date(String(r['created'])) : now;
       for (const a of arr(r['approvalDetails']).map(obj)) {

@@ -91,7 +91,7 @@ describe('built-in reports against a simulated tenant', () => {
     const r = await run('application-accounts', { sources: ['src-ad'] });
     assert.equal(r.rows.length, FILLER_COUNT + 2, 'User 0004 (missed joiner) and User 0007 (pre-hire) have no AD account');
     const searches = mock.log.slice(before).filter((l) => l.path === '/search/v1');
-    assert.equal(searches.length, 12, '2,604 identities with their accounts: pages of 100, 200, then 250');
+    assert.equal(searches.length, 6, '2,604 identities with their accounts: pages of 100, 200, 400, 800, then 1,000');
     const bodies = searches.map((s) => s.body as { searchAfter?: string[]; sort: string[] });
     assert.equal(bodies[0]!.searchAfter, undefined);
     assert.ok(bodies[1]!.searchAfter?.[0], 'second page continues after the last id');

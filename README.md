@@ -92,7 +92,8 @@ Opens the report screen in your browser (http://localhost:4317). It runs only on
 (127.0.0.1), with a random key in the address so other web sites cannot use it. Your client secret stays
 in that process's memory and is never sent to the page.
 
-The screen has a searchable gallery of the ready-made reports and a point-and-click **report
+After connecting you land on **Home**, a map of the pages by the question you arrive with; the IS
+logo at the top left brings you back to it. The **Reports** page has a searchable gallery of the ready-made reports and a point-and-click **report
 designer**: pick what a row is (identities, identities and their accounts or access, accounts, entitlements,
 roles, access profiles, sources, audit events, requests, review decisions, campaigns), add filters,
 choose columns or counts, sort, preview and save. Fields and value suggestions come from a sample of

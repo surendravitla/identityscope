@@ -161,3 +161,27 @@ describe('lookups', () => {
     assert.equal(d.usedBy.accessProfiles, 1, 'Finance Apps is on Salesforce');
   });
 });
+
+describe('instant check while it runs', () => {
+  it('hands over each result when it is ready and names the checks still running', async () => {
+    const { runChecks } = await import('../core/checks.js');
+    const { findBuiltin } = await import('../reports/library.js');
+    const { startMockIsc } = await import('./mock-isc.js');
+    const { HttpTransport } = await import('../core/http-transport.js');
+    const mock = await startMockIsc();
+    try {
+      const transport = new HttpTransport({ baseUrl: mock.url, clientId: 'test-client', clientSecret: 'test-secret' });
+      const ready: string[] = [];
+      const said: string[] = [];
+      const results = await runChecks({ transport, loadReport: (id) => findBuiltin(id)!, only: ['va-clusters', 'sources-in-error', 'lifecycle-gaps'], onResult: (r) => ready.push(r.id), onProgress: (m) => said.push(m) });
+      assert.equal(results.length, 3);
+      assert.deepEqual([...ready].sort(), ['lifecycle-gaps', 'sources-in-error', 'va-clusters'], 'every result was handed over once');
+      assert.ok(said.some((m) => /Still running: .*Joiner/.test(m) || /Still running: /.test(m)), 'the line names what is still running');
+      assert.ok(said.some((m) => /reading every identity, pass [12] of 2: [\d,]+/.test(m)), 'the long check says how far it is');
+      assert.match(said[said.length - 1]!, /^Checked 3 of 3$/);
+      assert.ok(!said.some((m) => /^Checked \d+ of \d+: /.test(m)), 'never the name of the check that just finished, which read as if it were still running');
+    } finally {
+      await mock.close();
+    }
+  });
+});
