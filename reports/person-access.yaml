@@ -1,9 +1,9 @@
 id: person-access
-name: Everything a person can access
+name: All access of an identity
 description: >-
-  All roles, access profiles and entitlements of the people you name (username or email), with
+  All roles, access profiles and entitlements of the identities you name (username or email), with
   how each was granted. Useful for investigations and access reviews.
-category: People
+category: Identities
 tags: [investigation, helpdesk]
 params:
   people:
@@ -21,7 +21,7 @@ expand:
   path: identity.access
   as: access
 columns:
-  - { field: identity.displayName, label: Person }
+  - { field: identity.displayName, label: Identity }
   - { field: access.type, label: Type }
   - { field: access.displayName, label: Access }
   - { field: access.source.name, label: Source }

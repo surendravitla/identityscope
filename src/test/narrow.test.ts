@@ -87,7 +87,7 @@ describe('asking ISC for less (narrowing)', () => {
     }
   });
 
-  it('"Active people without a manager" no longer reads every identity', async () => {
+  it('"Active identities without a manager" no longer reads every identity', async () => {
     const mock = await startMockIsc();
     try {
       const t = new HttpTransport({ baseUrl: mock.url, clientId: 'test-client', clientSecret: 'test-secret' });

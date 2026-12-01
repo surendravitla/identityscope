@@ -7,9 +7,9 @@
     var w = el('div', { className: 'wrap', style: 'max-width:1240px' });
     outer.appendChild(w);
     w.appendChild(el('div', { className: 'rhead', style: 'margin-bottom:4px' }, el('span', { className: 'cat-ico', style: 'color:#2457d6;background:#eaf0fd' }, icon('search')),
-      el('div', {}, el('h2', { text: 'Lookup' }), el('p', { className: 'desc', text: 'Everything about one person or one source on one page. Read-only.' }))));
+      el('div', {}, el('h2', { text: 'Lookup' }), el('p', { className: 'desc', text: 'Everything about one identity or one source on one page. Read-only.' }))));
     var tabs = el('div', { className: 'tabs' });
-    [['person', 'Person', 'people'], ['source', 'Source', 'db'], ['ownership', 'Ownership', 'layers']].forEach(function (t) {
+    [['person', 'Identity', 'people'], ['source', 'Source', 'db'], ['ownership', 'Ownership', 'layers']].forEach(function (t) {
       tabs.appendChild(el('button', { className: 'tab' + (L.tab === t[0] ? ' active' : ''), onclick: function () { L.tab = t[0]; renderLookup(); } }, icon(t[2]), t[1]));
     });
     w.appendChild(tabs);
@@ -92,7 +92,7 @@
       p.access.map(function (a) { return [a.type, a.name, a.source, yesNo(a.privileged), a.type === 'ENTITLEMENT' ? (a.direct ? 'Yes' : 'Through a role or access profile') : 'Yes']; }))));
     box.appendChild(timelineSection(p));
     box.appendChild(section('Access requests', p.requests.length, simpleTable(['Submitted', 'Access', 'Type', 'State'], p.requests.map(function (r) { return [when(r.created), r.name, r.type, r.state]; }))));
-    box.appendChild(section('Audit events about this person (30 days)', p.events.length, simpleTable(['Time', 'Event', 'Status', 'By'], p.events.map(function (e) { return [when(e.created), e.name, e.status, e.actor]; }))));
+    box.appendChild(section('Audit events about this identity (30 days)', p.events.length, simpleTable(['Time', 'Event', 'Status', 'By'], p.events.map(function (e) { return [when(e.created), e.name, e.status, e.actor]; }))));
     box.appendChild(section('Identity attributes', p.attributes.length, simpleTable(['Attribute', 'Value'], p.attributes.map(function (a) { return [a.name, a.value]; }))));
     return box;
   }
@@ -139,7 +139,7 @@
       el('div', { className: 'kv', style: 'margin-top:6px' }, el('span', { text: s.type || '' }), el('span', { text: 'Owner: ' + (s.owner || 'none') }), el('span', { text: s.authoritative ? 'Authoritative' : 'Not authoritative' }), s.description ? el('span', { text: s.description }) : null)));
     var cnt = d.counts;
     var stat = function (v, label, cls) { return el('div', { className: 'bigstat' + (cls ? ' ' + cls : '') }, el('b', { text: v === null ? '—' : fmtNum(v) }), el('span', { text: label })); };
-    box.appendChild(el('div', { className: 'bigstats' }, stat(cnt.accounts, 'accounts'), stat(cnt.uncorrelated, 'not linked to a person', cnt.uncorrelated ? 'lose' : ''), stat(cnt.entitlements, 'entitlements'), stat(cnt.entitlementsWithoutOwner, 'entitlements without owner', cnt.entitlementsWithoutOwner ? 'lose' : ''),
+    box.appendChild(el('div', { className: 'bigstats' }, stat(cnt.accounts, 'accounts'), stat(cnt.uncorrelated, 'not linked to an identity', cnt.uncorrelated ? 'lose' : ''), stat(cnt.entitlements, 'entitlements'), stat(cnt.entitlementsWithoutOwner, 'entitlements without owner', cnt.entitlementsWithoutOwner ? 'lose' : ''),
       el('div', { className: 'bigstat' }, el('b', { text: s.lastSuccess ? ago(s.lastSuccess) : 'none' }), el('span', { text: 'last successful aggregation (30 days)' }))));
     var open = function (id, params) { return el('button', { className: 'btn sm', onclick: function () {
       var rep = state.reports.filter(function (x) { return x.definition.id === id; })[0];

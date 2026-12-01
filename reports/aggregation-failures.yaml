@@ -1,5 +1,5 @@
 id: aggregation-failures
-name: Aggregation failures (daily)
+name: Failed aggregations (daily)
 description: >-
   Account and entitlement aggregations that failed in the last days, by source, with the details
   ISC recorded. A failed aggregation means ISC is working with old data for that source.

@@ -149,7 +149,7 @@ export async function personDetail(t: Transport, id: string, now = new Date(), d
   const pending = requests.filter((r) => /EXECUTING|PENDING/i.test(r.state ?? ''));
   if (pending.length) flags.push({ level: 'info', text: `${pending.length} access request${pending.length > 1 ? 's' : ''} still in progress.` });
   if (!doc['manager']) flags.push({ level: 'warn', text: 'No manager: approvals and reviews that go to the manager will not reach anyone.' });
-  if (!doc['email']) flags.push({ level: 'warn', text: 'No email address: notifications cannot reach this person.' });
+  if (!doc['email']) flags.push({ level: 'warn', text: 'No email address: notifications cannot reach this identity.' });
   if (!flags.length) flags.push({ level: 'info', text: 'Nothing unusual found.' });
 
   return {

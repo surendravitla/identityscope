@@ -1,15 +1,15 @@
 id: identities-by-lifecycle-state
-name: People by lifecycle state
+name: Number of identities per lifecycle state
 description: >-
   How many identities are in each lifecycle state, per identity profile. A quick picture of
   joiners, movers and leavers, and of identities with no lifecycle state at all.
-category: People
+category: Identities
 tags: [overview, lifecycle]
 from:
   dataset: identities
 group:
   by: [identity.attributes.cloudLifecycleState, identity.identityProfile.name]
-  countLabel: People
+  countLabel: Identities
 columns:
   - { field: identity.attributes.cloudLifecycleState, label: Lifecycle state }
   - { field: identity.identityProfile.name, label: Identity profile }

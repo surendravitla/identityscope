@@ -163,7 +163,7 @@ export async function transformImpact(t: Transport, onProgress?: (m: string) => 
     }
   }
   if (refused) notes.push(`The provisioning policies of ${refused} source${refused === 1 ? '' : 's'} could not be read (no permission), so uses there are not shown.`);
-  onProgress?.('Counting people per identity profile...');
+  onProgress?.('Counting identities per identity profile...');
   const profileIds = [...new Map(mappings.map((m) => [m.profileId, m.profile])).entries()];
   const people = new Map<string, number | null>();
   for (const [id] of profileIds) people.set(id, await peopleIn(t, id));

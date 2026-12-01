@@ -1,7 +1,7 @@
 id: accounts-by-source
-name: Accounts and uncorrelated accounts by source
+name: Number of accounts per source (with uncorrelated)
 description: >-
-  For every source, how many accounts it has and how many are not linked to any person. Uses ISC's
+  For every source, how many accounts it has and how many are not linked to any identity. Uses ISC's
   own totals, so it takes seconds even on tenants with millions of accounts.
 category: Hygiene
 tags: [orphan, inventory, data-quality]

@@ -250,7 +250,7 @@ const KIND: Record<string, string> = {
   ACCESS_PROFILE_OWNER: 'Access profile owner',
   ENTITLEMENT_OWNER: 'Entitlement owner',
   SOURCE_OWNER: 'Source owner',
-  MANAGER: 'Manager of the person',
+  MANAGER: 'Manager of the identity',
   GOVERNANCE_GROUP: 'Governance group',
   WORKFLOW: 'Workflow',
 };
@@ -598,7 +598,7 @@ export async function revokesNotDone(t: Transport, o: { now?: Date; days?: numbe
   const holds = new Map<string, { ids: Set<string>; roleOrProfile: boolean }>();
   const ids = [...new Set(pending.map((p) => p.personId))];
   for (let i = 0; i < ids.length; i += 50) {
-    o.onProgress?.(`Checking current access (${Math.min(i + 50, ids.length)} of ${ids.length} people)...`);
+    o.onProgress?.(`Checking current access (${Math.min(i + 50, ids.length)} of ${ids.length} identities)...`);
     const batch = ids.slice(i, i + 50);
     for await (const d of pageSearch(t, ['identities'], `id:(${batch.map((x) => JSON.stringify(x)).join(' OR ')})`, { fields: ['id', 'access'], max: 100 })) {
       const access = arr(d['access']).map(obj);
@@ -617,7 +617,7 @@ export async function revokesNotDone(t: Transport, o: { now?: Date; days?: numbe
   }
   rows.sort((a, b) => Number(b.status === 'still held') - Number(a.status === 'still held') || (b.daysSinceSignOff ?? -1) - (a.daysSinceSignOff ?? -1));
   const stillHeld = rows.filter((r) => r.status === 'still held').length;
-  notes.push('ISC removes revoked access only after the reviewer signs off. “Still held” items were signed off but the person still has them: the removal failed, is still running, or the item is also granted another way (a role, an access profile or a direct assignment).');
+  notes.push('ISC removes revoked access only after the reviewer signs off. “Still held” items were signed off but the identity still has them: the removal failed, is still running, or the item is also granted another way (a role, an access profile or a direct assignment).');
   if (!pending.length) notes.push(`No revoke decisions in the campaigns of the last ${days} days that this sign-in can see (a certification admin sees all).`);
   return { campaigns, rows, totals: { revokes: pending.length, removed, stillHeld, notSignedOff: rows.length - stillHeld }, notes };
 }

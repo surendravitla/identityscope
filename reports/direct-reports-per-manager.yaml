@@ -1,9 +1,9 @@
 id: direct-reports-per-manager
-name: Direct reports per manager
+name: Number of direct reports per manager
 description: >-
-  How many active people report to each manager, largest teams first. Managers with very large
+  How many active identities report to each manager, largest teams first. Managers with very large
   teams are slow reviewers in manager certifications.
-category: People
+category: Identities
 tags: [manager, organisation, overview]
 from:
   dataset: identities

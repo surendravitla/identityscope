@@ -223,7 +223,7 @@ export class HttpTransport implements Transport {
       }
       const headers: Record<string, string> = {};
       res.headers.forEach((v, k) => (headers[k.toLowerCase()] = v));
-      return { data: text === '' ? null : JSON.parse(text), headers };
+      return { data: text === '' ? null : JSON.parse(text), headers, bytes: text.length };
     }
   }
 

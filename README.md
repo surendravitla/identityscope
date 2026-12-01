@@ -93,7 +93,7 @@ Opens the report screen in your browser (http://localhost:4317). It runs only on
 in that process's memory and is never sent to the page.
 
 The screen has a searchable gallery of the ready-made reports and a point-and-click **report
-designer**: pick what a row is (people, people and their accounts or access, accounts, entitlements,
+designer**: pick what a row is (identities, identities and their accounts or access, accounts, entitlements,
 roles, access profiles, sources, audit events, requests, review decisions, campaigns), add filters,
 choose columns or counts, sort, preview and save. Fields and value suggestions come from a sample of
 your own tenant, so custom identity attributes are offered too. Any filter can be marked **"ask each
@@ -103,8 +103,8 @@ time the report runs"**, which turns it into an option for the people who run or
 tile for each: provisioning errors (with their top causes), failed aggregations, sources not
 aggregated, sources in error or without owner, identities with processing errors, stuck access
 requests, leavers with enabled accounts, certification campaigns at risk, growth of uncorrelated
-accounts, API credentials, access ending soon, items waiting on people who left, ISC admins who left,
-and (once set up) people active after their end date. Each tile shows what is new since the previous check and a trend line; click it for the
+accounts, API credentials, access ending soon, items waiting on identities who left, ISC admins who left,
+and (once set up) identities active after their end date. Each tile shows what is new since the previous check and a trend line; click it for the
 rows and a link to the full report. **Limits** sets when a check turns amber or red, its period, or
 switches it off. The page can refresh itself every few minutes, for a team screen. The numbers and
 the identifiers of rows already seen are kept on this computer in `history.json` (no report data),
@@ -123,13 +123,13 @@ the hard way. Its tabs:
 - **Service accounts**: service and machine accounts without an owner, with an owner who left, or
   not used for a long time, and who owns which. Uses Machine Identity Security when the tenant has
   it; otherwise the accounts ISC marks as machine accounts.
-- **Several accounts**: people with more than one account on the same source; on the authoritative
+- **Several accounts**: identities with more than one account on the same source; on the authoritative
   source this usually means a duplicate HR record or a rehire.
-- **Password failures**: password changes, resets and syncs that failed, per person and source.
+- **Password failures**: password changes, resets and syncs that failed, per identity and source.
 - **Threat signals** (eight tabs; signals to look at, not verdicts):
-  - **Risk by person**: the signals of the other threat tabs added up per person, so someone who
+  - **Risk by identity**: the signals of the other threat tabs added up per identity, so someone who
     shows on several comes first.
-  - **Privileged access gained**: privileged entitlements a person holds now and did not hold at
+  - **Privileged access gained**: privileged entitlements an identity holds now and did not hold at
     the previous look, each checked against what ISC itself provisioned in between. "No ISC record"
     means it was granted on the application. The first run only remembers who holds what
     (identity and entitlement IDs, in an owner-only file on this computer); findings appear from
@@ -142,19 +142,19 @@ the hard way. Its tabs:
     source safety settings, password and SOD policies, event subscriptions, anything removed) and
     API clients and tokens created since, compared with an earlier configuration snapshot on this
     computer, with who made the change where ISC's audit log names someone.
-  - **Sign-in signals**: many failed sign-ins for one person in a day, a successful sign-in right
-    after a run of failures, sign-ins by people who have left, and (when the events carry one) a
-    network address trying many people. From ISC's own sign-in events; sign-ins handled by a
+  - **Sign-in signals**: many failed sign-ins for one identity in a day, a successful sign-in right
+    after a run of failures, sign-ins by identities who have left, and (when the events carry one) a
+    network address trying many identities. From ISC's own sign-in events; sign-ins handled by a
     separate identity provider are recorded there, not in ISC.
-  - **Self-approvals**: access requests approved by the person who gets the access, or by whoever
+  - **Self-approvals**: access requests approved by the identity who gets the access, or by whoever
     requested it for someone else.
   - **Admin activity**: changes to tenant settings, sources, users and access items by who made
     them, with people who have left and non-person actors (API clients, tokens) marked.
-  - **Access spikes**: people given unusually many access items in one day.
+  - **Access spikes**: identities given unusually many access items in one day.
 - **Mass changes**: provisioning per day (all changes, disables, deletes, new accounts, removed access),
   with today or yesterday flagged when it is far above the usual day, and the sources behind a spike.
   A bad HR file or transform can change thousands of accounts overnight.
-- **Provisioning loops**: the same change for the same person and source sent again and again (an
+- **Provisioning loops**: the same change for the same identity and source sent again and again (an
   attribute sync that never sticks, a request ISC keeps re-sending).
 - **Changed outside ISC**: accounts disabled on the application although ISC never disabled them, and
   accounts enabled again after ISC disabled them. Compared with every disable and enable ISC still
@@ -164,7 +164,7 @@ the hard way. Its tabs:
   aggregated) are left out and named.
 - **Group approvals**: access approvals waiting on a governance group, with how many members can
   still approve; "nobody can approve" when all have left.
-- **Manager left**: active people, contractors included, whose manager or sponsor has left or is not
+- **Manager left**: active identities, contractors included, whose manager or sponsor has left or is not
   in ISC. Narrow it with a search query.
 - **Coming up**: who starts or ends in the next days (by the start-date and end-date attributes you
   name), the lifecycle state they are in now and what the states of their identity profile are set
@@ -173,10 +173,10 @@ the hard way. Its tabs:
 - **Stuck requests**: access requests still running after a day (or the limit you pick), the phase
   each waits in and on whom, next to the sources ISC keeps re-sending the same change to, because a
   churning source delays everything queued behind it.
-- **Missed joiners**: active people missing an account on a source that nearly everyone in their
+- **Missed joiners**: active identities missing an account on a source that nearly everyone in their
   identity profile has (birthright accounts are worked out per profile, nothing to set up), and
-  optionally people past their start date still in a pre-hire lifecycle state.
-- **Missed leavers**: people whose account on their own HR source is disabled while ISC treats them as
+  optionally identities past their start date still in a pre-hire lifecycle state.
+- **Missed leavers**: identities whose account on their own HR source is disabled while ISC treats them as
   active, and leavers who still have enabled accounts, roles or access profiles.
 - **Accounts expiring**: accounts whose expiry date is close (Active Directory `accountExpires`, or
   any date attribute you name, on the sources you pick), and expired accounts ISC still shows as
@@ -185,7 +185,7 @@ the hard way. Its tabs:
   MM/dd/yyyy and dd/MM/yyyy with or without a time (day-first is detected per source), and dates
   with a month name (24-Dec-2026, Thu Dec 24 00:00:00 UTC 2026). The result says how many accounts
   never expire, how many have no value, and shows any value it could not read.
-- **Revokes not done**: items a reviewer revoked in a certification that the person still holds after
+- **Revokes not done**: items a reviewer revoked in a certification that the identity still holds after
   sign-off (the removal failed, is still running, or the item also comes another way), and revokes
   still waiting for sign-off.
 - **Access ending**: access granted with an end date (from completed access requests), which ISC
@@ -194,19 +194,19 @@ the hard way. Its tabs:
   someone who left or is no longer in ISC. They do not move until someone reassigns them.
 - **Review deadlines**: open certifications due within the days you choose, per reviewer, with
   decisions left. Copy the reviewers' emails or open an email draft with them in BCC.
-- **End dates**: active people whose end date (an identity attribute you name, e.g. for contractors)
-  is near, and people still active after it. Saving the attribute turns on its instant check tile.
+- **End dates**: active identities whose end date (an identity attribute you name, e.g. for contractors)
+  is near, and identities still active after it. Saving the attribute turns on its instant check tile.
 - **ISC admins**: everyone with a user level in ISC itself (Org admin, Source admin, Help desk and
   others), who of them has left, and who is new since the last look. Evidence for a yearly admin
   review.
-- **Mover leftovers**: access that almost no one else in the person's group has, often left over from a
+- **Mover leftovers**: access that almost no one else in the identity's group has, often left over from a
   previous job.
 - **Access catalog**: requestable entitlements, access profiles and roles without a description or
   owner, or whose owner left, with a score per source; and **Nobody has it**: roles and access profiles
   that no identity holds (counted one by one with ISC's search), candidates to retire or roles whose
   criteria match nobody.
-- **Identity data**: active people without a manager, email or an attribute you choose, and emails
-  used by more than one person (often duplicates or test accounts).
+- **Identity data**: active identities without a manager, email or an attribute you choose, and emails
+  used by more than one identity (often duplicates or test accounts).
 - **Identity count**: identities and active identities, new identities per month for a year, and
   when you reach your licensed number at the current pace. Scheduled instant checks keep one count
   per day on this computer (`identity-counts.json`), so the pace becomes a net change after four weeks.
@@ -218,23 +218,23 @@ All of it uses scopes you already have (`sp:search:read`, `idn:access-request-st
 
 - **Review coverage**: which sources and privileged entitlements a certification reviewed in the last
   6, 12 or 24 months, and which none did.
-- **Access outliers**: active people with far more access items than the median of their group
+- **Access outliers**: active identities with far more access items than the median of their group
   (department by default, or any attribute), as a place to start reviews.
 - **Provisioning speed**: how long account changes take per source (median, 90%, longest), and access
   removals (disable, delete) that took longer than your limit or are still not done.
 
-- **Admin accounts**: admin, service and test accounts (by words in the account name) linked to a person.
+- **Admin accounts**: admin, service and test accounts (by words in the account name) linked to an identity.
 - **Request trail**: every access request of the period with each approval step: who decided, the
   decision, their comment and when, the original approver when a step was forwarded, and how the
-  request ended. Filter by access item and person; the download has one row per step, ready as
+  request ended. Filter by access item and identity; the download has one row per step, ready as
   approval evidence. Also shows how fast each approver decides (usual time, slowest, waiting now),
   and is a schedulable report, *Access request audit trail*.
 - **Approver chain**: who approves a request, in what order, and who approves a revoke, for every
   access profile, role and requestable entitlement (at most 300, one call each). Flags requestable
   access that needs no approval, owner steps without an owner, and governance groups that are empty
   or deleted.
-- **Outside roles**: entitlements active people hold directly instead of through a role or access
-  profile, by entitlement (how many holders got it directly) and by person. Privileged first.
+- **Outside roles**: entitlements active identities hold directly instead of through a role or access
+  profile, by entitlement (how many holders got it directly) and by identity. Privileged first.
 - **What is in every role**: one row per role, access profile and entitlement, with owner and source,
   to filter and download. Flags empty roles, empty access profiles and references that no longer
   exist.
@@ -242,12 +242,12 @@ All of it uses scopes you already have (`sp:search:read`, `idn:access-request-st
   and whether the new reviewer is still here.
 - **Leaver removal times**: per leaver, when leaving started (the lifecycle state change event, or
   the first disable ISC sent), how long each account took to be disabled, and which accounts are
-  still enabled. The per-person figure auditors ask for.
+  still enabled. The per-identity figure auditors ask for.
 - **Attribute changes**: who changed manager, department, title, lifecycle state or any attribute you
   name, from what to what. ISC keeps no attribute history without the Identity History add-on, so
   IdentityScope remembers the values at each look (on this computer, owner-only, values of the chosen
   attributes only) and lists the changes between looks.
-- **Entitlement owners**: each owner with what they own and how many people hold each item; owners
+- **Entitlement owners**: each owner with what they own and how many identities hold each item; owners
   who left come first. Filter by owner and download to give each owner their own list.
 - **Exceptions**: a register of accepted findings. Accept an item from an instant check tile with a
   reason, who accepted it and an end date (at most two years); until then it is left out of that
@@ -268,7 +268,7 @@ problems and failed workflow runs. The header shows how many API calls the scree
 and overdue reviews; and reviews that may be rubber-stamped (everything approved and signed off
 within minutes, or a large review without a single revoke). Excel download of the reviewer table.
 
-- **Separation of duties**: write rules for access one person should not hold together ("SF Admin
+- **Separation of duties**: write rules for access one identity should not hold together ("SF Admin
   (Salesforce)" on one side, "Approve Payments" on the other; entitlements, access profiles or roles,
   with or without the source). IdentityScope lists everyone who holds both sides, however they got the
   access. Rules are kept on this computer (`settings.json`); they work without ISC's own SOD policies.
@@ -292,7 +292,7 @@ down from 40 to 4 (-90%)", and the tenant's size today. Download it as a standal
 print to PDF. It is built from the instant checks recorded on this computer, so schedule the instant
 check daily.
 
-- **License reclaim**: enabled accounts of people who left (authoritative sources and disabled
+- **License reclaim**: enabled accounts of identities who left (authoritative sources and disabled
   accounts are skipped) and accounts nobody signed in with for 90 days or more, per application, with
   the possible saving per month and per year. Enter a monthly cost per account for paid applications
   and, per source, the account attribute that holds the last sign-in (for example
@@ -329,7 +329,7 @@ this computer or only reads ISC: nothing is created, changed, tested or started 
   when only ISC can know them (custom rules, username uniqueness, some phone and country formats) and
   the engine lists what it assumed where SailPoint's documentation is silent. Keep **test cases** per
   transform (saved in `lab-tests.json` on this computer) and run them all at once. **Try it on real
-  people** reads up to 2,000 people with their accounts and works the value out for each; with an
+  identities** reads up to 2,000 identities with their accounts and works the value out for each; with an
   attribute to compare, it shows where the result differs from what ISC holds now, which checks a
   change before you make it, and checks the engine against your own tenant. The engine matches 31 of
   the 34 runnable examples in SailPoint's transform documentation; the other three are formats only
@@ -350,7 +350,7 @@ this computer or only reads ISC: nothing is created, changed, tested or started 
   (Identity Attributes Changed, Identity Created, Access Request Submitted, Account Aggregation
   Completed).
 - **Account create preview**: what a source's create (or update, enable, disable) policy would produce
-  for one person, field by field, worked out with the Transform lab engine. Required fields that would
+  for one identity, field by field, worked out with the Transform lab engine. Required fields that would
   be empty are flagged; password fields are never worked out or shown; generators and rules are marked
   as only known to ISC.
 
@@ -361,7 +361,7 @@ this computer or only reads ISC: nothing is created, changed, tested or started 
   it. Unused rules are cleanup candidates; rules used but missing fail when they are called.
 - **Transforms** (where each is used): before you change a transform, every identity profile mapping, other transform
   and source provisioning policy that uses it, also through chains of transforms ("through Clean
-  Name → Build Email"), and how many people those identity profiles cover. Lists transforms nothing
+  Name → Build Email"), and how many identities those identity profiles cover. Lists transforms nothing
   uses. Rules run code IdentityScope cannot read, so anything a rule does is not included.
 - **Workflows** (health): runs and failures of every workflow per week over 7 to 90 days, flags (fails
   every run, failing more this week, enabled but never ran, last run failed) and why runs failed,
@@ -373,7 +373,7 @@ this computer or only reads ISC: nothing is created, changed, tested or started 
   secret or promoting to production. Secret values are never read; only whether a field is filled in.
 
 **Ownership** (Lookup tab): who owns every source, role, access profile, entitlement, workflow and
-identity profile; how many have no owner; and everything owned by people who left or no longer
+identity profile; how many have no owner; and everything owned by identities who left or no longer
 exist, ready to hand over. Click an owner to see everything they own.
 
 **Logs** (top menu): find out why a source failed without signing in to a server.
@@ -413,14 +413,14 @@ else is refused before it leaves your computer.
 - **Portal users who left**: sponsors, managers and admins who can still sign in to NERM although
   their identity in ISC has left.
 
-**Lookup** (top menu) puts one person or one source on one page:
+**Lookup** (top menu) puts one identity or one source on one page:
 
-- **Person**: search by name, username or email. Shows lifecycle state, manager and profile, every
+- **Identity**: search by name, username or email. Shows lifecycle state, manager and profile, every
   account (disabled, locked, privileged, password date), all access and whether it was assigned
   directly, provisioning of the last 30 days with errors, access requests, audit events, a **timeline**
   that puts lifecycle changes, audit events, account changes and access requests in one list, and plain
   hints such as "Locked account: Active Directory" or "1 provisioning change failed: Create Account on
-  Salesforce: Duplicate username". Made for "why can't this person log in?"
+  Salesforce: Duplicate username". Made for "why can't this identity log in?"
 - **Source**: every source with its connection status and last aggregation, then per source: account,
   uncorrelated and entitlement counts, entitlements without owner, the aggregations of the last 30
   days with their errors, and provisioning errors of the last 7 days grouped by cause. Also the
@@ -429,23 +429,23 @@ else is refused before it leaves your computer.
   off until you switch them on, ask before every action and are logged in `logs/diagnostics.log`.
 
 **Error causes**: provisioning errors are grouped by cause by removing names, emails, DNs, IDs,
-numbers and quoted values from each message, so 200 errors about 200 people show as the two or three
+numbers and quoted values from each message, so 200 errors about 200 identities show as the two or three
 problems behind them (`provisioning-error-causes` report, the instant check and the source page).
 
 **Role tools** (top menu) answer two questions before anyone changes a role. The preview also
-shows, for each condition on its own, how many people match it, how many have any value for the
+shows, for each condition on its own, how many identities match it, how many have any value for the
 attribute and its most common values, so a typo in a value or an attribute that is not searchable
 in ISC is easy to spot.
 
 - **Compare roles**: pick two to six roles to see their access side by side (including the
   entitlements that come through access profiles), which items they share, how similar the first two
-  are, and how many people hold each, both or only one. Good for finding duplicate roles to merge.
+  are, and how many identities hold each, both or only one. Good for finding duplicate roles to merge.
 - **Preview a role change**: load a role's membership criteria (or start a new role), change them with
   drop-downs (identity attributes, account attributes, entitlements; AND/OR groups as in ISC) and see
   who would gain or lose the role, before anyone saves it in ISC. Criteria are evaluated the way ISC
-  does, ignoring case; people who hold the role by request or assignment are listed separately.
+  does, ignoring case; identities who hold the role by request or assignment are listed separately.
   "Show JSON" gives the criteria in the format of the ISC role API.
-- **Find candidate roles** (role mining): group active people by an identity attribute (department,
+- **Find candidate roles** (role mining): group active identities by an identity attribute (department,
   job title, location...) and list the entitlements at least 80% (adjustable) of each group already
   hold, marking those an existing role already gives. Groups with access no role gives yet are
   candidates for a birthright role.
@@ -476,7 +476,7 @@ replaced. A pack holds report definitions only, never data or credentials.
 do next, which ISC permissions it needs) and has a **Getting started** checklist that ticks itself off
 as you connect, run the instant check, set limits, add email or a webhook and schedule the daily
 check. Each instant-check tile has **How to fix** steps for its problem. The home page and the tenant
-overview show today's results at a glance. The person page sums up access (accounts, roles, access
+overview show today's results at a glance. The identity page sums up access (accounts, roles, access
 profiles, entitlements and how many were assigned directly, privileged items, sources), and the source
 page shows what depends on the source: identity profiles that use it as authoritative source, identity
 attribute mappings that read it, and access profiles built on it.
@@ -510,9 +510,9 @@ and a time, recipients, and file types; set the mail server once (with a test em
 it. **Turn on** creates a Windows Task Scheduler entry that runs the report while the computer is on,
 even with the screen closed. Automatic runs need the tenant saved on the computer ("Remember my
 tenant"); it and the mail password are kept in `~/.identityscope/secrets.json`, readable only by you.
-Email recipients must be **active identities in ISC** whose email matches exactly; people who have
+Email recipients must be **active identities in ISC** whose email matches exactly; identities who have
 left are refused, and shared mailboxes or distribution lists must be allowed one by one (an allowed
-address can never belong to a person who has left). The check runs when a schedule is saved and again
+address can never belong to an identity who has left). The check runs when a schedule is saved and again
 before every send. Mail is only sent over TLS, and every delivery is recorded in
 `~/.identityscope/logs/deliveries.log`. Schedules are stored in `~/.identityscope/schedules.yaml`, the same format `identityscope schedule` reads,
 so they can move to a server later.
@@ -524,20 +524,20 @@ several); on the command line give IDs, for example `--param sources=2c91...,2c9
 
 | Area | Report | Answers |
 | --- | --- | --- |
-| People | `identities-by-lifecycle-state` | How many people are in each lifecycle state, per identity profile? |
+| Identities | `identities-by-lifecycle-state` | How many identities are in each lifecycle state, per identity profile? |
 | | `new-identities` | Who joined in the last N days, and do they have accounts yet? |
-| | `person-access` | Everything one or more people can access, and how it was granted |
+| | `person-access` | Everything one or more identities can access, and how it was granted |
 | | `team-access` | The access of everyone who reports to a manager |
-| | `most-access` | The 100 people with the most access items |
+| | `most-access` | The 100 identities with the most access items |
 | Lifecycle | `terminated-users-with-active-accounts` | Who has left but still has enabled accounts on non-authoritative sources? |
-| | `entitlements-held-by-inactive-identities` | Which entitlements do people who left still hold? |
+| | `entitlements-held-by-inactive-identities` | Which entitlements do identities who left still hold? |
 | | `recent-leavers` | Who became a leaver in the last N days, and how much access is left? |
-| Hygiene | `uncorrelated-accounts` | Which accounts are not linked to any person? (pick sources to read only those) |
+| Hygiene | `uncorrelated-accounts` | Which accounts are not linked to any identity? (pick sources to read only those) |
 | | `accounts-by-source` | Accounts and uncorrelated accounts per source, in seconds (uses ISC's totals) |
 | | `machine-accounts` | Service and machine accounts, linked or not |
-| | `old-passwords` | Accounts of active people with a password older than N days |
-| | `disabled-accounts-of-active-people` | Disabled accounts of people who are active |
-| | `active-identities-without-manager` | Active people whom manager approvals and reviews cannot reach |
+| | `old-passwords` | Accounts of active identities with a password older than N days |
+| | `disabled-accounts-of-active-people` | Disabled accounts of identities who are active |
+| | `active-identities-without-manager` | Active identities whom manager approvals and reviews cannot reach |
 | | `sources-needing-attention`, `all-sources` | Sources without an owner or in error; every source with ID, owner and status |
 | Access model | `privileged-access` | Who holds privileged access, item by item? |
 | | `role-members`, `access-profile-members` | Who holds the roles or access profiles you pick? |
@@ -550,8 +550,8 @@ several); on the command line give IDs, for example `--param sources=2c91...,2c9
 | | `aggregation-failures`, `aggregation-history` | Failed aggregations today; aggregations per source and their outcome |
 | | `provisioning-error-causes` | The same errors grouped by cause, with names and IDs removed |
 | | `provisioning-failures`, `recent-activity` | Failed audit events and all audit events in the last N days |
-| People (data quality) | `identities-missing-key-attributes`, `identities-with-processing-errors`, `duplicate-emails` | Missing email/manager/department/lifecycle, identities ISC could not process, shared emails |
-| Access model (counts) | `role-membership-counts`, `access-profile-membership-counts` | How many people hold each role or access profile |
+| Identities (data quality) | `identities-missing-key-attributes`, `identities-with-processing-errors`, `duplicate-emails` | Missing email/manager/department/lifecycle, identities ISC could not process, shared emails |
+| Access model (counts) | `role-membership-counts`, `access-profile-membership-counts` | How many identities hold each role or access profile |
 | Configuration | `identity-attribute-mappings` | Where each identity attribute comes from, per identity profile |
 
 `identityscope show <id>` prints any of them as YAML to copy and adapt.
@@ -559,7 +559,7 @@ several); on the command line give IDs, for example `--param sources=2c91...,2c9
 ## Try it without a tenant
 
 Start the program and click **Try the demo tenant** on the sign-in screen, or run
-`identityscope ui --demo`. You get every screen on a made-up tenant of about 2,600 people with
+`identityscope ui --demo`. You get every screen on a made-up tenant of about 2,600 identities with
 sources, roles, requests, certifications and non-employees, dated around today. No sign-in, no
 internet, nothing to set up. A yellow bar says the data is made up for as long as you are in the
 demo; **Disconnect** leaves it. The made-up tenant runs inside the program on this computer only
@@ -786,7 +786,7 @@ sub-admins and is often not offered when you create a token.
 | Logs > What ISC recorded | `sp:search:read`, `idn:sources:read`, `idn:remote-client:read` | Org admin |
 | Logs > Connector log | none (reads a file on this computer) | none |
 | Tenant page (clusters, workflows, transforms) | `idn:remote-client:read`, `sp:workflow:read`, `sp:workflow-execution:read`, `idn:transform:read` | Org admin |
-| Build & test, Tenant > Transforms, Workflows and Credential map | Transform lab and impact: `idn:transform:read`, `idn:identity-profile:read`, `idn:sources:read`, `sp:search:read`; on people and account preview also `idn:accounts:read`; workflow lab, replay and health: `sp:workflow:read`, `sp:workflow-execution:read`; drift check: the scopes of Change history; role preview: those of Role tools | Org admin |
+| Build & test, Tenant > Transforms, Workflows and Credential map | Transform lab and impact: `idn:transform:read`, `idn:identity-profile:read`, `idn:sources:read`, `sp:search:read`; on identities and account preview also `idn:accounts:read`; workflow lab, replay and health: `sp:workflow:read`, `sp:workflow-execution:read`; drift check: the scopes of Change history; role preview: those of Role tools | Org admin |
 | Certifications page | `idn:campaign:read` (a certification admin sees every reviewer) | Org admin, Certification admin |
 | API credentials (Tenant page) | `sp:all-personal-access-tokens:read` or `sp:my-personal-access-tokens:read`, `sp:oauth-client:read` | Any (all tokens: Org admin) |
 | Connector diagnostics (opt-in) | `idn:source-connector:manage` (only needed if you turn diagnostics on) | Org admin |
@@ -828,8 +828,12 @@ See [SECURITY.md](SECURITY.md).
 
 ### Large tenants
 
-- **Reading** is always in pages (250 records per call) and only the fields a report needs are
-  asked for, so the size of the tenant sets how long a run takes, not whether it works.
+- **Reading** is always in pages and only the fields a report needs are asked for, so the size of
+  the tenant sets how long a run takes, not whether it works. How large one record is differs a
+  lot between tenants (an identity with hundreds of access items, an account activity with
+  hundreds of attribute changes), so every search starts with a small page of 100 and the size of
+  what arrives decides the next pages: they grow to 1,000 while records are small and shrink when
+  a page arrives larger than 8 MB.
 - **Counting** uses ISC's own totals where ISC documents them (for example uncorrelated accounts
   per source), instead of reading every record.
 - **Results are held in memory** until you download them. That is the real limit: a report with a
@@ -843,11 +847,11 @@ See [SECURITY.md](SECURITY.md).
 - **All tenants** checks one tenant at a time and saves each result when that tenant is done.
 - For very large exports, schedule the report at night; it runs without the browser.
 - **Reports ask for what they need.** A report's own conditions are sent to ISC where its search
-  can express them, so "Active people without a manager" asks for active identities without a
+  can express them, so "Active identities without a manager" asks for active identities without a
   manager instead of reading every identity. Every row is still checked on this computer, what is
   sent is never stricter than the report's condition, and if ISC does not accept the shorter
   request the report falls back to reading everything and says so. Reports that count or compare
-  across everyone (people by lifecycle state, the joiner and leaver comparisons) still read
+  across everyone (identities by lifecycle state, the joiner and leaver comparisons) still read
   everyone.
 - **Answers ISC refuses as too large (HTTP 413).** Reports ask only for the fields they use, and
   any search page ISC still refuses is asked for again at half the size, down to one record.
@@ -856,17 +860,37 @@ See [SECURITY.md](SECURITY.md).
   slices, each item once. Any other list that reaches the limit, or any item that could not be
   read, is said in a note on the result. Nothing is cut off silently.
 - **Work in passes.** The heaviest comparisons (joiner and leaver gaps in the health check, missed
-  leavers, mover leftovers) read ISC person by person, twice where needed, and keep nobody in
+  leavers, mover leftovers) read ISC identity by identity, twice where needed, and keep nobody in
   memory. They take longer and need little memory, whatever the tenant size.
+
+#### How much memory it needs
+
+Memory here means the computer's RAM (Task Manager > Performance > Memory), not free disk space.
+
+A computer with **8 GB** is the minimum we suggest, and **16 GB** for tenants with more than about
+100,000 identities. These are suggestions, not measured limits: the figures below come from a
+made-up tenant, and the records of a real tenant can be much larger.
+
+In that test most screens needed a few hundred megabytes even at a million identities (see below).
+Node.js by default gives a program only 2 to 4 GB however much the computer has; from 0.28.6
+IdentityScope raises that ceiling at start to 70% of the computer's memory, leaving at least
+1.5 GB free for everything else. To set it yourself, start it with the environment variable
+`IDENTITYSCOPE_MEMORY_MB` (for example `set IDENTITYSCOPE_MEMORY_MB=6000` on Windows before
+`IdentityScope.exe`).
+
+If a run still needs more than there is, it is stopped with a message that says how much memory
+was in use and what was running at that moment; the program stays open and nothing is changed in
+ISC. Please report that message: it names the place to fix.
 
 #### Stress test
 
 `npm run stress -- --people 1000000 --memory 2048` runs the heavy features against a made-up
 tenant generated on the fly (no ISC involved), each in its own process with the given memory limit,
 and prints time and peak memory. It behaves like ISC where it matters: pages of 250, search windows,
-totals, creation-date filters, and a refusal to page past 10,000.
+totals, creation-date filters, and a refusal to page past 10,000. `--access 600` gives every
+identity 600 access items instead of 40.
 
-Result for 0.27.0 with **1,000,000 people, 4,000,000 accounts and 40,000,000 access assignments**,
+Result for 0.27.0 with **1,000,000 identities, 4,000,000 accounts and 40,000,000 access assignments**,
 2 GB memory limit (about what the program gets on a laptop with 8 GB of memory; more on bigger
 machines): all 32 features finished. Peak memory, a selection:
 

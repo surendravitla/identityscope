@@ -1,6 +1,6 @@
 id: role-members
-name: Who has a role
-description: Everyone who holds the roles you pick, one row per person and role.
+name: Members of a role
+description: Everyone who holds the roles you pick, one row per identity and role.
 category: Access model
 tags: [roles, review]
 params:
@@ -21,7 +21,7 @@ expand:
       - { field: access.id, op: in, value: "${roles}" }
 columns:
   - { field: access.displayName, label: Role }
-  - { field: identity.displayName, label: Person }
+  - { field: identity.displayName, label: Identity }
   - { field: identity.email, label: Email }
   - { field: identity.attributes.department, label: Department }
   - { field: identity.attributes.cloudLifecycleState, label: Lifecycle state }

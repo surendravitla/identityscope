@@ -109,16 +109,16 @@ export async function signInSignals(t: Transport, o: { now?: Date; days?: number
     if (worst && worst[1].f >= minFailed) signals.push(`${worst[1].f} failed sign-ins on ${worst[0]}`);
     if ([...g.perDay.values()].some((d) => d.first5.length === 5 && d.lastPass > d.first5[4]!)) signals.push('Signed in after 5 or more failures the same day');
     if (st && !st.active && g.passed > 0) {
-      signals.push(`Signed in although the person has left (${st.state ?? 'inactive'})`);
+      signals.push(`Signed in although the identity has left (${st.state ?? 'inactive'})`);
       leaversSignedIn++;
-    } else if (st && !st.active && g.failed > 0) signals.push(`Sign-in attempts on a person who has left (${st.state ?? 'inactive'})`);
+    } else if (st && !st.active && g.failed > 0) signals.push(`Sign-in attempts on an identity who has left (${st.state ?? 'inactive'})`);
     if (!signals.length) continue;
     rows.push({ person: st?.name ?? username, username, state: st ? (st.active ? 'active' : st.state ?? 'inactive') : 'not found in ISC', failed: g.failed, passed: g.passed, worstDay: worst?.[0] ?? '', worstDayFailed: worst?.[1].f ?? 0, addresses: sawIp ? g.ips.size : null, lastFailed: g.lastFailed, signals });
   }
   rows.sort((a, b) => b.signals.length - a.signals.length || b.failed - a.failed);
   const byAddress = [...ipAgg.entries()].filter(([, a]) => a.people.size >= 5).map(([address, a]) => ({ address, people: a.people.size, failed: a.failed })).sort((a, b) => b.people - a.people).slice(0, 100);
   if (!events) notes.push(`No sign-in events in the last ${days} days: people sign in through your identity provider and ISC records nothing, or this sign-in cannot search events.`);
-  if (events && !sawIp) notes.push('The sign-in events on this tenant carry no network address, so “one address trying many people” cannot be shown.');
+  if (events && !sawIp) notes.push('The sign-in events on this tenant carry no network address, so “one address trying many identities” cannot be shown.');
   notes.push('Sign-ins to ISC itself, from ISC’s audit events. These are signals to look into, not proof of an attack. Sign-ins handled by a separate identity provider show up there, not here.');
   return { days, rows, byAddress, totals: { events, failed: failedAll, people: by.size, flagged: rows.length, leaversSignedIn }, notes };
 }
@@ -153,7 +153,7 @@ export async function selfApprovals(t: Transport, o: { now?: Date; days?: number
     }
   }
   rows.sort((a, b) => b.when.localeCompare(a.when));
-  const notes = ['An approval counts when the person who approved is the person who gets the access, or the person who asked for it on someone’s behalf. Approvals by a governance group are not attributed to a member here.'];
+  const notes = ['An approval counts when the identity who approved is the identity who gets the access, or the identity who asked for it on someone’s behalf. Approvals by a governance group are not attributed to a member here.'];
   if (!totals.requests) notes.unshift(`ISC returned no access requests for the last ${days} days (or this sign-in only sees its own; an org admin’s token sees everyone’s).`);
   return { days, rows, totals, notes };
 }
@@ -191,15 +191,15 @@ export async function adminActivity(t: Transport, o: { now?: Date; days?: number
   const actors = [...by.entries()].map(([actor, g]) => {
     const st = state.get(actor);
     const signals: string[] = [];
-    if (st && !st.active) signals.push(`Made changes although the person has left (${st.state ?? 'inactive'})`);
-    if (!st) signals.push('Not a person in ISC: an API client, a token, or a deleted identity');
-    return { actor: st?.name ?? actor, state: st ? (st.active ? 'active' : st.state ?? 'inactive') : 'not a person in ISC', changes: g.changes, kinds: [...g.kinds.entries()].sort((a, b) => b[1] - a[1]).map(([k, c]) => `${label[k] ?? k} ${c}`).join(', '), last: g.last, signals };
+    if (st && !st.active) signals.push(`Made changes although the identity has left (${st.state ?? 'inactive'})`);
+    if (!st) signals.push('Not an identity in ISC: an API client, a token, or a deleted identity');
+    return { actor: st?.name ?? actor, state: st ? (st.active ? 'active' : st.state ?? 'inactive') : 'not an identity in ISC', changes: g.changes, kinds: [...g.kinds.entries()].sort((a, b) => b[1] - a[1]).map(([k, c]) => `${label[k] ?? k} ${c}`).join(', '), last: g.last, signals };
   });
   actors.sort((a, b) => b.signals.length - a.signals.length || b.changes - a.changes);
   events.sort((a, b) => b.when.localeCompare(a.when));
   if (!n) notes.push(`No administration events by people in the last ${days} days, or this sign-in cannot search events.`);
   notes.push('Who changed tenant settings, sources, users and access items, from ISC audit events. Changes ISC made itself (actor “system”) are left out. Event names are shown as ISC wrote them.');
-  return { days, actors, events, more, totals: { events: n, actors: actors.length, byLeavers: actors.filter((a) => a.signals.some((s) => s.startsWith('Made changes although'))).length, unknownActors: actors.filter((a) => a.state === 'not a person in ISC').length }, notes };
+  return { days, actors, events, more, totals: { events: n, actors: actors.length, byLeavers: actors.filter((a) => a.signals.some((s) => s.startsWith('Made changes although'))).length, unknownActors: actors.filter((a) => a.state === 'not an identity in ISC').length }, notes };
 }
 
 // ------------------------------------------------------------ access spikes per person
@@ -237,6 +237,6 @@ export async function accessSpikes(t: Transport, o: { now?: Date; days?: number;
     const p = people.get(g.id);
     return { person: p?.name ?? g.person, personState: p ? (p.active ? p.lifecycle ?? 'active' : p.lifecycle ?? 'inactive') : '', day: g.day, added: g.added, sources: [...g.sources].join(', '), requestedBy: [...g.by].slice(0, 3).join(', '), examples: g.examples.join('; ') };
   });
-  notes.push(`People who were given ${min} or more access items in one day. New joiners and role changes do this legitimately; look for people who are neither, and for a person as their own requester.`);
+  notes.push(`Identities who were given ${min} or more access items in one day. New joiners and role changes do this legitimately; look for identities who are neither, and for an identity as their own requester.`);
   return { days, min, rows, totals: { activities: n, people: new Set([...by.values()].map((g) => g.id)).size, flagged: rows.length }, notes };
 }

@@ -1,5 +1,5 @@
 id: privileged-access
-name: Privileged access by person
+name: Identities with privileged access
 description: Everyone who holds privileged access, one row per privileged item.
 category: Access model
 tags: [audit, privileged, sox]
@@ -18,7 +18,7 @@ expand:
       - { field: access.privileged, op: isTrue }
       - { field: access.source.id, op: in, value: "${sources}" }
 columns:
-  - { field: identity.displayName, label: Person }
+  - { field: identity.displayName, label: Identity }
   - { field: identity.email, label: Email }
   - { field: identity.attributes.cloudLifecycleState, label: Lifecycle state }
   - { field: identity.manager.displayName, label: Manager }

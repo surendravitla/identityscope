@@ -1,5 +1,5 @@
 id: entitlement-holders
-name: Who has an entitlement
+name: Identities that hold an entitlement
 description: >-
   Everyone holding an entitlement whose name contains the text you give, optionally only on some
   sources, and whether it was assigned directly or through a role or access profile.
@@ -27,7 +27,7 @@ expand:
 columns:
   - { field: access.source.name, label: Source }
   - { field: access.displayName, label: Entitlement }
-  - { field: identity.displayName, label: Person }
+  - { field: identity.displayName, label: Identity }
   - { field: identity.email, label: Email }
   - { field: identity.attributes.cloudLifecycleState, label: Lifecycle state }
   - { field: access.standalone, label: Assigned directly, format: boolean }

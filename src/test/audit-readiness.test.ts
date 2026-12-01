@@ -27,15 +27,15 @@ describe('audit readiness', () => {
     assert.deepEqual(['Disable', 'Delete Account', 'Create', 'Enable', 'Modify', 'Add Entitlement', 'Lock'].map(opKind), ['Disable', 'Delete', 'Create', 'Enable', 'Modify', 'Modify', undefined]);
   });
 
-  it('finds people with far more access than their group', async () => {
+  it('finds identities with far more access than their group', async () => {
     const o = await accessOutliers(t);
     assert.deepEqual(o.rows.map((r) => [r.person, r.group, r.access, r.groupMedian, r.times]), [['User 0003', 'Operations', 25, 1, 25]]);
     assert.deepEqual(o.groups, [{ group: 'Operations', people: 2600, median: 1, outliers: 1 }]);
-    assert.ok(o.skippedSmallGroups > 0, 'Finance and Sales have too few people to compare');
+    assert.ok(o.skippedSmallGroups > 0, 'Finance and Sales have too few identities to compare');
     const strict = await accessOutliers(t, { factor: 30 });
     assert.equal(strict.rows.length, 0);
     const other = await accessOutliers(t, { groupBy: 'costCenter' });
-    assert.match(other.notes.join(' '), /No group of at least 5 active people shares a value in "costCenter"/);
+    assert.match(other.notes.join(' '), /No group of at least 5 active identities shares a value in "costCenter"/);
     assert.equal((await accessOutliers(t, { groupBy: 'x) OR (y' })).groupBy, 'department', 'an unsafe attribute name is not used');
   });
 
@@ -66,7 +66,7 @@ describe('audit readiness', () => {
     assert.ok(q.rows.some((r) => r.person === 'Eve Ward' && r.issue === 'No manager'));
     const none = await identityDataQuality(t, { attribute: 'costCenter' });
     assert.equal(none.totals.noAttribute, none.checked);
-    assert.match(none.notes[0]!, /No active person has the attribute "costCenter"/);
+    assert.match(none.notes[0]!, /No active identity has the attribute "costCenter"/);
   });
 
   it('adds a "Slow access removals" tile', async () => {

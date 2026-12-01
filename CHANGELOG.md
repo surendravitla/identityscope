@@ -2,6 +2,36 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.28.6
+
+Fixes from the first runs on other computers and tenants.
+
+- **Saving failed on a computer that had never run IdentityScope** ("ENOENT ... settings.json"
+  when saving the instant check limits). The settings folder is now created at start, and every
+  kind of setting is saved through it. A test starts from a folder that does not exist.
+- **"Stopped: this needs more memory"** on the instant check of a large tenant.
+  - Node.js gives a program about 2 GB on a computer with 8 GB, whatever is free. IdentityScope
+    now starts itself with a ceiling of 70% of the computer's memory (always leaving 1.5 GB free).
+    `IDENTITYSCOPE_MEMORY_MB` sets it by hand. The start-up text says how much it may use.
+  - Search pages adapt to the size of the records. Every search starts with 100 records; pages
+    grow to 1,000 while records are small and shrink when a page arrives larger than 8 MB.
+    Before, a first page of 1,000 very large records (identities with hundreds of access items,
+    account activities with hundreds of attribute changes) could fill the memory in one go.
+  - If a run is still stopped, the message now says how much memory was in use and what was
+    running, so the place can be found.
+  - Not confirmed on the tenant where it happened: the cause could not be reproduced with made-up
+    data, so these are safeguards until that tenant has been run again.
+- **"Identities" instead of "people"** on every screen, in report names, columns and descriptions,
+  as ISC itself says. The category *People* is now *Identities*. Report IDs did not change, so
+  schedules and saved reports keep working; column headings in exports that said "Person" now say
+  "Identity".
+- **Clearer report names**, for example *Members of a role*, *Number of members per role*,
+  *All access of an identity*, *Uncorrelated accounts (not linked to an identity)*, *Terminated
+  identities with active accounts*, *Failed audit events in the last days* (was "Failed changes",
+  easily confused with *Provisioning errors*).
+- README: how much memory the program needs (RAM, not disk space) and how to give it more.
+- The stress test takes `--access <n>` for how many access items each identity holds.
+
 ## 0.28.5
 
 - The README's introduction describes how IdentityScope works alongside ISC. The program itself is

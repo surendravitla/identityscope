@@ -112,7 +112,7 @@ export const DATASETS: Record<DatasetName, DatasetInfo> = {
   identities: {
     name: 'identities',
     label: 'Identities',
-    description: 'People and other identities, with their accounts and access (search index "identities").',
+    description: 'Identities and other identities, with their accounts and access (search index "identities").',
     alias: 'identity',
     kind: 'search',
     scopes: ['sp:search:read'],

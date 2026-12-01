@@ -48,7 +48,7 @@ export async function peopleById(t: Transport, ids: string[], onProgress?: (m: s
   const out = new Map<string, PersonState>();
   const list = [...new Set(ids)].filter((x) => /^[A-Za-z0-9-]+$/.test(x));
   for (let i = 0; i < list.length; i += 100) {
-    if (list.length > 200) onProgress?.(`Reading people (${Math.min(i + 100, list.length)} of ${list.length})...`);
+    if (list.length > 200) onProgress?.(`Reading identities (${Math.min(i + 100, list.length)} of ${list.length})...`);
     for await (const d of pageSearch(t, ['identities'], `id:(${quoteList(list.slice(i, i + 100))})`, { fields: ['id', 'name', 'displayName', 'inactive', 'attributes', 'manager'], max: 200 })) out.set(String(d['id']), personOf(d));
   }
   return out;
@@ -171,7 +171,7 @@ export async function provisioningLoops(t: Transport, o: { now?: Date; days?: nu
   }
   if (read >= max) notes.push(`Stopped after ${max.toLocaleString('en-US')} activities; shorten the period for a full count.`);
   const rows = [...groups.values()].filter((g) => g.times >= min).sort((a, b) => b.times - a.times || a.person.localeCompare(b.person));
-  notes.push(`The same change for the same person and source sent ${min} or more times in ${days} days. Usually an attribute sync that never sticks, a role or access request ISC keeps re-sending, or a connector that reports success without making the change.`);
+  notes.push(`The same change for the same identity and source sent ${min} or more times in ${days} days. Usually an attribute sync that never sticks, a role or access request ISC keeps re-sending, or a connector that reports success without making the change.`);
   return { days, min, read, rows, notes };
 }
 
@@ -219,7 +219,7 @@ export async function changesOutsideIsc(t: Transport, o: { now?: Date; days?: nu
   const sent = new Map<string, { disable?: string; enable?: string }>();
   const ids = [...new Set(capped.map((c) => c.identityId))];
   for (let i = 0; i < ids.length; i += 50) {
-    o.onProgress?.(`Reading what ISC sent (${Math.min(i + 50, ids.length)} of ${ids.length} people)...`);
+    o.onProgress?.(`Reading what ISC sent (${Math.min(i + 50, ids.length)} of ${ids.length} identities)...`);
     for await (const a of pageSearch(t, ['accountactivities'], `recipient.id:(${quoteList(ids.slice(i, i + 50))})${since}`, { includeNested: true, fields: ['recipient', 'accountRequests', 'created'], max: 50_000 })) {
       const rid = String(obj(a['recipient'])['id'] ?? '');
       for (const r of arr(a['accountRequests']).map(obj)) {
@@ -244,7 +244,7 @@ export async function changesOutsideIsc(t: Transport, o: { now?: Date; days?: nu
     else if (!c.disabled && s.disable && (!s.enable || s.enable < s.disable)) rows.push({ ...base, finding: `Enabled again after ISC disabled it on ${s.disable.slice(0, 10)}` });
   }
   rows.sort((a, b) => a.finding.localeCompare(b.finding) || a.person.localeCompare(b.person));
-  notes.push(days > 0 ? `Based on the account state from the last aggregation and what ISC sent in the last ${days} days. A disable ISC sent before that also shows as “sent no disable”: choose “All history” to rule that out.` : 'Based on the account state from the last aggregation and every disable and enable ISC still has on record for these people. A disable older than the history ISC keeps, or an account that was already disabled when ISC first read it, also shows here.');
+  notes.push(days > 0 ? `Based on the account state from the last aggregation and what ISC sent in the last ${days} days. A disable ISC sent before that also shows as “sent no disable”: choose “All history” to rule that out.` : 'Based on the account state from the last aggregation and every disable and enable ISC still has on record for these identities. A disable older than the history ISC keeps, or an account that was already disabled when ISC first read it, also shows here.');
   return { days, rows, totals: { accounts: total, disabledOutside: rows.filter((r) => r.finding.startsWith('Disabled')).length, enabledOutside: rows.filter((r) => r.finding.startsWith('Enabled')).length }, notes };
 }
 
@@ -431,7 +431,7 @@ export async function attributeSyncDrift(t: Transport, o: { sourceId: string; no
   }
   const maxRows = o.maxRows ?? 20_000;
   if (rows.length > maxRows) notes.push(`${rows.length} differences; the first ${maxRows} are listed.`);
-  notes.push('Compares what ISC holds for active people with the account values from the last aggregation. A difference that disappears after the next aggregation was only waiting to be read back.');
+  notes.push('Compares what ISC holds for active identities with the account values from the last aggregation. A difference that disappears after the next aggregation was only waiting to be read back.');
   return { source, mappings, rows: rows.slice(0, maxRows), totals: { accounts, compared, drifted: rows.length, failedSyncs: failedSyncs.length }, failedSyncs, notes };
 }
 
@@ -509,7 +509,7 @@ export async function entitlementOwners(t: Transport, o: { maxCount?: number; on
 // ------------------------------------------------------------ people whose manager left
 
 export async function managerLeft(t: Transport, o: { query?: string; onProgress?: (m: string) => void } = {}): Promise<{ rows: { person: string; lifecycle?: string; profile?: string; manager: string; managerState: string }[]; totals: { people: number; managerLeft: number }; notes: string[] }> {
-  o.onProgress?.('Reading people and their managers...');
+  o.onProgress?.('Reading identities and their managers...');
   const people: (PersonState & { profile?: string })[] = [];
   for await (const d of pageSearch(t, ['identities'], o.query?.trim() || '*', { fields: ['id', 'name', 'displayName', 'inactive', 'attributes', 'manager', 'identityProfile'], max: 500_000 })) people.push({ ...personOf(d), profile: refName(d['identityProfile']) });
   const byId = new Map(people.map((p) => [p.id, p]));
@@ -523,5 +523,5 @@ export async function managerLeft(t: Transport, o: { query?: string; onProgress?
     rows.push({ person: p.name, lifecycle: p.lifecycle, profile: p.profile, manager: m?.name ?? p.manager.name ?? p.manager.id, managerState: m ? m.lifecycle ?? 'inactive' : 'not in ISC' });
   }
   rows.sort((a, b) => a.manager.localeCompare(b.manager) || a.person.localeCompare(b.person));
-  return { rows, totals: { people: people.filter((p) => p.active).length, managerLeft: rows.length }, notes: ['Approvals and reviews that go to the manager reach nobody for these people. Contractors without a working sponsor show here too; narrow with a search such as attributes.employeeType:contractor.'] };
+  return { rows, totals: { people: people.filter((p) => p.active).length, managerLeft: rows.length }, notes: ['Approvals and reviews that go to the manager reach nobody for these identities. Contractors without a working sponsor show here too; narrow with a search such as attributes.employeeType:contractor.'] };
 }

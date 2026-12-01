@@ -13,7 +13,7 @@ const person = (over: Partial<Person> = {}): Person => ({ id: 'p1', name: 'Pat',
 const cfg: StateConfig = { profileId: 'ip1', profile: 'Employees', state: 'active', name: 'Active', enabled: true, accessProfiles: [{ id: 'ap1', name: 'Birthright AD', sourceId: 's-ad', source: 'AD' }], enableSources: [{ id: 's-ad', name: 'AD' }] };
 
 describe('joiner evidence (pure)', () => {
-  it('lists what the lifecycle state grants that the person lacks', () => {
+  it('lists what the lifecycle state grants that the identity lacks', () => {
     assert.deepEqual(missingFor(person(), cfg).missing, ['access profile Birthright AD', 'account on AD']);
     const ok = person({ access: [{ id: 'ap1', name: 'Birthright AD', type: 'ACCESS_PROFILE', privileged: false }], accounts: [{ id: 'a', name: 'pat', sourceId: 's-ad', source: 'AD', disabled: false, privileged: false }] });
     assert.deepEqual(missingFor(ok, cfg).missing, []);
@@ -44,7 +44,7 @@ describe('joiner evidence against the simulated tenant', () => {
   });
   after(() => mock.close());
 
-  it('checks each person three ways and explains the verdict', async () => {
+  it('checks each identity three ways and explains the verdict', async () => {
     const people = await readPeople(t);
     const o = missedJoiners(people, { startDateAttribute: 'startDate' });
     const before = mock.log.length;

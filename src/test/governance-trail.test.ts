@@ -56,7 +56,7 @@ describe('request trail', () => {
     assert.equal(tr.approvers.find((x) => x.approver === 'Ida')!.medianHours, 12, 'timed from the step before');
   });
 
-  it('filters by item and person', async () => {
+  it('filters by item and identity', async () => {
     const t = fake({ '/access-request-status/v1': () => requests });
     assert.equal((await requestTrail(t, { now: NOW, days: 30, item: 'vpn' })).requests.length, 1);
     assert.equal((await requestTrail(t, { now: NOW, days: 30, person: 'carl' })).requests.length, 1);
@@ -83,7 +83,7 @@ describe('approver chain', () => {
     });
     const c = await approverChain(t);
     const by = (n: string) => c.rows.find((r) => r.name === n)!;
-    assert.deepEqual(by('VPN').request, ['1. Manager of the person', '2. Governance group: IAM Team']);
+    assert.deepEqual(by('VPN').request, ['1. Manager of the identity', '2. Governance group: IAM Team']);
     assert.deepEqual(by('VPN').revoke, ['1. Owner: Olga']);
     assert.equal(by('VPN').flags.length, 0);
     assert.ok(by('Payroll').flags.some((f) => /granted automatically/.test(f)));
@@ -192,7 +192,7 @@ describe('revokes not done', () => {
   });
 });
 
-describe('person timeline', () => {
+describe('identity timeline', () => {
   it('merges everything newest first and marks failures', () => {
     const d = {
       created: '2026-01-01T00:00:00Z',

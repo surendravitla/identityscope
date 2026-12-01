@@ -92,7 +92,7 @@ describe('checking all tenants', () => {
     assert.equal(posts.length, 1);
     assert.match(posts[0]!, /1 with problems \(of 1 tenants\)/);
     assert.match(posts[0]!, /Acme Corp/);
-    assert.equal(/Alice|Carl|Dana/.test(posts[0]!), false, 'no person names in chat');
+    assert.equal(/Alice|Carl|Dana/.test(posts[0]!), false, 'no identity names in chat');
     const second = await runOnce(config, ['daily-all-tenants'], { transport: make({ baseUrl: acme.url, clientId: 'test-client', clientSecret: 'test-secret' }), tenantTransport: make, fetch: fakeFetch, now: () => NOW, log: () => {} });
     assert.equal(second[0]!.skipped, 'nothing new or worse in any tenant');
     assert.equal(posts.length, 1);

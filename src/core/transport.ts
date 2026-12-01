@@ -30,6 +30,8 @@ export interface Response {
   data: unknown;
   /** Lower-cased header names. */
   headers: Record<string, string>;
+  /** Size of the answer as received, in characters. Used to keep pages of large records small. */
+  bytes?: number;
 }
 
 export interface Transport {
@@ -337,6 +339,11 @@ async function* pageOffset(
  * Search paging. A single search window stops at 10,000 results, so pages are
  * sorted by id and continued with `searchAfter`, which has no such limit.
  */
+/** A page of search results larger than this (as received) makes the next pages smaller. */
+export const PAGE_BIG = 8 * 1048576;
+const PAGE_AIM = 4 * 1048576;
+const PAGE_FIRST = 100;
+
 export async function* pageSearch(
   t: Transport,
   indices: string[],
@@ -345,7 +352,14 @@ export async function* pageSearch(
 ): AsyncGenerator<Record<string, unknown>> {
   // ISC refuses a search page whose answer is too large (HTTP 413). The page is then asked for
   // again at half the size, down to one document, and the smaller size is kept.
-  let pageSize = Math.min(options.pageSize ?? 1000, 10_000);
+  // How large a record is differs a lot between tenants: an identity with its access, or an
+  // account activity with hundreds of attribute changes, can be hundreds of kilobytes. So the
+  // first page is small (100), and the size of what arrives decides the following pages: they
+  // double while pages stay small, up to 1,000 (250 for identities with accounts or access), and
+  // shrink when a page arrives larger than PAGE_BIG. One page never fills the memory.
+  const heavy = indices.includes('identities') && (!options.fields || options.fields.some((f) => /^(access|accounts|apps|ownsAccess|owns)\b/.test(f)));
+  let most = Math.min(options.pageSize ?? (heavy ? 250 : 1000), 10_000);
+  let pageSize = Math.min(most, PAGE_FIRST);
   const max = options.max ?? Infinity;
   let after: string | undefined;
   let seen = 0;
@@ -358,21 +372,27 @@ export async function* pageSearch(
     };
     if (options.fields) body['queryResultFilter'] = { includes: options.fields };
     if (after !== undefined) body['searchAfter'] = [after];
+    const asked = pageSize;
     let res;
     try {
-      res = await t.request({ method: 'POST', path: '/search/v1', query: { limit: pageSize }, body });
+      res = await t.request({ method: 'POST', path: '/search/v1', query: { limit: asked }, body });
     } catch (e) {
       if ((e as { status?: number }).status !== 413) throw e;
       if (pageSize <= 1) throw Object.assign(new Error('ISC refuses to return one of these records because it is too large on its own (HTTP 413). Narrow the report to fewer fields, or leave that record out with a search query.'), { status: 413 });
       pageSize = Math.max(1, Math.floor(pageSize / 2));
+      // A size ISC refused is not tried again.
+      most = pageSize;
       continue;
     }
+    if (res.bytes === undefined) pageSize = most;
+    else if (res.bytes > PAGE_BIG && pageSize > 1) pageSize = Math.max(1, Math.floor((pageSize * PAGE_AIM) / res.bytes));
+    else if (res.bytes * 2 <= PAGE_AIM && pageSize < most) pageSize = Math.min(most, pageSize * 2);
     const page = Array.isArray(res.data) ? (res.data as Record<string, unknown>[]) : [];
     for (const doc of page) {
       yield doc;
       if (++seen >= max) return;
     }
-    if (page.length < pageSize) return;
+    if (page.length < asked) return;
     const last = page[page.length - 1]!['id'];
     if (typeof last !== 'string' || last === after) return;
     after = last;

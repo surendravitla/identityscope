@@ -144,11 +144,11 @@
   var CHECK_GOTO = {
     'provisioning-errors': ['report', 'provisioning-errors', 'the Provisioning errors report'],
     'aggregation-failures': ['report', 'aggregation-failures', 'the Aggregation failures report'],
-    'stale-sources': ['report', 'aggregation-history', 'the Aggregations by source report'],
+    'stale-sources': ['report', 'aggregation-history', 'the Aggregation runs per source report'],
     'sources-in-error': ['report', 'sources-needing-attention', 'the Sources needing attention report'],
     'identity-errors': ['report', 'identities-with-processing-errors', 'the Identities with processing errors report'],
     'stuck-requests': ['report', 'stuck-access-requests', 'the Stuck access requests report'],
-    'leavers-with-access': ['report', 'terminated-users-with-active-accounts', 'the Terminated users with active accounts report'],
+    'leavers-with-access': ['report', 'terminated-users-with-active-accounts', 'the Terminated identities with active accounts report'],
     'uncorrelated-growth': ['report', 'uncorrelated-accounts', 'the Uncorrelated accounts report'],
     'campaigns-at-risk': ['report', 'campaign-progress', 'the Campaign progress report'],
     'va-clusters': ['tenant', 'clusters', 'Tenant > Virtual Appliances'],

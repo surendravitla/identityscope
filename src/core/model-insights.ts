@@ -44,7 +44,7 @@ export async function accessOutsideModel(t: Transport, o: { query?: string; maxR
   for await (const d of pageSearch(t, ['identities'], o.query?.trim() || '*', { includeNested: true, fields: ['id', 'displayName', 'name', 'inactive', 'attributes.cloudLifecycleState', 'access'], max: 1_000_000 })) {
     if (!isActive(d)) continue;
     totals.people++;
-    if (totals.people % 2000 === 0) o.onProgress?.(`Reading everyone’s access... ${totals.people.toLocaleString('en-US')} people`);
+    if (totals.people % 2000 === 0) o.onProgress?.(`Reading everyone’s access... ${totals.people.toLocaleString('en-US')} identities`);
     const person = String(d['displayName'] ?? d['name'] ?? d['id']);
     let any = false;
     for (const a of arr(d['access']).map(obj)) {
@@ -68,7 +68,7 @@ export async function accessOutsideModel(t: Transport, o: { query?: string; maxR
   }
   const entitlements = [...ents.values()].filter((e) => e.direct > 0).sort((a, b) => Number(b.privileged) - Number(a.privileged) || b.direct - a.direct);
   totals.entitlementsOnlyDirect = entitlements.filter((e) => e.viaModel === 0).length;
-  notes.push('“Direct” means the person holds the entitlement on its own: by request, by an admin, or picked up from the source by aggregation. It is not part of any role or access profile the person has. Active people only.');
+  notes.push('“Direct” means the identity holds the entitlement on its own: by request, by an admin, or picked up from the source by aggregation. It is not part of any role or access profile the identity has. Active identities only.');
   if (more) notes.push(`${(people.length + more).toLocaleString('en-US')} direct assignments; the first ${people.length.toLocaleString('en-US')} are in the download. Narrow with a search query.`);
   return { totals, entitlements, people, more, notes };
 }
@@ -104,7 +104,7 @@ export async function roleComposition(t: Transport, o: { onProgress?: (m: string
     const enabled = r['enabled'] !== false;
     if (!enabled) disabledRoles++;
     const mtype = String(obj(r['membership'])['type'] ?? '');
-    const base = { role: String(r['name'] ?? r['id']), roleOwner: refName(r['owner']), roleState: enabled ? 'enabled' : 'disabled', assignment: mtype === 'STANDARD' ? 'by criteria' : mtype === 'IDENTITY_LIST' ? 'named people' : r['requestable'] === true ? 'by request' : 'not set' };
+    const base = { role: String(r['name'] ?? r['id']), roleOwner: refName(r['owner']), roleState: enabled ? 'enabled' : 'disabled', assignment: mtype === 'STANDARD' ? 'by criteria' : mtype === 'IDENTITY_LIST' ? 'named identities' : r['requestable'] === true ? 'by request' : 'not set' };
     const refs = arr(r['accessProfiles']).map(obj);
     const direct = arr(r['entitlements']).map(obj);
     if (!refs.length && !direct.length) {
@@ -273,7 +273,7 @@ export async function multipleAccounts(t: Transport, o: { activeOnly?: boolean; 
     const active = isActive(d);
     if (o.activeOnly !== false && !active) continue;
     people++;
-    if (people % 2000 === 0) o.onProgress?.(`Reading everyone’s accounts... ${people.toLocaleString('en-US')} people`);
+    if (people % 2000 === 0) o.onProgress?.(`Reading everyone’s accounts... ${people.toLocaleString('en-US')} identities`);
     const groups = new Map<string, Record<string, unknown>[]>();
     for (const a of arr(d['accounts']).map(obj)) {
       const src = refName(a['source']) ?? '?';
@@ -292,7 +292,7 @@ export async function multipleAccounts(t: Transport, o: { activeOnly?: boolean; 
     rows,
     bySource: [...bySource.entries()].map(([source, n]) => ({ source, people: n })).sort((a, b) => b.people - a.people),
     totals: { people, withDuplicates: dup.size, onAuthoritative: rows.filter((r) => r.authoritative).length },
-    notes: ['Two accounts on the authoritative source usually mean a rehire or a duplicate record in HR, and ISC picks one of them for the identity. On other sources it is often an admin or test account correlated to the person; check that it is meant to be.'],
+    notes: ['Two accounts on the authoritative source usually mean a rehire or a duplicate record in HR, and ISC picks one of them for the identity. On other sources it is often an admin or test account correlated to the identity; check that it is meant to be.'],
   };
 }
 
@@ -325,7 +325,7 @@ export async function passwordFailures(t: Transport, o: { now?: Date; days?: num
     bySource.set(source, g);
   }
   rows.sort((a, b) => b.when.localeCompare(a.when));
-  const notes = ['From ISC audit events of type password activity: changes, resets and syncs to other sources. A person whose sync failed on one source has different passwords until they change it again.'];
+  const notes = ['From ISC audit events of type password activity: changes, resets and syncs to other sources. An identity whose sync failed on one source has different passwords until they change it again.'];
   if (!events) notes.unshift(`No password events in the last ${days} days: ISC password management is not used, or this sign-in cannot search events.`);
   return { days, rows, bySource: [...bySource.values()].sort((a, b) => b.failed - a.failed || a.source.localeCompare(b.source)), totals: { events, passed, failed: rows.length, people: who.size }, notes };
 }
@@ -365,7 +365,7 @@ export async function reassignedReviews(t: Transport, o: { now?: Date; days?: nu
   const by = new Map<string, number>();
   for (const r of rows) by.set(r.to, (by.get(r.to) ?? 0) + 1);
   rows.sort((a, b) => Number(a.toState === 'active' || a.toState === '') - Number(b.toState === 'active' || b.toState === '') || a.campaign.localeCompare(b.campaign));
-  notes.push('A reassigned review is decided by someone other than the reviewer the campaign chose. Auditors ask who passed it on, to whom and why; one person receiving many reviews is a sign of rubber-stamping.');
+  notes.push('A reassigned review is decided by someone other than the reviewer the campaign chose. Auditors ask who passed it on, to whom and why; one identity receiving many reviews is a sign of rubber-stamping.');
   return { campaigns: Math.min(camps.length, max), rows, byReceiver: [...by.entries()].map(([reviewer, received]) => ({ reviewer, received })).sort((a, b) => b.received - a.received), totals: { certifications: certs, reassigned: rows.length, toSomeoneWhoLeft: rows.filter((r) => r.toState && r.toState !== 'active').length, withoutComment: rows.filter((r) => !r.comment).length }, notes };
 }
 
@@ -424,19 +424,19 @@ export async function lifecycleSettings(t: Transport, o: { onProgress?: (m: stri
       const parts = [off.size ? `turns off ${allOff ? 'every source' : [...off].map(nameOf).slice(0, 6).join(', ') + (off.size > 6 ? ` and ${off.size - 6} more` : '')}` : '', on.size ? `turns on ${[...on].map(nameOf).slice(0, 6).join(', ')}${on.size > 6 ? ` and ${on.size - 6} more` : ''}` : ''].filter(Boolean);
       const findings: string[] = [];
       if (leaver && enabled) {
-        if (!off.size && !removesAccess) findings.push('People in this state keep every account and all access: nothing is turned off');
+        if (!off.size && !removesAccess) findings.push('Identities in this state keep every account and all access: nothing is turned off');
         else if (!off.size) findings.push('Access is removed but no account is turned off');
         else if (!allOff) {
           const left = targets.filter(([id]) => !off.has(id)).map(([, x]) => x.name);
           if (left.length) findings.push(`Accounts stay on for: ${left.slice(0, 8).join(', ')}${left.length > 8 ? ` and ${left.length - 8} more` : ''}`);
         }
       }
-      if (!enabled && (count ?? 0) > 0) findings.push(`The state is switched off but ${count} people are in it: its actions do not run`);
+      if (!enabled && (count ?? 0) > 0) findings.push(`The state is switched off but ${count} identities are in it: its actions do not run`);
       rows.push({ profile, state: name, kind: leaver ? 'leaver' : 'active', enabled, people: count, accounts: parts.join('; ') || 'no account action', removesAccess, grants: arr(s['accessProfileIds']).length, findings });
     }
   }
   rows.sort((a, b) => b.findings.length - a.findings.length || a.profile.localeCompare(b.profile) || a.state.localeCompare(b.state));
-  notes.push('From the lifecycle state settings of each identity profile. A state counts as a leaver state when ISC marks its people inactive or its name says so (terminated, inactive, leaver, offboarded). Accounts a workflow or rule turns off are not seen here; check Missed leavers for what really happened.');
+  notes.push('From the lifecycle state settings of each identity profile. A state counts as a leaver state when ISC marks its identities inactive or its name says so (terminated, inactive, leaver, offboarded). Accounts a workflow or rule turns off are not seen here; check Missed leavers for what really happened.');
   return { rows, totals: { profiles, states: rows.length, leaverStates: rows.filter((r) => r.kind === 'leaver').length, flagged: rows.filter((r) => r.findings.length).length }, notes };
 }
 

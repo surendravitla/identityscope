@@ -11,7 +11,7 @@
   var TRANSFORM_EXAMPLES = [
     {
       title: 'Account attribute from one source',
-      help: 'accountAttribute reads a value from the person\'s account on a source. Put the account in the Accounts box: "source" is the source name the transform asks for, "attributes" are the account\'s attributes.',
+      help: 'accountAttribute reads a value from the identity\'s account on a source. Put the account in the Accounts box: "source" is the source name the transform asks for, "attributes" are the account\'s attributes.',
       transform: { type: 'accountAttribute', attributes: { sourceName: 'Workday', attributeName: 'department' } },
       accounts: [LAB_HR_ACCOUNT],
     },
@@ -107,7 +107,7 @@
     },
     {
       title: 'Joiner: welcome email with a built variable',
-      help: 'Define Variable builds a value from the trigger (here the first letter of the first name and the last name). Steps that read ISC, like Get Identity, are pretended with the output in the third box: edit it to try another person.',
+      help: 'Define Variable builds a value from the trigger (here the first letter of the first name and the last name). Steps that read ISC, like Get Identity, are pretended with the output in the third box: edit it to try another identity.',
       trigger: 1,
       definition: { start: 'Get Identity', steps: {
         'Get Identity': { actionId: 'sp:get-identity', attributes: { 'id.$': '$.trigger.identity.id' }, nextStep: 'Define Variable', type: 'action', versionNumber: 2 },

@@ -1,8 +1,8 @@
   // ---------- designer ----------
   var TEMPLATES = [
-    { key: 'people', label: 'People', desc: 'One row per identity', icon: 'people', dataset: 'identities', cols: ['identity.displayName', 'identity.email', 'identity.attributes.department', 'identity.attributes.cloudLifecycleState', 'identity.manager.displayName'] },
-    { key: 'people-accounts', label: 'People and their accounts', desc: 'One row per account of each person', icon: 'apps', dataset: 'identities', expand: 'identity.accounts', cols: ['identity.displayName', 'identity.attributes.cloudLifecycleState', 'account.source.name', 'account.name', 'account.disabled'] },
-    { key: 'people-access', label: 'People and their access', desc: 'One row per role, access profile or entitlement held', icon: 'layers', dataset: 'identities', expand: 'identity.access', cols: ['identity.displayName', 'identity.email', 'access.type', 'access.displayName', 'access.source.name', 'access.privileged'] },
+    { key: 'people', label: 'Identities', desc: 'One row per identity', icon: 'people', dataset: 'identities', cols: ['identity.displayName', 'identity.email', 'identity.attributes.department', 'identity.attributes.cloudLifecycleState', 'identity.manager.displayName'] },
+    { key: 'people-accounts', label: 'Identities and their accounts', desc: 'One row per account of each identity', icon: 'apps', dataset: 'identities', expand: 'identity.accounts', cols: ['identity.displayName', 'identity.attributes.cloudLifecycleState', 'account.source.name', 'account.name', 'account.disabled'] },
+    { key: 'people-access', label: 'Identities and their access', desc: 'One row per role, access profile or entitlement held', icon: 'layers', dataset: 'identities', expand: 'identity.access', cols: ['identity.displayName', 'identity.email', 'access.type', 'access.displayName', 'access.source.name', 'access.privileged'] },
     { key: 'accounts', label: 'Accounts', desc: 'All accounts, linked or not', icon: 'apps', dataset: 'accounts', cols: ['account.sourceName', 'account.name', 'account.nativeIdentity', 'account.uncorrelated', 'account.disabled'] },
     { key: 'entitlements', label: 'Entitlements', desc: 'Groups, profiles, permissions', icon: 'layers', dataset: 'entitlements', cols: ['entitlement.source.name', 'entitlement.name', 'entitlement.owner.name', 'entitlement.privileged', 'entitlement.requestable'] },
     { key: 'roles', label: 'Roles', desc: 'Role catalog', icon: 'layers', dataset: 'roles', cols: ['role.name', 'role.owner.name', 'role.enabled', 'role.requestable', 'role.accessProfileCount'] },
@@ -79,7 +79,7 @@
         if (tpl === t) return;
         if ((d.filter || d.where || d.group) && !confirm('Start over with "' + t.label + '"? Filters and columns are reset.')) return;
         applyTemplate(d, t); changed(); renderMain();
-      } }, catIcon({ people: 'People', apps: 'Application owners', layers: 'Access model', db: 'Hygiene', pulse: 'Operations', inbox: 'Requests', cert: 'Certifications' }[t.icon]), el('div', {}, el('b', { text: t.label }), el('span', { text: t.desc })));
+      } }, catIcon({ people: 'Identities', apps: 'Application owners', layers: 'Access model', db: 'Hygiene', pulse: 'Operations', inbox: 'Requests', cert: 'Certifications' }[t.icon]), el('div', {}, el('b', { text: t.label }), el('span', { text: t.desc })));
     })));
     if (!tpl) data.appendChild(el('div', { className: 'note', text: 'This report reads ' + ds.label.toLowerCase() + (d.expand ? ', one row per item of ' + d.expand.path : '') + '. Pick a tile to start over with another kind of row.' }));
     if (disc.error) data.appendChild(el('div', { className: 'note', text: 'Could not read a sample from your tenant, so only the standard fields are offered. ' + disc.error }));

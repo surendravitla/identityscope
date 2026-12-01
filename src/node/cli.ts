@@ -13,6 +13,28 @@ import { runDoctor } from './doctor.js';
 import { redact } from './support.js';
 import { startUiServer } from './ui-server.js';
 import { spawn } from 'node:child_process';
+import { totalmem } from 'node:os';
+import { getHeapStatistics } from 'node:v8';
+
+/**
+ * Node.js gives a program a fixed amount of memory (often 2 to 4 GB) whatever the computer has,
+ * and that amount can only be set when the program starts. So when the computer has clearly more,
+ * IdentityScope starts itself once more with a higher ceiling: 70% of the computer's memory,
+ * always leaving 1.5 GB free. IDENTITYSCOPE_MEMORY_MB sets the ceiling by hand; a
+ * --max-old-space-size the person passed is left alone. Returns the ceiling to ask for, or
+ * undefined when the program should simply run as it is.
+ */
+function memoryToAskFor(env: NodeJS.ProcessEnv, args: string[]): number | undefined {
+  if (env['IDENTITYSCOPE_MEMORY_SET'] === '1') return undefined;
+  if (/max-old-space-size/.test(`${env['NODE_OPTIONS'] ?? ''} ${process.execArgv.join(' ')}`)) return undefined;
+  if (args.some((a) => a === '--version' || a === '-v' || a === '--help' || a === '-h') || ['list', 'show', 'help'].includes(args[0] ?? '')) return undefined;
+  const now = getHeapStatistics().heap_size_limit / 1048576;
+  const byHand = Number(env['IDENTITYSCOPE_MEMORY_MB']);
+  if (byHand >= 256) return Math.floor(byHand);
+  const ram = totalmem() / 1048576;
+  const want = Math.floor(Math.min(ram * 0.7, ram - 1536));
+  return want > now * 1.1 ? want : undefined;
+}
 
 function openBrowser(url: string): void {
   try {
@@ -117,6 +139,7 @@ async function main(argv: string[]): Promise<number> {
       process.on('uncaughtException', survive('Unexpected error'));
       console.log(`IdentityScope is running at:\n  ${ui.url}\n`);
       console.log('Keep this window open while you use it. Close it (or press Ctrl+C) to stop.');
+      console.log(`Memory it may use: ${Math.round(getHeapStatistics().heap_size_limit / 1048576).toLocaleString('en-US')} MB (set IDENTITYSCOPE_MEMORY_MB to change).`);
       if (!values['no-open']) openBrowser(ui.url);
       const stop = () => {
         void ui.close().then(() => process.exit(0));
@@ -272,11 +295,34 @@ function waitForEnter(): Promise<void> {
 
 // Double-clicking IdentityScope.exe passes no arguments: open the report screen.
 const argv = process.argv.slice(2);
-main((IS_EXE || IS_NODE_BUNDLE) && argv.length === 0 ? ['ui'] : argv).then(
-  (code) => process.exit(code),
-  async (e: Error) => {
-    console.error(`error: ${e.message}`);
-    await waitForEnter();
-    process.exit(1);
-  },
-);
+const start = (): void => {
+  main((IS_EXE || IS_NODE_BUNDLE) && argv.length === 0 ? ['ui'] : argv).then(
+    (code) => process.exit(code),
+    async (e: Error) => {
+      console.error(`error: ${e.message}`);
+      await waitForEnter();
+      process.exit(1);
+    },
+  );
+};
+const more = memoryToAskFor(process.env, argv);
+if (more === undefined) start();
+else {
+  // The same program again, with the higher ceiling. The exe takes it from NODE_OPTIONS.
+  const childEnv = { ...process.env, IDENTITYSCOPE_MEMORY_SET: '1', ...(IS_EXE ? { NODE_OPTIONS: `${process.env['NODE_OPTIONS'] ?? ''} --max-old-space-size=${more}`.trim() } : {}) };
+  const childArgs = IS_EXE ? argv : [`--max-old-space-size=${more}`, ...process.execArgv, process.argv[1]!, ...argv];
+  const child = spawn(process.execPath, childArgs, { stdio: 'inherit', env: childEnv });
+  let started = false;
+  child.on('spawn', () => (started = true));
+  child.on('error', () => {
+    if (!started) start();
+  });
+  child.on('exit', (code, signal) => process.exit(code ?? (signal ? 1 : 0)));
+  // Ctrl+C reaches both; this one waits for the other to finish.
+  process.on('SIGINT', () => undefined);
+  process.on('SIGTERM', () => child.kill('SIGTERM'));
+  // If this one ends for any other reason, the other must not stay behind.
+  process.on('exit', () => {
+    if (child.exitCode === null) child.kill();
+  });
+}

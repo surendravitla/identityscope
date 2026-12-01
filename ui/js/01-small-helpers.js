@@ -68,7 +68,7 @@
     return s;
   }
   var CATS = {
-    'People': ['people', '#2457d6', '#eaf0fd'],
+    'Identities': ['people', '#2457d6', '#eaf0fd'],
     'Lifecycle': ['lifecycle', '#7c3aed', '#f1ebfe'],
     'Hygiene': ['shield', '#0e7c66', '#e3f5f0'],
     'Access model': ['layers', '#b45309', '#fdf1e2'],
@@ -79,7 +79,7 @@
     'Configuration': ['sliders', '#0f766e', '#e0f4f1'],
     'My reports': ['file', '#334155', '#eef1f5']
   };
-  var CAT_ORDER = ['My reports', 'People', 'Lifecycle', 'Hygiene', 'Operations', 'Access model', 'Application owners', 'Certifications', 'Requests', 'Configuration'];
+  var CAT_ORDER = ['My reports', 'Identities', 'Lifecycle', 'Hygiene', 'Operations', 'Access model', 'Application owners', 'Certifications', 'Requests', 'Configuration'];
   function catOf(r) { return r.custom ? 'My reports' : (r.definition.category || 'Other'); }
   function catIcon(cat) {
     var c = CATS[cat] || ['file', '#334155', '#eef1f5'];

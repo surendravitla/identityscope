@@ -1,7 +1,7 @@
 id: disabled-accounts-of-active-people
-name: Disabled accounts of active people
+name: Disabled accounts of active identities
 description: >-
-  Accounts that are disabled although the person is active. Often a missed re-hire, a leave of
+  Accounts that are disabled although the identity is active. Often a missed re-hire, a leave of
   absence that ended, or a manual change in the application.
 category: Hygiene
 tags: [lifecycle, helpdesk]
@@ -26,7 +26,7 @@ expand:
 columns:
   - { field: account.source.name, label: Source }
   - { field: account.name, label: Account }
-  - { field: identity.displayName, label: Person }
+  - { field: identity.displayName, label: Identity }
   - { field: identity.email, label: Email }
   - { field: identity.attributes.department, label: Department }
   - { field: identity.manager.displayName, label: Manager }

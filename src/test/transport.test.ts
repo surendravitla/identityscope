@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { HttpTransport, normalizeBaseUrl } from '../core/http-transport.js';
-import { assertReadOnly, pageList } from '../core/transport.js';
+import { assertReadOnly, pageList, pageSearch } from '../core/transport.js';
 import { runReport } from '../core/engine.js';
 import { findBuiltin } from '../reports/library.js';
 import { startMockIsc } from './mock-isc.js';
@@ -298,5 +298,45 @@ describe('search answers ISC refuses as too large (HTTP 413)', () => {
     } finally {
       await mock.close();
     }
+  });
+});
+
+describe('search pages of very large records', () => {
+  it('asks for smaller pages once a page arrives very large, and still returns every record', async () => {
+    const asked: number[] = [];
+    const t = {
+      request: async (r: { query?: Record<string, unknown>; body?: unknown }) => {
+        const n = Number(r.query!['limit']);
+        asked.push(n);
+        const after = (r.body as { searchAfter?: string[] }).searchAfter;
+        const start = after ? Number(after[0]) + 1 : 0;
+        const data = Array.from({ length: Math.max(0, Math.min(n, 900 - start)) }, (_, k) => ({ id: String(start + k).padStart(6, '0') }));
+        // Each record "weighs" 100,000 characters.
+        return { data, headers: {}, bytes: data.length * 100_000 };
+      },
+    };
+    let n = 0;
+    for await (const _ of pageSearch(t as never, ['identities'], '*')) n++;
+    assert.equal(n, 900);
+    assert.equal(asked[0], 100, 'the first page is small');
+    assert.ok(asked.slice(1).every((x) => x <= 45), 'after a 10 MB page the following pages hold about 4 MB');
+  });
+  it('grows the pages when the records are small', async () => {
+    const asked: number[] = [];
+    let sent = 0;
+    const t = {
+      request: async (r: { query?: Record<string, unknown> }) => {
+        const n = Math.min(Number(r.query!['limit']), 5000 - sent);
+        asked.push(Number(r.query!['limit']));
+        const data = Array.from({ length: n }, () => ({ id: String(sent++).padStart(6, '0') }));
+        return { data, headers: {}, bytes: n * 300 };
+      },
+    };
+    for await (const _ of pageSearch(t as never, ['identities'], '*', { fields: ['id', 'name', 'attributes'] })) void _;
+    assert.deepEqual(asked.slice(0, 6), [100, 200, 400, 800, 1000, 1000], 'small records: pages grow to 1,000');
+    asked.length = 0;
+    sent = 0;
+    for await (const _ of pageSearch(t as never, ['identities'], '*')) void _;
+    assert.deepEqual(asked.slice(0, 4), [100, 200, 250, 250], 'with accounts and access they stop at 250');
   });
 });

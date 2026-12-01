@@ -1,5 +1,5 @@
   // ---------- fields ----------
-  var ALIAS_LABEL = { profile: 'Identity profile', mapping: 'Mapping', identity: 'Person', account: 'Account', access: 'Access item', entitlement: 'Entitlement', source: 'Source', role: 'Role', accessProfile: 'Access profile', event: 'Audit event', activity: 'Account activity', campaign: 'Campaign', item: 'Review item', request: 'Access request', request2: 'Request' };
+  var ALIAS_LABEL = { profile: 'Identity profile', mapping: 'Mapping', identity: 'Identity', account: 'Account', access: 'Access item', entitlement: 'Entitlement', source: 'Source', role: 'Role', accessProfile: 'Access profile', event: 'Audit event', activity: 'Account activity', campaign: 'Campaign', item: 'Review item', request: 'Access request', request2: 'Request' };
   function datasetOf(name) { return state.catalog.datasets.filter(function (d) { return d.name === name; })[0]; }
   function ensureDisc(dataset) {
     if (state.disc[dataset]) return;

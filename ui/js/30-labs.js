@@ -138,27 +138,27 @@
   }
   function renderLabPeople(w, L, rr) {
     var H = L.people;
-    var count = numSelect(L, 'count', [[50, '50 people'], [200, '200 people'], [500, '500 people'], [2000, '2,000 people']], 'How many people');
-    var q = attrInput(L, 'query', 'Which people (search query, optional)', 'attributes.department:Sales');
+    var count = numSelect(L, 'count', [[50, '50 identities'], [200, '200 identities'], [500, '500 identities'], [2000, '2,000 identities']], 'How many identities');
+    var q = attrInput(L, 'query', 'Which identities (search query, optional)', 'attributes.department:Sales');
     var at = attrInput(L, 'attribute', 'Compare with identity attribute (optional)', 'email');
     var go = el('button', { className: 'btn primary', disabled: !!H.busy, onclick: function () {
       try { runJobInto(H, '/api/lab/transform/people', { transform: labParse(L.json, 'The transform'), transforms: labParse(L.drafts, 'Other transforms'), attribute: L.attribute || undefined, query: L.query || undefined, count: L.count }, rr); } catch (e) { toast(e.message); }
-    } }, icon('people'), 'Run on real people');
-    var body = el('div', {}, el('p', { className: 'muted', text: 'Reads real people and their accounts from ISC and works the value out for each, on this computer. With an attribute to compare, it shows where the offline result differs from what ISC holds now: use it before changing a mapping, or to check this engine against your tenant.' }),
+    } }, icon('people'), 'Run on real identities');
+    var body = el('div', {}, el('p', { className: 'muted', text: 'Reads real identities and their accounts from ISC and works the value out for each, on this computer. With an attribute to compare, it shows where the offline result differs from what ISC holds now: use it before changing a mapping, or to check this engine against your tenant.' }),
       el('div', { className: 'bar', style: 'margin-bottom:12px;align-items:flex-end' }, q, at, el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'How many' }), count), go));
     if (H.busy) body.appendChild(busyBox(H.busy));
     if (H.error) body.appendChild(el('div', { className: 'error', text: H.error }));
     if (H.data) {
       var d = H.data, S = d.summary;
       (d.notes || []).forEach(function (n) { body.appendChild(el('div', { className: 'note', text: n })); });
-      body.appendChild(el('div', { className: 'bigstats' }, d.attribute ? stat(S.same, 'same as ISC') : null, d.attribute ? stat(S.different, 'different from ISC', 'lose') : null, stat(S.empty, 'no value'), stat(S.errors, 'errors', 'lose'), stat(S.iscOnly + S.random, 'only ISC can say'), stat(d.people, 'people')));
+      body.appendChild(el('div', { className: 'bigstats' }, d.attribute ? stat(S.same, 'same as ISC') : null, d.attribute ? stat(S.different, 'different from ISC', 'lose') : null, stat(S.empty, 'no value'), stat(S.errors, 'errors', 'lose'), stat(S.iscOnly + S.random, 'only ISC can say'), stat(d.people, 'identities')));
       if (d.distinct.length) body.appendChild(el('p', { className: 'muted small', text: 'Most common results: ' + d.distinct.slice(0, 8).map(function (x) { return (x.value || '(empty)') + ' × ' + x.people; }).join(', ') }));
       var show = d.attribute ? d.rows.slice().sort(function (a, b) { return (a.same === false ? 0 : 1) - (b.same === false ? 0 : 1); }) : d.rows;
-      body.appendChild(filteredTable(H, show, ['Person', d.attribute ? 'In ISC now' : 'Current', 'Offline result', 'Result'], function (r) {
+      body.appendChild(filteredTable(H, show, ['Identity', d.attribute ? 'In ISC now' : 'Current', 'Offline result', 'Result'], function (r) {
         return [r.person, r.current === undefined ? null : labValue(r.current), labValue(r.result), r.status !== 'ok' ? labStatus(r.status) : d.attribute ? pill(r.same ? 'same' : 'different', r.same ? 'gain' : 'lose') : null];
-      }, 'Transform results per person'));
+      }, 'Transform results per identity'));
     }
-    w.appendChild(section('Try it on real people', null, body));
+    w.appendChild(section('Try it on real identities', null, body));
   }
 
   // Tenant > Workflow lab

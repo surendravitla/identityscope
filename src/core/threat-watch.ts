@@ -90,7 +90,7 @@ export async function privilegedGained(t: Transport, o: { now?: Date; previous?:
         });
       }
     }
-    if (any && ++people % 5000 === 0) o.onProgress?.(`Reading who holds privileged access... ${people.toLocaleString('en-US')} people`);
+    if (any && ++people % 5000 === 0) o.onProgress?.(`Reading who holds privileged access... ${people.toLocaleString('en-US')} identities`);
   }
   if (!prev) {
     notes.push('This is the first look, so there is nothing to compare with yet. The holdings are remembered on this computer; run it again later (or schedule it) to see what was gained in between.');
@@ -131,7 +131,7 @@ export async function privilegedGained(t: Transport, o: { now?: Date; previous?:
   for (const k of prev) if (!now2.has(k)) lost++;
   const out = fresh.map(({ personId: _p, value: _v, ...f }) => f).sort((a, b) => (a.how === b.how ? a.person.localeCompare(b.person) : a.how === 'No ISC record' ? -1 : 1));
   notes.push('“No ISC record” means ISC found the privileged entitlement on the account at aggregation and did not provision it itself since the previous look: it was granted on the application, or came with a new or newly correlated account. “Provisioned by ISC” came from a request, a role or a lifecycle change.');
-  if (out.some((f) => f.newPerson)) notes.push('People marked “new identity” appeared in ISC since the previous look; what they already had on the application arrives with them.');
+  if (out.some((f) => f.newPerson)) notes.push('Identities marked “new identity” appeared in ISC since the previous look; what they already had on the application arrives with them.');
   return { baseline: false, since: o.previous!.taken, taken: now.toISOString(), keys, fresh: out, totals: { holdings: keys.length, people, fresh: out.length, outside: out.filter((f) => f.how === 'No ISC record').length, lost }, notes };
 }
 
@@ -302,7 +302,7 @@ export function sensitiveChanges(diff: KindComparison[], o: { from: string; to: 
   for (const c of o.credentials ?? []) {
     if (!c.created || c.created < o.from || c.thisConnection) continue;
     credentials++;
-    rows.push({ severity: c.broad || c.ownerStatus !== 'active' ? 'high' : 'medium', area: c.kind, object: c.name, change: `Created${c.broad ? ', can change things or has every right of its owner' : ''}${c.owner ? `, owner ${c.owner}${c.ownerStatus && c.ownerStatus !== 'active' ? ` (${c.ownerStatus})` : ''}` : ''}`, why: 'A new way to reach the tenant without signing in as a person', who: c.owner ?? '', when: c.created });
+    rows.push({ severity: c.broad || c.ownerStatus !== 'active' ? 'high' : 'medium', area: c.kind, object: c.name, change: `Created${c.broad ? ', can change things or has every right of its owner' : ''}${c.owner ? `, owner ${c.owner}${c.ownerStatus && c.ownerStatus !== 'active' ? ` (${c.ownerStatus})` : ''}` : ''}`, why: 'A new way to reach the tenant without signing in as an identity', who: c.owner ?? '', when: c.created });
   }
   rows.sort((x, y) => (x.severity === y.severity ? x.area.localeCompare(y.area) || x.object.localeCompare(y.object) : x.severity === 'high' ? -1 : 1));
   return { rows, totals: { high: rows.filter((r) => r.severity === 'high').length, medium: rows.filter((r) => r.severity === 'medium').length, credentials, areas: new Set(rows.map((r) => r.area)).size }, skipped };

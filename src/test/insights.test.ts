@@ -43,9 +43,9 @@ describe('sign-in dates', () => {
 describe('license reclaim', () => {
   it('lists leavers’ enabled accounts and dormant accounts with their cost', async () => {
     const o = await reclaimOverview(t, { sources: { 'Active Directory': { cost: 12.5, lastLogin: 'lastLogonTimestamp' }, Salesforce: { cost: 150 } } }, { now: NOW });
-    const left = o.rows.filter((r) => r.reason === 'Person has left');
+    const left = o.rows.filter((r) => r.reason === 'Identity has left');
     assert.deepEqual(left.map((r) => [r.person, r.source, r.account]), [['Carl Diaz', 'Active Directory', 'carl'], ['Dana Fox', 'Active Directory', 'dana']], 'Workday is authoritative and disabled accounts are skipped');
-    const dormant = o.rows.filter((r) => r.reason !== 'Person has left');
+    const dormant = o.rows.filter((r) => r.reason !== 'Identity has left');
     assert.deepEqual(dormant.map((r) => [r.account, r.reason, r.daysSince, r.person ?? null]), [['user3', 'Never signed in', null, null], ['user1', 'No sign-in for a long time', 200, 'User 0001']]);
     const ad = o.sources.find((s) => s.source === 'Active Directory')!;
     assert.deepEqual([ad.leaver, ad.dormant, ad.monthly, ad.yearly], [2, 2, 50, 600]);
@@ -62,7 +62,7 @@ describe('license reclaim', () => {
 });
 
 describe('separation of duties', () => {
-  it('finds people who hold both sides of a rule', async () => {
+  it('finds identities who hold both sides of a rule', async () => {
     const rules = [
       { name: 'Admin and VPN', sideA: ['Domain Admins (Active Directory)', 'SF Admin'], sideB: ['vpn users'] },
       { name: 'Finance and SF admin', sideA: ['Finance'], sideB: ['SF Admin (Workday)'] },
@@ -93,7 +93,7 @@ describe('access request insights', () => {
 });
 
 describe('role mining', () => {
-  it('suggests access most people in a group share, and marks what a role already gives', async () => {
+  it('suggests access most identities in a group share, and marks what a role already gives', async () => {
     const o = await roleMining(t, { attribute: 'department', minGroup: 1, minShare: 80 });
     const ops = o.candidates.find((c) => c.value === 'Operations')!;
     assert.equal(ops.members, FILLER_COUNT);
@@ -175,7 +175,7 @@ describe('audit evidence pack', () => {
   });
   it('notes a part it could not build and keeps the rest', async () => {
     const pack = await buildEvidencePack({ transport: t, tenant: 'acme', loadReport: (id) => loadReport(id), sections: ['sod', 'orphans'], days: 30, sodRules: [], version: '1', now: NOW });
-    assert.deepEqual(pack.files.map((f) => [f.section, f.error ?? 'ok']), [['Accounts not linked to any person', 'ok'], ['Separation of duties violations', 'No separation of duties rules are defined yet.']]);
+    assert.deepEqual(pack.files.map((f) => [f.section, f.error ?? 'ok']), [['Uncorrelated accounts (not linked to an identity)', 'ok'], ['Separation of duties violations', 'No separation of duties rules are defined yet.']]);
     assert.match(unzip(pack.zip).get('README.txt')!.toString('utf8'), /NOT INCLUDED \(No separation of duties rules/);
     await assert.rejects(buildEvidencePack({ transport: t, tenant: 'acme', loadReport: (id) => loadReport(id), sections: [], days: 30, sodRules: [], version: '1' }), /at least one/);
   });

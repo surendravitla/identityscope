@@ -1,5 +1,5 @@
 id: all-sources
-name: All sources
+name: All sources (ID, connector, owner, status)
 description: Every source with its ID, connector, owner and health status. Use the IDs to narrow other reports.
 category: Hygiene
 tags: [inventory]

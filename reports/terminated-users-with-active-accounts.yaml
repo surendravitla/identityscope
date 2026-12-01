@@ -1,14 +1,14 @@
 id: terminated-users-with-active-accounts
-name: Terminated users with active accounts
+name: Terminated identities with active accounts
 description: >-
-  People who have left (inactive identity or a leaver lifecycle state) but still have enabled
+  Identities who have left (inactive identity or a leaver lifecycle state) but still have enabled
   accounts on non-authoritative sources. Each row is one account that should probably be disabled.
 category: Lifecycle
 tags: [audit, leaver, sox]
 params:
   lifecycleStates:
     type: list
-    description: Lifecycle states that mean the person has left
+    description: Lifecycle states that mean the identity has left
     default: [inactive, terminated]
   sources:
     type: list
@@ -34,7 +34,7 @@ joins:
 filter:
   { field: source.authoritative, op: isFalse }
 columns:
-  - { field: identity.displayName, label: Person }
+  - { field: identity.displayName, label: Identity }
   - { field: identity.name, label: Username }
   - { field: identity.email, label: Email }
   - { field: identity.attributes.cloudLifecycleState, label: Lifecycle state }

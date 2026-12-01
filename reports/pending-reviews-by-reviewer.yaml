@@ -1,5 +1,5 @@
 id: pending-reviews-by-reviewer
-name: Open review items by reviewer
+name: Open certification items per reviewer
 description: >-
   How many certification decisions each reviewer still has to make, per campaign. Send it to
   campaign owners before the deadline. Needs a certification admin's token.

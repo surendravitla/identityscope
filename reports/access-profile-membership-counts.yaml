@@ -1,6 +1,6 @@
 id: access-profile-membership-counts
-name: Members per access profile
-description: How many people hold each access profile, by source. Access profiles nobody holds do not appear here.
+name: Number of members per access profile
+description: How many identities hold each access profile, by source. Access profiles nobody holds do not appear here.
 category: Access model
 tags: [overview]
 from:

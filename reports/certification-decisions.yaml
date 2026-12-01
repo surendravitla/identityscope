@@ -21,7 +21,7 @@ where:
 columns:
   - { field: item.campaign.name, label: Campaign }
   - { field: item.certification.reviewer.name, label: Reviewer }
-  - { field: item.identitySummary.name, label: Person reviewed }
+  - { field: item.identitySummary.name, label: Identity reviewed }
   - { field: item.accessSummary.access.type, label: Access type }
   - { field: item.accessSummary.access.name, label: Access }
   - { field: item.accessSummary.entitlement.sourceName, label: Source }

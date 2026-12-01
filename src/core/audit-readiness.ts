@@ -69,7 +69,7 @@ export async function accessOutliers(t: Transport, o: { groupBy?: string; factor
   const people: { d: Record<string, unknown>; group: string; access: number }[] = [];
   let checked = 0;
   let noCount = 0;
-  o.onProgress?.('Reading people and their access counts...');
+  o.onProgress?.('Reading identities and their access counts...');
   for await (const d of pageSearch(t, ['identities'], 'inactive:false', { includeNested: false, fields: ['id', 'name', 'displayName', 'email', 'inactive', 'attributes', 'accessCount', 'entitlementCount', 'roleCount'] })) {
     if (!isActive(d)) continue;
     checked++;
@@ -80,9 +80,9 @@ export async function accessOutliers(t: Transport, o: { groupBy?: string; factor
     }
     const g = obj(d['attributes'])[groupBy];
     people.push({ d, group: typeof g === 'string' && g.trim() ? g.trim() : '(none)', access });
-    if (checked % 10_000 === 0) o.onProgress?.(`Reading people... ${checked.toLocaleString('en-US')}`);
+    if (checked % 10_000 === 0) o.onProgress?.(`Reading identities... ${checked.toLocaleString('en-US')}`);
   }
-  if (noCount) notes.push(noCount === 1 ? '1 person has no access count in search and was left out.' : `${noCount.toLocaleString('en-US')} people have no access count in search and were left out.`);
+  if (noCount) notes.push(noCount === 1 ? '1 identity has no access count in search and was left out.' : `${noCount.toLocaleString('en-US')} identities have no access count in search and were left out.`);
   const byGroup = new Map<string, typeof people>();
   for (const p of people) {
     const l = byGroup.get(p.group) ?? [];
@@ -116,7 +116,7 @@ export async function accessOutliers(t: Transport, o: { groupBy?: string; factor
     }
     groups.push({ group, people: list.length, median: med, outliers: n });
   }
-  if (checked && !groups.length) notes.push(`No group of at least ${minGroup} active people shares a value in "${groupBy}". Choose another attribute to compare by.`);
+  if (checked && !groups.length) notes.push(`No group of at least ${minGroup} active identities shares a value in "${groupBy}". Choose another attribute to compare by.`);
   rows.sort((a, b) => b.times - a.times || b.access - a.access);
   groups.sort((a, b) => b.outliers - a.outliers || b.people - a.people);
   return { groupBy, groups, rows, checked, skippedSmallGroups, notes };
@@ -388,11 +388,11 @@ export async function identityDataQuality(t: Transport, o: { attribute?: string;
   const emails = new Map<string, string[]>();
   const totals = { noManager: 0, noEmail: 0, noAttribute: 0, sharedEmail: 0, peopleWithIssues: 0 };
   let checked = 0;
-  o.onProgress?.('Reading people...');
+  o.onProgress?.('Reading identities...');
   for await (const d of pageSearch(t, ['identities'], 'inactive:false', { includeNested: false, fields: ['id', 'name', 'displayName', 'email', 'inactive', 'attributes', 'manager'] })) {
     if (!isActive(d)) continue;
     checked++;
-    if (checked % 10_000 === 0) o.onProgress?.(`Reading people... ${checked.toLocaleString('en-US')}`);
+    if (checked % 10_000 === 0) o.onProgress?.(`Reading identities... ${checked.toLocaleString('en-US')}`);
     const person = nameOf(d);
     const email = str(d['email']);
     const lifecycle = str(obj(d['attributes'])['cloudLifecycleState']);
@@ -419,6 +419,6 @@ export async function identityDataQuality(t: Transport, o: { attribute?: string;
   const sharedEmails = [...emails.entries()].filter(([, p]) => p.length > 1).map(([email, people]) => ({ email, people })).sort((a, b) => b.people.length - a.people.length);
   for (const s of sharedEmails) for (const p of s.people) rows.push({ person: p, email: s.email, issue: `Email shared with ${s.people.length - 1} other${s.people.length > 2 ? 's' : ''}` });
   totals.sharedEmail = sharedEmails.reduce((n, s) => n + s.people.length, 0);
-  const notes = checked && totals.noAttribute === checked ? [`No active person has the attribute "${attribute}". Choose the attribute you expect everyone to have.`] : [];
+  const notes = checked && totals.noAttribute === checked ? [`No active identity has the attribute "${attribute}". Choose the attribute you expect everyone to have.`] : [];
   return { checked, attribute, totals, rows, sharedEmails, notes };
 }

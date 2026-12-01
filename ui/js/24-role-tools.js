@@ -68,7 +68,7 @@
       stats.appendChild(el('div', { className: 'meter' }, el('span', { style: 'width:' + pct + '%' })));
     }
     stats.appendChild(el('div', { className: 'kv', style: 'margin-top:6px' },
-      el('span', {}, el('b', { text: fmtNum(d.members.inAll) }), ' people hold all of them'),
+      el('span', {}, el('b', { text: fmtNum(d.members.inAll) }), ' identities hold all of them'),
       d.roles.map(function (r, i) { return el('span', {}, el('b', { text: fmtNum(d.members.only[i]) }), ' only ' + r.name); })));
     w.appendChild(stats);
     var filter = c.filter || 'all';
@@ -152,7 +152,7 @@
 
     var ed = el('section', { className: 'card' }, el('div', { className: 'card-h' }, el('h3', { text: 'New criteria' }), el('span', { className: 'muted small', text: 'compared without case, like ISC' })));
     var root = im.criteria;
-    ed.appendChild(el('div', { className: 'joiner' }, 'Give the role to people who match', opSelect(root), 'of:'));
+    ed.appendChild(el('div', { className: 'joiner' }, 'Give the role to identities who match', opSelect(root), 'of:'));
     (root.children || []).forEach(function (ch, i) {
       var removeMe = function () { root.children.splice(i, 1); renderRoles(); };
       if (ch.operation === 'AND' || ch.operation === 'OR') {
@@ -193,7 +193,7 @@
     if (d.conditions && d.conditions.length) {
       res.appendChild(el('div', { className: 'muted small', style: 'margin:14px 0 6px;font-weight:600', text: 'Each condition on its own (of ' + fmtNum(d.identitiesChecked) + ' identities)' }));
       res.appendChild(el('div', { className: 'table-wrap', style: 'margin-bottom:14px' }, el('table', {},
-        el('thead', {}, el('tr', {}, ['Condition', 'People matching', 'People with any value', 'Most common values'].map(function (h) { return el('th', { text: h, style: 'cursor:default' }); }))),
+        el('thead', {}, el('tr', {}, ['Condition', 'Identities matching', 'Identities with any value', 'Most common values'].map(function (h) { return el('th', { text: h, style: 'cursor:default' }); }))),
         el('tbody', {}, d.conditions.map(function (c) {
           return el('tr', {}, el('td', { style: 'font-family:ui-monospace,Consolas,monospace;font-size:12.5px', text: c.text }),
             el('td', { className: 'num' }, el('span', { className: c.matches ? '' : 'chg lose', text: fmtNum(c.matches) })),
@@ -209,7 +209,7 @@
     var label = { gain: 'Gains', lose: 'Loses', 'keep-other': 'Keeps' };
     if (people.length) {
       res.appendChild(el('div', { className: 'table-wrap' }, el('table', {},
-        el('thead', {}, el('tr', {}, ['Change', 'Person', 'Email', 'Department', 'Lifecycle state', 'Manager'].map(function (h) { return el('th', { text: h, style: 'cursor:default' }); }))),
+        el('thead', {}, el('tr', {}, ['Change', 'Identity', 'Email', 'Department', 'Lifecycle state', 'Manager'].map(function (h) { return el('th', { text: h, style: 'cursor:default' }); }))),
         el('tbody', {}, people.slice(0, 1000).map(function (p) {
           return el('tr', {}, el('td', {}, el('span', { className: 'chg ' + p.change, text: label[p.change] })), el('td', { text: p.name }), el('td', { text: p.email || '—' }), el('td', { text: p.department || '—' }), el('td', { text: p.lifecycleState || '—' }), el('td', { text: p.manager || '—' }));
         })))));

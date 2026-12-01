@@ -80,7 +80,7 @@
       el('button', { className: 'rcard', style: 'min-height:0', onclick: function () { showPage('checks'); } },
         el('div', { className: 'top' }, catIcon('Operations'), el('h3', { text: 'Instant check' })), el('p', { text: 'Provisioning errors, failed aggregations, sources, leavers and more: every daily check in one click.' })),
       el('button', { className: 'rcard', style: 'min-height:0', onclick: function () { state.lk.tab = 'person'; showPage('lookup'); } },
-        el('div', { className: 'top' }, catIcon('People'), el('h3', { text: 'Look up a person or source' })), el('p', { text: 'Accounts, access, recent failures and hints on one page: "why can\u2019t this person log in?"' })),
+        el('div', { className: 'top' }, catIcon('Identities'), el('h3', { text: 'Look up an identity or source' })), el('p', { text: 'Accounts, access, recent failures and hints on one page: "why can\u2019t this identity log in?"' })),
       el('button', { className: 'rcard', style: 'min-height:0', onclick: function () { state.roleTab = 'compare'; showPage('roles'); } },
         el('div', { className: 'top' }, catIcon('Access model'), el('h3', { text: 'Compare roles' })), el('p', { text: 'Side by side: shared and different access, overlap of members, how similar they are.' })),
       el('button', { className: 'rcard', style: 'min-height:0', onclick: function () { state.roleTab = 'impact'; showPage('roles'); } },

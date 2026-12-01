@@ -1,5 +1,5 @@
 id: active-identities-without-manager
-name: Active people without a manager
+name: Active identities without a manager
 description: >-
   Active identities with no manager. Manager approvals and manager certifications have no one
   to go to for them.
@@ -12,7 +12,7 @@ where:
     - { field: identity.inactive, op: isFalse }
     - { field: identity.manager, op: missing }
 columns:
-  - { field: identity.displayName, label: Person }
+  - { field: identity.displayName, label: Identity }
   - { field: identity.name, label: Username }
   - { field: identity.email, label: Email }
   - { field: identity.attributes.department, label: Department }

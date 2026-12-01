@@ -3,7 +3,7 @@ name: Email addresses used by more than one identity
 description: >-
   Email addresses shared by two or more identities: often duplicates created by a second
   authoritative source or a re-hire. Duplicates confuse correlation, notifications and reviews.
-category: People
+category: Identities
 tags: [data quality, duplicates]
 from:
   dataset: identities

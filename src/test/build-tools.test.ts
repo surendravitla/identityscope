@@ -87,7 +87,7 @@ describe('build tools against the simulated tenant', () => {
     assert.ok(o.unused.includes('Unused Trim'));
     assert.ok(o.policiesRead >= 2);
   });
-  it('previews an account create policy for a person', async () => {
+  it('previews an account create policy for an identity', async () => {
     const o = await policyPreview(t, { sourceId: 'src-ad', person: 'alice', now: NOW });
     assert.equal(o.person?.name, 'Alice Ng');
     const v = Object.fromEntries(o.fields.map((f) => [f.field, f]));

@@ -58,7 +58,7 @@ export function previewFields(policy: Policy, input: LabInput, transforms: Recor
     const r = engine.run(tr, input);
     r.assumptions.forEach((a) => assumptions.add(a));
     const empty = r.value === null || r.value === undefined || r.value === '';
-    if (required && empty && r.status === 'ok') warnings.push(`"${name}" is required but would be empty for this person, so the account would not be created as it is.`);
+    if (required && empty && r.status === 'ok') warnings.push(`"${name}" is required but would be empty for this identity, so the account would not be created as it is.`);
     fields.push({ field: name, required, value: r.value, status: r.status, error: r.error, transform: kind });
   }
   return { fields, assumptions: [...assumptions], warnings };
@@ -84,13 +84,13 @@ export async function policyPreview(t: Transport, o: { sourceId: string; usageTy
   const policy = policies.find((p) => p.usageType === wanted);
   const base = { source: String(src['name'] ?? o.sourceId), usageType: wanted, usageTypes, person: null, fields: [], assumptions: [] };
   if (!policy) return { ...base, policy: '', warnings: [`${base.source} has no ${wanted} policy.${usageTypes.length ? ` It has: ${usageTypes.join(', ')}.` : ''}`] };
-  o.onProgress?.('Finding the person...');
+  o.onProgress?.('Finding the identity...');
   const p = await findPerson(t, o.person);
   if (!p) return { ...base, policy: String(policy.name ?? ''), warnings: [`No identity found for "${o.person}" (searched username, email and display name).`] };
   const id = String(p['id']);
   const accounts = (await accountsOf(t, [id])).get(id) ?? [];
   const transforms = await readTransforms(t);
   const r = previewFields(policy, identityInput(p, accounts), transforms, o.now ?? new Date());
-  if (o.sourceId && accounts.some((a) => a.sourceId === o.sourceId)) r.warnings.unshift(`${String(p['displayName'] ?? p['name'])} already has an account on ${base.source}; the create policy normally runs only for people without one.`);
+  if (o.sourceId && accounts.some((a) => a.sourceId === o.sourceId)) r.warnings.unshift(`${String(p['displayName'] ?? p['name'])} already has an account on ${base.source}; the create policy normally runs only for identities without one.`);
   return { ...base, policy: String(policy.name ?? ''), person: { id, name: String(p['displayName'] ?? p['name'] ?? id) }, ...r };
 }

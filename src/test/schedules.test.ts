@@ -227,7 +227,7 @@ describe('Schedules page API', () => {
     }
     assert.equal(s['outcome'].ok, true, s['outcome'].error);
     assert.equal(s['outcome'].rows, 1);
-    assert.equal(mails.at(-1)!['subject'], 'Accounts not linked to any person: 1 rows (2026-11-23)'.replace('2026-11-23', String((mails.at(-1)!['subject'] as string).slice(-11, -1))));
+    assert.equal(mails.at(-1)!['subject'], 'Uncorrelated accounts (not linked to an identity): 1 rows (2026-11-23)'.replace('2026-11-23', String((mails.at(-1)!['subject'] as string).slice(-11, -1))));
     assert.deepEqual(posts, ['https://hooks.example.com/secret-path']);
     assert.ok(existsSync(join(home, 'output', 'weekly-orphans')));
   });

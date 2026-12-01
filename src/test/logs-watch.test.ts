@@ -281,8 +281,8 @@ describe('sensitive changes', () => {
   });
 });
 
-describe('risk by person', () => {
-  it('adds up signals and puts people on several screens first', () => {
+describe('risk by identity', () => {
+  it('adds up signals and puts identities on several screens first', () => {
     const rows = riskByPerson([
       { person: 'Ann', signal: '12 failures', from: 'Sign-in', weight: 2 },
       { person: 'ann', signal: 'VPN Admins', from: 'Self-approval', weight: 3 },

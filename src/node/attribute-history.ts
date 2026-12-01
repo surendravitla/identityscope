@@ -76,13 +76,13 @@ export async function attributeChanges(
   const sameSet = prev && attributes.every((a) => prev.attributes.includes(a));
   const values: Store['values'] = {};
   const names: Store['names'] = {};
-  o.onProgress?.('Reading the attributes of every person...');
+  o.onProgress?.('Reading the attributes of every identity...');
   let n = 0;
   for await (const d of pageSearch(t, ['identities'], '*', { fields: ['id', 'displayName', 'name', 'attributes', 'manager'], max: 1_000_000 })) {
     const id = String(d['id']);
     names[id] = String(d['displayName'] ?? d['name'] ?? id);
     values[id] = Object.fromEntries(attributes.map((a) => [a, valueOf(d, a)]));
-    if (++n % 10_000 === 0) o.onProgress?.(`Reading the attributes of every person... ${n.toLocaleString('en-US')}`);
+    if (++n % 10_000 === 0) o.onProgress?.(`Reading the attributes of every identity... ${n.toLocaleString('en-US')}`);
   }
   const fresh: AttrChange[] = [];
   if (prev && sameSet) {

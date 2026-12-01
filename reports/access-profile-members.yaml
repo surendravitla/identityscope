@@ -1,6 +1,6 @@
 id: access-profile-members
-name: Who has an access profile
-description: Everyone who holds the access profiles you pick, one row per person and access profile.
+name: Members of an access profile
+description: Everyone who holds the access profiles you pick, one row per identity and access profile.
 category: Access model
 tags: [review]
 params:
@@ -22,7 +22,7 @@ expand:
 columns:
   - { field: access.displayName, label: Access profile }
   - { field: access.source.name, label: Source }
-  - { field: identity.displayName, label: Person }
+  - { field: identity.displayName, label: Identity }
   - { field: identity.email, label: Email }
   - { field: identity.attributes.cloudLifecycleState, label: Lifecycle state }
   - { field: identity.manager.displayName, label: Manager }

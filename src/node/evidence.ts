@@ -25,15 +25,15 @@ export interface EvidenceSection {
 }
 
 export const EVIDENCE_SECTIONS: EvidenceSection[] = [
-  { id: 'access-by-application', label: 'Who has an account on each application', description: 'Every account on every source with the person behind it.', report: 'application-accounts', params: (c) => ({ sources: c.sourceIds }) },
-  { id: 'leavers-active', label: 'Leavers with enabled accounts', description: 'People who left but still have enabled accounts (should be empty).', report: 'terminated-users-with-active-accounts' },
+  { id: 'access-by-application', label: 'Who has an account on each application', description: 'Every account on every source with the identity behind it.', report: 'application-accounts', params: (c) => ({ sources: c.sourceIds }) },
+  { id: 'leavers-active', label: 'Leavers with enabled accounts', description: 'Identities who left but still have enabled accounts (should be empty).', report: 'terminated-users-with-active-accounts' },
   { id: 'recent-leavers', label: 'Leavers in the period and their remaining access', description: 'Shows that leavers were processed.', report: 'recent-leavers', params: (c) => ({ days: c.days }) },
-  { id: 'privileged', label: 'Privileged access by person', description: 'Everyone holding privileged access.', report: 'privileged-access' },
-  { id: 'orphans', label: 'Accounts not linked to any person', description: 'Orphan and service accounts.', report: 'uncorrelated-accounts' },
+  { id: 'privileged', label: 'Identities with privileged access', description: 'Everyone holding privileged access.', report: 'privileged-access' },
+  { id: 'orphans', label: 'Uncorrelated accounts (not linked to an identity)', description: 'Orphan and service accounts.', report: 'uncorrelated-accounts' },
   { id: 'cert-progress', label: 'Certification campaigns', description: 'Campaigns with their status and progress.', report: 'campaign-progress', params: () => ({ statuses: ['ACTIVE', 'STAGED', 'COMPLETED'] }) },
   { id: 'cert-decisions', label: 'Certification decisions', description: 'Every decision of completed campaigns, with reviewer and comment.', report: 'certification-decisions' },
   { id: 'requests', label: 'Access requests in the period', description: 'Who requested what, for whom, and the outcome.', report: 'recent-access-requests', params: (c) => ({ days: c.days }) },
-  { id: 'sod', label: 'Separation of duties violations', description: 'People holding both sides of a rule you defined.' },
+  { id: 'sod', label: 'Separation of duties violations', description: 'Identities holding both sides of a rule you defined.' },
   { id: 'coverage', label: 'Certification coverage', description: 'Sources and privileged entitlements reviewed in the last 12 months, and those no campaign reviewed.' },
   { id: 'exceptions', label: 'Accepted exceptions', description: 'Known findings someone accepted, with reason, who accepted them and until when (in force, expired or ended).' },
   { id: 'removals', label: 'Access removal times', description: 'Account disables and deletes in the period that took more than 24 hours or are not done.' },
@@ -102,11 +102,11 @@ export async function buildEvidencePack(o: {
         result = tableResult('Certification coverage (last 12 months)', ['Finding', 'Name', 'Source / items reviewed', 'Latest review'], rows, now.getTime(), c.notes);
       } else if (s.id === 'removals') {
         const p = await provisioningSpeed(o.transport, { now, days: o.days, onProgress: step });
-        result = tableResult(`Access removals over 24 hours (last ${o.days} days)`, ['Person', 'Source', 'Change', 'Started (UTC)', 'State', 'Hours', 'Status'], p.slow.map((x) => [x.person, x.source, x.op, x.started.slice(0, 16).replace('T', ' '), x.state, x.hours, x.status ?? null] as Cell[]), now.getTime(), [`${p.totals.removals} removals in the period; ${p.totals.slowRemovals} took over 24 hours; ${p.totals.openRemovals} not done after 24 hours.`, ...p.notes]);
+        result = tableResult(`Access removals over 24 hours (last ${o.days} days)`, ['Identity', 'Source', 'Change', 'Started (UTC)', 'State', 'Hours', 'Status'], p.slow.map((x) => [x.person, x.source, x.op, x.started.slice(0, 16).replace('T', ' '), x.state, x.hours, x.status ?? null] as Cell[]), now.getTime(), [`${p.totals.removals} removals in the period; ${p.totals.slowRemovals} took over 24 hours; ${p.totals.openRemovals} not done after 24 hours.`, ...p.notes]);
       } else if (s.id === 'sod') {
         if (!o.sodRules.length) throw new Error('No separation of duties rules are defined yet.');
         const sod = await sodOverview(o.transport, o.sodRules);
-        result = tableResult('Separation of duties violations', ['Rule', 'Person', 'Username', 'Email', 'Lifecycle state', 'Holds (side A)', 'Holds (side B)'], sod.violations.map((v) => [v.rule, v.person, v.username ?? null, v.email ?? null, v.lifecycleState ?? null, v.heldA.join('; '), v.heldB.join('; ')] as Cell[]), now.getTime());
+        result = tableResult('Separation of duties violations', ['Rule', 'Identity', 'Username', 'Email', 'Lifecycle state', 'Holds (side A)', 'Holds (side B)'], sod.violations.map((v) => [v.rule, v.person, v.username ?? null, v.email ?? null, v.lifecycleState ?? null, v.heldA.join('; '), v.heldB.join('; ')] as Cell[]), now.getTime());
       } else {
         result = await runReport(o.loadReport(s.report!), { transport: o.transport, params: s.params?.({ days: o.days, sourceIds }) ?? {}, now, onProgress: (m) => o.onProgress?.(`${n}/${chosen.length}: ${s.label}: ${m}`) });
       }

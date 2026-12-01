@@ -109,7 +109,7 @@ describe('report screen server', () => {
     const done = (await waitFor(job)) as { state: string; result: { total: number; rows: unknown[][]; columns: { label: string }[] } };
     assert.equal(done.state, 'done');
     assert.equal(done.result.total, 2);
-    assert.equal(done.result.columns[0]!.label, 'Person');
+    assert.equal(done.result.columns[0]!.label, 'Identity');
     const xlsx = await fetch(`${base}/api/jobs/${job}/download?format=xlsx&k=${encodeURIComponent(ui.token)}`);
     assert.equal(xlsx.status, 200);
     assert.match(xlsx.headers.get('content-disposition') ?? '', /attachment; filename="privileged-access-\d{8}-\d{6}\.xlsx"/);

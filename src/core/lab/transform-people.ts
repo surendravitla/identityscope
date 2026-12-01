@@ -36,7 +36,7 @@ export async function accountsOf(t: Transport, ids: string[], onProgress?: (m: s
       list.push({ source: String(a['sourceName'] ?? (a['source'] as Record<string, unknown> | undefined)?.['name'] ?? ''), sourceId: String(a['sourceId'] ?? (a['source'] as Record<string, unknown> | undefined)?.['id'] ?? ''), nativeIdentity: a['nativeIdentity'] as string | undefined, name: a['name'] as string | undefined, created: a['created'] as string | undefined, attributes: (a['attributes'] ?? {}) as Record<string, unknown> });
       accounts.set(id, list);
     }
-    onProgress?.(`Reading accounts... ${Math.min(i + 50, ids.length)} of ${ids.length} people`);
+    onProgress?.(`Reading accounts... ${Math.min(i + 50, ids.length)} of ${ids.length} identities`);
   }
   return accounts;
 }
@@ -99,13 +99,13 @@ export async function runOnPeople(
 ): Promise<PeopleRun> {
   const count = Math.min(Math.max(o.count ?? 200, 1), 2000);
   const notes: string[] = [];
-  o.onProgress?.('Reading people...');
+  o.onProgress?.('Reading identities...');
   const people: Record<string, unknown>[] = [];
   for await (const d of pageSearch(t, ['identities'], o.query?.trim() || '*', { includeNested: false, max: count, fields: ['id', 'name', 'displayName', 'email', 'attributes', 'manager'] })) {
     people.push(d);
     if (people.length >= count) break;
   }
-  o.onProgress?.(`Reading the accounts of ${people.length} people...`);
+  o.onProgress?.(`Reading the accounts of ${people.length} identities...`);
   const accounts = new Map<string, LabAccount[]>();
   for (let i = 0; i < people.length; i += 50) {
     const ids = people.slice(i, i + 50).map((p) => String(p['id']));
@@ -117,7 +117,7 @@ export async function runOnPeople(
       list.push({ source: String(a['sourceName'] ?? (a['source'] as Record<string, unknown> | undefined)?.['name'] ?? ''), sourceId: String(a['sourceId'] ?? (a['source'] as Record<string, unknown> | undefined)?.['id'] ?? ''), nativeIdentity: a['nativeIdentity'] as string | undefined, name: a['name'] as string | undefined, created: a['created'] as string | undefined, attributes: (a['attributes'] ?? {}) as Record<string, unknown> });
       accounts.set(id, list);
     }
-    o.onProgress?.(`Reading accounts... ${Math.min(i + 50, people.length)} of ${people.length} people`);
+    o.onProgress?.(`Reading accounts... ${Math.min(i + 50, people.length)} of ${people.length} identities`);
   }
   const engine = TransformEngine.fromList(o.transforms as never[], o.now);
   const rows: PersonResult[] = [];

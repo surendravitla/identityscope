@@ -1,6 +1,6 @@
 id: application-entitlements
-name: Who has which entitlement on an application
-description: One row per person and entitlement on the sources you pick, with how it was granted.
+name: Entitlements held on an application (source)
+description: One row per identity and entitlement on the sources you pick, with how it was granted.
 category: Application owners
 tags: [owner, audit]
 params:
@@ -21,7 +21,7 @@ expand:
       - { field: access.source.id, op: in, value: "${sources}" }
 columns:
   - { field: access.source.name, label: Source }
-  - { field: identity.displayName, label: Person }
+  - { field: identity.displayName, label: Identity }
   - { field: identity.email, label: Email }
   - { field: identity.attributes.cloudLifecycleState, label: Lifecycle state }
   - { field: access.displayName, label: Entitlement }

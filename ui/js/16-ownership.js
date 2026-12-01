@@ -2,7 +2,7 @@
   state.ow = { filter: '', owner: null };
   function renderOwnership(w) {
     var O = state.ow;
-    w.appendChild(el('div', { className: 'bar', style: 'margin-bottom:14px' }, el('span', { className: 'muted', style: 'flex:1', text: 'Who owns sources, roles, access profiles, entitlements, workflows and identity profiles, and what is owned by people who left. Reads every entitlement, so it takes a while on big tenants.' }),
+    w.appendChild(el('div', { className: 'bar', style: 'margin-bottom:14px' }, el('span', { className: 'muted', style: 'flex:1', text: 'Who owns sources, roles, access profiles, entitlements, workflows and identity profiles, and what is owned by identities who left. Reads every entitlement, so it takes a while on big tenants.' }),
       el('button', { className: 'btn primary', disabled: !!O.busy, onclick: function () { runJobInto(O, '/api/ownership/run', {}, renderLookup); } }, icon('play'), O.data ? 'Read again' : 'Read ownership')));
     if (O.busy) { w.appendChild(busyBox(O.busy)); return; }
     if (O.error) { w.appendChild(el('div', { className: 'error', text: O.error })); return; }
@@ -16,8 +16,8 @@
     })));
     var ownerWord = function (st) { return st === 'not found' ? 'no longer in ISC' : st; };
     var left = d.owners.filter(function (o) { return o.status !== 'active'; });
-    w.appendChild(el('div', { className: 'banner ' + (d.orphaned.length ? 'bad' : 'ok') }, el('b', { text: d.orphaned.length ? fmtNum(d.orphaned.length) + ' objects are owned by ' + left.length + ' people who left or no longer exist' : 'Every owner is an active identity' }), el('span', { style: 'flex:1' }), downloads(O.job)));
-    if (d.orphaned.length) w.appendChild(section('Owned by people who left (hand these over)', d.orphaned.length, simpleTable(['Type', 'Object', 'Source', 'Owner', 'Owner status'], d.orphaned.slice(0, 1000).map(function (x) { return [x.type, x.name, x.source, x.ownerName, el('span', { className: 'chg lose', text: ownerWord(x.ownerStatus) + (x.lifecycleState ? ' (' + x.lifecycleState + ')' : '') })]; }))));
+    w.appendChild(el('div', { className: 'banner ' + (d.orphaned.length ? 'bad' : 'ok') }, el('b', { text: d.orphaned.length ? fmtNum(d.orphaned.length) + ' objects are owned by ' + left.length + ' identities who left or no longer exist' : 'Every owner is an active identity' }), el('span', { style: 'flex:1' }), downloads(O.job)));
+    if (d.orphaned.length) w.appendChild(section('Owned by identities who left (hand these over)', d.orphaned.length, simpleTable(['Type', 'Object', 'Source', 'Owner', 'Owner status'], d.orphaned.slice(0, 1000).map(function (x) { return [x.type, x.name, x.source, x.ownerName, el('span', { className: 'chg lose', text: ownerWord(x.ownerStatus) + (x.lifecycleState ? ' (' + x.lifecycleState + ')' : '') })]; }))));
     var f = el('input', { className: 'input', placeholder: 'Filter owners...', value: O.filter, style: 'max-width:280px' });
     var box = el('div');
     var draw = function () {

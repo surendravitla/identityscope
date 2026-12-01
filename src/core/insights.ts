@@ -77,7 +77,7 @@ export interface ReclaimRow {
   account: string;
   person?: string;
   lifecycleState?: string;
-  reason: 'Person has left' | 'No sign-in for a long time' | 'Never signed in';
+  reason: 'Identity has left' | 'No sign-in for a long time' | 'Never signed in';
   lastLogin?: string;
   daysSince: number | null;
   privileged: boolean;
@@ -120,7 +120,7 @@ export async function reclaimOverview(t: Transport, s: ReclaimSettings = {}, o: 
     return typeof c === 'number' && c >= 0 ? c : null;
   };
 
-  o.onProgress?.('Finding people who left with enabled accounts...');
+  o.onProgress?.('Finding identities who left with enabled accounts...');
   const query = `inactive:true OR attributes.cloudLifecycleState:(${states.map((x) => `"${x.replace(/"/g, '')}"`).join(' OR ')})`;
   for await (const p of pageSearch(t, ['identities'], query, { includeNested: true, fields: ['id', 'name', 'displayName', 'email', 'inactive', 'attributes', 'manager', 'accounts'] })) {
     const lc = str(obj(p['attributes'])['cloudLifecycleState']);
@@ -133,12 +133,12 @@ export async function reclaimOverview(t: Transport, s: ReclaimSettings = {}, o: 
       if (src?.authoritative) continue;
       const key = String(a['id'] ?? `${sname}|${a['name']}`);
       seen.add(key);
-      rows.push({ source: sname, account: String(a['name'] ?? a['accountId'] ?? '?'), person: refName(p), lifecycleState: lc ?? (p['inactive'] === true ? 'inactive' : undefined), reason: 'Person has left', daysSince: null, privileged: a['privileged'] === true, monthlyCost: costOf(sname) });
+      rows.push({ source: sname, account: String(a['name'] ?? a['accountId'] ?? '?'), person: refName(p), lifecycleState: lc ?? (p['inactive'] === true ? 'inactive' : undefined), reason: 'Identity has left', daysSince: null, privileged: a['privileged'] === true, monthlyCost: costOf(sname) });
     }
   }
 
   const withLogin = [...sources.entries()].filter(([, x]) => str(settingFor(x.name).lastLogin));
-  if (withLogin.length === 0) notes.push('No source has a sign-in date attribute set, so only accounts of people who left are listed. Add one per source under Settings (for example lastLogonTimestamp for Active Directory).');
+  if (withLogin.length === 0) notes.push('No source has a sign-in date attribute set, so only accounts of identities who left are listed. Add one per source under Settings (for example lastLogonTimestamp for Active Directory).');
   for (const [id, src] of withLogin) {
     const attr = settingFor(src.name).lastLogin!;
     o.onProgress?.(`Reading ${src.name} accounts for sign-in dates...`);
@@ -180,7 +180,7 @@ export async function reclaimOverview(t: Transport, s: ReclaimSettings = {}, o: 
       x = { source: r.source, leaver: 0, dormant: 0, costPerAccount: c, monthly: c === null ? null : 0, yearly: null, lastLoginAttribute: str(settingFor(r.source).lastLogin) };
       by.set(r.source, x);
     }
-    if (r.reason === 'Person has left') x.leaver++;
+    if (r.reason === 'Identity has left') x.leaver++;
     else x.dormant++;
   }
   for (const x of by.values()) {
@@ -196,7 +196,7 @@ export async function reclaimOverview(t: Transport, s: ReclaimSettings = {}, o: 
   return {
     rows,
     sources: list,
-    totals: { accounts: rows.length, leaver: rows.filter((r) => r.reason === 'Person has left').length, dormant: rows.filter((r) => r.reason !== 'Person has left').length, monthly, yearly: Math.round(monthly * 12 * 100) / 100, priced: list.some((x) => x.costPerAccount !== null) },
+    totals: { accounts: rows.length, leaver: rows.filter((r) => r.reason === 'Identity has left').length, dormant: rows.filter((r) => r.reason !== 'Identity has left').length, monthly, yearly: Math.round(monthly * 12 * 100) / 100, priced: list.some((x) => x.costPerAccount !== null) },
     dormantDays,
     currency: s.currency ?? '',
     notes,
@@ -267,7 +267,7 @@ export async function sodOverview(t: Transport, rules: SodRule[], o: { onProgres
   o.onProgress?.('Reading everyone’s access...');
   for await (const p of pageSearch(t, ['identities'], '*', { includeNested: true, fields: ['id', 'name', 'displayName', 'email', 'inactive', 'attributes', 'manager', 'access'] })) {
     people++;
-    if (people % 5000 === 0) o.onProgress?.(`Checked ${people.toLocaleString('en-US')} people...`);
+    if (people % 5000 === 0) o.onProgress?.(`Checked ${people.toLocaleString('en-US')} identities...`);
     const access = arr(p['access']).map(obj).map((x) => {
       const shown = str(x['displayName']) ?? str(x['name']) ?? '';
       const src = str(obj(x['source'])['name']);
@@ -290,7 +290,7 @@ export async function sodOverview(t: Transport, rules: SodRule[], o: { onProgres
   }
   violations.sort((x, y) => x.rule.localeCompare(y.rule) || x.person.localeCompare(y.person));
   const notes: string[] = [];
-  if (!rules.length) notes.push('No rules yet. Add a rule with the two kinds of access one person should not hold together.');
+  if (!rules.length) notes.push('No rules yet. Add a rule with the two kinds of access one identity should not hold together.');
   return { rules: rules.map((r) => ({ name: r.name, description: r.description, violations: count.get(r.name) ?? 0 })), violations, peopleChecked: people, notes };
 }
 
@@ -463,7 +463,7 @@ export async function roleMining(t: Transport, o: { attribute?: string; minGroup
     notes.push(`Could not read roles (${(e as Error).message}); "already in a role" is not shown.`);
   }
 
-  o.onProgress?.('Reading people and their access...');
+  o.onProgress?.('Reading identities and their access...');
   const groups = new Map<string, { members: number; ents: Map<string, { name: string; source?: string; holders: number }> }>();
   let people = 0;
   for await (const p of pageSearch(t, ['identities'], 'inactive:false', { includeNested: true, fields: ['id', 'inactive', 'attributes', 'access'] })) {

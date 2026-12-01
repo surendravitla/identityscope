@@ -540,7 +540,7 @@ export async function peopleEnding(t: Transport, o: PeopleEndingSettings & { now
   const pastEnd: EndingPerson[] = [];
   let checked = 0;
   let withDate = 0;
-  o.onProgress?.('Reading people...');
+  o.onProgress?.('Reading identities...');
   for await (const d of pageSearch(t, ['identities'], query, { includeNested: false, fields: [...PERSON_FIELDS] })) {
     if (d['inactive'] === true) continue;
     const p = personOf(d);
@@ -554,7 +554,7 @@ export async function peopleEnding(t: Transport, o: PeopleEndingSettings & { now
     const row = { person: p.name, email: p.email, manager: p.manager, lifecycle: p.lifecycle, endDate: when.toISOString(), daysLeft: left };
     if (left < 0) pastEnd.push(row);
     else if (left <= days) endingSoon.push(row);
-    if (checked % 5000 === 0) o.onProgress?.(`Reading people... ${checked.toLocaleString('en-US')} checked`);
+    if (checked % 5000 === 0) o.onProgress?.(`Reading identities... ${checked.toLocaleString('en-US')} checked`);
   }
   if (checked && !withDate) notes.push(`No active identity has a date in the attribute "${attribute}". Set the attribute that holds the end date in the settings above.`);
   endingSoon.sort((a, b) => a.daysLeft - b.daysLeft);
@@ -637,7 +637,7 @@ export async function identityGrowth(t: Transport, o: { now?: Date; history?: Co
   const forecastFrom: IdentityGrowth['forecastFrom'] = netPerMonth !== null ? 'kept counts' : addedPerMonth !== null ? 'new identities' : null;
   let monthsToLicensed: number | null = null;
   if (o.licensed && current !== null && pace && pace > 0) monthsToLicensed = Math.max(0, Math.round(((o.licensed - current) / pace) * 10) / 10);
-  if (forecastFrom === 'new identities') notes.push('The pace counts new identities only; people who left are not subtracted until IdentityScope has kept counts for four weeks. Run this page or the instant check now and then.');
+  if (forecastFrom === 'new identities') notes.push('The pace counts new identities only; identities who left are not subtracted until IdentityScope has kept counts for four weeks. Run this page or the instant check now and then.');
   notes.push('Check your SailPoint contract for which identities count toward your license.');
   return { total, active, monthly, netPerMonth, addedPerMonth, basis, licensed: o.licensed, monthsToLicensed, forecastFrom, notes };
 }

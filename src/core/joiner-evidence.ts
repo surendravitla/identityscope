@@ -186,8 +186,8 @@ export function judge(c: { lifecycle?: string; criteria?: string; missing: strin
   const pending = c.evidence.filter((e) => /pending|progress|queued|submitted/i.test(e.status ?? ''));
   const ran = c.evidence.length > 0;
   if (c.criteria && c.lifecycle?.toLowerCase() !== c.criteria.toLowerCase() && !LEAVER_STATE.test(c.criteria)) {
-    if (PREHIRE.test(c.criteria)) return { verdict: 'State does not match the criteria', why: `The identity profile's lifecycle mapping gives "${c.criteria}" for this person today, but ISC shows "${c.lifecycle ?? 'no state'}": the person may have been made active early (by hand or by an earlier value), or the source data changed back.` };
-    return { verdict: 'Criteria met, state not applied', why: `The identity profile's lifecycle mapping gives "${c.criteria}" for this person today, but ISC shows "${c.lifecycle ?? 'no state'}". The joiner has not happened: usually the identity has not been refreshed since the data changed, or the refresh failed. (Worked out with today's account data.)` };
+    if (PREHIRE.test(c.criteria)) return { verdict: 'State does not match the criteria', why: `The identity profile's lifecycle mapping gives "${c.criteria}" for this identity today, but ISC shows "${c.lifecycle ?? 'no state'}": the identity may have been made active early (by hand or by an earlier value), or the source data changed back.` };
+    return { verdict: 'Criteria met, state not applied', why: `The identity profile's lifecycle mapping gives "${c.criteria}" for this identity today, but ISC shows "${c.lifecycle ?? 'no state'}". The joiner has not happened: usually the identity has not been refreshed since the data changed, or the refresh failed. (Worked out with today's account data.)` };
   }
   if (!c.missing.length) {
     if (!c.expected.length) return { verdict: 'Could not tell', why: 'The lifecycle state grants no access profiles and enables no sources, so there is nothing to check it against.' };
@@ -200,7 +200,7 @@ export function judge(c: { lifecycle?: string; criteria?: string; missing: strin
   }
   if (pending.length) return { verdict: 'Joiner ran, still in progress', why: `Missing ${missing}. ISC started: ${pending[0]!.what}, still ${pending[0]!.status?.toLowerCase()}.` };
   if (ran) return { verdict: 'Joiner ran, access not in place', why: `Missing ${missing}. ISC recorded lifecycle or account activity (latest: ${c.evidence[0]!.what}) but nothing that created it.` };
-  return { verdict: 'No joiner activity recorded', why: `Missing ${missing}, and ISC recorded no lifecycle change, account activity or account create for this person since they were created. If the state was set when the identity was created, ISC may not record a change event; the missing access is what counts.` };
+  return { verdict: 'No joiner activity recorded', why: `Missing ${missing}, and ISC recorded no lifecycle change, account activity or account create for this identity since they were created. If the state was set when the identity was created, ISC may not record a change event; the missing access is what counts.` };
 }
 
 export async function joinerEvidence(
@@ -235,7 +235,7 @@ export async function joinerEvidence(
   }
   let ids = [...picked.keys()];
   if (ids.length > max) {
-    notes.push(`${ids.length} people qualified; the evidence was read for the first ${max}. Narrow the period to see the rest.`);
+    notes.push(`${ids.length} identities qualified; the evidence was read for the first ${max}. Narrow the period to see the rest.`);
     ids = ids.slice(0, max);
   }
   const byId = new Map(people.map((p) => [p.id, p]));
@@ -268,7 +268,7 @@ export async function joinerEvidence(
     if (m) {
       const r = engine.run(m.transformDefinition, identityInput({ name: p.username, email: p.email, displayName: p.name, attributes: fullAttrs.get(p.id) ?? p.attributes }, accounts.get(p.id) ?? []));
       if (r.status === 'ok' && typeof r.value === 'string' && r.value) criteria = r.value;
-      else criteriaNote = r.status === 'isc-only' ? 'The lifecycle mapping uses a rule, which only ISC can run.' : r.error ? `The lifecycle mapping could not be worked out: ${r.error}` : 'The lifecycle mapping gives no value for this person.';
+      else criteriaNote = r.status === 'isc-only' ? 'The lifecycle mapping uses a rule, which only ISC can run.' : r.error ? `The lifecycle mapping could not be worked out: ${r.error}` : 'The lifecycle mapping gives no value for this identity.';
     }
     const cfg = stateOf(p);
     const { expected, missing } = missingFor(p, cfg);

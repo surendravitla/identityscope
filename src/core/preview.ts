@@ -53,10 +53,10 @@ export async function jmlPreview(t: Transport, o: { now?: Date; days?: number; s
   let checked = 0;
   let withStart = 0;
   let withEnd = 0;
-  o.onProgress?.('Reading people and their dates...');
+  o.onProgress?.('Reading identities and their dates...');
   for await (const d of pageSearch(t, ['identities'], base && base !== '*' ? base : '*', { includeNested: false, fields: ['id', 'name', 'displayName', 'email', 'inactive', 'manager', 'identityProfile', 'accountCount', 'accessCount', 'attributes.cloudLifecycleState', `attributes.${startAttr}`, `attributes.${endAttr}`] })) {
     checked++;
-    if (checked % 5000 === 0) o.onProgress?.(`Reading people and their dates... ${checked.toLocaleString('en-US')}`);
+    if (checked % 5000 === 0) o.onProgress?.(`Reading identities and their dates... ${checked.toLocaleString('en-US')}`);
     const attrs = obj(d['attributes']);
     const start = parseLoginDate(attrs[startAttr]);
     const end = parseLoginDate(attrs[endAttr]);
@@ -105,7 +105,7 @@ export async function jmlPreview(t: Transport, o: { now?: Date; days?: number; s
   }
   if (checked && !withStart) notes.push(`No identity has a date in the attribute "${startAttr}", so no starters are shown. Name the attribute that holds the start date.`);
   if (checked && !withEnd) notes.push(`No identity has a date in the attribute "${endAttr}", so no leavers are shown. Name the attribute that holds the end date.`);
-  notes.push('ISC works out each person’s lifecycle state from the identity profile’s own mapping when it processes the identity; this page does not predict that. It shows who has a date coming up, the state they are in now, and what the states of their profile are set to do.');
+  notes.push('ISC works out each identity’s lifecycle state from the identity profile’s own mapping when it processes the identity; this page does not predict that. It shows who has a date coming up, the state they are in now, and what the states of their profile are set to do.');
   const profilesUsed = new Set(rows.map((r) => r.profile));
   return { days, startAttribute: startAttr, endAttribute: endAttr, rows: rows.slice(0, 20_000), perDay, states: states.filter((s) => profilesUsed.has(s.profile)), totals: { starts: rows.filter((r) => r.kind === 'Starts').length, ends: rows.filter((r) => r.kind === 'Ends').length, checked, withStart, withEnd, findings: rows.filter((r) => r.findings.length).length }, notes };
 }

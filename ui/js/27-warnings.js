@@ -4,41 +4,41 @@
     return state.wn;
   }
   var WN_TABS = [
-    ['joiners', 'Missed joiners', 'up', 'Active people missing an account that nearly everyone in their identity profile has, and people past their start date still in a pre-hire state.'],
-    ['movers', 'Mover leftovers', 'people', 'Access that almost no one else in the person\u2019s group has: often left over from a previous job (movers) or given as a one-off.'],
-    ['leavers', 'Missed leavers', 'people', 'People whose HR account is disabled but who are active in ISC, and leavers who still have enabled accounts, roles or access profiles.'],
+    ['joiners', 'Missed joiners', 'up', 'Active identities missing an account that nearly everyone in their identity profile has, and identities past their start date still in a pre-hire state.'],
+    ['movers', 'Mover leftovers', 'people', 'Access that almost no one else in the identity\u2019s group has: often left over from a previous job (movers) or given as a one-off.'],
+    ['leavers', 'Missed leavers', 'people', 'Identities whose HR account is disabled but who are active in ISC, and leavers who still have enabled accounts, roles or access profiles.'],
     ['expiry', 'Accounts expiring', 'clock', 'Accounts whose expiry date (Active Directory accountExpires, or any date attribute you name) is close, and expired accounts that are still enabled.'],
-    ['revokes', 'Revokes not done', 'cert', 'Access a reviewer revoked in a certification that the person still has after sign-off.'],
+    ['revokes', 'Revokes not done', 'cert', 'Access a reviewer revoked in a certification that the identity still has after sign-off.'],
     ['massch', 'Mass changes', 'pulse', 'Days with far more disables, deletes, new accounts or removed access than usual: a bad HR file or transform can change thousands of accounts overnight.'],
     ['loops', 'Provisioning loops', 'lifecycle', 'The same change sent to the same account again and again: an attribute sync that never sticks or a request ISC keeps re-sending.'],
     ['outside', 'Changed outside ISC', 'eye', 'Accounts disabled on the application although ISC never disabled them, and accounts enabled again after ISC disabled them.'],
     ['syncdrift', 'Attribute sync drift', 'cols', 'Synced attributes whose value on the account differs from ISC, and attribute syncs that failed.'],
     ['groupappr', 'Group approvals', 'people', 'Access approvals waiting on a governance group, with how many members can still approve.'],
-    ['mgrleft', 'Manager left', 'people', 'Active people (contractors included) whose manager or sponsor has left: their approvals and reviews reach nobody.'],
+    ['mgrleft', 'Manager left', 'people', 'Active identities (contractors included) whose manager or sponsor has left: their approvals and reviews reach nobody.'],
     ['aggsafe', 'Aggregation safety', 'pulse', 'Per source: the delete threshold, failed aggregations, and sources that did not aggregate at all.'],
     ['svc', 'Service accounts', 'code', 'Service and machine accounts without an owner, with an owner who left, or not used for a long time, and who owns which.'],
-    ['multi', 'Several accounts', 'people', 'People with more than one account on the same source; on the authoritative source this usually means a duplicate HR record or a rehire.'],
-    ['pwfail', 'Password failures', 'shield', 'Password changes, resets and syncs that failed, per person and source.'],
+    ['multi', 'Several accounts', 'people', 'Identities with more than one account on the same source; on the authoritative source this usually means a duplicate HR record or a rehire.'],
+    ['pwfail', 'Password failures', 'shield', 'Password changes, resets and syncs that failed, per identity and source.'],
     ['lcset', 'Lifecycle settings', 'lifecycle', 'What each lifecycle state does to accounts and access, and leaver states that leave accounts switched on.'],
     ['govgroups', 'Governance groups', 'people', 'Governance groups with no members, only members who left, an owner who left, or no use anywhere.'],
-    ['signins', 'Sign-in signals', 'shield', 'Many failed sign-ins for one person, a sign-in right after a run of failures, sign-ins by people who have left, and one network address trying many people.'],
-    ['selfappr', 'Self-approvals', 'eye', 'Access requests approved by the person who gets the access, or by the person who asked for it on someone’s behalf.'],
-    ['adminact', 'Admin activity', 'code', 'Who changed tenant settings, sources, admins and access items, with changes made by people who have left or by something that is not a person.'],
-    ['spikes', 'Access spikes', 'pulse', 'People who were given an unusual number of access items in one day.'],
-    ['privgain', 'Privileged access gained', 'shield', 'Privileged entitlements people hold now and did not hold at the previous look, and whether ISC provisioned them or they appeared on the application.'],
+    ['signins', 'Sign-in signals', 'shield', 'Many failed sign-ins for one identity, a sign-in right after a run of failures, sign-ins by identities who have left, and one network address trying many identities.'],
+    ['selfappr', 'Self-approvals', 'eye', 'Access requests approved by the identity who gets the access, or by the identity who asked for it on someone’s behalf.'],
+    ['adminact', 'Admin activity', 'code', 'Who changed tenant settings, sources, admins and access items, with changes made by identities who have left or by something that is not an identity.'],
+    ['spikes', 'Access spikes', 'pulse', 'Identities who were given an unusual number of access items in one day.'],
+    ['privgain', 'Privileged access gained', 'shield', 'Privileged entitlements identities hold now and did not hold at the previous look, and whether ISC provisioned them or they appeared on the application.'],
     ['outacct', 'Accounts created outside ISC', 'eye', 'New accounts ISC found on a source and did not create itself, with the ones nobody owns or that already have access first.'],
     ['sensitive', 'Sensitive changes', 'code', 'Configuration changes that touch a control (rules, lifecycle states, sources, password and SOD policies, event subscriptions) and new API credentials, with who made them where ISC says.'],
-    ['risk', 'Risk by person', 'people', 'The signals of all threat screens added up per person: someone who shows on several screens comes first.'],
+    ['risk', 'Risk by identity', 'people', 'The signals of all threat screens added up per person: someone who shows on several screens comes first.'],
     ['upcoming', 'Coming up', 'clock', 'Who starts or ends in the next days, the lifecycle state they are in now and what the states of their identity profile are set to do. Before the day, not after.'],
     ['stuckreq', 'Stuck requests', 'pulse', 'Access requests still running after a day or more: the phase each waits in and on whom, next to the sources ISC keeps re-sending the same change to.'],
     ['ending', 'Access ending', 'clock', 'Access granted with an end date. ISC removes it on that date; renew it before then if it is still needed.'],
     ['stuck', 'Waiting on leavers', 'people', 'Certification reviews and access approvals assigned to someone who left. They do not move until someone reassigns them.'],
     ['reminders', 'Review deadlines', 'cert', 'Certifications still open close to their deadline, per reviewer, so you can send reminders in time.'],
-    ['people', 'End dates', 'lifecycle', 'Active people whose end date is coming up, and people still active after their end date.'],
+    ['people', 'End dates', 'lifecycle', 'Active identities whose end date is coming up, and identities still active after their end date.'],
     ['admins', 'ISC admins', 'shield', 'Who holds a user level in ISC itself, such as Org admin, and who of them has left.'],
-    ['catalog', 'Access catalog', 'apps', 'Requestable access without a description or owner: people request the wrong thing and approvals stall.'],
+    ['catalog', 'Access catalog', 'apps', 'Requestable access without a description or owner: identities request the wrong thing and approvals stall.'],
     ['growth', 'Identity count', 'up', 'How many identities you have, how fast the number grows, and when you reach your licensed number.'],
-    ['quality', 'Identity data', 'people', 'Active people without a manager, email or a key attribute, and emails used by more than one person.']
+    ['quality', 'Identity data', 'people', 'Active identities without a manager, email or a key attribute, and emails used by more than one identity.']
   ];
   function renderWarnings() {
     var W = wnState();
@@ -84,7 +84,7 @@
     if (!d.rows.length) { w.appendChild(el('p', { className: 'muted', text: 'No access with an end date in this period.' })); return; }
     w.appendChild(section('By manager', d.byManager.length, simpleTable(['Manager', 'Items ending', 'Soonest'], d.byManager.map(function (m) { return [m.manager, m.count, daysText(m.soonest)]; }))));
     w.appendChild(section('Access ending', d.rows.length, el('div', {}, el('div', { className: 'bar', style: 'justify-content:flex-end;margin-bottom:8px' }, downloads(H.job)),
-      simpleTable(['Person', 'Access', 'Type', 'Ends', 'Manager', 'Requested by'], d.rows.slice(0, 2000).map(function (r) {
+      simpleTable(['Identity', 'Access', 'Type', 'Ends', 'Manager', 'Requested by'], d.rows.slice(0, 2000).map(function (r) {
         return [el('span', {}, r.person, ' ', statusPill(r.personStatus)), r.access, r.type, el('span', { style: 'white-space:nowrap' }, r.removeDate.slice(0, 10) + ' ', pill(daysText(r.daysLeft), r.daysLeft <= 7 ? 'lose' : 'off')), r.manager, r.requester];
       })))));
     w.appendChild(el('p', { className: 'muted small', text: 'From completed access requests that had an end date. Access removed earlier by another route may still show here.' }));
@@ -94,10 +94,10 @@
     if (!wnRunBar(w, H, 'stuck', 'Find stuck items', desc)) return;
     var d = H.data;
     w.appendChild(el('div', { className: 'bigstats' }, stat(d.totals.reviews, 'certification reviews', 'lose'), stat(d.totals.approvals, 'access approvals', 'lose')));
-    if (!d.rows.length) w.appendChild(el('div', { className: 'banner ok' }, el('b', { text: 'Nothing is waiting on people who left' })));
-    else w.appendChild(section('Waiting on people who left', d.rows.length, el('div', {}, el('div', { className: 'bar', style: 'justify-content:flex-end;margin-bottom:8px' }, downloads(H.job)),
+    if (!d.rows.length) w.appendChild(el('div', { className: 'banner ok' }, el('b', { text: 'Nothing is waiting on identities who left' })));
+    else w.appendChild(section('Waiting on identities who left', d.rows.length, el('div', {}, el('div', { className: 'bar', style: 'justify-content:flex-end;margin-bottom:8px' }, downloads(H.job)),
       simpleTable(['What', 'Item', 'Waiting on', 'When'], d.rows.map(function (r) { return [r.kind, r.item, el('span', {}, r.waitingOn, ' ', statusPill(r.status)), r.detail]; })))));
-    w.appendChild(el('p', { className: 'muted small' }, 'Reassign them in ISC: certification reviews from the campaign, approvals from the request. Objects owned by people who left (sources, roles, access profiles) are on ',
+    w.appendChild(el('p', { className: 'muted small' }, 'Reassign them in ISC: certification reviews from the campaign, approvals from the request. Objects owned by identities who left (sources, roles, access profiles) are on ',
       el('button', { className: 'btn link', style: 'padding:0', text: 'Lookup → Ownership', onclick: function () { state.lk.tab = 'ownership'; showPage('lookup'); } }), '.'));
   }
 
@@ -140,25 +140,25 @@
     if (!wnRunBar(w, H, 'people', 'Check end dates', desc, sel, function () { return { days: H.days }; })) return;
     var d = H.data;
     w.appendChild(el('div', { className: 'bigstats' }, stat(d.pastEnd.length, 'still active after end date', 'lose'), stat(d.endingSoon.length, 'ending within ' + d.days + ' days'), stat(d.withDate, 'of ' + fmtNum(d.checked) + ' have an end date')));
-    var tbl = function (list, label) { return simpleTable(['Person', 'End date', 'Manager', 'Lifecycle state'], list.slice(0, 2000).map(function (r) { return [r.person, el('span', { style: 'white-space:nowrap' }, r.endDate.slice(0, 10) + ' ', pill(daysText(r.daysLeft), r.daysLeft < 0 ? 'lose' : 'off')), r.manager, r.lifecycle]; }), label); };
-    if (d.pastEnd.length) w.appendChild(section('Still active after their end date', d.pastEnd.length, el('div', {}, el('div', { className: 'bar', style: 'justify-content:flex-end;margin-bottom:8px' }, downloads(H.job)), tbl(d.pastEnd, 'People still active after their end date'))));
-    if (d.endingSoon.length) w.appendChild(section('Ending soon', d.endingSoon.length, tbl(d.endingSoon, 'People ending soon')));
+    var tbl = function (list, label) { return simpleTable(['Identity', 'End date', 'Manager', 'Lifecycle state'], list.slice(0, 2000).map(function (r) { return [r.person, el('span', { style: 'white-space:nowrap' }, r.endDate.slice(0, 10) + ' ', pill(daysText(r.daysLeft), r.daysLeft < 0 ? 'lose' : 'off')), r.manager, r.lifecycle]; }), label); };
+    if (d.pastEnd.length) w.appendChild(section('Still active after their end date', d.pastEnd.length, el('div', {}, el('div', { className: 'bar', style: 'justify-content:flex-end;margin-bottom:8px' }, downloads(H.job)), tbl(d.pastEnd, 'Identities still active after their end date'))));
+    if (d.endingSoon.length) w.appendChild(section('Ending soon', d.endingSoon.length, tbl(d.endingSoon, 'Identities ending soon')));
     if (!d.pastEnd.length && !d.endingSoon.length && d.withDate) w.appendChild(el('div', { className: 'banner ok' }, el('b', { text: 'No one is past or near their end date' })));
-    w.appendChild(el('p', { className: 'muted small', text: 'People past their end date usually mean the HR source still sends them as active, or the lifecycle state does not react to the end date. Check with HR before disabling anyone.' }));
+    w.appendChild(el('p', { className: 'muted small', text: 'Identities past their end date usually mean the HR source still sends them as active, or the lifecycle state does not react to the end date. Check with HR before disabling anyone.' }));
   }
 
   function wnAdmins(w, H, desc) {
     if (!wnRunBar(w, H, 'admins', 'List ISC admins', desc)) return;
     var d = H.data;
     var fresh = d.rows.filter(function (r) { return r.isNew; }).length;
-    w.appendChild(el('div', { className: 'bigstats' }, stat(d.totals.people, 'people with a user level'), stat(d.totals.orgAdmins, 'Org admins'), stat(d.totals.left, 'who have left', 'lose'), stat(d.since ? fresh : null, d.since ? 'new since ' + d.since.slice(0, 10) : 'new: from the next look on', 'lose')));
+    w.appendChild(el('div', { className: 'bigstats' }, stat(d.totals.people, 'identities with a user level'), stat(d.totals.orgAdmins, 'Org admins'), stat(d.totals.left, 'who have left', 'lose'), stat(d.since ? fresh : null, d.since ? 'new since ' + d.since.slice(0, 10) : 'new: from the next look on', 'lose')));
     w.appendChild(el('div', { style: 'display:grid;grid-template-columns:minmax(220px,1fr) 3fr;gap:16px;align-items:start' },
-      section('By user level', d.byLevel.length, simpleTable(['User level', 'People'], d.byLevel.map(function (l) { return [levelName(l.level), l.people]; }))),
-      section('People', d.rows.length, el('div', {}, el('div', { className: 'bar', style: 'justify-content:flex-end;margin-bottom:8px' }, downloads(H.job)),
-        simpleTable(['Person', 'User levels', 'Lifecycle state', 'Status'], d.rows.map(function (r) {
+      section('By user level', d.byLevel.length, simpleTable(['User level', 'Identities'], d.byLevel.map(function (l) { return [levelName(l.level), l.people]; }))),
+      section('Identities', d.rows.length, el('div', {}, el('div', { className: 'bar', style: 'justify-content:flex-end;margin-bottom:8px' }, downloads(H.job)),
+        simpleTable(['Identity', 'User levels', 'Lifecycle state', 'Status'], d.rows.map(function (r) {
           return [el('span', {}, r.person, r.email ? el('div', { className: 'muted small', text: r.email }) : null), r.levels.map(levelName).join(', '), r.lifecycle, el('span', {}, statusPill(r.status), r.isNew ? pill('new', 'off') : null)];
         }))))));
-    w.appendChild(el('p', { className: 'muted small', text: 'User levels are the "IdentityNow" source entitlements found by search. Last sign-in is not shown: ISC gives it per person through another API. Remove user levels in ISC under Admin > Identities > the person > User level.' }));
+    w.appendChild(el('p', { className: 'muted small', text: 'User levels are the "IdentityNow" source entitlements found by search. Last sign-in is not shown: ISC gives it per identity through another API. Remove user levels in ISC under Admin > Identities > the identity > User level.' }));
   }
   function levelName(l) {
     var M = { ORG_ADMIN: 'Org admin', CERT_ADMIN: 'Certification admin', HELPDESK: 'Help desk', DASHBOARD: 'Dashboard', REPORT_ADMIN: 'Report admin', ROLE_ADMIN: 'Role admin', ROLE_SUBADMIN: 'Role sub-admin', SOURCE_ADMIN: 'Source admin', SOURCE_SUBADMIN: 'Source sub-admin', SAAS_MANAGEMENT_ADMIN: 'SaaS management admin', SAAS_MANAGEMENT_READER: 'SaaS management reader' };

@@ -1,5 +1,5 @@
 id: aggregation-history
-name: Aggregations by source
+name: Aggregation runs per source (passed and failed)
 description: >-
   How many aggregations ran per source in the last days and how many passed or failed. Sources that
   are missing from the list did not aggregate at all in that time.

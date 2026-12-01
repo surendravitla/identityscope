@@ -1,7 +1,7 @@
 id: recent-leavers
-name: Recent leavers and their remaining access
+name: Recent leavers and the access they still hold
 description: >-
-  People in a leaver lifecycle state whose identity changed in the last few days, with how many
+  Identities in a leaver lifecycle state whose identity changed in the last few days, with how many
   accounts and access items they still hold.
 category: Lifecycle
 tags: [leaver, audit]
@@ -12,7 +12,7 @@ params:
     default: 30
   lifecycleStates:
     type: list
-    description: Lifecycle states that mean the person has left
+    description: Lifecycle states that mean the identity has left
     default: [inactive, terminated]
 from:
   dataset: identities
@@ -24,7 +24,7 @@ where:
         - { field: identity.inactive, op: isTrue }
         - { field: identity.attributes.cloudLifecycleState, op: in, value: "${lifecycleStates}" }
 columns:
-  - { field: identity.displayName, label: Person }
+  - { field: identity.displayName, label: Identity }
   - { field: identity.email, label: Email }
   - { field: identity.attributes.cloudLifecycleState, label: Lifecycle state }
   - { field: identity.manager.displayName, label: Manager }

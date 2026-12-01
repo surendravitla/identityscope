@@ -10,6 +10,8 @@ import { fileURLToPath } from 'node:url';
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : d; };
 const PEOPLE = Number(arg('people', 200000));
 const MEMORY = Number(arg('memory', 2048));
+// How much access one person holds. Real tenants often have several hundred items per person.
+const ACCESS = Number(arg('access', 40));
 const NOW = new Date('2026-11-20T12:00:00Z');
 const day = (d) => new Date(NOW.getTime() - d * 86400000).toISOString();
 const pad = (n) => String(n).padStart(8, '0');
@@ -25,9 +27,9 @@ function identity(i) {
     manager: i > 10 ? { id: `i${pad(i - (i % 10) + 1)}`, name: `u${i - (i % 10) + 1}`, displayName: `Person ${i - (i % 10) + 1}` } : null,
     identityProfile: { id: `p${i % 3}`, name: `Profile ${i % 3}` }, source: { id: 'src0', name: 'Source 0' },
     accounts: Array.from({ length: 4 }, (_, k) => ({ id: `a${i}-${k}`, accountId: `u${i}`, name: `u${i}`, source: { id: `src${k}`, name: `Source ${k}` }, disabled: left && k !== 2, privileged: k === 3 && i % 50 === 0 })),
-    access: Array.from({ length: 40 }, (_, k) => k < 30
+    access: Array.from({ length: ACCESS }, (_, k) => k < ACCESS - 10
       ? { id: `e${(i * 7 + k * 131) % 20000}`, name: `Ent ${(i * 7 + k * 131) % 20000}`, displayName: `Ent ${(i * 7 + k * 131) % 20000}`, type: 'ENTITLEMENT', source: { id: `src${1 + (k % 5)}`, name: `Source ${1 + (k % 5)}` }, privileged: k === 0 && i % 40 === 0, standalone: k % 4 === 0, attribute: 'memberOf', value: `cn=g${k}` }
-      : k < 36 ? { id: `ap${(i + k) % 5000}`, name: `AP ${(i + k) % 5000}`, displayName: `AP ${(i + k) % 5000}`, type: 'ACCESS_PROFILE', source: { name: 'Source 1' } }
+      : k < ACCESS - 4 ? { id: `ap${(i + k) % 5000}`, name: `AP ${(i + k) % 5000}`, displayName: `AP ${(i + k) % 5000}`, type: 'ACCESS_PROFILE', source: { name: 'Source 1' } }
       : { id: `r${(i + k) % 2000}`, name: `Role ${(i + k) % 2000}`, displayName: `Role ${(i + k) % 2000}`, type: 'ROLE' }),
   };
 }
@@ -158,7 +160,7 @@ if (process.env.STRESS_CASE) {
   let failed = 0;
   for (const name of Object.keys(CASES)) {
     if (only && !name.toLowerCase().includes(only.toLowerCase())) continue;
-    const r = spawnSync(process.execPath, [`--max-old-space-size=${MEMORY}`, fileURLToPath(import.meta.url), '--people', String(PEOPLE)], { env: { ...process.env, STRESS_CASE: name }, encoding: 'utf8', timeout: 1800000 });
+    const r = spawnSync(process.execPath, [`--max-old-space-size=${MEMORY}`, fileURLToPath(import.meta.url), '--people', String(PEOPLE), '--access', String(ACCESS)], { env: { ...process.env, STRESS_CASE: name }, encoding: 'utf8', timeout: 1800000 });
     let res; try { res = JSON.parse(r.stdout.trim().split('\n').pop()); } catch { res = { ok: false, out: /heap out of memory/.test(r.stderr) ? 'OUT OF MEMORY (process died)' : (r.stderr || 'no output').slice(-160), seconds: '?', peakMB: '?' }; }
     if (!res.ok) failed++;
     console.log(`${res.ok ? 'ok  ' : 'FAIL'} ${name.padEnd(46)} ${String(res.seconds).padStart(5)} s ${String(res.peakMB).padStart(6)} MB  ${res.out}`);

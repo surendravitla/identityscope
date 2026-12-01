@@ -28,7 +28,7 @@ describe('warnings', () => {
     assert.equal(wide.byManager.find((m) => m.manager === '(no manager)')?.count, 1);
   });
 
-  it('reviews and approvals waiting on people who left', async () => {
+  it('reviews and approvals waiting on identities who left', async () => {
     const s = await stuckOnLeavers(t, { now: NOW });
     assert.deepEqual(s.totals, { reviews: 1, approvals: 1 });
     assert.deepEqual(s.rows.map((r) => [r.kind, r.waitingOn, r.status, r.detail]), [
@@ -38,7 +38,7 @@ describe('warnings', () => {
     assert.match(s.rows[1]!.item, /Q4 SOX Review: Bob Stone - Q4 \(9 decisions left\)/);
   });
 
-  it('reviewer reminders by deadline, without emails of people who left', async () => {
+  it('reviewer reminders by deadline, without emails of identities who left', async () => {
     assert.equal((await reviewerReminders(t, { now: NOW, days: 7 })).rows.length, 0);
     const r = await reviewerReminders(t, { now: NOW, days: 14 });
     assert.deepEqual(r.reviewers.map((x) => [x.reviewer, x.certifications, x.decisionsLeft, x.soonest, x.status]), [['Bob Stone', 1, 9, 10, 'no longer in ISC']]);
@@ -67,7 +67,7 @@ describe('warnings', () => {
     assert.equal(c.totals.unusedChecked, 4);
   });
 
-  it('people past and near their end date', async () => {
+  it('identities past and near their end date', async () => {
     const p = await peopleEnding(t, { now: NOW, days: 30 });
     assert.deepEqual(p.pastEnd.map((x) => [x.person, x.daysLeft]), [['Alice Ng', -5]]);
     assert.deepEqual(p.endingSoon.map((x) => [x.person, x.daysLeft]), [['Eve Ward', 10]]);
@@ -174,7 +174,7 @@ describe('warnings', () => {
       assert.deepEqual((exp['totals'] as { expiring: number; expiredEnabled: number }), { ...(exp['totals'] as object), expiring: 1, expiredEnabled: 1 });
       const chain = await run('approver-chain', {});
       const rows = chain['rows'] as { name: string; request: string[]; flags: string[] }[];
-      assert.deepEqual(rows.find((x) => x.name === 'VPN')!.request, ['1. Manager of the person', '2. Governance group: IAM Team']);
+      assert.deepEqual(rows.find((x) => x.name === 'VPN')!.request, ['1. Manager of the identity', '2. Governance group: IAM Team']);
       assert.ok(rows.find((x) => x.name === 'Finance')!.flags.some((f) => /no longer exists/.test(f)));
       const trail = await run('request-trail', { days: 60 });
       assert.ok((trail['requests'] as unknown[]).length >= 3);

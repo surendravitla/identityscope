@@ -2,7 +2,7 @@ id: provisioning-error-causes
 name: Provisioning errors grouped by cause
 description: >-
   The provisioning errors of the last days collapsed into their causes: names, emails, IDs and
-  numbers are removed from each message, so 200 errors about 200 people show as the few problems
+  numbers are removed from each message, so 200 errors about 200 identities show as the few problems
   behind them. Fix the top line first.
 category: Operations
 tags: [operations, daily, provisioning, root cause]

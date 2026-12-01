@@ -1,5 +1,5 @@
 id: provisioning-failures
-name: Failed changes in the last days
+name: Failed audit events in the last days
 description: >-
   Audit events that failed in the last few days (provisioning, access, source operations), with who
   or what they were about. A daily look at this catches stuck joiners and leavers early.

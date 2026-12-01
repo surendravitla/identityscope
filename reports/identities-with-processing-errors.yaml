@@ -3,13 +3,13 @@ name: Identities with processing errors
 description: >-
   Identities that ISC could not process (refresh) cleanly, with the error it recorded. Their
   attributes, roles and access may be out of date until the cause is fixed.
-category: People
+category: Identities
 tags: [operations, data quality]
 from:
   dataset: identities
 where: { field: identity.processingState, op: exists }
 columns:
-  - { field: identity.displayName, label: Person }
+  - { field: identity.displayName, label: Identity }
   - { field: identity.name, label: Username }
   - { field: identity.identityProfile.name, label: Identity profile }
   - { field: identity.processingState, label: Processing state }

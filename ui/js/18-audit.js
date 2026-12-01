@@ -41,7 +41,7 @@
     var list = el('div');
     var draw = function () {
       list.textContent = '';
-      if (!S.rules.length) list.appendChild(el('div', { className: 'muted', style: 'margin-bottom:10px', text: 'No rules yet. Example: "Create vendor" and "Approve payment" should not be held by the same person.' }));
+      if (!S.rules.length) list.appendChild(el('div', { className: 'muted', style: 'margin-bottom:10px', text: 'No rules yet. Example: "Create vendor" and "Approve payment" should not be held by the same identity.' }));
       S.rules.forEach(function (r, i) {
         var name = el('input', { className: 'input', value: r.name || '', placeholder: 'Rule name, e.g. Create and approve payments' });
         name.addEventListener('input', function () { r.name = name.value; });
@@ -59,7 +59,7 @@
     };
     draw();
     w.appendChild(section('Rules', S.rules.length, el('div', {},
-      el('p', { className: 'muted small', style: 'margin-top:0', text: 'A person breaks a rule when they hold at least one item of side A and one of side B. Use the name of an entitlement, access profile or role as ISC shows it; add the source in brackets to be exact: "Domain Admins (Active Directory)". Matching ignores case.' }),
+      el('p', { className: 'muted small', style: 'margin-top:0', text: 'An identity breaks a rule when they hold at least one item of side A and one of side B. Use the name of an entitlement, access profile or role as ISC shows it; add the source in brackets to be exact: "Domain Admins (Active Directory)". Matching ignores case.' }),
       list,
       el('div', { className: 'bar' },
         el('button', { className: 'btn', onclick: function () { S.rules.push({ name: '', sideA: [], sideB: [] }); draw(); } }, icon('plus'), 'Add rule'),
@@ -78,9 +78,9 @@
     var d = S.data;
     if (!d) return;
     d.notes.forEach(function (n) { w.appendChild(el('div', { className: 'note', text: n })); });
-    w.appendChild(el('div', { className: 'banner ' + (d.violations.length ? 'bad' : 'ok') }, el('b', { text: d.violations.length ? fmtNum(d.violations.length) + ' violation' + (d.violations.length > 1 ? 's' : '') : 'No violations' }), el('span', { className: 'muted', text: fmtNum(d.peopleChecked) + ' people checked' }), el('span', { style: 'flex:1' }), downloads(S.job)));
-    w.appendChild(section('Per rule', null, simpleTable(['Rule', 'Reason', 'People'], d.rules.map(function (r) { return [r.name, r.description, r.violations ? el('span', { className: 'chg lose', text: String(r.violations) }) : 0]; }))));
-    if (d.violations.length) w.appendChild(section('People who break a rule', d.violations.length, simpleTable(['Rule', 'Person', 'Username', 'Lifecycle state', 'Holds (side A)', 'Holds (side B)'], d.violations.slice(0, 2000).map(function (v) {
+    w.appendChild(el('div', { className: 'banner ' + (d.violations.length ? 'bad' : 'ok') }, el('b', { text: d.violations.length ? fmtNum(d.violations.length) + ' violation' + (d.violations.length > 1 ? 's' : '') : 'No violations' }), el('span', { className: 'muted', text: fmtNum(d.peopleChecked) + ' identities checked' }), el('span', { style: 'flex:1' }), downloads(S.job)));
+    w.appendChild(section('Per rule', null, simpleTable(['Rule', 'Reason', 'Identities'], d.rules.map(function (r) { return [r.name, r.description, r.violations ? el('span', { className: 'chg lose', text: String(r.violations) }) : 0]; }))));
+    if (d.violations.length) w.appendChild(section('Identities who break a rule', d.violations.length, simpleTable(['Rule', 'Identity', 'Username', 'Lifecycle state', 'Holds (side A)', 'Holds (side B)'], d.violations.slice(0, 2000).map(function (v) {
       return [v.rule, el('button', { className: 'btn link', style: 'padding:0', text: v.person, onclick: function () { openPerson(v.personId); } }), v.username, v.lifecycleState, v.heldA.join(', '), v.heldB.join(', ')];
     }))));
   }

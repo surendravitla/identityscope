@@ -91,7 +91,7 @@ function person(d: Record<string, unknown>): Person {
 /** Reads people one at a time, keeping nothing: for work that can be done in passes. */
 export async function* eachPerson(t: Transport, o: { query?: string; access?: boolean | 'model'; attributes?: string[]; onProgress?: (m: string) => void; pass?: string } = {}): AsyncGenerator<Person> {
   const withAccess = o.access !== false;
-  const what = `${withAccess ? 'people with their accounts and access' : 'people with their accounts'}${o.pass ? ` (${o.pass})` : ''}`;
+  const what = `${withAccess ? 'identities with their accounts and access' : 'identities with their accounts'}${o.pass ? ` (${o.pass})` : ''}`;
   o.onProgress?.(`Reading ${what}...`);
   const attrFields = o.attributes ? ['attributes.cloudLifecycleState', ...o.attributes.map((a) => `attributes.${a}`)] : ['attributes'];
   let n = 0;
@@ -217,8 +217,8 @@ export function joinerWork(o: JoinerOptions = {}): { count(p: Person): void; che
       if (!expected) settle();
       const notes: string[] = [];
       if (startAttr && !withDate) notes.push(`No active identity has a date in the attribute "${startAttr}".`);
-      if (!birthright.length) notes.push(`No identity profile has at least ${minProfile} active people, so no birthright accounts could be worked out.`);
-      else if (birthright.every((x) => !x.sources.length)) notes.push(`No source has an account for at least ${Math.round(share * 100)}% of an identity profile's people.`);
+      if (!birthright.length) notes.push(`No identity profile has at least ${minProfile} active identities, so no birthright accounts could be worked out.`);
+      else if (birthright.every((x) => !x.sources.length)) notes.push(`No source has an account for at least ${Math.round(share * 100)}% of an identity profile's identities.`);
       rows.sort((x, y) => x.profile.localeCompare(y.profile) || x.person.localeCompare(y.person));
       return { birthright: birthright.sort((x, y) => y.people - x.people), rows, checked: active, notes };
     },
@@ -279,7 +279,7 @@ export function leaverWork(): { add(p: Person): void; done(): MissedLeavers } {
     },
     done() {
       const notes: string[] = [];
-      if (noHr) notes.push(`${noHr.toLocaleString('en-US')} active ${noHr === 1 ? 'person has' : 'people have'} no account on their own authoritative source, so their HR status could not be compared.`);
+      if (noHr) notes.push(`${noHr.toLocaleString('en-US')} active ${noHr === 1 ? 'identity has' : 'identities have'} no account on their own authoritative source, so their HR status could not be compared.`);
       return {
         rows,
         totals: {
@@ -345,7 +345,7 @@ export function moverLeftovers(people: Person[], o: { groupBy?: string; maxShare
     }
   }
   rows.sort((a, b) => Number(b.privileged) - Number(a.privileged) || a.holders - b.holders || a.person.localeCompare(b.person));
-  const notes = compared ? [] : [`No group of at least ${minGroup} active people shares a value in "${groupBy}".`];
+  const notes = compared ? [] : [`No group of at least ${minGroup} active identities shares a value in "${groupBy}".`];
   return { groupBy, rows, people: people.filter((p) => !p.left).length, groups: compared, notes };
 }
 
@@ -409,7 +409,7 @@ export async function moverLeftoversStreamed(t: Transport, o: { groupBy?: string
   }
   rows.sort((a, b) => Number(b.privileged) - Number(a.privileged) || a.holders - b.holders || a.person.localeCompare(b.person));
   const compared = [...sizes.values()].filter((s) => s >= minGroup).length;
-  const notes = compared ? [] : [`No group of at least ${minGroup} active people shares a value in "${groupBy}".`];
+  const notes = compared ? [] : [`No group of at least ${minGroup} active identities shares a value in "${groupBy}".`];
   if (more) notes.push(`${(rows.length + more).toLocaleString('en-US')} findings; the first ${rows.length.toLocaleString('en-US')} are listed. Raise the group size or lower the share to narrow it.`);
   return { groupBy, rows, people: total, groups: compared, notes };
 }

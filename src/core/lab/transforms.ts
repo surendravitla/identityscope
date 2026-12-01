@@ -477,7 +477,7 @@ export class TransformEngine {
     if (!attr) throw new TransformError('accountAttribute: "attributeName" is required');
     const src = (a['sourceName'] ?? a['applicationName']) as string | undefined;
     const srcId = (a['applicationId'] ?? a['sourceId']) as string | undefined;
-    if (!ctx.accounts) throw new IscOnly('accountAttribute needs the person’s accounts (add them as test input)');
+    if (!ctx.accounts) throw new IscOnly('accountAttribute needs the identity’s accounts (add them as test input)');
     const clean = (s: string) => s.replace(/\s*\[source\]$/i, '');
     let list = ctx.accounts.filter((x) => (srcId && x.sourceId === srcId) || (src !== undefined && clean(x.source) === clean(String(src))));
     if (a['accountFilter']) list = list.filter((x) => matchFilter(String(a['accountFilter']), { nativeIdentity: x.nativeIdentity, displayName: x.name, ...x.attributes }));

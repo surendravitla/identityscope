@@ -66,7 +66,7 @@
     var d = H.data;
     w.appendChild(el('div', { className: 'bigstats' }, stat(d.read, 'activities read'), stat(d.rows.length + (d.more || 0), 'changes sent again and again', 'lose')));
     if (!d.rows.length) { w.appendChild(el('p', { className: 'muted', text: 'No change was sent that often.' })); return; }
-    w.appendChild(section('Loops', d.rows.length + (d.more || 0), filteredTable(H, d.rows, ['Person', 'Source', 'Operation', 'Change', 'Times', 'First', 'Last', 'Last result'], function (r) {
+    w.appendChild(section('Loops', d.rows.length + (d.more || 0), filteredTable(H, d.rows, ['Identity', 'Source', 'Operation', 'Change', 'Times', 'First', 'Last', 'Last result'], function (r) {
       return [r.person, r.source, r.op, el('span', { className: 'small', text: r.change }), pill(String(r.times), 'lose'), when16(r.first), when16(r.last), r.lastStatus];
     }, 'Provisioning loops')));
   }
@@ -80,7 +80,7 @@
     var d = H.data, T = d.totals;
     w.appendChild(el('div', { className: 'bigstats' }, stat(T.accounts, 'accounts read'), stat(T.disabledOutside, 'disabled outside ISC', 'lose'), stat(T.enabledOutside, 'enabled again outside ISC', 'lose')));
     if (!d.rows.length) { w.appendChild(el('p', { className: 'muted', text: 'Every account state matches what ISC sent.' })); return; }
-    w.appendChild(section('Accounts', d.rows.length + (d.more || 0), filteredTable(H, d.rows, ['Person', 'Person state', 'Account', 'Source', 'Finding', 'Last disable or enable ISC sent'], function (r) { return [r.person, r.personState, r.account, r.source, r.finding, r.lastIsc]; }, 'Changes made outside ISC')));
+    w.appendChild(section('Accounts', d.rows.length + (d.more || 0), filteredTable(H, d.rows, ['Identity', 'Identity state', 'Account', 'Source', 'Finding', 'Last disable or enable ISC sent'], function (r) { return [r.person, r.personState, r.account, r.source, r.finding, r.lastIsc]; }, 'Changes made outside ISC')));
   }
 
   // Warnings > Attribute sync drift
@@ -91,9 +91,9 @@
     var d = H.data, T = d.totals;
     w.appendChild(el('div', { className: 'bigstats' }, stat(d.mappings.length, 'attributes synced'), stat(T.accounts, 'accounts'), stat(T.compared, 'values compared'), stat(T.drifted, 'values that differ', 'lose'), stat(T.failedSyncs, 'failed syncs (14 days)', 'lose')));
     if (d.mappings.length) w.appendChild(el('p', { className: 'muted small', text: 'Synced: ' + d.mappings.map(function (m) { return m.identityAttribute + ' → ' + m.accountAttribute; }).join(', ') }));
-    if (d.rows.length) w.appendChild(section('Values that differ', d.rows.length + (d.more || 0), filteredTable(H, d.rows, ['Person', 'Account', 'Attribute', 'Value in ISC', 'Value on the account'], function (r) { return [r.person, r.account, r.identityAttribute + ' → ' + r.accountAttribute, r.inIsc, r.onAccount]; }, 'Attribute sync drift')));
+    if (d.rows.length) w.appendChild(section('Values that differ', d.rows.length + (d.more || 0), filteredTable(H, d.rows, ['Identity', 'Account', 'Attribute', 'Value in ISC', 'Value on the account'], function (r) { return [r.person, r.account, r.identityAttribute + ' → ' + r.accountAttribute, r.inIsc, r.onAccount]; }, 'Attribute sync drift')));
     else if (d.mappings.length) w.appendChild(el('p', { className: 'muted', text: 'Every synced value matches.' }));
-    if (d.failedSyncs.length) w.appendChild(section('Failed attribute syncs', d.failedSyncs.length, simpleTable(['When', 'Person', 'Detail'], d.failedSyncs.slice(0, 500).map(function (f) { return [when16(f.when), f.person, f.detail]; }), 'Failed attribute syncs')));
+    if (d.failedSyncs.length) w.appendChild(section('Failed attribute syncs', d.failedSyncs.length, simpleTable(['When', 'Identity', 'Detail'], d.failedSyncs.slice(0, 500).map(function (f) { return [when16(f.when), f.person, f.detail]; }), 'Failed attribute syncs')));
   }
 
   // Warnings > Group approvals
@@ -111,14 +111,14 @@
   // Warnings > Manager left
   function wnManagerLeft(w, _H, desc) {
     var H = owState().mgrleft;
-    var q = el('input', { className: 'input', value: H.query || '', placeholder: 'e.g. attributes.employeeType:contractor', style: 'max-width:300px', 'aria-label': 'Only people matching (search query, optional)' });
+    var q = el('input', { className: 'input', value: H.query || '', placeholder: 'e.g. attributes.employeeType:contractor', style: 'max-width:300px', 'aria-label': 'Only identities matching (search query, optional)' });
     q.addEventListener('input', function () { H.query = q.value; });
-    var extras = el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'Only people matching (optional)' }), q);
-    if (!owRunBar(w, H, '/api/watch/manager-left/run', 'Find people', desc, extras, function () { return { query: H.query || undefined }; }, renderWarnings)) return;
+    var extras = el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'Only identities matching (optional)' }), q);
+    if (!owRunBar(w, H, '/api/watch/manager-left/run', 'Find identities', desc, extras, function () { return { query: H.query || undefined }; }, renderWarnings)) return;
     var d = H.data;
-    w.appendChild(el('div', { className: 'bigstats' }, stat(d.totals.people, 'active people'), stat(d.totals.managerLeft, 'whose manager left', 'lose')));
+    w.appendChild(el('div', { className: 'bigstats' }, stat(d.totals.people, 'active identities'), stat(d.totals.managerLeft, 'whose manager left', 'lose')));
     if (!d.rows.length) return;
-    w.appendChild(section('People', d.rows.length + (d.more || 0), filteredTable(H, d.rows, ['Person', 'Lifecycle state', 'Identity profile', 'Manager', 'Manager state'], function (r) { return [r.person, r.lifecycle, r.profile, r.manager, pill(r.managerState, 'lose')]; }, 'People whose manager left')));
+    w.appendChild(section('Identities', d.rows.length + (d.more || 0), filteredTable(H, d.rows, ['Identity', 'Lifecycle state', 'Identity profile', 'Manager', 'Manager state'], function (r) { return [r.person, r.lifecycle, r.profile, r.manager, pill(r.managerState, 'lose')]; }, 'Identities whose manager left')));
   }
 
   // Audit > Leaver removal times
@@ -131,7 +131,7 @@
     var d = H.data, T = d.totals;
     w.appendChild(el('div', { className: 'bigstats' }, stat(T.leavers, 'leavers'), stat(T.late, 'over ' + d.limitHours + ' h or not done', 'lose'), stat(T.stillEnabled, 'with an account still enabled', 'lose'), el('div', { className: 'bigstat' }, el('b', { text: hrs(T.medianHours) }), el('span', { text: 'median removal time' }))));
     if (!d.rows.length) return;
-    w.appendChild(section('Leavers', d.rows.length, filteredTable(H, d.rows, ['Person', 'Lifecycle state', 'Started', 'Accounts', 'Slowest removal', 'Still enabled on', 'Result'], function (r) {
+    w.appendChild(section('Leavers', d.rows.length, filteredTable(H, d.rows, ['Identity', 'Lifecycle state', 'Started', 'Accounts', 'Slowest removal', 'Still enabled on', 'Result'], function (r) {
       return [r.person, r.lifecycle, el('span', {}, when16(r.started) || '—', el('div', { className: 'small muted', text: r.startedBy })), r.accounts, hrs(r.slowestHours), r.stillEnabled.join(', '), pill(r.late ? 'late' : 'on time', r.late ? 'lose' : 'win')];
     }, 'Leaver removal times')));
   }
@@ -145,16 +145,16 @@
     if (!owRunBar(w, H, '/api/watch/attr-history/run', 'Look now', 'Who changed manager, department, title or lifecycle state, from what to what. IdentityScope remembers the values at each look and lists the changes between looks.', extras,
       function () { return { attributes: H.attributes.split(',').map(function (x) { return x.trim(); }).filter(Boolean) }; }, renderAudit)) return;
     var d = H.data;
-    w.appendChild(el('div', { className: 'bigstats' }, stat(d.people, 'people looked at'), stat(d.newChanges, 'changes since the last look'), stat(d.changes.length + (d.more || 0), 'changes on record')));
+    w.appendChild(el('div', { className: 'bigstats' }, stat(d.people, 'identities looked at'), stat(d.newChanges, 'changes since the last look'), stat(d.changes.length + (d.more || 0), 'changes on record')));
     if (d.previousLook) w.appendChild(el('p', { className: 'muted small', text: 'Previous look: ' + when16(d.previousLook) }));
     if (!d.changes.length) return;
-    w.appendChild(section('Changes', d.changes.length + (d.more || 0), filteredTable(H, d.changes, ['Seen at', 'Person', 'Attribute', 'From', 'To'], function (r) { return [when16(r.at), r.person, r.attribute, r.from || '(empty)', r.to || '(empty)']; }, 'Attribute changes')));
+    w.appendChild(section('Changes', d.changes.length + (d.more || 0), filteredTable(H, d.changes, ['Seen at', 'Identity', 'Attribute', 'From', 'To'], function (r) { return [when16(r.at), r.person, r.attribute, r.from || '(empty)', r.to || '(empty)']; }, 'Attribute changes')));
   }
 
   // Audit > Entitlement owners
   function renderOwners(w) {
     var H = owState().owners;
-    if (!owRunBar(w, H, '/api/watch/owners/run', 'Read owners', 'Every entitlement owner with what they own and how many people hold each item, so each owner can review their own access. Owners who left are listed first.', null, null, renderAudit)) return;
+    if (!owRunBar(w, H, '/api/watch/owners/run', 'Read owners', 'Every entitlement owner with what they own and how many identities hold each item, so each owner can review their own access. Owners who left are listed first.', null, null, renderAudit)) return;
     var d = H.data;
     w.appendChild(el('div', { className: 'bigstats' }, stat(d.owners.length, 'owners'), stat(d.owners.filter(function (o) { return o.ownerState !== 'active'; }).length, 'owners who left or are not found', 'lose'), stat(d.rows.length + (d.more || 0), 'owned entitlements')));
     w.appendChild(section('Owners', d.owners.length, simpleTable(['Owner', 'State', 'Entitlements', 'Holders'], d.owners.map(function (o) {

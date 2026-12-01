@@ -454,6 +454,6 @@ export async function roleImpact(t: Transport, input: { roleId?: string; criteri
     people,
     warnings,
     conditions,
-    table: tableResult(`Role change preview: ${role?.name ?? 'new role'}`, ['Change', 'Person', 'Username', 'Email', 'Department', 'Lifecycle state', 'Manager'], rows, started, warnings),
+    table: tableResult(`Role change preview: ${role?.name ?? 'new role'}`, ['Change', 'Identity', 'Username', 'Email', 'Department', 'Lifecycle state', 'Manager'], rows, started, warnings),
   };
 }

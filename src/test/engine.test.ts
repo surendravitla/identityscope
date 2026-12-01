@@ -30,7 +30,7 @@ const col = (r: ReportResult, label: string) => {
 describe('built-in reports against a simulated tenant', () => {
   it('terminated users with active accounts: only enabled, non-authoritative accounts of leavers', async () => {
     const r = await run('terminated-users-with-active-accounts');
-    assert.deepEqual(col(r, 'Person'), ['Carl Diaz', 'Dana Fox']);
+    assert.deepEqual(col(r, 'Identity'), ['Carl Diaz', 'Dana Fox']);
     assert.deepEqual(col(r, 'Source'), ['Active Directory', 'Active Directory']);
     assert.deepEqual(col(r, 'Account'), ['carl', 'dana']);
   });
@@ -39,7 +39,7 @@ describe('built-in reports against a simulated tenant', () => {
     const r = await run('terminated-users-with-active-accounts', { sources: ['src-sf'] });
     assert.equal(r.rows.length, 0, 'Carl\'s Salesforce account is disabled');
     const all = await run('terminated-users-with-active-accounts', { lifecycleStates: 'terminated' });
-    assert.deepEqual(col(all, 'Person'), ['Carl Diaz'], 'Dana is only in lifecycle state "inactive"');
+    assert.deepEqual(col(all, 'Identity'), ['Carl Diaz'], 'Dana is only in lifecycle state "inactive"');
   });
 
   it('uncorrelated accounts with their source owner', async () => {
@@ -73,16 +73,16 @@ describe('built-in reports against a simulated tenant', () => {
     assert.ok(calls.slice(1).every((c) => c.query['limit'] === '250'));
   });
 
-  it('entitlements still held by people who left', async () => {
+  it('entitlements still held by identities who left', async () => {
     const r = await run('entitlements-held-by-inactive-identities');
-    assert.deepEqual(col(r, 'Person'), ['Carl Diaz', 'Carl Diaz', 'Carl Diaz', 'Dana Fox'], 'includes his ISC admin right');
+    assert.deepEqual(col(r, 'Identity'), ['Carl Diaz', 'Carl Diaz', 'Carl Diaz', 'Dana Fox'], 'includes his ISC admin right');
     assert.deepEqual(col(r, 'Entitlement'), ['VPN Users', 'ORG_ADMIN', 'SF Admin', 'VPN Users']);
     assert.deepEqual(col(r, 'Assigned directly'), [false, null, true, false]);
   });
 
   it('privileged access', async () => {
     const r = await run('privileged-access');
-    assert.deepEqual(col(r, 'Person'), ['Alice Ng', 'Carl Diaz']);
+    assert.deepEqual(col(r, 'Identity'), ['Alice Ng', 'Carl Diaz']);
     assert.deepEqual(col(r, 'Access'), ['Domain Admins', 'SF Admin']);
   });
 
@@ -91,7 +91,7 @@ describe('built-in reports against a simulated tenant', () => {
     const r = await run('application-accounts', { sources: ['src-ad'] });
     assert.equal(r.rows.length, FILLER_COUNT + 2, 'User 0004 (missed joiner) and User 0007 (pre-hire) have no AD account');
     const searches = mock.log.slice(before).filter((l) => l.path === '/search/v1');
-    assert.equal(searches.length, 3, '2,604 identities in pages of 1,000');
+    assert.equal(searches.length, 12, '2,604 identities with their accounts: pages of 100, 200, then 250');
     const bodies = searches.map((s) => s.body as { searchAfter?: string[]; sort: string[] });
     assert.equal(bodies[0]!.searchAfter, undefined);
     assert.ok(bodies[1]!.searchAfter?.[0], 'second page continues after the last id');
@@ -102,38 +102,38 @@ describe('built-in reports against a simulated tenant', () => {
 
   it('application entitlements', async () => {
     const r = await run('application-entitlements', { sources: 'src-sf' });
-    assert.deepEqual(col(r, 'Person'), ['Carl Diaz', 'Eve Ward']);
+    assert.deepEqual(col(r, 'Identity'), ['Carl Diaz', 'Eve Ward']);
   });
 
-  it('people by lifecycle state', async () => {
+  it('identities by lifecycle state', async () => {
     const r = await run('identities-by-lifecycle-state');
     assert.deepEqual(r.rows[0], ['active', 'Employees', FILLER_COUNT], 'User 0007 is pre-hire');
     assert.equal(r.rows.reduce((n, row) => n + (row[2] as number), 0), FILLER_COUNT + 4);
   });
 
-  it('new people and recent leavers use the number of days', async () => {
+  it('new identities and recent leavers use the number of days', async () => {
     const r = await run('new-identities', { days: 30 });
-    assert.deepEqual(col(r, 'Person'), ['User 0008', 'User 0007', 'Alice Ng']);
+    assert.deepEqual(col(r, 'Identity'), ['User 0008', 'User 0007', 'Alice Ng']);
     const q = (mock.log.filter((l) => l.path === '/search/v1').at(-1)!.body as { query: { query: string } }).query.query;
     assert.equal(q, 'created:>=2026-10-21', 'the days parameter becomes a date in the search query');
     assert.equal((await run('new-identities', { days: 5 })).rows.length, 0);
     const leavers = await run('recent-leavers', { days: 7 });
-    assert.deepEqual(col(leavers, 'Person'), ['Dana Fox', 'Carl Diaz']);
+    assert.deepEqual(col(leavers, 'Identity'), ['Dana Fox', 'Carl Diaz']);
   });
 
-  it('everything a person can access, by username or email', async () => {
+  it('everything an identity can access, by username or email', async () => {
     const r = await run('person-access', { people: ['alice', 'carl@example.com'] });
-    assert.deepEqual(col(r, 'Person'), ['Alice Ng', 'Alice Ng', 'Alice Ng', 'Carl Diaz', 'Carl Diaz', 'Carl Diaz', 'Carl Diaz']);
+    assert.deepEqual(col(r, 'Identity'), ['Alice Ng', 'Alice Ng', 'Alice Ng', 'Carl Diaz', 'Carl Diaz', 'Carl Diaz', 'Carl Diaz']);
     assert.deepEqual(col(r, 'Type'), ['ACCESS_PROFILE', 'ENTITLEMENT', 'ROLE', 'ACCESS_PROFILE', 'ENTITLEMENT', 'ENTITLEMENT', 'ENTITLEMENT']);
   });
 
   it('team access, role and access profile members, entitlement holders', async () => {
     const team = await run('team-access', { manager: 'Bob Stone' });
     assert.equal(team.rows.length, 3 + 4 + 1 + FILLER_COUNT + 1, 'Carl\'s VPN access profile; User 0003\'s Payroll Admin');
-    assert.deepEqual(col(await run('role-members', { roles: ['r-fin'] }), 'Person'), ['Alice Ng']);
-    assert.deepEqual(col(await run('access-profile-members', { accessProfiles: ['ap-fin'] }), 'Person'), ['Alice Ng']);
+    assert.deepEqual(col(await run('role-members', { roles: ['r-fin'] }), 'Identity'), ['Alice Ng']);
+    assert.deepEqual(col(await run('access-profile-members', { accessProfiles: ['ap-fin'] }), 'Identity'), ['Alice Ng']);
     const holders = await run('entitlement-holders', { entitlement: 'sf ', sources: ['src-sf'] });
-    assert.deepEqual(col(holders, 'Person'), ['Carl Diaz', 'Eve Ward']);
+    assert.deepEqual(col(holders, 'Identity'), ['Carl Diaz', 'Eve Ward']);
   });
 
   it('roles and access profiles without an owner', async () => {
@@ -147,7 +147,7 @@ describe('built-in reports against a simulated tenant', () => {
     assert.equal((await run('recent-activity', { days: 30, about: 'carl' })).rows.length, 1);
   });
 
-  it('account hygiene: old passwords, disabled accounts of active people, machine accounts', async () => {
+  it('account hygiene: old passwords, disabled accounts of active identities, machine accounts', async () => {
     assert.deepEqual(col(await run('old-passwords', { days: 90 }), 'Account'), ['alice']);
     assert.equal((await run('old-passwords', { days: 10 })).rows.length, FILLER_COUNT - 1, 'User 0004 and User 0007 have no AD account');
     assert.deepEqual(col(await run('disabled-accounts-of-active-people'), 'Account'), ['alice@sf', 'W0005']);
@@ -183,7 +183,7 @@ describe('built-in reports against a simulated tenant', () => {
   });
 
   it('identity data quality: missing attributes, processing errors, duplicate emails', async () => {
-    assert.deepEqual(col(await run('identities-missing-key-attributes'), 'Person'), ['Eve Ward']);
+    assert.deepEqual(col(await run('identities-missing-key-attributes'), 'Identity'), ['Eve Ward']);
     const err = await run('identities-with-processing-errors');
     assert.deepEqual(col(err, 'Error'), ['Attribute promotion failed for manager']);
     assert.deepEqual((await run('duplicate-emails')).rows, [['user0001@example.com', 2]]);
@@ -194,10 +194,10 @@ describe('built-in reports against a simulated tenant', () => {
     assert.deepEqual((await run('access-profile-membership-counts')).rows, [['Finance Apps', 'Salesforce', 1], ['VPN', 'Active Directory', 1]]);
   });
 
-  it('people with the most access, access requests and open reviews', async () => {
+  it('identities with the most access, access requests and open reviews', async () => {
     const top = await run('most-access');
     assert.equal(top.rows.length, 100);
-    assert.deepEqual(col(top, 'Person').slice(0, 2), ['User 0003', 'Alice Ng'], 'most access first');
+    assert.deepEqual(col(top, 'Identity').slice(0, 2), ['User 0003', 'Alice Ng'], 'most access first');
     assert.deepEqual(col(await run('recent-access-requests', { days: 7 }), 'Access'), ['Finance', 'Domain Admins']);
     const open = await run('pending-reviews-by-reviewer');
     assert.deepEqual(open.rows, [['Q4 SOX Review', 'Bob Stone', '2026-11-30', 1]]);
@@ -219,9 +219,9 @@ describe('built-in reports against a simulated tenant', () => {
     assert.deepEqual(col(r, 'Certifications done'), [1]);
   });
 
-  it('active people without a manager', async () => {
+  it('active identities without a manager', async () => {
     const r = await run('active-identities-without-manager');
-    assert.deepEqual(col(r, 'Person'), ['Eve Ward']);
+    assert.deepEqual(col(r, 'Identity'), ['Eve Ward']);
   });
 
   it('sources needing attention go by status, not the healthy flag alone', async () => {
@@ -350,12 +350,12 @@ describe('summaries', () => {
         id: 'by-dept',
         name: 'By department and manager',
         from: { dataset: 'identities', query: 'attributes.department:Sales' },
-        group: { by: ['identity.attributes.department', 'identity.manager.displayName'], countLabel: 'People' },
+        group: { by: ['identity.attributes.department', 'identity.manager.displayName'], countLabel: 'Identities' },
         columns: [{ field: 'identity.manager.displayName', label: 'Manager' }],
       },
       { transport, now: NOW },
     );
-    assert.deepEqual(r.columns.map((c) => c.label), ['Identity department', 'Manager', 'People']);
+    assert.deepEqual(r.columns.map((c) => c.label), ['Identity department', 'Manager', 'Identities']);
     assert.deepEqual(r.rows, [
       ['Sales', '(empty)', 1],
       ['Sales', 'Bob Stone', 1],

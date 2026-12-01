@@ -112,7 +112,7 @@ describe('scheduled jobs', () => {
     assert.equal(sent.length, 1);
     const mail = sent[0]!;
     assert.deepEqual(mail['to'], ['alice@example.com', 'iam-team@example.com']);
-    assert.equal(mail['subject'], 'Accounts not linked to any person - 4');
+    assert.equal(mail['subject'], 'Uncorrelated accounts (not linked to an identity) - 4');
     const attachments = mail['attachments'] as { filename: string }[];
     assert.deepEqual(
       attachments.map((a) => a.filename),
@@ -261,7 +261,7 @@ describe('command line', () => {
 
   it('lists reports and fields', async () => {
     const { stdout } = await run(process.execPath, [CLI, 'list']);
-    assert.match(stdout, /terminated-users-with-active-accounts\s+Terminated users with active accounts\s+\[lifecycleStates\?, sources\?\]/);
+    assert.match(stdout, /terminated-users-with-active-accounts\s+Terminated identities with active accounts\s+\[lifecycleStates\?, sources\?\]/);
     const fields = await run(process.execPath, [CLI, 'fields', 'identities']);
     assert.match(fields.stdout, /identity\.attributes\.cloudLifecycleState\s+Lifecycle state/);
     assert.match(fields.stdout, /after "expand: identity\.accounts as account":/);

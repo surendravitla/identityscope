@@ -33,7 +33,7 @@ const people = [
 ];
 
 describe('threat signals', () => {
-  it('sign-ins: many failures, success after failures, leavers, one address trying many people', async () => {
+  it('sign-ins: many failures, success after failures, leavers, one address trying many identities', async () => {
     const ev = (who: string, when: string, ok: boolean, ip = '10.0.0.1') => ({ created: when, status: ok ? 'PASSED' : 'FAILED', actor: { name: who }, attributes: { hostName: ip } });
     const events = [
       ...Array.from({ length: 12 }, (_, i) => ev('ann', at(19, `08:${String(10 + i)}`), false, '9.9.9.9')),
@@ -47,7 +47,7 @@ describe('threat signals', () => {
     const o = await signInSignals(t, { now: NOW, days: 7, minFailed: 10 });
     const by = Object.fromEntries(o.rows.map((r) => [r.username, r.signals]));
     assert.deepEqual(by['ann'], ['12 failed sign-ins on 2026-11-19', 'Signed in after 5 or more failures the same day']);
-    assert.deepEqual(by['carl'], ['Signed in although the person has left (terminated)']);
+    assert.deepEqual(by['carl'], ['Signed in although the identity has left (terminated)']);
     assert.equal(by['dan'], undefined, 'one failure is nothing');
     assert.deepEqual(o.byAddress, [{ address: '6.6.6.6', people: 5, failed: 5 }]);
     assert.deepEqual(o.totals, { events: 21, failed: 18, people: 8, flagged: 2, leaversSignedIn: 1 });
@@ -74,12 +74,12 @@ describe('threat signals', () => {
     assert.equal(by['Ann']!.changes, 2);
     assert.equal(by['Ann']!.signals.length, 0);
     assert.match(by['Carl']!.signals[0]!, /has left \(terminated\)/);
-    assert.match(by['svc-client']!.signals[0]!, /Not a person in ISC/);
+    assert.match(by['svc-client']!.signals[0]!, /Not an identity in ISC/);
     assert.deepEqual(o.totals, { events: 4, actors: 3, byLeavers: 1, unknownActors: 1 });
     assert.ok(o.events.some((e) => e.event === 'Create API Client Passed'), 'event names are shown as ISC wrote them');
   });
 
-  it('access spikes: many items added to one person in a day', async () => {
+  it('access spikes: many items added to one identity in a day', async () => {
     const act = (id: string, day: number, adds: number, by = 'SYSTEM') => ({ created: at(day, '10:00'), recipient: { id, name: id }, requester: { name: by }, accountRequests: [{ op: 'Modify', source: { name: 'AD' }, attributeRequests: [...Array.from({ length: adds }, (_, i) => ({ op: 'Add', name: 'memberOf', value: `cn=g${i}` })), { op: 'Remove', name: 'memberOf', value: 'x' }] }] });
     const t = fake({ '/search/v1': search({ accountactivities: () => [act('a', 19, 10, 'ann'), act('a', 19, 8, 'ann'), act('d', 19, 3), act('d', 18, 3)], identities: () => people }) });
     const o = await accessSpikes(t, { now: NOW, min: 15 });

@@ -1,8 +1,8 @@
 id: recent-activity
-name: Audit events in the last days
+name: All audit events in the last days
 description: >-
   Everything ISC recorded in the last few days. Use "Count by" to see the busiest event types, or
-  narrow it to people or event names.
+  narrow it to identities or event names.
 category: Operations
 tags: [audit, investigation]
 params:
@@ -12,7 +12,7 @@ params:
     default: 1
   about:
     type: string
-    description: Only events about this person or object (name, optional)
+    description: Only events about this identity or object (name, optional)
 from:
   dataset: events
   query:

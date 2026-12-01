@@ -125,13 +125,13 @@ describe('alerts only when something is wrong', () => {
 });
 
 describe('lookups', () => {
-  it('finds people by part of a name, username or email', async () => {
+  it('finds identities by part of a name, username or email', async () => {
     assert.deepEqual((await findPeople(t, 'alice')).map((p) => p.name), ['Alice Ng']);
     assert.deepEqual((await findPeople(t, 'CARL@example')).map((p) => p.name), ['Carl Diaz']);
     assert.deepEqual(await findPeople(t, 'a'), [], 'two characters at least');
   });
 
-  it('shows one person with accounts, access, recent failures and hints', async () => {
+  it('shows one identity with accounts, access, recent failures and hints', async () => {
     const p = await personDetail(t, 'id-alice', NOW);
     assert.equal(p.name, 'Alice Ng');
     assert.deepEqual(p.accounts.map((a) => [a.source, a.disabled]), [['Active Directory', false], ['Salesforce', true], ['Workday', false]]);

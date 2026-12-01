@@ -32,7 +32,7 @@ describe('joiner, mover and leaver gaps', () => {
     assert.equal(missedJoiners(people, { now: new Date(Date.parse(String(people.find((p) => p.name === 'User 0004')!.created)) + 86_400_000), graceDays: 3 }).rows.length, 0, 'not within the grace period');
   });
 
-  it('finds people past their start date still in pre-hire', () => {
+  it('finds identities past their start date still in pre-hire', () => {
     const copy = people.map((p) => (p.name === 'User 0006' ? { ...p, lifecycle: 'prehire', attributes: { ...p.attributes, startDate: '2026-11-01' } } : p));
     const j = missedJoiners(copy, { now: NOW, startDateAttribute: 'startDate' });
     assert.ok(j.rows.some((r) => r.person === 'User 0006' && /Start date 2026-11-01 passed, still prehire/.test(r.reason)));
@@ -56,7 +56,7 @@ describe('joiner, mover and leaver gaps', () => {
     assert.equal(moverLeftovers(people, { groupBy: 'nope' }).groups, 0);
   });
 
-  it('finds admin and service accounts linked to people', () => {
+  it('finds admin and service accounts linked to identities', () => {
     const a = linkedAdminAccounts(people);
     assert.deepEqual(a.rows.map((r) => [r.person, r.account, r.word, r.privileged]), [['User 0003', 'svc_user0003', 'svc', true]]);
     assert.equal(linkedAdminAccounts(people, { words: ['zzz'] }).rows.length, 0);

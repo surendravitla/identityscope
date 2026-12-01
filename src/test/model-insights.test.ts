@@ -30,7 +30,7 @@ const search = (by: Record<string, (q: string) => unknown[]>): Route => (req) =>
 const ent = (id: string, standalone: boolean, privileged = false) => ({ type: 'ENTITLEMENT', id, name: id, source: { name: 'AD' }, standalone, privileged });
 
 describe('access model', () => {
-  it('finds entitlements held directly, per entitlement and per person', async () => {
+  it('finds entitlements held directly, per entitlement and per identity', async () => {
     const t = fake({
       '/search/v1': search({
         identities: () => [
@@ -115,7 +115,7 @@ describe('accounts', () => {
     assert.equal(f.rows[0]!.findings[0], 'No owner');
   });
 
-  it('people with several accounts on one source', async () => {
+  it('identities with several accounts on one source', async () => {
     const t = fake({
       '/sources/v1': () => [{ name: 'HR', authoritative: true }, { name: 'AD' }],
       '/search/v1': search({
@@ -188,7 +188,7 @@ describe('tenant health', () => {
     assert.match(by['Leave']!.findings[0]!, /nothing is turned off/);
     assert.deepEqual(by['Gone for good']!.findings, []);
     assert.equal(by['Gone for good']!.accounts, 'turns off every source');
-    assert.match(by['Prehire']!.findings[0]!, /switched off but 3 people/);
+    assert.match(by['Prehire']!.findings[0]!, /switched off but 3 identities/);
     assert.deepEqual(o.totals, { profiles: 1, states: 5, leaverStates: 3, flagged: 3 });
   });
 

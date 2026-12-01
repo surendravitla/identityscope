@@ -1,7 +1,7 @@
 id: application-accounts
-name: Everyone with an account on an application
+name: All accounts on an application (source)
 description: >-
-  All accounts on the sources you pick, with the person behind each account. Meant for application
+  All accounts on the sources you pick, with the identity behind each account. Meant for application
   owners; the scheduled runner can lock each owner to their own source.
 category: Application owners
 tags: [owner, audit]
@@ -20,7 +20,7 @@ expand:
   where: { field: account.source.id, op: in, value: "${sources}" }
 columns:
   - { field: account.source.name, label: Source }
-  - { field: identity.displayName, label: Person }
+  - { field: identity.displayName, label: Identity }
   - { field: identity.email, label: Email }
   - { field: identity.attributes.department, label: Department }
   - { field: identity.attributes.cloudLifecycleState, label: Lifecycle state }

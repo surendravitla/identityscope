@@ -36,7 +36,7 @@
   function renderImpactMap(w) {
     var B = state.bt, H = B.impact;
     w.appendChild(el('div', { className: 'bar', style: 'margin-bottom:14px' },
-      el('span', { className: 'muted', style: 'flex:1;min-width:260px', text: 'Before you change a transform: every identity profile, other transform and provisioning policy that uses it, also through other transforms, and how many people that covers. Also lists transforms nothing uses.' }),
+      el('span', { className: 'muted', style: 'flex:1;min-width:260px', text: 'Before you change a transform: every identity profile, other transform and provisioning policy that uses it, also through other transforms, and how many identities that covers. Also lists transforms nothing uses.' }),
       el('button', { className: 'btn primary', disabled: !!H.busy, onclick: function () { runJobInto(H, '/api/build/impact/run', {}, rerenderHost); } }, icon('search'), H.data ? 'Read again' : 'Find where transforms are used')));
     if (H.busy) { w.appendChild(busyBox(H.busy)); return; }
     if (H.error) { w.appendChild(el('div', { className: 'error', text: H.error })); return; }
@@ -53,13 +53,13 @@
     if (t) {
       var people = t.people === null ? 'an unknown number of' : fmtNum(t.people);
       w.appendChild(el('div', { className: 'banner ' + (t.uses.length ? 'bad' : 'ok') }, el('b', { text: t.uses.length ? 'Changing "' + t.name + '" affects ' + t.uses.length + ' place' + (t.uses.length === 1 ? '' : 's') : '"' + t.name + '" is not used anywhere IdentityScope can see' }),
-        t.uses.length ? el('span', { text: t.people ? ' · identity attributes of ' + people + ' people' : '' }) : null));
+        t.uses.length ? el('span', { text: t.people ? ' · identity attributes of ' + people + ' identities' : '' }) : null));
       if (t.uses.length) w.appendChild(section('Where "' + t.name + '" is used', t.uses.length, simpleTable(['Used by', 'Where', 'Attribute or field', 'How'], t.uses.map(function (u) {
         return [u.kind, u.where, u.detail || null, u.via.length ? 'through ' + u.via.join(' → ') : 'directly'];
       }), 'Uses of the transform')));
     }
     if (d.unused.length) w.appendChild(section('Used by nothing', d.unused.length, el('p', { className: 'muted', text: d.unused.join(', ') + '. Check rules before deleting: a rule can use a transform in its own code.' })));
-    w.appendChild(section('All transforms', d.transforms.length, filteredTable(H, d.transforms, ['Transform', 'Type', 'Used directly', 'All uses', 'People'], function (x) {
+    w.appendChild(section('All transforms', d.transforms.length, filteredTable(H, d.transforms, ['Transform', 'Type', 'Used directly', 'All uses', 'Identities'], function (x) {
       return [el('button', { className: 'linkbtn', text: x.name, onclick: function () { B.pick = x.name; rerenderHost(); } }), x.type, x.direct, x.uses.length ? x.uses.length : pill('not used', 'lose'), x.people === null ? null : x.people];
     }, 'Transforms and their uses')));
   }
@@ -71,7 +71,7 @@
       P.loading = true;
       api('/api/build/sources').then(function (r) { P.sources = r; }, function (e) { P.sourcesError = errorText(e); }).then(function () { P.loading = false; if (state.bt.tab === 'policy') renderBuild(); });
     }
-    w.appendChild(el('div', { className: 'note', text: 'What a source\'s create policy would produce for one person, worked out on this computer with the Transform lab engine. Nothing is created. Use it to check a new or changed policy before the next joiner, or why a create failed.' }));
+    w.appendChild(el('div', { className: 'note', text: 'What a source\'s create policy would produce for one identity, worked out on this computer with the Transform lab engine. Nothing is created. Use it to check a new or changed policy before the next joiner, or why a create failed.' }));
     var src = el('select', { className: 'input', style: 'max-width:320px', 'aria-label': 'Source' }, el('option', { value: '', text: P.sourcesError ? 'Could not read sources' : P.sources ? 'Pick a source...' : 'Reading sources...' }));
     (P.sources || []).forEach(function (s) { src.appendChild(el('option', { value: s.id, text: s.name })); });
     src.value = P.sourceId || '';
@@ -80,12 +80,12 @@
     ['CREATE', 'UPDATE', 'ENABLE', 'DISABLE', 'CHANGE_PASSWORD'].forEach(function (u) { use.appendChild(el('option', { value: u, text: u === 'CREATE' ? 'Create account' : u.charAt(0) + u.slice(1).toLowerCase().replace('_', ' ') })); });
     use.value = P.usageType;
     use.addEventListener('change', function () { P.usageType = use.value; });
-    var who = el('input', { className: 'input', value: P.person, placeholder: 'Username, email or display name', style: 'max-width:280px', 'aria-label': 'Person' });
+    var who = el('input', { className: 'input', value: P.person, placeholder: 'Username, email or display name', style: 'max-width:280px', 'aria-label': 'Identity' });
     who.addEventListener('input', function () { P.person = who.value; });
     who.addEventListener('keydown', function (e) { if (e.key === 'Enter') go.click(); });
     var go = el('button', { className: 'btn primary', disabled: !!P.busy, onclick: function () {
       if (!P.sourceId) { toast('Pick a source first'); return; }
-      if (!P.person.trim()) { toast('Name the person first'); return; }
+      if (!P.person.trim()) { toast('Name the identity first'); return; }
       runJobInto(P, '/api/build/policy/run', { sourceId: P.sourceId, usageType: P.usageType, person: P.person }, renderBuild);
     } }, icon('play'), 'Preview');
     w.appendChild(el('div', { className: 'bar', style: 'margin-bottom:14px' }, src, use, who, go));

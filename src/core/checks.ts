@@ -116,7 +116,7 @@ export const CHECKS: CheckSpec[] = [
   {
     id: 'leavers-with-access',
     label: 'Leavers with enabled accounts',
-    description: 'People who left but still have enabled accounts on non-authoritative sources.',
+    description: 'Identities who left but still have enabled accounts on non-authoritative sources.',
     unit: 'accounts',
     report: 'terminated-users-with-active-accounts',
     defaults: { warn: 1, bad: 10 },
@@ -157,7 +157,7 @@ export const CHECKS: CheckSpec[] = [
   },
   {
     id: 'stuck-on-leavers',
-    label: 'Waiting on people who left',
+    label: 'Waiting on identities who left',
     description: 'Open certification reviews and pending approvals assigned to someone who left. They will not move until reassigned.',
     unit: 'items',
     defaults: { warn: 1, bad: 10 },
@@ -166,16 +166,16 @@ export const CHECKS: CheckSpec[] = [
   {
     id: 'admins-left',
     label: 'ISC admins who left',
-    description: 'People who still hold a user level in ISC itself (such as Org admin) but have left.',
-    unit: 'people',
+    description: 'Identities who still hold a user level in ISC itself (such as Org admin) but have left.',
+    unit: 'identities',
     defaults: { warn: 1, bad: 1 },
     keyColumns: [0, 1],
   },
   {
     id: 'past-end-date',
     label: 'Active after end date',
-    description: 'People still active although their end date has passed. Set the end-date attribute on the Warnings page.',
-    unit: 'people',
+    description: 'Identities still active although their end date has passed. Set the end-date attribute on the Warnings page.',
+    unit: 'identities',
     defaults: { warn: 1, bad: 20 },
     keyColumns: [0, 2],
     optIn: true,
@@ -183,8 +183,8 @@ export const CHECKS: CheckSpec[] = [
   {
     id: 'lifecycle-gaps',
     label: 'Joiner and leaver gaps',
-    description: 'Active people missing an account that nearly everyone in their identity profile has, and active people whose HR account is disabled.',
-    unit: 'people',
+    description: 'Active identities missing an account that nearly everyone in their identity profile has, and active identities whose HR account is disabled.',
+    unit: 'identities',
     defaults: { warn: 1, bad: 25 },
     keyColumns: [0, 1],
   },
@@ -368,7 +368,7 @@ async function measure(spec: CheckSpec, s: CheckSetting, o: RunChecksOptions): P
     case 'access-ending': {
       const a = await accessEnding(t, { now, days: days ?? 7 });
       const rows: Cell[][] = a.rows.map((x) => [x.person, x.access, x.removeDate.slice(0, 10), x.type, x.manager ?? null, x.daysLeft]);
-      return { value: rows.length, columns: ['Person', 'Access', 'Ends', 'Type', 'Manager', 'Days left'], rows, top: topBy(rows, 4) };
+      return { value: rows.length, columns: ['Identity', 'Access', 'Ends', 'Type', 'Manager', 'Days left'], rows, top: topBy(rows, 4) };
     }
     case 'stuck-on-leavers': {
       const s = await stuckOnLeavers(t, { now });
@@ -378,13 +378,13 @@ async function measure(spec: CheckSpec, s: CheckSetting, o: RunChecksOptions): P
     case 'admins-left': {
       const a = await iscAdmins(t);
       const rows: Cell[][] = a.rows.filter((x) => x.status !== 'active').map((x) => [x.person, x.levels.map(levelLabel).join(', '), x.status, x.lifecycle ?? null]);
-      return { value: rows.length, columns: ['Person', 'User levels', 'Status', 'Lifecycle state'], rows, top: topBy(rows, 1) };
+      return { value: rows.length, columns: ['Identity', 'User levels', 'Status', 'Lifecycle state'], rows, top: topBy(rows, 1) };
     }
     case 'past-end-date': {
       const p = await peopleEnding(t, { ...(o.people ?? {}), now, days: 0 });
       if (p.checked && !p.withDate) throw new Error(`no active identity has a date in "${p.attribute}"; set the end-date attribute on the Warnings page`);
       const rows: Cell[][] = p.pastEnd.map((x) => [x.person, x.endDate.slice(0, 10), x.manager ?? null, x.lifecycle ?? null, -x.daysLeft]);
-      return { value: rows.length, columns: ['Person', 'End date', 'Manager', 'Lifecycle state', 'Days past'], rows, top: topBy(rows, 2) };
+      return { value: rows.length, columns: ['Identity', 'End date', 'Manager', 'Lifecycle state', 'Days past'], rows, top: topBy(rows, 2) };
     }
     case 'lifecycle-gaps': {
       // Accounts only: this check never looks at access.
@@ -402,12 +402,12 @@ async function measure(spec: CheckSpec, s: CheckSetting, o: RunChecksOptions): P
         ...j.rows.map((x) => [x.person, 'Missed joiner', x.missing.length ? `no account on ${x.missing.join(', ')}` : x.reason, x.profile] as Cell[]),
         ...l.rows.filter((x) => x.kind === 'HR account disabled, identity active').map((x) => [x.person, 'HR says gone', x.detail, x.lifecycle ?? null] as Cell[]),
       ];
-      return { value: rows.length, columns: ['Person', 'Gap', 'Detail', 'Profile / state'], rows, top: topBy(rows, 1) };
+      return { value: rows.length, columns: ['Identity', 'Gap', 'Detail', 'Profile / state'], rows, top: topBy(rows, 1) };
     }
     case 'slow-removals': {
       const p = await provisioningSpeed(t, { now, days: days ?? 7 });
       const rows: Cell[][] = p.slow.map((x) => [x.person, x.source, x.op, x.started.slice(0, 16).replace('T', ' '), x.state, x.hours]);
-      return { value: rows.length, columns: ['Person', 'Source', 'Change', 'Started', 'State', 'Hours'], rows, top: topBy(rows, 1) };
+      return { value: rows.length, columns: ['Identity', 'Source', 'Change', 'Started', 'State', 'Hours'], rows, top: topBy(rows, 1) };
     }
     case 'api-credentials': {
       const c = await credentialsOverview(t, { now, expiringDays: days ?? 30 });

@@ -1,9 +1,9 @@
 id: team-access
-name: My team's access
+name: "Access of a manager's team"
 description: >-
-  The access of everyone who reports to a manager, one row per person and access item. Give the
+  The access of everyone who reports to a manager, one row per identity and access item. Give the
   manager's username or display name.
-category: People
+category: Identities
 tags: [manager, review]
 params:
   manager:
@@ -21,7 +21,7 @@ expand:
   path: identity.access
   as: access
 columns:
-  - { field: identity.displayName, label: Person }
+  - { field: identity.displayName, label: Identity }
   - { field: identity.attributes.cloudLifecycleState, label: Lifecycle state }
   - { field: access.type, label: Type }
   - { field: access.displayName, label: Access }

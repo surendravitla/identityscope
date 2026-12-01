@@ -54,20 +54,20 @@
   // Audit > Outside roles
   function renderOutsideModel(w) {
     var H = mdState().outmodel;
-    var q = el('input', { className: 'input', value: H.query || '', placeholder: 'e.g. attributes.department:Finance', style: 'max-width:300px', 'aria-label': 'Only people matching (search query, optional)' });
+    var q = el('input', { className: 'input', value: H.query || '', placeholder: 'e.g. attributes.department:Finance', style: 'max-width:300px', 'aria-label': 'Only identities matching (search query, optional)' });
     q.addEventListener('input', function () { H.query = q.value; });
-    var extras = el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'Only people matching (optional)' }), q);
-    if (!mdRun(w, H, 'outside-model', 'Find direct access', 'Entitlements people hold on their own, not through any role or access profile: the access nobody designed. Shows which entitlements are mostly given directly and who holds them.', extras, function () { return { query: H.query || undefined }; }, renderAudit)) return;
+    var extras = el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'Only identities matching (optional)' }), q);
+    if (!mdRun(w, H, 'outside-model', 'Find direct access', 'Entitlements identities hold on their own, not through any role or access profile: the access nobody designed. Shows which entitlements are mostly given directly and who holds them.', extras, function () { return { query: H.query || undefined }; }, renderAudit)) return;
     var d = H.data, T = d.totals;
-    w.appendChild(el('div', { className: 'bigstats' }, stat(T.people, 'active people'), stat(T.assignments, 'entitlements held'), stat(T.direct, 'held directly', 'lose'), stat(pct(T.direct, T.assignments), '% held directly'), stat(T.peopleWithDirect, 'people with direct access'), stat(T.entitlementsOnlyDirect, 'entitlements never given by a role')));
-    var sw = el('div', { className: 'seg', style: 'margin:0 0 10px' }, [['ent', 'By entitlement'], ['people', 'By person']].map(function (v) {
+    w.appendChild(el('div', { className: 'bigstats' }, stat(T.people, 'active identities'), stat(T.assignments, 'entitlements held'), stat(T.direct, 'held directly', 'lose'), stat(pct(T.direct, T.assignments), '% held directly'), stat(T.peopleWithDirect, 'identities with direct access'), stat(T.entitlementsOnlyDirect, 'entitlements never given by a role')));
+    var sw = el('div', { className: 'seg', style: 'margin:0 0 10px' }, [['ent', 'By entitlement'], ['people', 'By identity']].map(function (v) {
       return el('button', { className: 'segbtn' + (H.view === v[0] ? ' active' : ''), 'aria-pressed': String(H.view === v[0]), onclick: function () { H.view = v[0]; renderAudit(); } }, v[1]);
     }));
     w.appendChild(sw);
     if (H.view === 'ent') w.appendChild(section('Entitlements given directly', d.entitlements.length, filteredTable(H.e || (H.e = { data: d, job: H.job }), d.entitlements, ['Entitlement', 'Source', 'Privileged', 'Holders', 'Directly', 'Through a role or access profile'], function (r) {
       return [r.entitlement, r.source, r.privileged ? pill('privileged', 'lose') : '', fmtNum(r.holders), el('span', {}, fmtNum(r.direct), el('span', { className: 'muted small', text: ' (' + pct(r.direct, r.holders) + '%)' })), fmtNum(r.viaModel)];
     }, 'Entitlements given directly')));
-    else w.appendChild(section('People with direct access', d.people.length + (d.morePeople || 0), filteredTable(H, d.people, ['Person', 'Entitlement', 'Source', 'Privileged'], function (r) { return [r.person, r.entitlement, r.source, r.privileged ? pill('privileged', 'lose') : '']; }, 'Access held directly')));
+    else w.appendChild(section('Identities with direct access', d.people.length + (d.morePeople || 0), filteredTable(H, d.people, ['Identity', 'Entitlement', 'Source', 'Privileged'], function (r) { return [r.person, r.entitlement, r.source, r.privileged ? pill('privileged', 'lose') : '']; }, 'Access held directly')));
   }
 
   // Audit > What is in every role
@@ -131,14 +131,14 @@
   // Warnings > Several accounts
   function wnMultiAccounts(w, _H, desc) {
     var H = mdState().multi;
-    if (!mdRun(w, H, 'multi-accounts', 'Find people with several accounts', desc, null, null, renderWarnings)) return;
+    if (!mdRun(w, H, 'multi-accounts', 'Find identities with several accounts', desc, null, null, renderWarnings)) return;
     var d = H.data, T = d.totals;
-    w.appendChild(el('div', { className: 'bigstats' }, stat(T.people, 'active people'), stat(T.withDuplicates, 'with several accounts on one source'), stat(T.onAuthoritative, 'on the authoritative source', 'lose')));
+    w.appendChild(el('div', { className: 'bigstats' }, stat(T.people, 'active identities'), stat(T.withDuplicates, 'with several accounts on one source'), stat(T.onAuthoritative, 'on the authoritative source', 'lose')));
     if (!d.rows.length) { w.appendChild(el('p', { className: 'muted', text: 'Nobody has more than one account on the same source.' })); return; }
-    w.appendChild(section('By source', d.bySource.length, simpleTable(['Source', 'People with several accounts'], d.bySource.map(function (s) { return [s.source, fmtNum(s.people)]; }), 'Several accounts by source')));
-    w.appendChild(section('People', d.rows.length + (d.more || 0), filteredTable(H, d.rows, ['Person', 'Lifecycle state', 'Source', 'Accounts', 'Account names'], function (r) {
+    w.appendChild(section('By source', d.bySource.length, simpleTable(['Source', 'Identities with several accounts'], d.bySource.map(function (s) { return [s.source, fmtNum(s.people)]; }), 'Several accounts by source')));
+    w.appendChild(section('Identities', d.rows.length + (d.more || 0), filteredTable(H, d.rows, ['Identity', 'Lifecycle state', 'Source', 'Accounts', 'Account names'], function (r) {
       return [r.person, r.personState, el('span', {}, r.source, r.authoritative ? el('span', {}, ' ', pill('authoritative', 'lose')) : null), r.accounts + ' (' + r.enabled + ' enabled)', el('span', { className: 'small', text: r.names })];
-    }, 'People with several accounts on one source')));
+    }, 'Identities with several accounts on one source')));
   }
 
   // Warnings > Password failures
@@ -147,9 +147,9 @@
     var extras = el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'In the last' }), numSelect(H, 'days', [[7, '7 days'], [14, '14 days'], [30, '30 days'], [90, '90 days']], 'Period'));
     if (!mdRun(w, H, 'password-failures', 'Find failed password changes', desc, extras, function () { return { days: H.days }; }, renderWarnings)) return;
     var d = H.data, T = d.totals;
-    w.appendChild(el('div', { className: 'bigstats' }, stat(T.events, 'password events'), stat(T.passed, 'passed'), stat(T.failed, 'failed', 'lose'), stat(T.people, 'people affected', 'lose')));
+    w.appendChild(el('div', { className: 'bigstats' }, stat(T.events, 'password events'), stat(T.passed, 'passed'), stat(T.failed, 'failed', 'lose'), stat(T.people, 'identities affected', 'lose')));
     if (d.bySource.length > 1) w.appendChild(section('By source', d.bySource.length, simpleTable(['Source', 'Passed', 'Failed'], d.bySource.map(function (s) { return [s.source, fmtNum(s.passed), s.failed ? pill(fmtNum(s.failed), 'lose') : '0']; }), 'Password events by source')));
-    if (d.rows.length) w.appendChild(section('Failures', d.rows.length + (d.more || 0), filteredTable(H, d.rows, ['When', 'Person', 'Source', 'Event', 'Error'], function (r) { return [when16(r.when), r.person, r.source, r.event, el('span', { className: 'small', text: r.error })]; }, 'Password failures')));
+    if (d.rows.length) w.appendChild(section('Failures', d.rows.length + (d.more || 0), filteredTable(H, d.rows, ['When', 'Identity', 'Source', 'Event', 'Error'], function (r) { return [when16(r.when), r.person, r.source, r.event, el('span', { className: 'small', text: r.error })]; }, 'Password failures')));
   }
 
   // Warnings > Lifecycle settings
@@ -158,7 +158,7 @@
     if (!mdRun(w, H, 'lifecycle-settings', 'Read lifecycle states', desc, null, null, renderWarnings)) return;
     var d = H.data, T = d.totals;
     w.appendChild(el('div', { className: 'bigstats' }, stat(T.profiles, 'identity profiles'), stat(T.states, 'lifecycle states'), stat(T.leaverStates, 'leaver states'), stat(T.flagged, 'with a finding', 'lose')));
-    w.appendChild(section('Lifecycle states', d.rows.length, filteredTable(H, d.rows, ['Identity profile', 'State', 'People', 'What it does to accounts', 'Removes all access', 'Findings'], function (r) {
+    w.appendChild(section('Lifecycle states', d.rows.length, filteredTable(H, d.rows, ['Identity profile', 'State', 'Identities', 'What it does to accounts', 'Removes all access', 'Findings'], function (r) {
       return [r.profile, el('span', {}, r.state, ' ', pill(r.kind === 'leaver' ? 'leaver' : 'active', r.kind === 'leaver' ? 'off' : 'blue'), r.enabled ? null : el('span', {}, ' ', pill('switched off', 'lose'))), r.people === null ? '—' : fmtNum(r.people), el('span', { className: 'small', text: r.accounts }), r.removesAccess ? 'Yes' : 'No',
         r.findings.length ? el('div', {}, r.findings.map(function (f) { return el('div', { className: 'small', style: 'color:var(--danger)', text: f }); })) : ''];
     }, 'What each lifecycle state does')));
@@ -204,9 +204,9 @@
     threatNote(w);
     if (!mdRun(w, H, 'signins', 'Read sign-ins', desc, extras, function () { return { days: H.days, minFailed: H.minFailed }; }, renderWarnings)) return;
     var d = H.data, T = d.totals;
-    w.appendChild(el('div', { className: 'bigstats' }, stat(T.events, 'sign-in events'), stat(T.failed, 'failed'), stat(T.people, 'people'), stat(T.flagged, 'people with a signal', 'lose'), stat(T.leaversSignedIn, 'leavers who signed in', 'lose')));
-    if (d.byAddress.length) w.appendChild(section('One address, many people', d.byAddress.length, simpleTable(['Network address', 'People tried', 'Failed sign-ins'], d.byAddress.map(function (a) { return [a.address, fmtNum(a.people), fmtNum(a.failed)]; }), 'Addresses with failures for many people')));
-    if (d.rows.length) w.appendChild(section('People', d.rows.length + (d.more || 0), filteredTable(H, d.rows, ['Person', 'State', 'Failed', 'Successful', 'Worst day', 'Signals'], function (r) {
+    w.appendChild(el('div', { className: 'bigstats' }, stat(T.events, 'sign-in events'), stat(T.failed, 'failed'), stat(T.people, 'identities'), stat(T.flagged, 'identities with a signal', 'lose'), stat(T.leaversSignedIn, 'leavers who signed in', 'lose')));
+    if (d.byAddress.length) w.appendChild(section('One address, many identities', d.byAddress.length, simpleTable(['Network address', 'Identities tried', 'Failed sign-ins'], d.byAddress.map(function (a) { return [a.address, fmtNum(a.people), fmtNum(a.failed)]; }), 'Addresses with failures for many identities')));
+    if (d.rows.length) w.appendChild(section('Identities', d.rows.length + (d.more || 0), filteredTable(H, d.rows, ['Identity', 'State', 'Failed', 'Successful', 'Worst day', 'Signals'], function (r) {
       return [el('span', {}, r.person, el('div', { className: 'small muted', text: r.username })), r.state === 'active' ? 'active' : pill(r.state, 'lose'), fmtNum(r.failed), fmtNum(r.passed), r.worstDay + ' (' + r.worstDayFailed + ')', sigList(r.signals)];
     }, 'Sign-in signals')));
     else if (T.events) w.appendChild(el('p', { className: 'muted', text: 'No sign-in signal in this period.' }));
@@ -227,9 +227,9 @@
     threatNote(w);
     if (!mdRun(w, H, 'admin-activity', 'Read admin activity', desc, extras, function () { return { days: H.days }; }, renderWarnings)) return;
     var d = H.data, T = d.totals;
-    w.appendChild(el('div', { className: 'bigstats' }, stat(T.events, 'changes by people'), stat(T.actors, 'who made them'), stat(T.byLeavers, 'are people who left', 'lose'), stat(T.unknownActors, 'are not a person in ISC')));
+    w.appendChild(el('div', { className: 'bigstats' }, stat(T.events, 'changes by identities'), stat(T.actors, 'who made them'), stat(T.byLeavers, 'are identities who left', 'lose'), stat(T.unknownActors, 'are not an identity in ISC')));
     if (d.actors.length) w.appendChild(section('Who made changes', d.actors.length, simpleTable(['Who', 'State', 'Changes', 'To what', 'Last change', 'Signals'], d.actors.slice(0, 300).map(function (a) {
-      return [a.actor, a.state === 'active' ? 'active' : pill(a.state, a.state === 'not a person in ISC' ? 'off' : 'lose'), fmtNum(a.changes), a.kinds, when16(a.last), a.signals.length ? sigList(a.signals) : ''];
+      return [a.actor, a.state === 'active' ? 'active' : pill(a.state, a.state === 'not an identity in ISC' ? 'off' : 'lose'), fmtNum(a.changes), a.kinds, when16(a.last), a.signals.length ? sigList(a.signals) : ''];
     }), 'Who made changes')));
     if (d.events.length) w.appendChild(section('Changes', d.events.length + (d.more || 0), filteredTable(H, d.events, ['When', 'Who', 'Event', 'On'], function (r) { return [when16(r.when), r.actor, r.event, r.target]; }, 'Administration changes')));
   }
@@ -241,7 +241,7 @@
     threatNote(w);
     if (!mdRun(w, H, 'access-spikes', 'Find access spikes', desc, extras, function () { return { days: H.days, min: H.min }; }, renderWarnings)) return;
     var d = H.data, T = d.totals;
-    w.appendChild(el('div', { className: 'bigstats' }, stat(T.activities, 'provisioning activities read'), stat(T.people, 'people who gained access'), stat(T.flagged, 'with ' + d.min + ' or more in one day', 'lose')));
-    if (d.rows.length) w.appendChild(section('Access spikes', d.rows.length, filteredTable(H, d.rows, ['Person', 'State', 'Day', 'Added', 'Sources', 'Requested by', 'Examples'], function (r) { return [r.person, r.personState, r.day, pill(String(r.added), 'lose'), r.sources, r.requestedBy, el('span', { className: 'small', text: r.examples })]; }, 'Access spikes per person')));
+    w.appendChild(el('div', { className: 'bigstats' }, stat(T.activities, 'provisioning activities read'), stat(T.people, 'identities who gained access'), stat(T.flagged, 'with ' + d.min + ' or more in one day', 'lose')));
+    if (d.rows.length) w.appendChild(section('Access spikes', d.rows.length, filteredTable(H, d.rows, ['Identity', 'State', 'Day', 'Added', 'Sources', 'Requested by', 'Examples'], function (r) { return [r.person, r.personState, r.day, pill(String(r.added), 'lose'), r.sources, r.requestedBy, el('span', { className: 'small', text: r.examples })]; }, 'Access spikes per identity')));
     else w.appendChild(el('p', { className: 'muted', text: 'Nobody was given that much access in one day.' }));
   }
