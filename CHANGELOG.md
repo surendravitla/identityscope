@@ -2,6 +2,11 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.28.5
+
+- The README's introduction describes how IdentityScope works alongside ISC. The program itself is
+  unchanged from 0.28.4.
+
 ## 0.28.4
 
 - **The tests give the same result on any day.** The made-up tenant they run against is dated
