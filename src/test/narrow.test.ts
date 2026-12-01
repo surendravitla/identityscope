@@ -139,5 +139,6 @@ describe('the documented scopes', () => {
     const shown = [.../<code style="display:block[^>]*>([^<]+)<\/code>/g[Symbol.matchAll](shell)].map((m) => m[1]!.trim().split(/\s+/));
     assert.equal(shown.length, 2, 'under both ways to sign in');
     for (const list of shown) assert.deepEqual(list, block);
+    assert.ok(!block.includes('idn:notification-templates:read'), 'ISC does not offer this scope for a personal access token');
   });
 });

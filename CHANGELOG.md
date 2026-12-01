@@ -2,6 +2,19 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.28.8
+
+- **The scope list is now the list to select from: 28 read scopes, each one offered by ISC when
+  you create a personal access token.**
+  - Added `sp:config:read` (comparing cloud rules), next to the two API credential scopes of
+    0.28.7.
+  - Removed `idn:notification-templates:read`: ISC does not offer it for a personal access token.
+    Only the notification templates in Compare tenants depend on it; that one comparison says the
+    permission is missing and everything else works.
+  - Outside the list, each with its reason: `nerm:api:read-only` (only with Non-Employee Risk
+    Management), `idn:notification-templates:read`, and `idn:source-connector:manage` (opt-in
+    connector diagnostics, not a read scope).
+
 ## 0.28.7
 
 - **28 read scopes instead of 26.** `sp:all-personal-access-tokens:read` and `sp:oauth-client:read`

@@ -694,14 +694,14 @@ They are taken from SailPoint's published API specification, one per call the to
 1. Create the token as a **personal access token** of an identity with the **Org admin** user level
    (ISC: your name > Preferences > Personal Access Tokens > New Token). A dedicated read-only
    reporting identity is best for scheduled runs.
-2. Select the scopes in the box below. All of them end in `:read` or `read-only`.
+2. Select the scopes in the box below. All of them end in `:read`.
 3. Enter the tenant, client ID and client secret on the sign-in screen.
 
 Use a personal access token, not an API client with the *Client Credentials* grant: many ISC read
 endpoints accept user tokens only, so a client-credentials client can sign in but most screens
 would be refused.
 
-**All read scopes in one list** (28). With these, every screen works:
+**All read scopes in one list** (28). Select these when you create the token:
 
 ```
 sp:search:read
@@ -728,10 +728,10 @@ idn:sod-policy:read
 idn:password-policy:read
 sp:trigger-service-subscriptions:read
 sp:forms:read
-idn:notification-templates:read
 idn:segment:read
 sp:all-personal-access-tokens:read
 sp:oauth-client:read
+sp:config:read
 ```
 
 ### What each group is for
@@ -745,15 +745,18 @@ says which permission is missing, and everything else keeps working.
 | `idn:accounts:read`, `idn:entitlement:read`, `idn:campaign:read`, `idn:access-request-status:read`, `idn:identity-profile:read`, `idn:role-unchecked:read`, `idn:access-profile:read` | **Reports and the Instant check**: accounts, entitlements, certification campaigns and review items, access requests, identity profiles, roles and access profiles. |
 | `idn:remote-client:read`, `sp:workflow:read`, `sp:workflow-execution:read`, `idn:transform:read` | **Tenant page, Logs, Build & test**: Virtual Appliances, workflows and their runs, transforms. |
 | `sp:all-personal-access-tokens:read`, `sp:oauth-client:read` | **API credentials** (Tenant page) and the **API credentials** check of the Instant check: every personal access token and API client, who owns it and when it expires. With `sp:my-personal-access-tokens:read` instead of the first, only the token owner's own tokens are shown. |
+| `sp:config:read` | Comparing **cloud rules** between tenants. The comparison itself stays off until you switch it on, because it is the one feature that makes ISC create something (an export job). |
 | `idn:identity-profile-lifecycle-state:read`, `idn:workgroup:read`, `idn:attr-sync-source-config:read`, `idn:mis-account:read` | **Warnings**: lifecycle settings and Coming up, governance groups and group approvals, attribute sync drift, service accounts. |
-| `idn:provisioning-policy:read`, `idn:rule-management-connector:read`, `idn:identity-profile-attribute:read`, `idn:sod-policy:read`, `idn:password-policy:read`, `sp:trigger-service-subscriptions:read`, `sp:forms:read`, `idn:notification-templates:read`, `idn:segment:read` | **Compare tenants, Change history, Drift check, Sensitive changes**, and the account create preview: the configuration kinds they compare. |
+| `idn:provisioning-policy:read`, `idn:rule-management-connector:read`, `idn:identity-profile-attribute:read`, `idn:sod-policy:read`, `idn:password-policy:read`, `sp:trigger-service-subscriptions:read`, `sp:forms:read`, `idn:segment:read` | **Compare tenants, Change history, Drift check, Sensitive changes**, and the account create preview: the configuration kinds they compare. |
 
-### Optional scopes
+### Scopes outside the list
 
-| Scope | Only if you want |
+These three are left out of the list on purpose. Add one only in the case named.
+
+| Scope | When |
 | --- | --- |
-| `nerm:api:read-only` | The **Non-employees** page. NERM accepts the same token, so no second secret is needed. |
-| `sp:config:read` | Comparing **cloud rules** between tenants. Off by default: it is the one feature that makes ISC create something (an export job), so you switch it on yourself. |
+| `nerm:api:read-only` | Only if you use SailPoint Non-Employee Risk Management and want the **Non-employees** page. NERM accepts the same token, so no second secret is needed. |
+| `idn:notification-templates:read` | ISC does not offer this scope when you create a personal access token, so it is not in the list. Only one thing depends on it: notification templates in **Compare tenants**. Without it that one comparison says "No permission" and every other comparison works. |
 | `idn:source-connector:manage` | **Connector diagnostics** (test connection, peek). Off by default, and the only scope here that is not a read scope: ISC offers no read scope for these calls. Nothing is changed in ISC or the application. |
 
 ### Sign in with SailPoint
