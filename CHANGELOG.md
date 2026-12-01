@@ -531,8 +531,8 @@ Fixes from the first run on real tenants (a sandbox and a QA tenant):
 - **Accessibility**: WCAG AA text contrast, landmarks, headings, labels and visible keyboard focus;
   no axe-core violations on the main screens.
 - The screen's code is split into one file per screen (same page for users).
-- README and release texts describe who IdentityScope is for (Standard-suite customers, partners)
-  and what ISC already offers.
+- README and release texts describe who IdentityScope is for (ISC administrators, partners)
+  and how it fits with ISC.
 
 ## 0.9.0
 

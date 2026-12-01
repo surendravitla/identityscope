@@ -2,28 +2,25 @@
 
 *A read-only companion for **SailPoint Identity Security Cloud (ISC)**.*
 
-IdentityScope is free, open source (MIT) and **read-only by design**: it cannot change a tenant. It is
-made for:
+IdentityScope is free, open source (MIT) and **read-only by design**: it cannot change a tenant. It
+works alongside ISC and is made for:
 
-- **Customers on the ISC Standard suite.** There, Access Intelligence Center is view-only and the
-  number of workflows is limited. IdentityScope lets you build your own reports with point-and-click
-  filters (45 ready-made), export them to Excel, CSV or HTML, deliver them on a schedule by email,
-  Teams or Slack, get alerts that explain *why* things fail, preview a role change before saving it,
-  and hand auditors an evidence pack.
+- **ISC administrators and identity teams.** Build your own reports with point-and-click filters
+  (45 ready-made), export them to Excel, CSV or HTML, deliver them on a schedule by email, Teams or
+  Slack, get alerts that explain *why* things fail, preview a role change before saving it, and
+  hand auditors an evidence pack.
 - **Anyone with more than one tenant.** Almost every company has at least a sandbox or QA tenant
-  next to production, and ISC works one tenant at a time. The **All tenants** overview runs the
-  daily checks on all of them side by side and sends one summary when something is new or worse.
+  next to production. The **All tenants** overview runs the daily checks on all of them side by
+  side and sends one summary when something is new or worse.
 - **Partners and consultants who look after several customer tenants.** The same overview, one row
   per customer.
 
-**What ISC already gives you, depending on your suite.** The ISC home dashboard shows aggregation
-errors, Virtual Appliance status and campaign progress. Access Intelligence Center has ready-made
-dashboards (and lets you author your own in higher suites). Configuration Hub keeps configuration
-backups and compares tenants. Role discovery is part of some suites. Where you have these, use them:
-IdentityScope does not try to replace them. It adds what they do not do: error causes grouped by
-pattern, alerts only when something is new or worse, results for people without ISC access, a role
-change preview, license reclaim with costs, an audit evidence pack with fingerprints, and the
-multi-tenant overview.
+**How it fits with ISC.** ISC is where identity is managed: its dashboards, Access Intelligence
+Center, Configuration Hub and role discovery are the place to start, and IdentityScope does not
+replace any of them. It is a convenience on top, for day-to-day questions: error causes grouped by
+pattern, alerts only when something is new or worse, results delivered to people who do not sign in
+to ISC, a role change preview, an audit evidence pack, and several tenants on one page. Everything
+it shows comes from ISC's own public, read-only APIs.
 
 IdentityScope is an independent tool and is not made or endorsed by SailPoint. The command is
 `identityscope`; `isc-reports` still works as an alias.
@@ -217,7 +214,7 @@ the hard way. Its tabs:
 All of it uses scopes you already have (`sp:search:read`, `idn:access-request-status:read`,
 `idn:campaign:read`).
 
-**Audit** (top menu) also answers three questions auditors ask that ISC does not answer in one place:
+**Audit** (top menu) also brings together three questions auditors often ask:
 
 - **Review coverage**: which sources and privileged entitlements a certification reviewed in the last
   6, 12 or 24 months, and which none did.
