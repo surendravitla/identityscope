@@ -2,6 +2,14 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.28.7
+
+- **28 read scopes instead of 26.** `sp:all-personal-access-tokens:read` and `sp:oauth-client:read`
+  were listed as optional, so a token made from the list of 26 could not read API credentials:
+  the **API credentials** tab of the Tenant page and the check of the same name in the Instant
+  check answered "no permission". Both are read scopes and are now in the list in the README and
+  on the sign-in screen.
+
 ## 0.28.6
 
 Fixes from the first runs on other computers and tenants.

@@ -494,7 +494,7 @@ Connect in one of two ways:
 
 1. ISC: **Admin** → **Global** → **Security Settings** → **API Management** → **New**.
 2. Grant types: **Authorization Code** and **Refresh Token**. Redirect URL: `http://localhost:4317/callback`.
-3. Scopes: the 26 read scopes listed under [Permissions](#permissions). (`sp:scopes:all` also
+3. Scopes: the 28 read scopes listed under [Permissions](#permissions). (`sp:scopes:all` also
    works and is simpler to set, but it lets the client ask for everything its user may do; the
    read scopes are the careful choice. Either way users are limited by their own user level.)
 4. Give the **client ID** to report users. If ISC created the client with a secret, users enter it under
@@ -701,7 +701,7 @@ Use a personal access token, not an API client with the *Client Credentials* gra
 endpoints accept user tokens only, so a client-credentials client can sign in but most screens
 would be refused.
 
-**All read scopes in one list** (26). With these, every screen works:
+**All read scopes in one list** (28). With these, every screen works:
 
 ```
 sp:search:read
@@ -730,11 +730,13 @@ sp:trigger-service-subscriptions:read
 sp:forms:read
 idn:notification-templates:read
 idn:segment:read
+sp:all-personal-access-tokens:read
+sp:oauth-client:read
 ```
 
 ### What each group is for
 
-You do not need all 26 to start. A missing scope never breaks the tool: the screen that needs it
+You do not need all 28 to start. A missing scope never breaks the tool: the screen that needs it
 says which permission is missing, and everything else keeps working.
 
 | Scopes | Needed for |
@@ -742,6 +744,7 @@ says which permission is missing, and everything else keeps working.
 | `sp:search:read`, `idn:sources:read` | **Signing in at all.** The connection test reads the source list, and most reports, checks and warnings search identities, events and account activity. |
 | `idn:accounts:read`, `idn:entitlement:read`, `idn:campaign:read`, `idn:access-request-status:read`, `idn:identity-profile:read`, `idn:role-unchecked:read`, `idn:access-profile:read` | **Reports and the Instant check**: accounts, entitlements, certification campaigns and review items, access requests, identity profiles, roles and access profiles. |
 | `idn:remote-client:read`, `sp:workflow:read`, `sp:workflow-execution:read`, `idn:transform:read` | **Tenant page, Logs, Build & test**: Virtual Appliances, workflows and their runs, transforms. |
+| `sp:all-personal-access-tokens:read`, `sp:oauth-client:read` | **API credentials** (Tenant page) and the **API credentials** check of the Instant check: every personal access token and API client, who owns it and when it expires. With `sp:my-personal-access-tokens:read` instead of the first, only the token owner's own tokens are shown. |
 | `idn:identity-profile-lifecycle-state:read`, `idn:workgroup:read`, `idn:attr-sync-source-config:read`, `idn:mis-account:read` | **Warnings**: lifecycle settings and Coming up, governance groups and group approvals, attribute sync drift, service accounts. |
 | `idn:provisioning-policy:read`, `idn:rule-management-connector:read`, `idn:identity-profile-attribute:read`, `idn:sod-policy:read`, `idn:password-policy:read`, `sp:trigger-service-subscriptions:read`, `sp:forms:read`, `idn:notification-templates:read`, `idn:segment:read` | **Compare tenants, Change history, Drift check, Sensitive changes**, and the account create preview: the configuration kinds they compare. |
 
@@ -749,7 +752,6 @@ says which permission is missing, and everything else keeps working.
 
 | Scope | Only if you want |
 | --- | --- |
-| `sp:all-personal-access-tokens:read` and `sp:oauth-client:read` | The **API credentials** tab and check: every token and API client, who owns it, when it expires. With `sp:my-personal-access-tokens:read` instead, only the token owner's own tokens are shown, which is enough for the warning before IdentityScope's own token expires. |
 | `nerm:api:read-only` | The **Non-employees** page. NERM accepts the same token, so no second secret is needed. |
 | `sp:config:read` | Comparing **cloud rules** between tenants. Off by default: it is the one feature that makes ISC create something (an export job), so you switch it on yourself. |
 | `idn:source-connector:manage` | **Connector diagnostics** (test connection, peek). Off by default, and the only scope here that is not a read scope: ISC offers no read scope for these calls. Nothing is changed in ISC or the application. |

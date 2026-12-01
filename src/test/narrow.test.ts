@@ -131,9 +131,9 @@ describe('the documented scopes', () => {
   it('README and the sign-in screen list the same read scopes, and nothing but read scopes', async () => {
     const { readFileSync } = await import('node:fs');
     const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-    const block = /\*\*All read scopes in one list\*\* \(26\)[^`]*```\n([\s\S]*?)```/.exec(readme)![1]!.trim().split('\n');
-    assert.equal(block.length, 26);
-    assert.equal(new Set(block).size, 26);
+    const block = /\*\*All read scopes in one list\*\* \(28\)[^`]*```\n([\s\S]*?)```/.exec(readme)![1]!.trim().split('\n');
+    assert.equal(block.length, 28);
+    assert.equal(new Set(block).size, 28);
     assert.ok(block.every((s) => /^[a-z]+:[a-z-]+:read$/.test(s)), 'read scopes only');
     const shell = readFileSync(new URL('../../ui/shell.html', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
     const shown = [.../<code style="display:block[^>]*>([^<]+)<\/code>/g[Symbol.matchAll](shell)].map((m) => m[1]!.trim().split(/\s+/));
