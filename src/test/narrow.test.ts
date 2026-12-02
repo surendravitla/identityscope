@@ -61,6 +61,9 @@ describe('asking ISC for less (narrowing)', () => {
       const P: Record<string, Record<string, unknown>> = {
         'access-profile-members': { accessProfiles: [acc('ACCESS_PROFILE')!.id] },
         'application-accounts': { sources: ['src-ad'] },
+        'last-logon-by-source': { sources: ['src-ad'] },
+        'logon-after-leaving': { sources: ['src-ad'], days: 400 },
+        'team-last-logon': { manager: 'Bob Stone', sources: ['src-ad'] },
         'application-entitlements': { sources: ['src-ad'] },
         'entitlement-holders': { entitlement: acc('ENTITLEMENT')!.name },
         'person-access': { people: ['alice'] },

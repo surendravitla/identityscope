@@ -180,7 +180,10 @@ export const CORRELATED_ACCOUNTS = Array.from({ length: 300 }, (_, i) => ({
   sourceName: 'Active Directory',
   uncorrelated: false,
   disabled: false,
-  ...(i === 0 ? { name: 'alice', identityId: 'id-alice', attributes: { title: 'Controller' } } : {}),
+  ...(i === 0 ? { name: 'alice', identityId: 'id-alice', identity: { id: 'id-alice', name: 'Alice Ng' }, cloudLifecycleState: 'active', identityState: 'ACTIVE', attributes: { title: 'Controller', lastLogonTimestamp: String((Date.parse(daysAgo(2)) + 11_644_473_600_000) * 10_000) } } : {}),
+  // Last logon reports: a leaver whose account signed in 3 days ago, and one that last did 45 days ago.
+  ...(i === 6 ? { name: 'carl', identityId: 'id-carl', identity: { id: 'id-carl', name: 'Carl Diaz' }, cloudLifecycleState: 'terminated', identityState: 'INACTIVE_LONG_TERM', attributes: { lastLogonTimestamp: String((Date.parse(daysAgo(3)) + 11_644_473_600_000) * 10_000) } } : {}),
+  ...(i === 7 ? { name: 'dana', identityId: 'id-dana', identity: { id: 'id-dana', name: 'Dana Fox' }, cloudLifecycleState: 'inactive', identityState: 'INACTIVE_SHORT_TERM', attributes: { lastLogonTimestamp: String((Date.parse(daysAgo(45)) + 11_644_473_600_000) * 10_000) } } : {}),
   // Sign-in dates for license reclaim: AD FILETIME 200 days ago, ISO 10 days ago, never.
   ...(i === 1 ? { created: daysAgo(400), identity: { id: 'id-u0001', name: 'User 0001' }, attributes: { lastLogonTimestamp: String((Date.parse(daysAgo(200)) + 11_644_473_600_000) * 10_000) } } : {}),
   ...(i === 2 ? { created: daysAgo(400), attributes: { lastLogonTimestamp: daysAgo(10) } } : {}),

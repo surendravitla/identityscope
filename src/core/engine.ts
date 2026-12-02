@@ -108,6 +108,13 @@ export async function runReport(input: ReportDefinition, opts: RunOptions): Prom
   // List filters are joined with a plain "and", and only when the report's own filter has no "or".
   const haveFilter = list(def.from.filter);
   const moreFilter = haveFilter.some((f) => /\bor\b/i.test(f)) ? [] : narrow.filter.filter((f) => !haveFilter.some((h) => h.includes(f)));
+  // Accounts joined to a small, required set of identities (a manager's team): ask ISC for the
+  // accounts of those identities only, not every account on the source. The Accounts API documents
+  // "identityId in (...)". Rows are still matched against the join below.
+  const team = def.from.dataset === 'accounts' ? joins.find((j) => j.required && j.field === `${rootAlias}.identityId`) : undefined;
+  if (team && team.index.size > 0 && team.index.size <= 60 && !haveFilter.some((f) => /\bor\b/i.test(f))) {
+    moreFilter.push(`identityId in (${[...team.index.keys()].map((k) => `"${k.replace(/"/g, '')}"`).join(',')})`);
+  }
   const from: SourceSpec = !moreQuery.length && !moreFilter.length ? def.from : {
     ...def.from,
     ...(moreQuery.length ? { query: [...list(def.from.query), ...moreQuery] } : {}),

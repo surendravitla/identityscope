@@ -302,7 +302,7 @@
       cc.appendChild(el('label', { className: 'field', style: 'margin:14px 0 0' }, el('span', { className: 'lbl', text: 'Heading of the count column' }), cl));
       return cc;
     }
-    var formats = [['', 'Automatic'], ['text', 'Text'], ['date', 'Date'], ['datetime', 'Date and time'], ['number', 'Number'], ['boolean', 'Yes / No'], ['list', 'List'], ['count', 'How many'], ['json', 'Raw']];
+    var formats = [['', 'Automatic'], ['text', 'Text'], ['date', 'Date'], ['datetime', 'Date and time'], ['daysAgo', 'Days since that date'], ['number', 'Number'], ['boolean', 'Yes / No'], ['list', 'List'], ['count', 'How many'], ['json', 'Raw']];
     d.columns = d.columns || [];
     d.columns.forEach(function (col, i) {
       var li = el('input', { className: 'input', value: col.label || '', placeholder: fieldInfo(d, col.field).label });

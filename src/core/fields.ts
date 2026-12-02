@@ -44,6 +44,15 @@ export function isEmpty(v: unknown): boolean {
 /** Converts ISC values (ISO strings, epoch millis) to a Date, or null. */
 export function toDate(v: unknown): Date | null {
   if (v instanceof Date) return isNaN(v.getTime()) ? null : v;
+  // Active Directory keeps dates such as lastLogonTimestamp as the number of 100-nanosecond steps
+  // since 1601 (a 17 or 18 digit number). Zero and the largest value mean "never".
+  if ((typeof v === 'number' && v > 1e16) || (typeof v === 'string' && /^\d{16,19}$/.test(v.trim()))) {
+    const n = Number(v);
+    if (n >= 9.2e18) return null;
+    const d = new Date(n / 1e4 - 11_644_473_600_000);
+    const y = d.getUTCFullYear();
+    return isNaN(d.getTime()) || y < 1970 || y > 2200 ? null : d;
+  }
   if (typeof v === 'number') return new Date(v);
   if (typeof v === 'string' && v.trim() !== '') {
     if (/^\d{4}-\d{2}-\d{2}/.test(v) || /^\d{10,13}$/.test(v)) {
@@ -94,6 +103,12 @@ export function formatCell(v: unknown, format: ColumnFormat = 'text', fallback?:
         .filter((d): d is Date => d !== null)
         .map((d) => (format === 'date' ? d.toISOString().slice(0, 10) : d.toISOString().replace('T', ' ').slice(0, 19) + 'Z'));
       out = texts.length === 0 ? null : texts.join('; ');
+      break;
+    }
+    case 'daysAgo': {
+      // Whole days from that date until today; the most recent one when there are several.
+      const dates = (Array.isArray(v) ? v : [v]).map((x) => toDate(x)).filter((d): d is Date => d !== null);
+      out = dates.length === 0 ? null : Math.max(0, Math.floor((Date.now() - Math.max(...dates.map((d) => d.getTime()))) / 86_400_000));
       break;
     }
     case 'json':

@@ -1,6 +1,6 @@
 # IdentityScope user guide
 
-Version 0.28.9. This guide lists every screen and report, where to find it, how to run it, an
+Version 0.28.10. This guide lists every screen and report, where to find it, how to run it, an
 example of what you get, how to read it and what to do next. It is built from the same help text
 the tool shows under **? Help**, so it matches what you see.
 
@@ -1280,7 +1280,7 @@ NERM users who can still sign in although their ISC identity has left.
 
 ## Ready-made reports
 
-45 reports under **Reports**. To run one: pick it in the list, fill in its options, press **Preview** (first 500 records) or **Run report** (everything), then download. Any of them can be scheduled under **Schedules** and sent to active ISC identities. You can also build your own with **New report**.
+48 reports under **Reports**. To run one: pick it in the list, fill in its options, press **Preview** (first 500 records) or **Run report** (everything), then download. Any of them can be scheduled under **Schedules** and sent to active ISC identities. You can also build your own with **New report**.
 
 ### Access model
 
@@ -1325,6 +1325,7 @@ NERM users who can still sign in although their ISC identity has left.
 | Active identities without a manager | Active identities with no manager. Manager approvals and manager certifications have no one to go to for them. | none |
 | All sources (ID, connector, owner, status) | Every source with its ID, connector, owner and health status. Use the IDs to narrow other reports. | none |
 | Disabled accounts of active identities | Accounts that are disabled although the identity is active. Often a missed re-hire, a leave of absence that ended, or a manual change in the application. | Sources (leave empty for all) |
+| Last logon of accounts on a source | Every account on the sources you pick with the date it last signed in, how many days ago that was, and the lifecycle state of its identity. The date comes from the account attribute lastLogonTimestamp, which Active Directory sources send when it is in the source's account schema; Active Directory itself only updates it about every two weeks, so read it as "around that date". Accounts without a date never signed in, or the source does not send the attribute. | Sources (for example your Active Directory sources) |
 | Number of accounts per source (with uncorrelated) | For every source, how many accounts it has and how many are not linked to any identity. Uses ISC's own totals, so it takes seconds even on tenants with millions of accounts. | none |
 | Service and machine accounts | Accounts ISC classifies as machine accounts, linked or not, on the sources you pick. Picking sources makes this much faster on large tenants. | Sources (leave empty for all) |
 | Sources without an owner or in error | Sources that have no owner, or whose health status is an error or failure. Sources ISC has not checked yet are not counted as errors. | none |
@@ -1340,6 +1341,7 @@ NERM users who can still sign in although their ISC identity has left.
 | Email addresses used by more than one identity | Email addresses shared by two or more identities: often duplicates created by a second authoritative source or a re-hire. Duplicates confuse correlation, notifications and reviews. | none |
 | Identities with processing errors | Identities that ISC could not process (refresh) cleanly, with the error it recorded. Their attributes, roles and access may be out of date until the cause is fixed. | none |
 | Identities with the most access | The 100 identities with the most access items, a starting point for least-privilege clean-up. | none |
+| Last logon of a manager's team | For everyone who reports to a manager: their accounts on the sources you pick, when each last signed in, and the identity's lifecycle state. A manager can see at a glance an account that signed in while its owner is on leave or has left. The date comes from the account attribute lastLogonTimestamp (Active Directory), accurate to about two weeks. Give the manager's username or display name. For a team of up to 60 only their accounts are read; for a larger team every account on the source is read, which takes longer. | Manager (username or display name); Sources (for example your Active Directory sources) |
 | Managers and the identities reporting to them | Every manager with the identities who report to them, one row per identity. No access, just who reports to whom. Filter by manager on the screen, or use Count by Manager for team sizes. | none |
 | New identities (joiners) | Identities created in the last few days, with their manager and how many accounts they already have. | Created in the last how many days (default 30) |
 | Number of direct reports per manager | How many active identities report to each manager, largest teams first. Managers with very large teams are slow reviewers in manager certifications. | none |
@@ -1349,6 +1351,7 @@ NERM users who can still sign in although their ISC identity has left.
 
 | Report | What it lists | Options |
 |---|---|---|
+| Accounts that signed in although the identity is inactive | Accounts on the sources you pick that signed in within the last days although ISC holds their identity as inactive (left, terminated or on long leave). Someone else may be using the account, or the leaver process missed it: check each one. The date comes from the account attribute lastLogonTimestamp (Active Directory), which is accurate to about two weeks, so choose a period longer than that. | Sources (for example your Active Directory sources); Signed in within the last how many days (default 30) |
 | Entitlements still held by identities that have left | Every entitlement that an inactive identity still holds, with whether it was assigned directly or through a role or access profile. | Lifecycle states that mean the identity has left (default inactive,terminated) |
 | Recent leavers and the access they still hold | Identities in a leaver lifecycle state whose identity changed in the last few days, with how many accounts and access items they still hold. | Changed in the last how many days (default 30); Lifecycle states that mean the identity has left (default inactive,terminated) |
 | Terminated identities with active accounts | Identities who have left (inactive identity or a leaver lifecycle state) but still have enabled accounts on non-authoritative sources. Each row is one account that should probably be disabled. | Lifecycle states that mean the identity has left (default inactive,terminated); Sources (leave empty for all) |

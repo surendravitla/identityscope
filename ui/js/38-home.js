@@ -9,7 +9,7 @@
     var builtins = (state.reports || []).filter(function (r) { return !r.custom; }).length;
     var checks = state.chk && state.chk.meta ? state.chk.meta.checks.length : 0;
     var stats = el('div', { className: 'hero-stats' },
-      el('div', {}, el('b', { text: builtins ? String(builtins) : '45' }), 'ready-made reports'),
+      el('div', {}, el('b', { text: builtins ? String(builtins) : '48' }), 'ready-made reports'),
       checks ? el('div', {}, el('b', { text: String(checks) }), 'health checks') : null,
       el('div', {}, el('b', { text: 'Read-only' }), 'nothing changes in ISC'),
       el('span', { style: 'flex:1' }),
@@ -32,7 +32,7 @@
       card('Configuration', 'Logs', 'What ISC recorded for a source, and a reader for a connector log file from your Virtual Appliance.', function () { showPage('logs'); })
     ]);
     group('Find an answer', 'who has what, and why?', [
-      card('Identities', 'Reports', (builtins || 45) + ' ready-made reports: terminated identities with active accounts, uncorrelated accounts, privileged access and more. Export to Excel, CSV or HTML.', function () { showPage('reports'); }),
+      card('Identities', 'Reports', (builtins || 48) + ' ready-made reports: terminated identities with active accounts, uncorrelated accounts, privileged access and more. Export to Excel, CSV or HTML.', function () { showPage('reports'); }),
       card('My reports', 'Build your own report', 'Pick the kind of data, add filters by pointing and clicking, choose the columns. No query language needed.', function () { showPage('reports'); newReport(); }),
       card('Application owners', 'Look up an identity or source', 'Accounts, access, recent failures and hints on one page: "why can’t this identity log in?"', function () { state.lk.tab = 'person'; showPage('lookup'); })
     ]);

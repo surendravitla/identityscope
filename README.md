@@ -30,7 +30,7 @@ It has four parts that share one engine:
 | Part | For | What it does |
 | --- | --- | --- |
 | Report screen (`identityscope ui`, or double-click `launcher/IdentityScope.cmd` on Windows) | Everyone | Connect, pick a report, run it, see the table, download Excel/CSV/HTML, design your own, health check |
-| Report library | Everyone | 45 ready-made reports |
+| Report library | Everyone | 48 ready-made reports |
 | `identityscope` command line and scheduler | Admins, ops | Run reports, save files, email them or post to Teams or Slack on a schedule (Docker, cron, GitHub Actions) |
 | Report Builder in the SailPoint UI Development Kit | Admins, auditors | Pick or design a report on screen, preview it, export it |
 
@@ -529,14 +529,17 @@ several); on the command line give IDs, for example `--param sources=2c91...,2c9
 | | `new-identities` | Who joined in the last N days, and do they have accounts yet? |
 | | `person-access` | Everything one or more identities can access, and how it was granted |
 | | `team-access` | The access of everyone who reports to a manager |
+| | `team-last-logon` | For a manager's team: each account on the sources you pick, when it last signed in, and the identity's lifecycle state |
 | | `most-access` | The 100 identities with the most access items |
 | Lifecycle | `terminated-users-with-active-accounts` | Who has left but still has enabled accounts on non-authoritative sources? |
 | | `entitlements-held-by-inactive-identities` | Which entitlements do identities who left still hold? |
 | | `recent-leavers` | Who became a leaver in the last N days, and how much access is left? |
+| | `logon-after-leaving` | Which accounts signed in within the last N days although their identity is inactive (left, terminated or on long leave)? |
 | Hygiene | `uncorrelated-accounts` | Which accounts are not linked to any identity? (pick sources to read only those) |
 | | `accounts-by-source` | Accounts and uncorrelated accounts per source, in seconds (uses ISC's totals) |
 | | `machine-accounts` | Service and machine accounts, linked or not |
 | | `old-passwords` | Accounts of active identities with a password older than N days |
+| | `last-logon-by-source` | Every account on the sources you pick with its last logon date (Active Directory `lastLogonTimestamp`), days since, and the identity's lifecycle state |
 | | `disabled-accounts-of-active-people` | Disabled accounts of identities who are active |
 | | `active-identities-without-manager` | Active identities whom manager approvals and reviews cannot reach |
 | | `sources-needing-attention`, `all-sources` | Sources without an owner or in error; every source with ID, owner and status |
@@ -554,6 +557,13 @@ several); on the command line give IDs, for example `--param sources=2c91...,2c9
 | Identities (data quality) | `identities-missing-key-attributes`, `identities-with-processing-errors`, `duplicate-emails` | Missing email/manager/department/lifecycle, identities ISC could not process, shared emails |
 | Access model (counts) | `role-membership-counts`, `access-profile-membership-counts` | How many identities hold each role or access profile |
 | Configuration | `identity-attribute-mappings` | Where each identity attribute comes from, per identity profile |
+
+The three last-logon reports read the account attribute `lastLogonTimestamp`. An Active Directory
+source sends it only when the attribute is in the source's account schema; add it there and run an
+account aggregation if the reports show "No date" for every account. Active Directory updates the
+value only about every two weeks, so it means "around that date", not the exact moment. To use
+another attribute (for example a sign-in date another source sends), copy the report and change the
+attribute name.
 
 `identityscope show <id>` prints any of them as YAML to copy and adapt.
 

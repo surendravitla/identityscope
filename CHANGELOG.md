@@ -2,6 +2,25 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.28.10
+
+Three reports on when accounts last signed in, for the question "this identity is on leave or has
+left, so who used the account?". 48 ready-made reports now.
+
+- **Last logon of accounts on a source** (Hygiene): every account on the sources you pick, the date
+  it last signed in, days since, and the identity's lifecycle state.
+- **Accounts that signed in although the identity is inactive** (Lifecycle): accounts that signed in
+  within the last N days while ISC holds the identity as inactive.
+- **Last logon of a manager's team** (Identities): the same for everyone who reports to one manager.
+  For a team of up to 60, ISC is asked for those identities' accounts only.
+- The date is the account attribute `lastLogonTimestamp`. Active Directory sends it as a count of
+  100-nanosecond steps since 1601 (for example `131528007221057511`); date columns and date
+  conditions now read that form, and zero or the largest value as "never".
+- New column format **Days since that date** in the report builder.
+- What to know: an Active Directory source sends the attribute only when it is in the source's
+  account schema, and Active Directory updates it about every two weeks. The conversion was checked
+  against one real value; the reports themselves have run on made-up data only.
+
 ## 0.28.9
 
 After the first complete instant check on a tenant with about 130,000 identities (it ran to the

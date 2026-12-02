@@ -107,7 +107,7 @@ export interface GroupSpec {
   minCount?: number;
 }
 
-export type ColumnFormat = 'text' | 'date' | 'datetime' | 'boolean' | 'list' | 'count' | 'number' | 'json';
+export type ColumnFormat = 'text' | 'date' | 'datetime' | 'daysAgo' | 'boolean' | 'list' | 'count' | 'number' | 'json';
 
 export interface ColumnSpec {
   field: string;

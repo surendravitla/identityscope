@@ -98,7 +98,7 @@ export function validateDefinition(data: unknown): string[] {
         p.push(`columns[${i}].field: required`);
       }
       const fmt = c?.['format'];
-      if (fmt !== undefined && !['text', 'date', 'datetime', 'boolean', 'list', 'count', 'number', 'json'].includes(fmt as string)) {
+      if (fmt !== undefined && !['text', 'date', 'datetime', 'daysAgo', 'boolean', 'list', 'count', 'number', 'json'].includes(fmt as string)) {
         p.push(`columns[${i}].format: unknown format "${String(fmt)}"`);
       }
     });

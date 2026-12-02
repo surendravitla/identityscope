@@ -1,0 +1,43 @@
+id: team-last-logon
+name: "Last logon of a manager's team"
+description: >-
+  For everyone who reports to a manager: their accounts on the sources you pick, when each last
+  signed in, and the identity's lifecycle state. A manager can see at a glance an account that
+  signed in while its owner is on leave or has left. The date comes from the account attribute
+  lastLogonTimestamp (Active Directory), accurate to about two weeks. Give the manager's username
+  or display name. For a team of up to 60 only their accounts are read; for a larger team every
+  account on the source is read, which takes longer.
+category: Identities
+tags: [manager, security, logon]
+params:
+  manager:
+    type: string
+    description: Manager (username or display name)
+    required: true
+  sources:
+    type: list
+    pick: sources
+    description: Sources (for example your Active Directory sources)
+    required: true
+from:
+  dataset: accounts
+  filter:
+    - sourceId in ${sources|list}
+where: { field: account.sourceId, op: in, value: "${sources}" }
+joins:
+  - dataset: identities
+    as: identity
+    query: "manager.name:${manager|q} OR manager.displayName:${manager|q}"
+    on: { field: account.identityId, equals: id }
+    required: true
+columns:
+  - { field: identity.displayName, label: Identity }
+  - { field: identity.manager.displayName, label: Manager }
+  - { field: identity.attributes.cloudLifecycleState, label: Lifecycle state }
+  - { field: account.identityState, label: Identity state }
+  - { field: account.sourceName, label: Source }
+  - { field: account.name, label: Account }
+  - { field: account.disabled, label: Account disabled, format: boolean }
+  - { field: account.attributes.lastLogonTimestamp, label: Last logon, format: date, default: No date }
+  - { field: account.attributes.lastLogonTimestamp, label: Days since last logon, format: daysAgo }
+sort: [identity.displayName, account.sourceName]
