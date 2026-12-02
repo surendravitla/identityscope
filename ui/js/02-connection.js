@@ -17,6 +17,8 @@
     } else $('saved-box').classList.add('hidden');
   }
   function showApp(tenant, user) {
+    // All tenants is one click away from every page, whether or not tenants were added yet.
+    $('btn-partner-nav').classList.remove('hidden');
     $('connect').classList.add('hidden');
     ['btn-doctor', 'btn-disconnect', 'nav', 'tenant-chip', 'calls-chip', 'btn-help'].forEach(function (id) { $(id).classList.remove('hidden'); });
     api('/api/state').then(function (st) { state.consoleUrl = st.consoleUrl; state.diagnostics = st.diagnostics; state.demo = !!st.demo; $('demo-bar').classList.toggle('hidden', !st.demo); });

@@ -2,6 +2,12 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.28.11
+
+- **All tenants is at the top right of every page** as soon as a tenant is connected. Before, the
+  button only appeared after a first tenant had been added to the overview, so on a new computer
+  the page could only be reached from Home or the sign-in screen.
+
 ## 0.28.10
 
 Three reports on when accounts last signed in, for the question "this identity is on leave or has

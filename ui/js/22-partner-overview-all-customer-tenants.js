@@ -14,7 +14,7 @@
   }
   function hidePartner() { $('partner').classList.add('hidden'); }
   function loadPartner() {
-    return api('/api/tenants').then(function (d) { state.pt.data = d; state.pt.count = d.tenants.length; $('btn-partner-nav').classList.toggle('hidden', !d.tenants.length || $('nav').classList.contains('hidden')); return d; });
+    return api('/api/tenants').then(function (d) { state.pt.data = d; state.pt.count = d.tenants.length; $('btn-partner-nav').classList.toggle('hidden', $('nav').classList.contains('hidden')); return d; });
   }
   function renderPartner() {
     var P = state.pt;

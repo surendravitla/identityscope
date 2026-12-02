@@ -47,7 +47,7 @@
       card('Hygiene', 'Schedules', 'Send any report or the instant check by email, Teams or Slack on a schedule. Alerts only when something is new or worse.', function () { state.editing = null; showPage('schedules'); })
     ]);
     group('Your setup', 'one tenant or several', [
-      card('Application owners', 'All tenants', 'Sandbox, QA and production, or several customers: the daily checks of every tenant side by side.', function () { showPartner(); }),
+      card('Application owners', 'All tenants', 'Sandbox, QA and production, or several customers: the daily checks of every tenant side by side. Also at the top right of every page.', function () { showPartner(); }),
       card('Configuration', 'Tenant', 'Size and health of this tenant, API credentials, change history, and a comparison with another tenant.', function () { showPage('tenant'); }),
       card('Identities', 'Non-employees', 'For tenants with Non-Employee Risk Management: profiles, end dates and portal users who left.', function () { showPage('nerm'); })
     ]);
