@@ -57,7 +57,13 @@
         });
         list.appendChild(row);
       });
-      if (!shown.length) list.appendChild(el('div', { className: 'muted small', style: 'padding:8px', text: 'Nothing matches.' }));
+      // Free typing: a value that is not in the list can still be used (the comparison ignores upper and lower case).
+      var typed = search.value.trim();
+      if (opts.allowCustom && typed && !all.some(function (o) { return String(o[key]).toLowerCase() === q || String(o.label).toLowerCase() === q; }) && selected.indexOf(typed) < 0) {
+        var use = el('label', { className: 'opt' }, el('span', { text: 'Use "' + typed + '"', style: 'font-weight:600;color:var(--accent)' }), el('span', { className: 'hint', text: 'typed, not in the list' }));
+        use.addEventListener('click', function (e) { e.preventDefault(); if (multiple) selected.push(typed); else selected = [typed]; search.value = ''; drawBtn(); emit(); if (multiple) drawList(); else close(); });
+        list.appendChild(use);
+      } else if (!shown.length) list.appendChild(el('div', { className: 'muted small', style: 'padding:8px', text: 'Nothing matches.' }));
       if (shown.length > 300) list.appendChild(el('div', { className: 'muted small', style: 'padding:8px', text: 'Showing 300 of ' + shown.length + '. Type to narrow.' }));
       foot.textContent = '';
       foot.appendChild(el('span', { text: all.length + ' in your tenant' + (multiple ? ' · ' + selected.length + ' picked' : '') }));
@@ -65,7 +71,7 @@
     }
     function open() {
       if (pop) return;
-      search = el('input', { className: 'input', placeholder: 'Search...' });
+      search = el('input', { className: 'input', placeholder: opts.allowCustom ? 'Search, or type your own...' : 'Search...' });
       list = el('div', { className: 'pop-list' });
       foot = el('div', { className: 'pop-foot' });
       pop = el('div', { className: 'pop' }, search, list, foot);
@@ -129,7 +135,7 @@
   }
   /** The input for one report parameter. */
   function paramInput(p, value, onChange, suggestions) {
-    if (p.pick) return picker({ options: loadPick(p.pick), multiple: p.type === 'list', value: value, onChange: onChange, placeholder: p.type === 'list' ? (p.required ? 'Pick one or more' : 'All (pick to narrow)') : 'Choose...' });
+    if (p.pick) return picker({ options: loadPick(p.pick), allowCustom: p.pick === 'lifecycleStates', multiple: p.type === 'list', value: value, onChange: onChange, placeholder: p.type === 'list' ? (p.required ? 'Pick one or more' : 'All (pick to narrow)') : 'Choose...' });
     if (p.options) {
       if (p.type === 'list') return picker({ options: p.options.map(function (o) { return { value: o, label: o }; }), multiple: true, value: value, onChange: onChange });
       var s = el('select', { className: 'input' }, el('option', { value: '', text: p.required ? 'Choose...' : '(any)' }), p.options.map(function (o) { return el('option', { value: o, text: o }); }));

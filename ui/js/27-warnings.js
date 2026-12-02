@@ -41,6 +41,7 @@
     ['quality', 'Identity data', 'people', 'Active identities without a manager, email or a key attribute, and emails used by more than one identity.']
   ];
   function renderWarnings() {
+    if (onXPage()) return renderXPage();
     var W = wnState();
     var outer = $('warnings');
     outer.textContent = '';

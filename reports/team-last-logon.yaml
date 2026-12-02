@@ -49,6 +49,9 @@ columns:
   - { field: account.sourceName, label: Source }
   - { field: account.name, label: Account }
   - { field: account.disabled, label: Account disabled, format: boolean }
+  - { field: account.locked, label: Account locked, format: boolean }
+  - { field: account.attributes.pwdLastSet, label: Password last changed, format: date, default: No date }
+  - { field: account.attributes.accountExpires, label: Account expires, format: date, default: No date or never }
   - { field: account.attributes.lastLogonTimestamp, label: Last logon, format: date, default: No date }
   - { field: account.attributes.lastLogonTimestamp, label: Days since last logon, format: daysAgo }
 sort: [identity.displayName, account.sourceName]

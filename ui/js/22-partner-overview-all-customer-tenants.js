@@ -6,8 +6,8 @@
     state.page = 'partner';
     $('connect').classList.add('hidden');
     $('app').classList.add('hidden');
-    ['home', 'schedules', 'roles', 'checks', 'lookup', 'tenant-page', 'certs', 'monthly', 'warnings', 'nerm', 'logs', 'build'].forEach(function (p) { $(p).classList.add('hidden'); });
-    ['nav-reports', 'nav-schedules', 'nav-roles', 'nav-checks', 'nav-lookup', 'nav-tenant', 'nav-build', 'nav-certs', 'nav-monthly', 'nav-warnings', 'nav-nerm', 'nav-logs'].forEach(function (n) { $(n).classList.remove('active'); });
+    hideAllPages();
+    markSection(null);
     $('partner').classList.remove('hidden');
     $('btn-help').classList.remove('hidden');
     renderPartner();

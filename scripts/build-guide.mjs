@@ -44,13 +44,13 @@ const AT = {
   'logs-isc': ['Logs > What ISC recorded', 'Read what ISC recorded', '“2026-11-26 02:14 · Workday · Aggregation · FAILED · Aggregate Source Account Failed”.'],
   'wn-privgain': ['Warnings > Threat signals > Privileged access gained', 'Find new privileged access', '“Pat Lee · Domain Admins · Active Directory · direct · No ISC record”.'],
   'wn-outacct': ['Warnings > Threat signals > Accounts created outside ISC', 'Find accounts created outside ISC', '“svc-backup2 · Active Directory · appeared 2026-11-24 · nobody (uncorrelated) · already has access”.'],
-  'wn-sensitive': ['Warnings > Threat signals > Sensitive changes', 'Find sensitive changes', '“high · Source · Active Directory · deleteThreshold: 10 → 100 · who: ann.admin”.'],
+  'wn-sensitive': ['Health > What changed > Sensitive changes', 'Find sensitive changes', '“high · Source · Active Directory · deleteThreshold: 10 → 100 · who: ann.admin”.'],
   'wn-risk': ['Warnings > Threat signals > Risk by identity', 'Add up the signals', '“Pat Lee · score 13 · 3 screens · Sign-in: signed in after 6 failures | Self-approval: VPN Admins | Access spike: 48 items”.'],
   'wn-upcoming': ['Warnings > Joiners, movers, leavers > Coming up', 'Show who is coming up', '“2026-12-01 · Ends · Sam Roe · Employees · active · To check: leaver state leaves accounts on”.'],
-  'wn-stuckreq': ['Warnings > Requests and reviews > Stuck requests', 'Find stuck requests', '“VPN Users for Kim · running 3.2 days · Provisioning for 3 days · waiting for the change to be made on the application”.'],
+  'wn-stuckreq': ['Investigate > Request > Stuck requests', 'Find stuck requests', '“VPN Users for Kim · running 3.2 days · Provisioning for 3 days · waiting for the change to be made on the application”.'],
   'wn-signins': ['Warnings > Threat signals > Sign-in signals', 'Read sign-ins', '“ann · 42 failed sign-ins on 2026-11-19 · signed in after 5 or more failures the same day”.'],
   'wn-selfappr': ['Warnings > Threat signals > Self-approvals', 'Find self-approvals', '“Domain Admins for Dan, requested by Dan, approved by Dan · approved their own access”.'],
-  'wn-adminact': ['Warnings > Threat signals > Admin activity', 'Read admin activity', '“Carl Diaz (terminated) · 6 changes to sources · last 2026-11-18”.'],
+  'wn-adminact': ['Health > What changed > Who changed what', 'Read admin activity', '“Carl Diaz (terminated) · 6 changes to sources · last 2026-11-18”.'],
   'wn-spikes': ['Warnings > Threat signals > Access spikes', 'Find access spikes', '“Pat · 2026-11-19 · 48 access items added on Active Directory · requested by Pat”.'],
   'wn-lcset': ['Warnings > Tenant health > Lifecycle settings', 'Read lifecycle states', '“Employees · Terminated · turns off Active Directory · Accounts stay on for: Salesforce, ServiceNow”.'],
   'wn-govgroups': ['Warnings > Tenant health > Governance groups', 'Check governance groups', '“App Approvers · 0 of 3 members active · used in 12 places”.'],
@@ -67,12 +67,12 @@ const AT = {
   composition: ['Audit > Who has what > What is in every role', 'Read every role', '“Sales · Olga · by criteria · VPN · vpn-users · Active Directory”.'],
   adminaccts: ['Audit > Who has what > Admin accounts', 'Find admin accounts', 'Privileged accounts per source, with owner and last sign-in.'],
   owners: ['Audit > Who has what > Entitlement owners', 'Read owners', '“Sam Lee · 14 entitlements · 320 holders”; filter by owner and download their list.'],
-  trail: ['Audit > Requests > Request trail', 'Build the trail', '“VPN Users for Eve, requested by Dana · 1. Frank approved ‘ok for 90 days’ · 2. Ida approved · completed”. Also how fast each approver decides.'],
-  chain: ['Audit > Requests > Approver chain', 'Read approval settings', '“VPN · 1. Manager of the identity · 2. Governance group: IAM Team · revoke: Owner”.'],
+  trail: ['Investigate > Request > Request trail', 'Build the trail', '“VPN Users for Eve, requested by Dana · 1. Frank approved ‘ok for 90 days’ · 2. Ida approved · completed”. Also how fast each approver decides.'],
+  chain: ['Investigate > Request > Who approves what', 'Read approval settings', '“VPN · 1. Manager of the identity · 2. Governance group: IAM Team · revoke: Owner”.'],
   speed: ['Audit > Speed and history > Provisioning speed', 'Measure', 'Median and slowest time to provision per source.'],
   leavertimes: ['Audit > Speed and history > Leaver removal times', 'Time the leavers', '“Moe Park · lifecycle change 09:02 · slowest removal 5 h · Salesforce still enabled · late”.'],
   attrhist: ['Audit > Speed and history > Attribute changes', 'Look now', '“Ann · title · Clerk → Boss · seen 2026-11-21”.'],
-  changes: ['Audit > Changes and evidence > Change history', 'Take a snapshot / Compare', 'What changed in the tenant configuration since the last snapshot: roles, access profiles, sources, transforms, rules, workflows.'],
+  changes: ['Health > What changed > Setup history and drift', 'Take a snapshot / Compare', 'What changed in the tenant configuration since the last snapshot: roles, access profiles, sources, transforms, rules, workflows.'],
   evidence: ['Audit > Changes and evidence > Evidence pack', 'Build the pack', 'One zip of the reports auditors ask for, with a cover sheet.'],
   tenant: ['Tenant (Overview, Virtual Appliances, Workflows, Transforms, API credentials, Compare tenants)', 'open a tab', 'Virtual appliance cluster “prod-va”: 2 of 2 healthy; 3 workflows failed this week; 12 transforms not used anywhere.'],
   'build-cmap': ['Tenant > Credential map', 'Build the map', 'Which API client or token is used where, and which belong to identities who left. Never shows a secret.'],
@@ -85,7 +85,7 @@ const AT = {
   roles: ['Role tools > Compare roles', 'Compare', 'What two or more roles share and where they differ.'],
   'build-roles': ['Role tools > Preview a role change', 'Preview', '“Changing the criteria adds 12 identities and removes 3”.'],
   mining: ['Role tools > Find candidate roles', 'Find', 'Groups of identities who share the same access and could become a role.'],
-  'build-drift': ['Audit > Changes and evidence > Change history (drift)', 'Check drift', 'What differs from the saved baseline of the tenant.'],
+  'build-drift': ['Health > What changed > Setup history and drift (drift)', 'Check drift', 'What differs from the saved baseline of the tenant.'],
   monthly: ['Insights > Monthly report', 'Build', 'One page of the month: joiners, leavers, requests, failures, review progress.'],
   reclaim: ['Insights > License reclaim', 'Find', 'Accounts not used for 90 days on licensed applications, with the saving.'],
   requests: ['Insights > Access requests', 'Read', 'Most requested items, slowest approvals, and what gets rejected.'],
@@ -94,27 +94,38 @@ const AT = {
   'nerm-sessions': ['Non-employees > Waiting workflows', 'Find waiting sessions', '“Onboard contractor · pending approval · 12 days”.'],
   'nerm-risk': ['Non-employees > High risk', 'Read risk', 'Profiles at the highest NERM risk level, active ones first.'],
   'nerm-users': ['Non-employees > Portal users who left', 'Check portal users', '“Carl Diaz · active in NERM · terminated in ISC”.'],
+  'x-identity': ['Investigate > Identity or source', 'find an identity, then Incident pack or Leaver proof', '“1 account is still enabled: carl on Active Directory”.'],
+  'x-rolelook': ['Investigate > Role or access', 'pick a role, then a question', '“Dana does not meet the rules: lifecycle state is inactive”.'],
+  'x-sample': ['Audit > Sample workbench', 'Draw sample', '“Sample 877118: 25 of 412 leavers, 23 passed, 2 need explaining”.'],
+  'x-campaign': ['Audit > Campaign preview', 'Preview', '“2,604 identities, 41,200 access items, 180 reviewers, 12 identities without a manager”.'],
+  'x-signoff': ['Changes > Compare and sign off', 'connect the other tenant, compare, then Make sign-off sheet', '“9 of 11 differences reviewed”.'],
+  'x-golive': ['Changes > Go-live checklist', 'Run the checklist', '“7 of 10 checks pass; 3 roles have no owner”.'],
+  'x-apis': ['Changes > Deprecated APIs', 'Check', '“Workflow Leaver notification calls a deprecated API”.'],
+  'x-statements': ['Reports > Owner statements', 'Read owners, then Make statement', '“Frank Ito owns 3 roles and 2 sources; 31 accounts are not linked to an identity”.'],
+  'x-docs': ['Tenant > Architecture document', 'Create document', 'A PDF or Word file with a flow chart for joiners, movers and leavers.'],
 };
 const ORDER = [
   ['Reports and schedules', ['reports', 'schedules']],
   ['Instant check and All tenants', ['checks', 'partner']],
-  ['Lookup', ['lookup-person', 'lookup-source', 'ownership']],
+  ['Investigate', ['lookup-person', 'x-identity', 'lookup-source', 'ownership', 'x-rolelook', 'wn-stuckreq', 'trail', 'chain']],
   ['Warnings: joiners, movers, leavers', ['wn-upcoming', 'wn-joiners', 'movers', 'wn-leavers', 'wn-mgrleft', 'wn-people', 'wn-expiry']],
   ['Warnings: accounts', ['wn-outside', 'wn-syncdrift', 'wn-multi', 'wn-svc', 'wn-admins']],
   ['Warnings: provisioning', ['wn-massch', 'wn-loops', 'wn-aggsafe', 'wn-pwfail']],
-  ['Warnings: requests and reviews', ['wn-ending', 'wn-stuckreq', 'wn-stuck', 'wn-groupappr', 'wn-reminders', 'wn-revokes']],
-  ['Warnings: threat signals', ['wn-risk', 'wn-privgain', 'wn-outacct', 'wn-sensitive', 'wn-signins', 'wn-selfappr', 'wn-adminact', 'wn-spikes']],
+  ['Warnings: requests and reviews', ['wn-ending', 'wn-stuck', 'wn-groupappr', 'wn-reminders', 'wn-revokes']],
+  ['Warnings: threat signals', ['wn-risk', 'wn-privgain', 'wn-outacct', 'wn-signins', 'wn-selfappr', 'wn-spikes']],
   ['Logs', ['logs-ccg', 'logs-isc']],
   ['Warnings: tenant health', ['wn-lcset', 'wn-govgroups', 'wn-catalog', 'wn-growth', 'wn-quality']],
   ['Audit: reviews', ['certs', 'coverage', 'reassigned', 'sod', 'exceptions']],
   ['Audit: who has what', ['outliers', 'outmodel', 'composition', 'adminaccts', 'owners']],
-  ['Audit: requests', ['trail', 'chain']],
+  ['Audit: samples and campaigns', ['x-sample', 'x-campaign']],
   ['Audit: speed and history', ['speed', 'leavertimes', 'attrhist']],
-  ['Audit: changes and evidence', ['changes', 'build-drift', 'evidence']],
-  ['Tenant', ['tenant', 'build-health', 'build-impact', 'build-cmap', 'rules']],
+  ['Health: what changed', ['wn-adminact', 'wn-sensitive', 'changes', 'build-drift']],
+  ['Audit: evidence', ['evidence']],
+  ['Changes', ['x-signoff', 'x-golive', 'x-apis']],
+  ['Tenant', ['x-docs', 'tenant', 'build-health', 'build-impact', 'build-cmap', 'rules']],
   ['Build & test', ['build-tlab', 'build-policy', 'build-wlab']],
   ['Role tools', ['roles', 'build-roles', 'mining']],
-  ['Insights', ['monthly', 'reclaim', 'requests']],
+  ['Insights and owner statements', ['monthly', 'reclaim', 'requests', 'x-statements']],
   ['Non-employees (NERM)', ['nerm-overview', 'nerm-sync', 'nerm-sessions', 'nerm-risk', 'nerm-users']],
 ];
 
@@ -151,7 +162,7 @@ ${ORDER.map(([g]) => `- [${g}](#${anchor(g)})`).join('\n')}
 
 ## How every screen works
 
-1. Open the page from the top menu, then the section and the tab (the path is given with each feature below).
+1. Open the section from the menu on the left, then the page in the row at the top, then the tab (the path is given with each feature below).
 2. Set the options next to the button (period, source, attribute).
 3. Press the blue button. A progress line shows what is being read. Large tenants take longer; you can open other tabs meanwhile.
 4. Read the numbers at the top, then the table. Yellow notes say what the result is based on and what was left out.
@@ -163,7 +174,8 @@ for (const [group, keys] of ORDER) {
   out += `## ${group}\n\n`;
   for (const k of keys) {
     const h = HELP[k];
-    const [where, button, example] = AT[k];
+    const [where0, button, example] = AT[k];
+    const where = where0.replace(/^Warnings/, 'Health > Warnings').replace(/^Lookup/, 'Investigate > Identity or source').replace(/^Audit >(?! Sample| Campaign)/, 'Audit > Reviews and evidence >').replace(/^Tenant >(?! Architecture)/, 'Tenant > Overview >').replace(/^Build & test/, 'Changes > Transforms and workflows').replace(/^Role tools/, 'Changes > Roles').replace(/^Insights/, 'Reports > Insights').replace(/^Non-employees/, 'Tenant > Non-employees').replace(/^Schedules/, 'Reports > Schedules').replace(/^Instant check/, 'Health > Instant check').replace(/^Logs/, 'Health > Logs');
     out += `### ${h.title}\n\n${h.what}\n\n`;
     out += `- **Where:** ${where}\n- **Run it:** ${/^[a-z]/.test(button) ? button[0].toUpperCase() + button.slice(1) : `press **${button}**`}\n- **Example:** ${example}\n`;
     if (h.read?.length) out += `- **How to read it:**\n${h.read.map((x) => `  - ${x}`).join('\n')}\n`;

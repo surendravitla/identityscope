@@ -54,6 +54,7 @@ import { compareRoles, criteriaProblems, getRole, roleImpact, sourceNameMap, tab
 import { DefinitionError, parseDefinition, toYaml, validateDefinition } from '../core/definition.js';
 import { runReport } from '../core/engine.js';
 import { HttpError, HttpTransport, normalizeBaseUrl } from '../core/http-transport.js';
+import { extraRoutes } from './extra-routes.js';
 import type { Transport } from '../core/transport.js';
 import type { Cell, DatasetName, PickKind, ReportDefinition, ReportResult } from '../core/types.js';
 import { builtinReports, builtinSource } from '../reports/library.js';
@@ -2266,6 +2267,22 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       const secLine = `Saved secrets on this computer: ${sec.count} (${how})${sec.problem ? `\n  Problem: ${sec.problem}` : ''}`;
       return send(res, 200, { text: `${await runDoctor(t, opts.version ?? '', signedInAs === undefined ? creds?.clientId : undefined)}\n\n${secLine}` });
     }
+    if (
+      await extraRoutes({
+        route,
+        url,
+        req,
+        res,
+        need,
+        background,
+        send: (status, data) => send(res, status, data),
+        readJson: () => readJson(req),
+        now: () => opts.now?.() ?? new Date(),
+        tenantKey: tenant ?? transport?.label ?? 'tenant',
+        tenantLabel: tenant ?? transport?.label ?? 'this tenant',
+      })
+    )
+      return;
     throw new HttpProblem(404, 'Not found');
   };
 

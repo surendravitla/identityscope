@@ -73,6 +73,8 @@
       autoSel,
       el('button', { className: 'btn', onclick: function () { c.showLimits = !c.showLimits; renderChecks(); } }, icon('sliders'), 'Limits'),
       el('button', { className: 'btn primary', disabled: !!c.busy, onclick: runAllChecks }, icon('play'), c.results ? 'Check again' : 'Run all checks')));
+    var hs = healthScore(c.meta);
+    if (hs && !c.busy) w.appendChild(scoreCard(hs, true));
     if (c.showLimits) w.appendChild(limitsCard());
     if (c.error) w.appendChild(el('div', { className: 'error', text: c.error }));
     var trends = c.meta.trends || {};

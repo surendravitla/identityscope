@@ -1007,7 +1007,10 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
       const srcOne = /^\/sources\/v1\/([^/]+)$/.exec(url.pathname);
       if (srcOne && req.method === 'GET') return SOURCE_DETAILS[srcOne[1]!] ? reply(200, SOURCE_DETAILS[srcOne[1]!]) : reply(404, { messages: [{ text: 'not found' }] });
       const role = /^\/roles\/v1\/([^/]+)$/.exec(url.pathname);
-      if (role) return ROLE_DEFINITIONS[role[1]!] ? reply(200, ROLE_DEFINITIONS[role[1]!]) : reply(404, { messages: [{ text: 'role not found' }] });
+      if (role) {
+        const one = ROLE_DEFINITIONS[role[1]!] ?? (CONFIG_LISTS['/roles/v1'] ?? []).find((r) => r['id'] === role[1]);
+        return one ? reply(200, one) : reply(404, { messages: [{ text: 'role not found' }] });
+      }
       if (/^\/entitlements\/v1\/[^/]+\/entitlement-request-config$/.test(url.pathname)) return reply(200, { accessRequestConfig: { approvalSchemes: [{ approverType: 'ENTITLEMENT_OWNER', approverId: null }] }, revocationRequestConfig: { approvalSchemes: [] } });
       if (url.pathname === '/sources/v1/src-ad/attribute-sync-config') return reply(200, { source: { id: 'src-ad', name: 'Active Directory' }, attributes: [{ name: 'email', displayName: 'Email', enabled: true, target: 'mail' }, { name: 'department', displayName: 'Department', enabled: true, target: 'department' }] });
       const m = /^\/certifications\/v1\/([^/]+)\/access-review-items$/.exec(url.pathname);

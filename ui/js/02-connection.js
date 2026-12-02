@@ -5,7 +5,7 @@
     $('partner').classList.add('hidden');
     $('btn-partner-nav').classList.add('hidden');
     $('demo-bar').classList.add('hidden');
-    ['btn-doctor', 'btn-disconnect', 'nav', 'home', 'build', 'schedules', 'roles', 'checks', 'lookup', 'tenant-page', 'certs', 'monthly', 'warnings', 'nerm', 'logs', 'tenant-chip', 'calls-chip', 'token-chip', 'btn-help'].forEach(function (id) { $(id).classList.add('hidden'); });
+    ['btn-doctor', 'btn-disconnect', 'nav', 'secbar', 'xpage', 'btn-find', 'home', 'build', 'schedules', 'roles', 'checks', 'lookup', 'tenant-page', 'certs', 'monthly', 'warnings', 'nerm', 'logs', 'tenant-chip', 'calls-chip', 'token-chip', 'btn-help'].forEach(function (id) { $(id).classList.add('hidden'); });
     if (st && st.signIn) {
       if (st.signIn.baseUrl && !$('si-base').value) $('si-base').value = st.signIn.baseUrl;
       if (st.signIn.clientId && !$('si-client').value) $('si-client').value = st.signIn.clientId;
@@ -20,8 +20,8 @@
     // All tenants is one click away from every page, whether or not tenants were added yet.
     $('btn-partner-nav').classList.remove('hidden');
     $('connect').classList.add('hidden');
-    ['btn-doctor', 'btn-disconnect', 'nav', 'tenant-chip', 'calls-chip', 'btn-help'].forEach(function (id) { $(id).classList.remove('hidden'); });
-    api('/api/state').then(function (st) { state.consoleUrl = st.consoleUrl; state.diagnostics = st.diagnostics; state.demo = !!st.demo; $('demo-bar').classList.toggle('hidden', !st.demo); });
+    ['btn-doctor', 'btn-disconnect', 'nav', 'btn-find', 'tenant-chip', 'calls-chip', 'btn-help'].forEach(function (id) { $(id).classList.remove('hidden'); });
+    api('/api/state').then(function (st) { state.consoleUrl = st.consoleUrl; state.diagnostics = st.diagnostics; state.demo = !!st.demo; $('demo-bar').classList.toggle('hidden', !st.demo); fitSectionBar(); });
     state.tn.data = {};
     state.ins = null; state.sd = {}; state.ch = {}; state.rc = {}; state.rq = { days: 90 }; state.mn.data = null; state.ev = { days: 365 };
     state.wn = null;
@@ -54,23 +54,21 @@
       chip.classList.remove('hidden');
     }).catch(function () {});
   }
+  var OLD_PAGES = ['home', 'schedules', 'roles', 'checks', 'lookup', 'certs', 'monthly', 'warnings', 'nerm', 'logs', 'build'];
+  function hideAllPages() {
+    $('app').classList.add('hidden');
+    OLD_PAGES.concat(['tenant-page', 'xpage', 'secbar']).forEach(function (p) { $(p).classList.add('hidden'); });
+    document.body.style.setProperty('--sec', '0px');
+  }
   function showPage(name) {
     state.page = name;
     $('partner').classList.add('hidden');
-    $('nav-reports').classList.toggle('active', name === 'reports');
-    $('nav-schedules').classList.toggle('active', name === 'schedules');
-    $('nav-roles').classList.toggle('active', name === 'roles');
-    $('nav-checks').classList.toggle('active', name === 'checks');
-    $('nav-lookup').classList.toggle('active', name === 'lookup');
-    $('nav-tenant').classList.toggle('active', name === 'tenant');
-    $('nav-build').classList.toggle('active', name === 'build');
-    $('nav-certs').classList.toggle('active', name === 'certs');
-    $('nav-monthly').classList.toggle('active', name === 'monthly');
-    $('nav-warnings').classList.toggle('active', name === 'warnings');
-    $('nav-nerm').classList.toggle('active', name === 'nerm');
-    $('nav-logs').classList.toggle('active', name === 'logs');
+    hideAllPages();
+    rememberSectionPage(name);
+    drawSectionBar(name);
+    if (XPAGES[name]) { $('xpage').classList.remove('hidden'); renderXPage(); return; }
     $('app').classList.toggle('hidden', name !== 'reports');
-    ['home', 'schedules', 'roles', 'checks', 'lookup', 'certs', 'monthly', 'warnings', 'nerm', 'logs', 'build'].forEach(function (p) { $(p).classList.toggle('hidden', name !== p); });
+    OLD_PAGES.forEach(function (p) { $(p).classList.toggle('hidden', name !== p); });
     if (name === 'home') renderHomePage();
     if (name === 'certs') renderAudit();
     if (name === 'monthly') { state.mr.data = null; renderInsights(); }
@@ -85,22 +83,10 @@
     if (name === 'checks') renderChecks();
     if (name === 'lookup') renderLookup();
   }
-  $('nav-checks').addEventListener('click', function () { showPage('checks'); });
-  $('nav-lookup').addEventListener('click', function () { showPage('lookup'); });
-  $('nav-tenant').addEventListener('click', function () { showPage('tenant'); });
-  $('nav-build').addEventListener('click', function () { showPage('build'); });
-  $('nav-certs').addEventListener('click', function () { showPage('certs'); });
-  $('nav-monthly').addEventListener('click', function () { showPage('monthly'); });
-  $('nav-warnings').addEventListener('click', function () { showPage('warnings'); });
-  $('nav-nerm').addEventListener('click', function () { showPage('nerm'); });
-  $('nav-logs').addEventListener('click', function () { showPage('logs'); });
-  $('nav-roles').addEventListener('click', function () { showPage('roles'); });
-  $('nav-reports').addEventListener('click', function () { showPage('reports'); });
   // The name at the top left is the way back to Home, once a tenant is connected.
   var goHomePage = function () { if (!$('nav').classList.contains('hidden')) showPage('home'); };
   $('brand').addEventListener('click', goHomePage);
   $('brand').addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goHomePage(); } });
-  $('nav-schedules').addEventListener('click', function () { state.editing = null; showPage('schedules'); });
   function doConnect(body, button) {
     var err = $('connect-error');
     err.classList.add('hidden');

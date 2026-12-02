@@ -73,18 +73,6 @@
         el('button', { className: 'btn sm', style: 'align-self:center;margin-left:auto', onclick: sharePanel }, icon('copy'), 'Share reports: import / export'))));
     var chips = el('div', { className: 'chips' });
     var cards = el('div');
-    var glanceBox = el('div');
-    w.appendChild(glanceBox);
-    glance(glanceBox);
-    w.appendChild(el('div', { className: 'cards', style: 'margin-bottom:18px' },
-      el('button', { className: 'rcard', style: 'min-height:0', onclick: function () { showPage('checks'); } },
-        el('div', { className: 'top' }, catIcon('Operations'), el('h3', { text: 'Instant check' })), el('p', { text: 'Provisioning errors, failed aggregations, sources, leavers and more: every daily check in one click.' })),
-      el('button', { className: 'rcard', style: 'min-height:0', onclick: function () { state.lk.tab = 'person'; showPage('lookup'); } },
-        el('div', { className: 'top' }, catIcon('Identities'), el('h3', { text: 'Look up an identity or source' })), el('p', { text: 'Accounts, access, recent failures and hints on one page: "why can\u2019t this identity log in?"' })),
-      el('button', { className: 'rcard', style: 'min-height:0', onclick: function () { state.roleTab = 'compare'; showPage('roles'); } },
-        el('div', { className: 'top' }, catIcon('Access model'), el('h3', { text: 'Compare roles' })), el('p', { text: 'Side by side: shared and different access, overlap of members, how similar they are.' })),
-      el('button', { className: 'rcard', style: 'min-height:0', onclick: function () { state.roleTab = 'impact'; showPage('roles'); } },
-        el('div', { className: 'top' }, catIcon('Lifecycle'), el('h3', { text: 'Preview a role change' })), el('p', { text: 'Change membership criteria and see who would gain or lose the role, before you save it in ISC.' }))));
     w.appendChild(chips);
     w.appendChild(cards);
     function drawCards() {

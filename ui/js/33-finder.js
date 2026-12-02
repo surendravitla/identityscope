@@ -8,6 +8,7 @@
       ['Instant check', 'Health tiles for the whole tenant', 'dashboard tiles health status overview', go('checks')],
       ['Schedules', 'Reports sent by email or chat on a schedule', 'email teams slack webhook daily weekly', go('schedules')],
     ];
+    SECTIONS.forEach(function (sec) { sec[3].forEach(function (p) { if (XPAGES[p[0]]) list.push([p[1], sec[1] + ' > ' + p[1], sec[2], go(p[0])]); }); });
     var add = function (page, pageLabel, holder, key, tabs) {
       tabs.forEach(function (t) { list.push([t[1], pageLabel + ' > ' + t[1], (t[2] || '') + ' ' + pageLabel, go(page, tab(holder, key, t[0]))]); });
     };

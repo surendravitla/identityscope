@@ -1,5 +1,8 @@
 import { assertReadOnly, type Request, type Response, type Transport } from './transport.js';
 
+/** Calls this program made that ISC answered with the header `X-Deprecated: true`. */
+export const deprecatedSeen = new Set<string>();
+
 export interface HttpTransportOptions {
   /**
    * API base, e.g. `https://acme.api.identitynow.com`. A bare tenant name
@@ -223,6 +226,7 @@ export class HttpTransport implements Transport {
       }
       const headers: Record<string, string> = {};
       res.headers.forEach((v, k) => (headers[k.toLowerCase()] = v));
+      if (/^true$/i.test(headers['x-deprecated'] ?? '')) deprecatedSeen.add(`${req.method} ${req.path.replace(/\/[A-Za-z0-9-]{20,}(?=\/|$)/g, '/{id}')}`);
       return { data: text === '' ? null : JSON.parse(text), headers, bytes: text.length };
     }
   }

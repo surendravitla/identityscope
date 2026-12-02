@@ -1,6 +1,7 @@
   // ---------- Audit (Certifications, Separation of duties, Review coverage, Access outliers, Provisioning speed, Change history, Evidence pack) ----------
   state.au = { tab: 'certs' };
   function renderAudit() {
+    if (onXPage()) return renderXPage();
     var outer = $('certs');
     outer.textContent = '';
     var w = el('div', { className: 'wrap', style: 'max-width:1240px' });

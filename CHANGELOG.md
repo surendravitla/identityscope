@@ -2,6 +2,34 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.29.0
+
+A new layout and a set of new pages. Still read-only, and still the same 28 read scopes.
+
+- **Six sections in a menu on the left** instead of twelve tabs across the top: Health,
+  Investigate, Reports, Audit, Changes, Tenant. Each page lives in one section. Search and
+  All tenants stay at the top of every page. New colours and a new Home page.
+- **Moved, so each thing has one place**: Admin activity, Sensitive changes and Change history are
+  now *Health > What changed*. Stuck requests, Request trail and Approver chain are now
+  *Investigate > Request*. Compare tenants is now *Changes > Compare and sign off*.
+- **Health score** from the last instant check, on Home and on the Instant check page, with what
+  lowers it. IdentityScope's own calculation.
+- **Investigate**: incident pack and leaver proof for one identity; for a role or access profile,
+  why an identity is in it or not and what depends on it.
+- **Audit**: sample workbench with a repeatable random sample; campaign preview.
+- **Changes**: sign-off sheet for a tenant comparison; go-live checklist; deprecated API check of
+  workflows and of a folder of scripts on this computer.
+- **Reports**: owner statements (one page per owner, to download).
+- **Tenant**: architecture document for joiners, movers and leavers with flow charts, as PDF and
+  Word, short for leadership or full for the team. Written without any added library.
+- **Last logon reports**: three more columns (account locked, password last changed, account
+  expires), and the lifecycle state box now takes a typed value as well as a pick from the list.
+- IdentityScope notes when ISC answers one of its own calls with `X-Deprecated: true`, and a test
+  fails when SailPoint's specification deprecates an API it reads. One is marked today (the list
+  of form definitions, used by the tenant comparison); it still works.
+- Not tested on a real tenant yet: every new page was run on the made-up demo tenant only. The
+  Word file was opened in LibreOffice, not in Microsoft Word.
+
 ## 0.28.12
 
 - **Lifecycle states to choose from in the three last-logon reports.** A drop-down lists the

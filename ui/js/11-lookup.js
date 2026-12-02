@@ -1,6 +1,7 @@
   // ---------- lookup ----------
   state.lk = { tab: 'person', q: '', matches: null, person: null, sources: null, source: null, filter: '' };
   function renderLookup() {
+    if (onXPage()) return renderXPage();
     var L = state.lk;
     var outer = $('lookup');
     outer.textContent = '';
@@ -44,7 +45,7 @@
     setTimeout(function () { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }, 0);
     if (L.loading) w.appendChild(el('div', { className: 'progress' }, el('span', { className: 'spinner' }), 'Reading accounts, access and recent activity...'));
     else if (L.personError) w.appendChild(el('div', { className: 'error', text: L.personError }));
-    else if (L.person) w.appendChild(personView(L.person));
+    else if (L.person) { w.appendChild(identityActions(L.person)); w.appendChild(personView(L.person)); }
   }
   function openPerson(id) {
     var L = state.lk;

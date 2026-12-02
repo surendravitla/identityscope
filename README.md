@@ -76,13 +76,59 @@ releases do in `SHA256SUMS.txt`) lets people check they have the original.
 
 ## Report screen
 
-**Finding your way**: press **Ctrl+K** (Cmd+K on a Mac), or use the button at the top of Help, to
-search every page, tab and report by name or by what you need ("rotate secret", "drift", "joiner").
-Each tool has one home: reports for anything you schedule or export regularly; Instant check for the
-health tiles (each tile links to the report or tab behind it); Warnings for what needs action soon
-(joiners, movers, leavers, deadlines, catalog); Tenant for configuration (appliances, workflows,
-transforms, credentials, comparison); Build & test for trying a change before you make it; Audit for
-evidence; Role tools and Insights for analysis.
+**Six sections, one place for each thing.** The menu on the left has Home and six sections; each
+section shows its pages in a short row at the top.
+
+| Section | The question it answers | Pages |
+|---|---|---|
+| **Health** | Is everything working today? | Instant check (with a health score), Warnings, What changed, Logs |
+| **Investigate** | Tell me everything about this one thing | Identity or source (with incident pack and leaver proof), Role or access, Request |
+| **Reports** | Give me a list across the tenant | Library, Schedules, Insights, Owner statements |
+| **Audit** | What can I hand to an auditor? | Sample workbench, Reviews and evidence, Campaign preview |
+| **Changes** | What happens before I change something? | Roles, Transforms and workflows, Compare and sign off, Go-live checklist, Deprecated APIs |
+| **Tenant** | How is this tenant set up? | Overview, Architecture document, Non-employees |
+
+**All tenants** and a search box (**Ctrl+K**, Cmd+K on a Mac) stay at the top of every page. The
+search finds every page, tab and report by name or by what you need ("rotate secret", "drift", "joiner").
+
+What the newer pages do:
+
+- **Health score** (Home and Instant check): one number from the last instant check. Every check
+  counts the same; a check in trouble costs its full share, one to look at costs half. It is
+  IdentityScope's own calculation, not a SailPoint figure, and the page lists what lowers it.
+- **What changed** (Health): who changed what in ISC, changes to sensitive settings, and how the
+  setup differs between two days.
+- **Incident pack** and **Leaver proof** (Investigate, on the page of one identity): everything
+  about the identity in one file; and for a leaver, which accounts are closed, which are still
+  enabled, and when each change happened. Dates go back as far as ISC keeps its events.
+- **Role or access** (Investigate): why an identity is in a role or not, rule by rule; and what
+  depends on a role or access profile (identities, roles, lifecycle states, separation-of-duties
+  policies, open requests) before you change or remove it.
+- **Request** (Investigate): stuck requests with the phase and who each waits on, the trail of
+  approvals, and who approves what.
+- **Owner statements** (Reports): one page per owner with what they own, its size and what needs
+  attention, to download and send. Sending them on a schedule is not built in.
+- **Sample workbench** (Audit): a random sample of leavers, joiners or access requests with a
+  pass or "explain" for each item. The sample number makes the same draw repeatable.
+- **Campaign preview** (Audit): an estimate of a manager certification before you start it:
+  identities, access items, reviewers by workload, reviewers who left. ISC builds the real campaign.
+- **Compare and sign off** (Changes): the tenant comparison with a tick per reviewed difference
+  and a sign-off sheet. The ticks stay in the browser tab.
+- **Go-live checklist** (Changes): owners, connections, Virtual Appliances, lifecycle states,
+  workflows and controls in one list.
+- **Deprecated APIs** (Changes): finds ISC API calls in your workflows, and in a folder of scripts
+  on this computer if you name one, and marks those SailPoint's specification lists as deprecated.
+  The list is packed with each version (its date is shown), so it is as current as the version
+  you run. It cannot see calls other programs make to the tenant. IdentityScope also notes when
+  ISC answers one of its own calls with `X-Deprecated: true`.
+- **Architecture document** (Tenant): how the tenant handles joiners, movers and leavers, written
+  from its configuration, with flow charts: sources, identity profiles and attribute mappings,
+  lifecycle states and what each does, roles given by rule, account creation, approvals,
+  separation-of-duties policies and workflows in plain words. A short version for leadership and
+  a full one for the team, each as **PDF** and **Word**. Both files are written by IdentityScope
+  itself, with no added library. The PDF uses the standard fonts, so names in non-Latin scripts
+  show as "?" there; the Word file keeps every character. It describes how the tenant is set up,
+  not why. The code of cloud rules is not included.
 
 ```bash
 identityscope ui
@@ -92,15 +138,15 @@ Opens the report screen in your browser (http://localhost:4317). It runs only on
 (127.0.0.1), with a random key in the address so other web sites cannot use it. Your client secret stays
 in that process's memory and is never sent to the page.
 
-After connecting you land on **Home**, a map of the pages by the question you arrive with; the IS
-logo at the top left brings you back to it. The **Reports** page has a searchable gallery of the ready-made reports and a point-and-click **report
+After connecting you land on **Home**: the health score, what needs attention today, and the six
+sections; the name at the top left brings you back to it. The **Reports** page has a searchable gallery of the ready-made reports and a point-and-click **report
 designer**: pick what a row is (identities, identities and their accounts or access, accounts, entitlements,
 roles, access profiles, sources, audit events, requests, review decisions, campaigns), add filters,
 choose columns or counts, sort, preview and save. Fields and value suggestions come from a sample of
 your own tenant, so custom identity attributes are offered too. Any filter can be marked **"ask each
 time the report runs"**, which turns it into an option for the people who run or schedule the report.
 
-**Instant check** (top menu) runs every daily check in one click and shows a green, amber or red
+**Instant check** (Health) runs every daily check in one click and shows a green, amber or red
 tile for each: provisioning errors (with their top causes), failed aggregations, sources not
 aggregated, sources in error or without owner, identities with processing errors, stuck access
 requests, leavers with enabled accounts, certification campaigns at risk, growth of uncorrelated
@@ -112,7 +158,7 @@ the identifiers of rows already seen are kept on this computer in `history.json`
 which is what makes trends and "new since the previous check" work; scheduled instant checks add to
 the same history.
 
-**Warnings** (top menu): things that break on a date or stall quietly, found before someone notices
+**Warnings** (Health): things that break on a date or stall quietly, found before someone notices
 the hard way. Its tabs:
 
 - **Aggregation safety**: per source, the delete threshold, how many account aggregations ran and
@@ -215,7 +261,7 @@ the hard way. Its tabs:
 All of it uses scopes you already have (`sp:search:read`, `idn:access-request-status:read`,
 `idn:campaign:read`).
 
-**Audit** (top menu) also brings together three questions auditors often ask:
+**Reviews and evidence** (Audit) also brings together three questions auditors often ask:
 
 - **Review coverage**: which sources and privileged entitlements a certification reviewed in the last
   6, 12 or 24 months, and which none did.
@@ -257,14 +303,14 @@ All of it uses scopes you already have (`sp:search:read`, `idn:access-request-st
 
 Review coverage, access removal times and the exceptions register can also go into the evidence pack.
 
-**Tenant** (top menu): the size of the tenant at a glance (identities, accounts, sources,
+**Tenant > Overview**: the size of the tenant at a glance (identities, accounts, sources,
 entitlements, roles, access profiles, identity profiles, transforms, workflows, VA clusters); every
 Virtual Appliance cluster and appliance with its status, last contact and version; workflows with
 their failed runs in the last day, week or month; and transforms with the identity profiles and
 transforms that use them (to find ones nobody uses). The instant check also has tiles for VA
 problems and failed workflow runs. The header shows how many API calls the screen has made.
 
-**Audit** (top menu) has four tabs. **Certifications**: every active and recent campaign with its progress, deadline and
+**Reviews and evidence** (Audit) has these tabs, among others. **Certifications**: every active and recent campaign with its progress, deadline and
 "at risk" or "overdue" flags; every reviewer with decisions made, approvals, revokes, approve rate
 and overdue reviews; and reviews that may be rubber-stamped (everything approved and signed off
 within minutes, or a large review without a single revoke). Excel download of the reviewer table.
@@ -287,7 +333,7 @@ within minutes, or a large review without a single revoke). Excel download of th
   saying which tenant, when, by whom and with which version, and `SHA256SUMS.txt` so an auditor can
   check that no file was changed afterwards (`sha256sum -c SHA256SUMS.txt`).
 
-**Insights** (top menu) has three tabs. **Monthly report**: how every daily check moved during a month (first and last day,
+**Insights** (Reports) has three tabs. **Monthly report**: how every daily check moved during a month (first and last day,
 change, days red or amber, a trend line), automatic highlights such as "Provisioning errors went
 down from 40 to 4 (-90%)", and the tenant's size today. Download it as a standalone page to send or
 print to PDF. It is built from the instant checks recorded on this computer, so schedule the instant
@@ -303,7 +349,7 @@ check daily.
   access, approvers with their decisions, speed and requests waiting now, and the most requested
   and most rejected access, with a weekly trend.
 
-**Compare tenants** (Tenant tab): connect a second tenant with a personal access token (kept in
+**Compare and sign off** (Changes): connect a second tenant with a personal access token (kept in
 memory only) and compare by name: sources, provisioning policies, transforms, connector rules (code included), where
 rules are used, identity profiles, lifecycle states, identity attributes, roles, access profiles,
 governance groups, access request segments, SOD policies, password policies, workflows, event trigger
@@ -319,7 +365,7 @@ is a job that shows in the tenant, and the API client needs SP-Config access (sp
 sp:config:manage). It is off by default and never used by change history or the drift check. Role
 membership criteria are not compared yet.
 
-**Build & test** (top menu): try changes before you make them in ISC. Everything on this page runs on
+**Transforms and workflows** (Changes): try changes before you make them in ISC. Everything on this page runs on
 this computer or only reads ISC: nothing is created, changed, tested or started in the tenant.
 
 - **Transform lab**: run a transform on this computer and see each step, without
@@ -355,7 +401,7 @@ this computer or only reads ISC: nothing is created, changed, tested or started 
   be empty are flagged; password fields are never worked out or shown; generators and rules are marked
   as only known to ISC.
 
-**Tenant** (top menu) also has, one home each:
+**Tenant > Overview** also has, one home each:
 
 - **Rule usage**: every connector rule (and, with the opt-in SP-Config export, every cloud rule) with
   the sources, provisioning policies, transforms, identity profiles and identity attributes that use
@@ -377,7 +423,7 @@ this computer or only reads ISC: nothing is created, changed, tested or started 
 identity profile; how many have no owner; and everything owned by identities who left or no longer
 exist, ready to hand over. Click an owner to see everything they own.
 
-**Logs** (top menu): find out why a source failed without signing in to a server.
+**Logs** (Health): find out why a source failed without signing in to a server.
 
 - **Connector log (ccg.log)**: ISC has no API that returns the connector log of a Virtual
   Appliance, so IdentityScope reads a copy. Copy `/home/sailpoint/log/ccg.log` from the appliance
@@ -397,7 +443,7 @@ exist, ready to hand over. Click an owner to see everything they own.
 Not included: the logs of SaaS connectors. SailPoint's CLI can tail them, but the endpoint it uses
 is not in the published API, so IdentityScope does not call it.
 
-**Non-employees** (top menu) reads Non-Employee Risk Management (NERM) with the same sign-in and
+**Non-employees** (Tenant) reads Non-Employee Risk Management (NERM) with the same sign-in and
 checks it against ISC. Enter the NERM address once per tenant (`acme`, or
 `https://acme.nonemployee.com`). Only `GET` requests on seven NERM read endpoints are sent (profiles,
 profile types and their attributes, users, workflow sessions, risk levels and risk scores); anything
@@ -414,7 +460,7 @@ else is refused before it leaves your computer.
 - **Portal users who left**: sponsors, managers and admins who can still sign in to NERM although
   their identity in ISC has left.
 
-**Lookup** (top menu) puts one identity or one source on one page:
+**Identity or source** (Investigate) puts one identity or one source on one page:
 
 - **Identity**: search by name, username or email. Shows lifecycle state, manager and profile, every
   account (disabled, locked, privileged, password date), all access and whether it was assigned

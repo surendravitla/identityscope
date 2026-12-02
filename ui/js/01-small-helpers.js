@@ -119,18 +119,15 @@
   function fmtNum(n) { return Number(n).toLocaleString('en-US'); }
 
   // static icons in the page frame
-  add($('nav-reports'), [icon('grid'), 'Reports']);
-  add($('nav-schedules'), [icon('clock'), 'Schedules']);
-  add($('nav-roles'), [icon('layers'), 'Role tools']);
-  add($('nav-checks'), [icon('pulse'), 'Instant check']);
-  add($('nav-warnings'), [icon('clock'), 'Warnings']);
-  add($('nav-nerm'), [icon('people'), 'Non-employees']);
-  add($('nav-logs'), [icon('file'), 'Logs']);
-  add($('nav-lookup'), [icon('search'), 'Lookup']);
-  add($('nav-tenant'), [icon('db'), 'Tenant']);
-  add($('nav-build'), [icon('code'), 'Build & test']);
-  add($('nav-certs'), [icon('cert'), 'Audit']);
-  add($('nav-monthly'), [icon('sigma'), 'Insights']);
+  add($('side-home'), [icon('grid'), 'Home']);
+  add($('side-health'), [icon('pulse'), 'Health']);
+  add($('side-investigate'), [icon('search'), 'Investigate']);
+  add($('side-reports'), [icon('file'), 'Reports']);
+  add($('side-audit'), [icon('cert'), 'Audit']);
+  add($('side-changes'), [icon('code'), 'Changes']);
+  add($('side-tenant'), [icon('db'), 'Tenant']);
+  add($('btn-find'), [icon('search'), el('span', { text: 'Search an identity, a page or a report' }), el('kbd', { text: 'Ctrl K' })]);
+  $('btn-find').addEventListener('click', function () { openFinder(); });
   add($('btn-doctor'), [icon('heart'), 'Health check']);
   add($('btn-help'), ['?  Help']);
   add($('btn-partner-nav'), [icon('db'), 'All tenants']);
