@@ -19,11 +19,22 @@ params:
     pick: sources
     description: Sources (for example your Active Directory sources)
     required: true
+  states:
+    type: list
+    pick: lifecycleStates
+    description: Lifecycle states of the identity (leave empty for all)
+  days:
+    type: number
+    description: Only accounts that signed in within the last how many days (leave empty for all)
 from:
   dataset: accounts
   filter:
     - sourceId in ${sources|list}
-where: { field: account.sourceId, op: in, value: "${sources}" }
+where:
+  all:
+    - { field: account.sourceId, op: in, value: "${sources}" }
+    - { field: account.cloudLifecycleState, op: in, value: "${states}" }
+    - { field: account.attributes.lastLogonTimestamp, op: newerThanDays, value: "${days}" }
 joins:
   - dataset: identities
     as: identity

@@ -189,7 +189,7 @@ describe('parameters', () => {
     assert.deepEqual(resolveParams(d, { ids: [], need: ['x'] }), { need: ['x'] });
     assert.throws(() => resolveParams(d, { need: [] }), /need: required/);
     assert.throws(() => resolveParams(d, { need: ['x'], mode: 'c' }), /mode: must be one of a, b/);
-    assert.deepEqual(validateDefinition(minimal({ params: { x: { type: 'list', pick: 'users' as never } } })), ['params.x.pick: must be sources, roles or accessProfiles']);
+    assert.deepEqual(validateDefinition(minimal({ params: { x: { type: 'list', pick: 'users' as never } } })), ['params.x.pick: must be sources, roles, accessProfiles or lifecycleStates']);
   });
   it('drops filters whose optional parameter is not set', () => {
     const c: Condition = {

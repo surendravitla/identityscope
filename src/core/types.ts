@@ -49,6 +49,8 @@ export interface Comparison {
   value?: unknown;
   /** String comparisons ignore case unless this is set to false. */
   ignoreCase?: boolean;
+  /** A parameter name: this comparison applies only while that parameter has no value (a default rule that a choice replaces). */
+  unless?: string;
 }
 
 export type Condition =
@@ -118,7 +120,7 @@ export interface ColumnSpec {
 }
 
 /** Things the report screen can offer as a drop-down; the value passed is the ID. */
-export type PickKind = 'sources' | 'roles' | 'accessProfiles';
+export type PickKind = 'sources' | 'roles' | 'accessProfiles' | 'lifecycleStates';
 
 export interface ParamSpec {
   type: 'string' | 'number' | 'boolean' | 'list';

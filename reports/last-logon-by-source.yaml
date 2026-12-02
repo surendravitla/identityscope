@@ -6,6 +6,8 @@ description: >-
   lastLogonTimestamp, which Active Directory sources send when it is in the source's account
   schema; Active Directory itself only updates it about every two weeks, so read it as "around
   that date". Accounts without a date never signed in, or the source does not send the attribute.
+  Pick lifecycle states (for example disabled or terminated) and a number of days to see who in
+  those states signed in recently.
 category: Hygiene
 tags: [security, audit, logon]
 params:
@@ -14,11 +16,22 @@ params:
     pick: sources
     description: Sources (for example your Active Directory sources)
     required: true
+  states:
+    type: list
+    pick: lifecycleStates
+    description: Lifecycle states of the identity (leave empty for all)
+  days:
+    type: number
+    description: Only accounts that signed in within the last how many days (leave empty for all)
 from:
   dataset: accounts
   filter:
     - sourceId in ${sources|list}
-where: { field: account.sourceId, op: in, value: "${sources}" }
+where:
+  all:
+    - { field: account.sourceId, op: in, value: "${sources}" }
+    - { field: account.cloudLifecycleState, op: in, value: "${states}" }
+    - { field: account.attributes.lastLogonTimestamp, op: newerThanDays, value: "${days}" }
 columns:
   - { field: account.sourceName, label: Source }
   - { field: account.name, label: Account }

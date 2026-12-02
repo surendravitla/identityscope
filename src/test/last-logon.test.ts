@@ -65,6 +65,19 @@ describe('last logon reports', () => {
       assert.deepEqual(col(few, 'Identity'), ['Alice Ng']);
       const accountCalls = asked.filter((a) => a.startsWith('/accounts/v1'));
       assert.ok(accountCalls.length > 0 && accountCalls.every((a) => /identityId in \("id-alice"\)/.test(a)), `only the team's accounts are asked for: ${accountCalls[0]}`);
+      // Lifecycle states to choose from come from the identity profiles; a choice replaces the default rule.
+      const { pickOptions } = await import('../core/discover.js');
+      const states = await pickOptions(transport, 'lifecycleStates');
+      assert.ok(states.length > 0 && states.every((o) => o.value !== '' && o.label !== ''), JSON.stringify(states).slice(0, 200));
+      assert.equal(new Set(states.map((o) => o.value)).size, states.length, 'each state once');
+      const onlyTerminated = await runReport(findBuiltin('logon-after-leaving')!, { transport, params: { sources: ['src-ad'], days: 400, states: ['terminated'] } });
+      assert.deepEqual(col(onlyTerminated, 'Account'), ['carl'], 'the picked state only, not every inactive identity');
+      const activeToo = await runReport(findBuiltin('logon-after-leaving')!, { transport, params: { sources: ['src-ad'], days: 30, states: ['active'] } });
+      assert.deepEqual(col(activeToo, 'Account'), ['alice'], 'a state ISC holds as active can be picked too');
+      const bySource = await runReport(findBuiltin('last-logon-by-source')!, { transport, params: { sources: ['src-ad'], states: ['terminated', 'inactive'], days: 30 } });
+      assert.deepEqual(col(bySource, 'Account'), ['carl']);
+      const teamStates = await runReport(findBuiltin('team-last-logon')!, { transport, params: { manager: 'Bob Stone', sources: ['src-ad'], states: ['inactive'] } });
+      assert.deepEqual(col(teamStates, 'Identity'), ['Dana Fox']);
       const nobody = await runReport(findBuiltin('team-last-logon')!, { transport, params: { manager: 'Nobody At All', sources: ['src-ad'] } });
       assert.equal(nobody.rows.length, 0);
     } finally {

@@ -107,6 +107,21 @@ export async function pickOptions(t: Transport, kind: PickKind): Promise<PickOpt
     for await (const s of pageList(t, '/sources/v1', {})) {
       out.push({ value: String(s['id']), label: String(s['name'] ?? s['id']), hint: typeof s['type'] === 'string' ? s['type'] : undefined });
     }
+  } else if (kind === 'lifecycleStates') {
+    // The lifecycle states of every identity profile, by technical name: that is the value an
+    // identity carries in cloudLifecycleState. The same state in several profiles is listed once.
+    const seen = new Map<string, { label: string; profiles: string[] }>();
+    for await (const p of pageList(t, '/identity-profiles/v1', {})) {
+      const res = await t.request({ method: 'GET', path: `/identity-profiles/v1/${encodeURIComponent(String(p['id']))}/lifecycle-states`, query: { limit: 250 } });
+      for (const st of Array.isArray(res.data) ? (res.data as Record<string, unknown>[]) : []) {
+        const tech = String(st['technicalName'] ?? '').trim();
+        if (tech === '') continue;
+        const e = seen.get(tech) ?? { label: String(st['name'] ?? tech), profiles: [] };
+        e.profiles.push(String(p['name'] ?? p['id']));
+        seen.set(tech, e);
+      }
+    }
+    for (const [tech, e] of seen) out.push({ value: tech, label: e.label === tech ? tech : `${e.label} (${tech})`, hint: e.profiles.length > 3 ? `${e.profiles.length} identity profiles` : e.profiles.join(', ') });
   } else {
     const index = kind === 'roles' ? 'roles' : 'accessprofiles';
     for await (const d of pageSearch(t, [index], '*', { includeNested: false, fields: ['id', 'name', 'source'] })) {

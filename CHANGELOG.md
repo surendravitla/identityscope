@@ -2,6 +2,18 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.28.12
+
+- **Lifecycle states to choose from in the three last-logon reports.** A drop-down lists the
+  lifecycle states of the tenant's identity profiles (for example disabled, inactive, terminated),
+  several can be picked.
+  - *Accounts that signed in although the identity is inactive*: pick states to look at exactly
+    those; without a choice it keeps to every identity ISC itself holds as inactive.
+  - *Last logon of accounts on a source* and *Last logon of a manager's team*: pick states, and
+    optionally "signed in within the last N days".
+- Report definitions: `pick: lifecycleStates` for an option, and `unless: <option>` on a condition
+  that should apply only while that option is empty.
+
 ## 0.28.11
 
 - **All tenants is at the top right of every page** as soon as a tenant is connected. Before, the

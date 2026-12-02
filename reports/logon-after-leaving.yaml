@@ -2,7 +2,8 @@ id: logon-after-leaving
 name: Accounts that signed in although the identity is inactive
 description: >-
   Accounts on the sources you pick that signed in within the last days although ISC holds their
-  identity as inactive (left, terminated or on long leave). Someone else may be using the account,
+  identity as inactive (left, terminated or on long leave). Pick lifecycle states (for example
+  disabled, terminated or on leave) to look at exactly those states instead. Someone else may be using the account,
   or the leaver process missed it: check each one. The date comes from the account attribute
   lastLogonTimestamp (Active Directory), which is accurate to about two weeks, so choose a period
   longer than that.
@@ -18,6 +19,10 @@ params:
     type: number
     description: Signed in within the last how many days
     default: 30
+  states:
+    type: list
+    pick: lifecycleStates
+    description: Lifecycle states that should not be signing in (leave empty for every identity ISC holds as inactive)
 from:
   dataset: accounts
   filter:
@@ -25,7 +30,10 @@ from:
 where:
   all:
     - { field: account.sourceId, op: in, value: "${sources}" }
-    - { field: account.identityState, op: in, value: [INACTIVE_SHORT_TERM, INACTIVE_LONG_TERM] }
+    # The states you pick; without a choice, every identity ISC itself holds as inactive.
+    - any:
+        - { field: account.cloudLifecycleState, op: in, value: "${states}" }
+        - { field: account.identityState, op: in, value: [INACTIVE_SHORT_TERM, INACTIVE_LONG_TERM], unless: states }
     - { field: account.attributes.lastLogonTimestamp, op: newerThanDays, value: "${days}" }
 columns:
   - { field: account.sourceName, label: Source }

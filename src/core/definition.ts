@@ -116,8 +116,8 @@ export function validateDefinition(data: unknown): string[] {
         if (!v || !['string', 'number', 'boolean', 'list'].includes(v['type'] as string)) {
           p.push(`params.${k}.type: must be string, number, boolean or list`);
         }
-        if (v && v['pick'] !== undefined && !['sources', 'roles', 'accessProfiles'].includes(v['pick'] as string)) {
-          p.push(`params.${k}.pick: must be sources, roles or accessProfiles`);
+        if (v && v['pick'] !== undefined && !['sources', 'roles', 'accessProfiles', 'lifecycleStates'].includes(v['pick'] as string)) {
+          p.push(`params.${k}.pick: must be sources, roles, accessProfiles or lifecycleStates`);
         }
         if (v && v['options'] !== undefined && !(Array.isArray(v['options']) && v['options'].length > 0 && v['options'].every((x) => typeof x === 'string'))) {
           p.push(`params.${k}.options: must be a list of texts`);
@@ -255,6 +255,8 @@ export function pruneUnsetParams(c: Condition | undefined, params: Record<string
     const inner = pruneUnsetParams(c.not, params);
     return inner === undefined ? undefined : { not: inner };
   }
+  // A default rule that a choice replaces: gone as soon as that parameter has a value.
+  if (typeof c.unless === 'string' && c.unless in params) return undefined;
   if (typeof c.value === 'string') {
     const m = /^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$/.exec(c.value);
     if (m && !(m[1]! in params)) return undefined;

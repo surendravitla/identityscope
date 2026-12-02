@@ -556,14 +556,14 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     if (route.startsWith('GET /api/schedules') || route.startsWith('PUT /api/schedules') || route.startsWith('POST /api/schedules') || route.startsWith('DELETE /api/schedules')) {
       return schedulesApi(req, res, route);
     }
-    const pick = /^GET \/api\/pick\/(sources|roles|accessProfiles)$/.exec(route);
+    const pick = /^GET \/api\/pick\/(sources|roles|accessProfiles|lifecycleStates)$/.exec(route);
     if (pick) {
       const t = need();
       const kind = pick[1] as PickKind;
       try {
         return send(res, 200, { options: await cached(`pick:${kind}`, () => pickOptions(t, kind)) });
       } catch (e) {
-        throw new HttpProblem(e instanceof HttpError && e.status === 403 ? 403 : 502, `Could not read the list of ${kind === 'accessProfiles' ? 'access profiles' : kind}: ${(e as Error).message}`);
+        throw new HttpProblem(e instanceof HttpError && e.status === 403 ? 403 : 502, `Could not read the list of ${kind === 'accessProfiles' ? 'access profiles' : kind === 'lifecycleStates' ? 'lifecycle states' : kind}: ${(e as Error).message}`);
       }
     }
     const disc = /^GET \/api\/discover\/([A-Za-z]+)$/.exec(route);
