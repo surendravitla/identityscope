@@ -4,7 +4,7 @@
  * between them, which Word, LibreOffice and Google Docs all show the same way and people can edit.
  */
 import { deflateRawSync } from 'node:zlib';
-import { docBlocks, type Architecture, type Audience, type DocTable, type FlowStep } from '../core/architecture.js';
+import { docBlocks, type Architecture, type Audience, type DocTable, type FlowNode, type FlowStep } from '../core/architecture.js';
 
 const CRC = (() => {
   const t = new Uint32Array(256);
@@ -100,11 +100,11 @@ function flow(steps: FlowStep[]): string {
     const cells: string[] = [];
     const grid: number[] = [];
     row.forEach((s, j) => {
-      cells.push(cell(para(run(s.title, { bold: true, size: 20 }), { after: 40 }) + para(run(s.text, { size: 17, color: '5B6676' }), { after: 0 }), box, { fill: i === 0 && j === 0 ? 'DDF5F3' : 'FFFFFF', borders: `<w:top w:val="single" w:sz="8" w:space="0" w:color="D5DCE6"/><w:left w:val="single" w:sz="24" w:space="0" w:color="0B6770"/><w:bottom w:val="single" w:sz="8" w:space="0" w:color="D5DCE6"/><w:right w:val="single" w:sz="8" w:space="0" w:color="D5DCE6"/>` }));
+      cells.push(cell(para(run(s.title, { bold: true, size: 20 }), { after: 40 }) + para(run(s.text, { size: 17, color: '5B6676' }), { after: 0 }), box, { fill: i === 0 && j === 0 ? 'DBE3F6' : 'FFFFFF', borders: `<w:top w:val="single" w:sz="8" w:space="0" w:color="D5DCE6"/><w:left w:val="single" w:sz="24" w:space="0" w:color="1D4FD0"/><w:bottom w:val="single" w:sz="8" w:space="0" w:color="D5DCE6"/><w:right w:val="single" w:sz="8" w:space="0" w:color="D5DCE6"/>` }));
       grid.push(box);
       if (j < per - 1) {
         const last = j === row.length - 1;
-        cells.push(cell(para(last ? '' : run('→', { bold: true, color: '0B6770', size: 28 }), { after: 0, align: 'center' }), arrow, { borders: NONE, valign: 'center' }));
+        cells.push(cell(para(last ? '' : run('→', { bold: true, color: '1D4FD0', size: 28 }), { after: 0, align: 'center' }), arrow, { borders: NONE, valign: 'center' }));
         grid.push(arrow);
       }
     });
@@ -118,9 +118,47 @@ function flow(steps: FlowStep[]): string {
       }
     }
     out += `<w:tbl><w:tblPr><w:tblW w:w="${WIDTH}" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${grid.map((w) => `<w:gridCol w:w="${Math.round(w)}"/>`).join('')}</w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr>${cells.join('')}</w:tr></w:tbl>`;
-    out += para(i + per < steps.length ? run('↓', { bold: true, color: '0B6770', size: 28 }) : '', { after: i + per < steps.length ? 40 : 200, before: i + per < steps.length ? 40 : 0, align: 'center' });
+    out += para(i + per < steps.length ? run('↓', { bold: true, color: '1D4FD0', size: 28 }) : '', { after: i + per < steps.length ? 40 : 200, before: i + per < steps.length ? 40 : 0, align: 'center' });
   }
   return out;
+}
+
+const tableOf = (grid: number[], rows: string) => `<w:tbl><w:tblPr><w:tblW w:w="${Math.round(grid.reduce((a, b) => a + b, 0))}" w:type="dxa"/><w:jc w:val="center"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${grid.map((w) => `<w:gridCol w:w="${Math.round(w)}"/>`).join('')}</w:tblGrid>${rows}</w:tbl>`;
+
+function facts(list: { label: string; value: string }[]): string {
+  const cols = Math.min(4, list.length) || 1;
+  const cw = WIDTH / cols;
+  let rows = '';
+  for (let i = 0; i < list.length; i += cols) {
+    rows += `<w:tr><w:trPr><w:cantSplit/></w:trPr>${Array.from({ length: cols }, (_, j) => {
+      const f = list[i + j];
+      return cell(f ? para(run(f.value, { bold: true, size: 30 }), { after: 0 }) + para(run(f.label, { color: '5B6676', size: 17 }), { after: 0 }) : para('', { after: 0 }), cw, { borders: f ? BORDER() : NONE, fill: f ? 'F4F6F9' : undefined });
+    }).join('')}</w:tr>`;
+  }
+  return tableOf(Array.from({ length: cols }, () => cw), rows) + para('', { after: 160 });
+}
+
+function kv(rows: [string, string][]): string {
+  const line = `<w:top w:val="nil"/><w:left w:val="nil"/><w:right w:val="nil"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="D5DCE6"/>`;
+  return tableOf([2700, WIDTH - 2700], rows.map(([k, v]) => `<w:tr>${cell(para(run(k, { bold: true, color: '5B6676', size: 19 }), { after: 0 }), 2700, { borders: line })}${cell(para(run(v, { size: 19 }), { after: 0 }), WIDTH - 2700, { borders: line })}</w:tr>`).join('')) + para('', { after: 160 });
+}
+
+/** Boxes one under the other with arrows; a decision is tinted. */
+function vflow(nodes: FlowNode[]): string {
+  let out = '';
+  nodes.forEach((n, i) => {
+    const w = n.kind === 'decision' ? 6400 : 5200;
+    const fill = n.kind === 'decision' ? 'FFF3D6' : n.kind === 'start' ? 'DBE3F6' : n.kind === 'end' ? 'F4F6F9' : 'FFFFFF';
+    const edge = n.kind === 'decision' ? BORDER('D9A514') : `<w:top w:val="single" w:sz="8" w:space="0" w:color="D5DCE6"/><w:left w:val="single" w:sz="24" w:space="0" w:color="1D4FD0"/><w:bottom w:val="single" w:sz="8" w:space="0" w:color="D5DCE6"/><w:right w:val="single" w:sz="8" w:space="0" w:color="D5DCE6"/>`;
+    out += tableOf([w], `<w:tr><w:trPr><w:cantSplit/></w:trPr>${cell(para(run(n.title, { bold: true, size: 20 }), { after: 30 }) + para(run(n.text, { size: 17, color: '5B6676' }), { after: 0 }), w, { fill, borders: edge })}</w:tr>`);
+    out += para(i < nodes.length - 1 ? run('↓', { bold: true, color: '1D4FD0', size: 26 }) : '', { after: i < nodes.length - 1 ? 20 : 200, before: i < nodes.length - 1 ? 20 : 0, align: 'center' });
+  });
+  return out;
+}
+
+function note(title: string, text: string): string {
+  const dash = ['top', 'left', 'bottom', 'right'].map((x) => `<w:${x} w:val="dashed" w:sz="8" w:space="0" w:color="94A3B8"/>`).join('');
+  return para('', { after: 80 }) + tableOf([WIDTH], `<w:tr>${cell(para(run(title, { bold: true, color: '1D4FD0', size: 20 }), { after: 60 }) + para(run(text, { size: 20 }), { after: 0 }), WIDTH, { fill: 'F8FAFC', borders: dash })}</w:tr>`) + para('', { after: 160 });
 }
 
 const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -128,8 +166,8 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri" w:eastAsia="Calibri"/><w:color w:val="1A2433"/><w:sz w:val="21"/><w:szCs w:val="21"/><w:lang w:val="en-US"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
 <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>
 <w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:spacing w:before="2400" w:after="160"/></w:pPr><w:rPr><w:b/><w:color w:val="0F1B2D"/><w:sz w:val="64"/><w:szCs w:val="64"/></w:rPr></w:style>
-<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:pageBreakBefore/><w:spacing w:before="0" w:after="200"/><w:pBdr><w:bottom w:val="single" w:sz="18" w:space="6" w:color="12A3AE"/></w:pBdr><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:color w:val="0F1B2D"/><w:sz w:val="44"/><w:szCs w:val="44"/></w:rPr></w:style>
-<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before="320" w:after="80"/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:color w:val="0B6770"/><w:sz w:val="28"/><w:szCs w:val="28"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:pageBreakBefore/><w:spacing w:before="0" w:after="200"/><w:pBdr><w:bottom w:val="single" w:sz="18" w:space="6" w:color="2563EB"/></w:pBdr><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:color w:val="0F1B2D"/><w:sz w:val="44"/><w:szCs w:val="44"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before="320" w:after="80"/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:color w:val="1D4FD0"/><w:sz w:val="28"/><w:szCs w:val="28"/></w:rPr></w:style>
 <w:style w:type="paragraph" w:styleId="Bullet"><w:name w:val="Bullet"/><w:basedOn w:val="Normal"/><w:pPr><w:ind w:left="360" w:hanging="240"/><w:spacing w:after="100"/></w:pPr></w:style>
 </w:styles>`;
 
@@ -152,8 +190,12 @@ export function architectureDocx(a: Architecture, audience: Audience): Buffer {
     } else if (b.type === 'h1') body += para(run(b.text), { style: 'Heading1' });
     else if (b.type === 'h2') body += para(run(b.text), { style: 'Heading2' });
     else if (b.type === 'p') body += para(run(b.text, b.muted ? { color: '5B6676', size: 19 } : {}));
-    else if (b.type === 'bullets') body += b.items.map((it) => para(run('•  ', { color: '0B6770', bold: true }) + run(it), { style: 'Bullet' })).join('');
+    else if (b.type === 'bullets') body += b.items.map((it, n) => para(run(b.numbered ? `${n + 1}.  ` : '•  ', { color: '1D4FD0', bold: true }) + run(it), { style: 'Bullet' })).join('');
     else if (b.type === 'flow') body += flow(b.steps);
+    else if (b.type === 'facts') body += facts(b.facts);
+    else if (b.type === 'kv') body += kv(b.rows);
+    else if (b.type === 'vflow') body += vflow(b.nodes);
+    else if (b.type === 'note') body += note(b.title, b.text);
     else body += table(b.table);
   }
   const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>

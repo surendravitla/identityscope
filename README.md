@@ -122,13 +122,25 @@ What the newer pages do:
   you run. It cannot see calls other programs make to the tenant. IdentityScope also notes when
   ISC answers one of its own calls with `X-Deprecated: true`.
 - **Architecture document** (Tenant): how the tenant handles joiners, movers and leavers, written
-  from its configuration, with flow charts: sources, identity profiles and attribute mappings,
-  lifecycle states and what each does, roles given by rule, account creation, approvals,
-  separation-of-duties policies and workflows in plain words. A short version for leadership and
-  a full one for the team, each as **PDF** and **Word**. Both files are written by IdentityScope
-  itself, with no added library. The PDF uses the standard fonts, so names in non-Latin scripts
-  show as "?" there; the Word file keeps every character. It describes how the tenant is set up,
-  not why. The code of cloud rules is not included.
+  from its configuration. It has a summary, a **gaps and risks** chapter (no owner, no approval,
+  no leaver state and the like, each a prompt to look), a chapter for **every identity profile**
+  with its own joiner and leaver flow charts and the identities in each lifecycle state, the access
+  model, approvals and separation-of-duties policies, **each workflow as a flow chart** with its
+  branches, **a page per source** (connector, how accounts are matched to identities, account
+  counts, which lifecycle states disable its accounts) and **every transform explained in words**.
+  A short version for leadership and a full one for the team, each as **PDF** and **Word**; both
+  files are written by IdentityScope itself, with no added library. Each chapter has a notes box
+  for the business reason: a note is kept on this computer and printed at the end of its chapter.
+  One active identity per identity profile is read as the worked example, so its name and
+  attribute values appear in the full document. The PDF uses the standard fonts, so names in
+  non-Latin scripts show as "?" there; the Word file keeps every character. A very large workflow
+  is drawn up to 24 steps, and an unusual transform is described by its settings. The code of
+  cloud rules is not included.
+
+**Appearance.** The slider button in the top bar switches between light and dark (or follows the
+computer) and offers six accent colours. The choice is remembered in the browser on that computer;
+nothing about the tenant is stored with it. **A way back:** when a link takes you to another page,
+a bar at the top leads back to where you were.
 
 ```bash
 identityscope ui
@@ -868,7 +880,7 @@ returns certifications the token's identity may review, so run it with a certifi
 
 ## Security
 
-- **Read-only**: every request is checked against a fixed allow-list of thirty-nine read endpoints (plus three opt-in connector diagnostics, see below) before it
+- **Read-only**: every request is checked against a fixed allow-list of forty read endpoints (plus three opt-in connector diagnostics, see below) before it
   is sent; anything else is refused, including in the UI Development Kit adapter. Requests to NERM
   go through their own allow-list: `GET` only, on seven read endpoints.
 - **No other servers involved**: data travels only between ISC and where you run the tool.

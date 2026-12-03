@@ -2288,6 +2288,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         now: () => opts.now?.() ?? new Date(),
         tenantKey: tenant ?? transport?.label ?? 'tenant',
         tenantLabel: tenant ?? transport?.label ?? 'this tenant',
+        home,
       })
     )
       return;

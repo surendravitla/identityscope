@@ -1105,18 +1105,19 @@ Finds calls to ISC APIs in your workflows, and in a folder of scripts on this co
 
 ### Architecture document
 
-Writes a document about how this tenant handles joiners, movers and leavers, from the tenant’s own configuration, with flow charts. As PDF or Word, short for leadership or full for the team.
+Writes a document about how this tenant handles joiners, movers and leavers, from the tenant’s own configuration: gaps and risks, a chapter for each identity profile, a page for each source, each workflow as a flow chart and each transform in words. As PDF or Word, short for leadership or full for the team.
 
 - **Where:** Tenant > Architecture document
 - **Run it:** press **Create document**
 - **Example:** A PDF or Word file with a flow chart for joiners, movers and leavers.
 - **How to read it:**
-  - It describes how the tenant is set up, not why the business chose it.
-  - Connector rules are listed; the code of cloud rules is not part of this document.
+  - It describes how the tenant is set up. Add the reasons in the notes box of a chapter; a note is kept on this computer and printed at the end of that chapter.
+  - One active identity per identity profile is read as the worked example, so its name and attribute values appear in the full document.
+  - Gaps and risks are found from the configuration alone; each is a prompt to look.
   - The PDF uses standard fonts; the Word file keeps every character and can be edited.
 - **What to do next:**
   - Create it again after a change so it stays current.
-  - Add your own notes on the reasons in the Word file.
+  - Give the short version to leadership and the full one to the team.
 - **Needs:** Reads only. Uses the read scopes in the README; nothing is changed in ISC.
 
 ### Tenant

@@ -9,6 +9,7 @@
     ['tenant', 'Tenant', 'How this tenant is set up.', [['tenant', 'Overview'], ['docs', 'Architecture document', 1], ['nerm', 'Non-employees']]]
   ];
   // Pages drawn into the shared #xpage box: name -> function (wrap).
+  var SEC_ICON = { health: 'pulse', investigate: 'search', reports: 'file', audit: 'cert', changes: 'code', tenant: 'db' };
   var XPAGES = {};
   function sectionOf(page) {
     for (var i = 0; i < SECTIONS.length; i++) for (var j = 0; j < SECTIONS[i][3].length; j++) if (SECTIONS[i][3][j][0] === page) return SECTIONS[i];
@@ -18,9 +19,36 @@
     ['home'].concat(SECTIONS.map(function (s) { return s[0]; })).forEach(function (s) { $('side-' + s).classList.toggle('active', s === id); });
   }
   function fitSectionBar() {
-    var bar = $('secbar');
-    document.body.style.setProperty('--head', document.querySelector('header').offsetHeight + 'px');
-    document.body.style.setProperty('--sec', ((bar.classList.contains('hidden') ? 0 : bar.offsetHeight) + $('demo-bar').offsetHeight) + 'px');
+    var h = 0;
+    ['secbar', 'backbar', 'demo-bar'].forEach(function (id) { if (!$(id).classList.contains('hidden')) h += $(id).offsetHeight; });
+    document.body.style.setProperty('--head-h', document.querySelector('header').offsetHeight + 'px');
+    document.body.style.setProperty('--sec', h + 'px');
+  }
+
+  // ---------- Back: where you came from, after a link took you to another page ----------
+  // A link that leaves the page calls leaving() first; the page it lands on then shows a bar that leads back.
+  // Choosing something from the top menu or the row of pages clears it.
+  var PAGE_TITLE = { home: 'Home' };
+  SECTIONS.forEach(function (s) { s[3].forEach(function (p) { PAGE_TITLE[p[0]] = p[1]; }); });
+  function leaving(from) {
+    if (state.page && state.page !== 'partner' && !state.pendingBack) state.pendingBack = { page: state.page, title: PAGE_TITLE[state.page] || 'the previous page', from: from || '' };
+  }
+  function takeBack(name) {
+    var p = state.pendingBack;
+    state.pendingBack = null;
+    if (p && p.page !== name) state.back = p;
+    else if (!(state.back && state.keepBack === name)) state.back = null;
+    state.keepBack = state.back ? name : null;
+    drawBackBar();
+  }
+  function drawBackBar() {
+    var bar = $('backbar'), b = state.back;
+    bar.textContent = '';
+    bar.classList.toggle('hidden', !b);
+    if (!b) return;
+    bar.appendChild(el('button', { onclick: function () { state.back = null; state.keepBack = null; showPage(b.page); } }, icon('back'), 'Back to ' + b.title));
+    if (b.from) bar.appendChild(el('span', { className: 'from', text: '· you came from "' + b.from + '"' }));
+    bar.appendChild(el('button', { className: 'x', title: 'Hide this bar', onclick: function () { state.back = null; state.keepBack = null; drawBackBar(); fitSectionBar(); } }, 'Hide'));
   }
   function drawSectionBar(page) {
     var bar = $('secbar'), sec = sectionOf(page);
@@ -76,15 +104,15 @@
     return { score: Math.round(100 - lost * 100 / n), checks: n, last: last, why: why };
   }
   function scoreRing(score) {
-    var r = 52, c = 2 * Math.PI * r, color = score >= 80 ? '#1e40af' : score >= 60 ? '#d97706' : '#b42318';
+    var r = 52, c = 2 * Math.PI * r, color = score >= 80 ? 'var(--btn)' : score >= 60 ? '#d97706' : '#b42318';
     var ns = 'http://www.w3.org/2000/svg';
     var svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('viewBox', '0 0 124 124'); svg.setAttribute('width', '124'); svg.setAttribute('height', '124');
     svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Health score ' + score + ' out of 100');
     var mk = function (tag, a) { var e = document.createElementNS(ns, tag); Object.keys(a).forEach(function (k) { e.setAttribute(k, a[k]); }); svg.appendChild(e); return e; };
-    mk('circle', { cx: 62, cy: 62, r: r, fill: 'none', stroke: '#e6ebf2', 'stroke-width': 12 });
+    mk('circle', { cx: 62, cy: 62, r: r, fill: 'none', stroke: 'var(--line)', 'stroke-width': 12 });
     mk('circle', { cx: 62, cy: 62, r: r, fill: 'none', stroke: color, 'stroke-width': 12, 'stroke-linecap': 'round', 'stroke-dasharray': (c * score / 100).toFixed(1) + ' ' + c.toFixed(1), transform: 'rotate(-90 62 62)' });
-    mk('text', { x: 62, y: 73, 'text-anchor': 'middle', 'font-size': 34, 'font-weight': 700, fill: '#0f172a' }).textContent = String(score);
+    mk('text', { x: 62, y: 73, 'text-anchor': 'middle', 'font-size': 34, 'font-weight': 700, fill: 'var(--text)' }).textContent = String(score);
     return svg;
   }
   function scoreWord(s) { return s >= 90 ? 'Very good' : s >= 80 ? 'Good' : s >= 60 ? 'Needs attention' : 'In trouble'; }
@@ -103,29 +131,30 @@
   }
 
   // ---------- Home ----------
-  // Where the "Open" of a check on Home and a "Show" of the go-live checklist lead: the exact tab.
-  function jump(page, set) { return function () { if (set) set(); showPage(page); }; }
+  // A link that opens the exact tab somewhere else, and leaves a way back.
+  function jump(page, set, from) { return function () { leaving(from); if (set) set(); showPage(page); }; }
   function renderHomePage() {
     var w = $('home');
     w.textContent = '';
-    var band = el('div', { className: 'homeband' }, el('div', { className: 'homein' },
-      el('h1', { text: 'Home' }),
-      el('p', { text: ($('tenant').textContent || 'Your tenant') + ' · read-only · nothing in your tenant is ever changed' + (state.demo ? ' · demo tenant, all data is made up' : '') }),
-      el('button', { className: 'bigfind', onclick: function () { openFinder(); } }, icon('search'), 'Search an identity, a page or a report (Ctrl K)')));
-    w.appendChild(band);
-    var body = el('div', { className: 'homein', style: 'padding-bottom:28px' });
+    var body = el('div', { className: 'homein' });
     w.appendChild(body);
+    var hour = new Date().getHours();
+    body.appendChild(el('div', { className: 'hometop' },
+      el('div', { style: 'flex:1;min-width:280px' }, el('h1', { text: hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening' }),
+        el('div', { className: 'muted', text: ($('tenant').textContent || 'Your tenant') + ' · read-only · nothing in your tenant is ever changed' + (state.demo ? ' · demo tenant, all data is made up' : '') }),
+        el('button', { className: 'bigfind', onclick: function () { openFinder(); } }, icon('search'), 'Search an identity, a page or a report (Ctrl K)')),
+      el('button', { className: 'btn primary', onclick: function () { showPage('checks'); } }, icon('pulse'), 'Run the instant check')));
     var tiles = el('div', { className: 'hometiles' });
     body.appendChild(tiles);
-    var tile = function (value, label, cls) { return el('button', { className: 'hometile', onclick: function () { showPage('checks'); } }, el('b', { className: cls || '', text: value }), el('span', { text: label })); };
-    var drawTiles = function (h, m) {
+    var tile = function (value, label, kind, ico) { return el('button', { className: 'hometile', onclick: function () { showPage('checks'); } }, el('span', { className: 'tic ' + kind }, icon(ico)), el('span', {}, el('b', { text: value }), el('span', { className: 'l', text: label }))); };
+    var drawTiles = function (h) {
       tiles.textContent = '';
       var bad = 0, warn = 0;
       if (h) h.why.forEach(function (x) { if (x.status === 'bad') bad++; else warn++; });
-      tiles.appendChild(tile(h ? String(bad) : '—', bad === 1 ? 'problem' : 'problems', h && bad ? 'neg' : ''));
-      tiles.appendChild(tile(h ? String(warn) : '—', 'to look at', h && warn ? 'warnc' : ''));
-      tiles.appendChild(tile(h ? String(h.checks - bad - warn) : '—', 'checks fine', h ? 'pos' : ''));
-      tiles.appendChild(tile(h ? ago(h.last) : 'Not run yet', 'last instant check', ''));
+      tiles.appendChild(tile(h ? String(bad) : '—', bad === 1 ? 'problem' : 'problems', 'bad', 'x'));
+      tiles.appendChild(tile(h ? String(warn) : '—', 'to look at', 'warn', 'eye'));
+      tiles.appendChild(tile(h ? String(h.checks - bad - warn) : '—', 'checks fine', 'ok', 'tick'));
+      tiles.appendChild(tile(h ? ago(h.last) : 'Not run yet', 'last instant check', '', 'pulse'));
     };
     drawTiles(null);
     var cols = el('div', { className: 'homecols' });
@@ -133,29 +162,65 @@
     var grid = el('div', { className: 'secgrid', style: 'flex:2' });
     SECTIONS.forEach(function (s) {
       grid.appendChild(el('div', { className: 'seccard' },
-        el('button', { className: 'sechead', onclick: function () { showPage(s[3][0][0]); } }, el('h3', {}, el('span', { className: 'secic', text: s[1].charAt(0) }), s[1]), el('p', { text: s[2] })),
+        el('button', { className: 'sechead', onclick: function () { showPage(s[3][0][0]); } }, el('span', { className: 'tic' }, icon(SEC_ICON[s[0]])), el('span', {}, el('h3', { text: s[1] }), el('p', { text: s[2] }))),
         el('div', { className: 'chips' }, s[3].map(function (p) { return el('button', { className: 'chipbtn', onclick: function () { showPage(p[0]); } }, p[1]); }))));
     });
     cols.appendChild(grid);
     var att = el('div', { className: 'card', style: 'flex:1;margin:0' });
     cols.appendChild(att);
-    var runBtn = function () { return el('button', { className: 'btn primary', style: 'margin-top:12px', onclick: function () { showPage('checks'); } }, icon('pulse'), 'Run the instant check'); };
     att.appendChild(el('b', { style: 'font-size:16px', text: 'Needs attention today' }));
     att.appendChild(el('p', { className: 'muted', style: 'margin:6px 0 0', text: 'Run the instant check to see what needs attention.' }));
-    att.appendChild(runBtn());
     api('/api/checks').then(function (m) {
       var h = healthScore(m);
       if (!h) return;
-      drawTiles(h, m);
+      drawTiles(h);
       att.textContent = '';
       att.appendChild(el('b', { style: 'font-size:16px', text: h.why.length ? 'Needs attention today' : 'Nothing needs attention' }));
-      h.why.slice(0, 6).forEach(function (x) {
-        att.appendChild(el('button', { className: 'lrow linkrow', onclick: jump('checks', function () { state.chk.selected = x.id; }) },
-          el('span', {}, el('b', { className: x.status === 'bad' ? 'neg' : 'warnc', text: x.value === null || x.value === undefined ? '' : fmtNum(x.value) + ' ' }), x.label), el('span', { className: 'go', text: 'Open' })));
+      h.why.slice(0, 7).forEach(function (x) {
+        att.appendChild(el('button', { className: 'lrow linkrow', onclick: jump('checks', function () { state.chk.selected = x.id; }, x.label) },
+          el('span', {}, el('span', { className: 'cbadge ' + (x.status === 'bad' ? 'bad' : 'warn'), text: x.value === null || x.value === undefined ? '!' : fmtNum(x.value) }), x.label), el('span', { className: 'go', text: 'Open →' })));
       });
       if (!h.why.length) att.appendChild(el('p', { className: 'muted', style: 'margin:6px 0 0', text: 'Every check from the last run is within its limits.' }));
-      att.appendChild(runBtn());
     }).catch(function () {});
   }
+
+  // ---------- Appearance: light or dark, and the accent colour ----------
+  // Kept in this browser on this computer only. Nothing about the tenant is stored.
+  var ACCENTS = [['blue', 'Electric blue', '#2563eb'], ['emerald', 'Emerald', '#0e9f6e'], ['violet', 'Violet', '#7c3aed'], ['cyan', 'Cyan', '#0891b2'], ['tangerine', 'Tangerine', '#ea6a0c'], ['magenta', 'Magenta', '#d61f7f']];
+  var look = { theme: 'auto', accent: 'blue' };
+  try { var savedLook = JSON.parse(localStorage.getItem('identityscope-look') || '{}'); if (savedLook.theme) look.theme = savedLook.theme; if (savedLook.accent) look.accent = savedLook.accent; } catch (e) { /* no storage: the choice lasts until the page is closed */ }
+  var prefersDark = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  function applyLook() {
+    var dark = look.theme === 'dark' || (look.theme === 'auto' && prefersDark && prefersDark.matches);
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    document.documentElement.setAttribute('data-accent', ACCENTS.some(function (a) { return a[0] === look.accent; }) ? look.accent : 'blue');
+  }
+  function saveLook() { applyLook(); try { localStorage.setItem('identityscope-look', JSON.stringify(look)); } catch (e) { /* ignore */ } }
+  applyLook();
+  if (prefersDark && prefersDark.addEventListener) prefersDark.addEventListener('change', applyLook);
+  add($('btn-looks'), [icon('sliders')]);
+  $('btn-looks').setAttribute('aria-label', 'Appearance');
+  function closeLooks() { var m = document.querySelector('.looks'); if (m) m.remove(); }
+  $('btn-looks').addEventListener('click', function (ev) {
+    ev.stopPropagation();
+    if (document.querySelector('.looks')) return closeLooks();
+    var box = el('div', { className: 'looks', role: 'dialog', 'aria-label': 'Appearance' });
+    var draw = function () {
+      box.textContent = '';
+      box.appendChild(el('div', { className: 'lab', text: 'Light or dark' }));
+      box.appendChild(el('div', { className: 'opts' }, [['light', 'Light'], ['dark', 'Dark'], ['auto', 'Same as this computer']].map(function (t) {
+        return el('button', { className: 'opt' + (look.theme === t[0] ? ' on' : ''), onclick: function () { look.theme = t[0]; saveLook(); draw(); } }, t[1]);
+      })));
+      box.appendChild(el('div', { className: 'lab', text: 'Accent colour' }));
+      box.appendChild(el('div', { className: 'opts' }, ACCENTS.map(function (a) {
+        return el('button', { className: 'dot' + (look.accent === a[0] ? ' on' : ''), title: a[1], 'aria-label': a[1], style: 'background:' + a[2], onclick: function () { look.accent = a[0]; saveLook(); draw(); } });
+      })));
+      box.appendChild(el('p', { className: 'muted small', style: 'margin:12px 0 0', text: 'Remembered in this browser on this computer. Red, amber and green always mean problem, look and fine.' }));
+    };
+    draw();
+    box.addEventListener('click', function (e) { e.stopPropagation(); });
+    document.body.appendChild(box);
+  });
+  document.addEventListener('click', closeLooks);
   // Lets a test or a bookmark open a page by name.
   window.__go = function (p) { showPage(p); };

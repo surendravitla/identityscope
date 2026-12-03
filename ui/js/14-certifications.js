@@ -24,7 +24,7 @@
   }
   function busyBox(text) { return el('section', { className: 'card' }, el('div', { className: 'progress', style: 'margin:0', role: 'status', 'aria-live': 'polite' }, el('span', { className: 'spinner' }), el('span', { 'data-progress': '1', text: text, style: 'flex:1' }), stopButton())); }
   function pageHead(w, iconName, color, bg, title, desc, right) {
-    w.appendChild(el('div', { className: 'rhead', style: 'margin-bottom:16px;align-items:center' }, el('span', { className: 'cat-ico', style: 'color:' + color + ';background:' + bg }, icon(iconName)),
+    w.appendChild(el('div', { className: 'rhead', style: 'margin-bottom:16px;align-items:center' }, el('span', { className: 'cat-ico', style: 'color:var(--accent);background:var(--accent-soft)' }, icon(iconName)),
       el('div', { style: 'flex:1' }, el('h2', { text: title }), el('p', { className: 'desc', text: desc })), right || null));
   }
   function progressBar(pct, warn) {

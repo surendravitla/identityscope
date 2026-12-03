@@ -22,6 +22,8 @@
   }
   function clone(x) { return JSON.parse(JSON.stringify(x)); }
   var ICONS = {
+    back: 'M15 18l-6-6 6-6',
+    tick: 'M5 12l5 5L20 7',
     people: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c0-3.5 3.6-6 8-6s8 2.5 8 6',
     lifecycle: 'M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5',
     shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM8.5 12l2.5 2.5 4.5-5',

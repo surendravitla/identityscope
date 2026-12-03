@@ -5,7 +5,7 @@
  * the Word file keeps every character.
  */
 import { deflateSync } from 'node:zlib';
-import { docBlocks, type Architecture, type Audience, type DocTable, type FlowStep } from '../core/architecture.js';
+import { docBlocks, type Architecture, type Audience, type DocTable, type FlowNode, type FlowStep } from '../core/architecture.js';
 
 // Advance widths (per 1000 units) of characters 32..126 in Helvetica and Helvetica-Bold.
 const W_REG = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584];
@@ -65,11 +65,11 @@ const PAGE_W = 595.28;
 const PAGE_H = 841.89;
 const M = 48;
 const NAVY = '#0f1b2d';
-const TEAL = '#0b6770';
+const TEAL = '#1d4fd0';
 const TEXT = '#1a2433';
 const MUTED = '#5b6676';
 const LINE = '#d5dce6';
-const SOFT = '#ddf5f3';
+const SOFT = '#dbe3f6';
 const SUNK = '#f4f6f9';
 
 class Pdf {
@@ -105,18 +105,94 @@ class Pdf {
     }
     this.y -= o.gap ?? 6;
   }
-  bullets(items: string[]): void {
-    for (const it of items) {
-      const lines = wrap(it, PAGE_W - 2 * M - 14, 10.5);
+  bullets(items: string[], numbered = false): void {
+    items.forEach((it, n) => {
+      const lines = wrap(it, PAGE_W - 2 * M - (numbered ? 22 : 14), 10.5);
       this.need(lines.length * 15 + 4);
-      this.rect(M + 2, this.y - 10.5, 3.4, 3.4, TEAL);
+      if (numbered) this.text(`${n + 1}.`, M + 2, this.y - 12, 10.5, true, TEAL);
+      else this.rect(M + 2, this.y - 10.5, 3.4, 3.4, TEAL);
       for (const l of lines) {
         this.y -= 15;
-        this.text(l, M + 14, this.y + 3, 10.5);
+        this.text(l, M + (numbered ? 22 : 14), this.y + 3, 10.5);
       }
       this.y -= 5;
+    });
+    this.y -= 4;
+  }
+  /** A row of small tiles, each a big value over a label. */
+  facts(facts: { label: string; value: string }[]): void {
+    const cols = Math.min(4, facts.length) || 1;
+    const gap = 10;
+    const cw = (PAGE_W - 2 * M - gap * (cols - 1)) / cols;
+    for (let i = 0; i < facts.length; i += cols) {
+      this.need(58);
+      facts.slice(i, i + cols).forEach((f, j) => {
+        const x = M + j * (cw + gap);
+        this.rect(x, this.y - 48, cw, 48, SUNK, LINE);
+        let size = 16;
+        while (size > 9 && width(clean(f.value), size, true) > cw - 20) size -= 1;
+        this.text(wrap(f.value, cw - 20, size, true)[0]!, x + 10, this.y - 22, size, true);
+        this.text(f.label, x + 10, this.y - 38, 8.8, false, MUTED);
+      });
+      this.y -= 56;
     }
     this.y -= 4;
+  }
+  /** Name on the left, value on the right. */
+  kv(rows: [string, string][]): void {
+    const kw = 150;
+    for (const [k, v] of rows) {
+      const lines = wrap(v, PAGE_W - 2 * M - kw - 8, 10);
+      const h = lines.length * 13.6 + 6;
+      this.need(h);
+      this.text(k, M, this.y - 12, 10, true, MUTED);
+      lines.forEach((l, i) => this.text(l, M + kw + 8, this.y - 12 - i * 13.6, 10));
+      this.y -= h;
+      this.line(M, this.y, PAGE_W - M, this.y, LINE, 0.3);
+    }
+    this.y -= 10;
+  }
+  /** Boxes one under the other with arrows; a decision is tinted and lists its branches. */
+  vflow(nodes: FlowNode[]): void {
+    nodes.forEach((n, i) => {
+      const bw = n.kind === 'decision' ? 400 : 320;
+      const x = (PAGE_W - bw) / 2;
+      const title = wrap(n.title, bw - 24, 10.5, true);
+      const body = wrap(n.text, bw - 24, 9);
+      const bh = title.length * 14 + body.length * 12.2 + 16;
+      this.need(bh + 22);
+      const fill = n.kind === 'decision' ? '#fff3d6' : n.kind === 'start' ? SOFT : n.kind === 'end' ? SUNK : '#ffffff';
+      this.rect(x, this.y - bh, bw, bh, fill, n.kind === 'decision' ? '#d9a514' : LINE);
+      if (n.kind !== 'decision') this.rect(x, this.y - bh, 3, bh, TEAL);
+      let ty = this.y - 8;
+      for (const l of title) {
+        ty -= 14;
+        this.text(l, x + 12, ty + 4, 10.5, true);
+      }
+      for (const l of body) {
+        ty -= 12.2;
+        this.text(l, x + 12, ty + 3.4, 9, false, MUTED);
+      }
+      this.y -= bh;
+      if (i < nodes.length - 1) {
+        const cx = PAGE_W / 2;
+        this.line(cx, this.y - 2, cx, this.y - 11, TEAL, 1.2);
+        this.cur.push(`${rgb(TEAL)} rg ${(cx - 3.5).toFixed(1)} ${(this.y - 10).toFixed(1)} m ${(cx + 3.5).toFixed(1)} ${(this.y - 10).toFixed(1)} l ${cx.toFixed(1)} ${(this.y - 16).toFixed(1)} l f`);
+        this.y -= 18;
+      }
+    });
+    this.y -= 14;
+  }
+  /** What the person wrote about a chapter, in a dashed box. */
+  note(title: string, text: string): void {
+    const lines = wrap(text, PAGE_W - 2 * M - 28, 10);
+    const h = lines.length * 14 + 40;
+    this.need(h + 10);
+    this.y -= 8;
+    this.cur.push(`${rgb(SUNK)} rg ${rgb('#94a3b8')} RG 1 w [4 3] 0 d ${M} ${(this.y - h).toFixed(1)} ${(PAGE_W - 2 * M).toFixed(1)} ${h.toFixed(1)} re B [] 0 d`);
+    this.text(title, M + 14, this.y - 20, 10.5, true, TEAL);
+    lines.forEach((l, i) => this.text(l, M + 14, this.y - 36 - i * 14, 10));
+    this.y -= h + 12;
   }
   /** Boxes joined by arrows, three to a row. */
   flow(steps: FlowStep[]): void {
@@ -205,7 +281,7 @@ export function architecturePdf(a: Architecture, audience: Audience): Buffer {
     if (b.type === 'cover') {
       pdf.newPage();
       pdf.rect(0, PAGE_H - 330, PAGE_W, 330, NAVY);
-      pdf.rect(M, PAGE_H - 96, 44, 5, '#12a3ae');
+      pdf.rect(M, PAGE_H - 96, 44, 5, '#2563eb');
       let y = PAGE_H - 150;
       for (const l of wrap(b.title, PAGE_W - 2 * M, 30, true)) {
         pdf.text(l, M, y, 30, true, '#ffffff');
@@ -228,7 +304,7 @@ export function architecturePdf(a: Architecture, audience: Audience): Buffer {
     } else if (b.type === 'h1') {
       pdf.newPage();
       pdf.outline.push({ title: b.text, page: pdf.pages.length });
-      pdf.rect(M, pdf.y - 6, 36, 4, '#12a3ae');
+      pdf.rect(M, pdf.y - 6, 36, 4, '#2563eb');
       pdf.y -= 16;
       pdf.para(b.text, 22, { bold: true, gap: 10 });
     } else if (b.type === 'h2') {
@@ -236,8 +312,12 @@ export function architecturePdf(a: Architecture, audience: Audience): Buffer {
       pdf.y -= 8;
       pdf.para(b.text, 13.5, { bold: true, color: TEAL, gap: 3 });
     } else if (b.type === 'p') pdf.para(b.text, b.muted ? 9.5 : 10.5, { color: b.muted ? MUTED : TEXT });
-    else if (b.type === 'bullets') pdf.bullets(b.items);
+    else if (b.type === 'bullets') pdf.bullets(b.items, b.numbered);
     else if (b.type === 'flow') pdf.flow(b.steps);
+    else if (b.type === 'facts') pdf.facts(b.facts);
+    else if (b.type === 'kv') pdf.kv(b.rows);
+    else if (b.type === 'vflow') pdf.vflow(b.nodes);
+    else if (b.type === 'note') pdf.note(b.title, b.text);
     else pdf.table(b.table);
   }
   // Contents, as the second page.
@@ -245,7 +325,7 @@ export function architecturePdf(a: Architecture, audience: Audience): Buffer {
   pdf.newPage();
   const toc = pdf.pages.pop()!;
   pdf.cur = toc;
-  pdf.rect(M, pdf.y - 6, 36, 4, '#12a3ae');
+  pdf.rect(M, pdf.y - 6, 36, 4, '#2563eb');
   pdf.y -= 16;
   pdf.para('Contents', 22, { bold: true, gap: 12 });
   for (const o of pdf.outline) {

@@ -2,7 +2,9 @@
  * Routes of the Investigate, Audit, Changes and Tenant pages added with the six-section layout.
  * Every route only reads from ISC (through the read-only transport) or from this computer.
  */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { join } from 'node:path';
 import { auditSample, campaignPreview, goLiveChecklist, POPULATIONS, sampleTable, type Population } from '../core/auditkit.js';
 import { collectArchitecture, type Architecture } from '../core/architecture.js';
 import { DEPRECATED_AS_OF, deprecatedStatus, scanWorkflows, type ApiFinding } from '../core/deprecated.js';
@@ -29,6 +31,8 @@ export interface ExtraCtx {
   now(): Date;
   tenantKey: string;
   tenantLabel: string;
+  /** Folder of this program's own files on this computer. */
+  home: string;
 }
 
 const ID = /^[A-Za-z0-9-]{1,64}$/;
@@ -38,6 +42,16 @@ const whole = (v: unknown, min: number, max: number, dflt: number) => Math.min(m
 /** The last ownership read and architecture read, kept in memory for the pages that build on them. */
 const lastOwnership = new Map<string, OwnershipOverview>();
 const lastArchitecture = new Map<string, Architecture>();
+
+/** Notes a person writes about a chapter of the architecture document. Kept on this computer, per tenant. */
+function readNotes(home: string): Record<string, Record<string, string>> {
+  try {
+    const f = join(home, 'architecture-notes.json');
+    return existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')) as Record<string, Record<string, string>>) : {};
+  } catch {
+    return {};
+  }
+}
 
 export async function extraRoutes(c: ExtraCtx): Promise<boolean> {
   const { route } = c;
@@ -201,13 +215,33 @@ export async function extraRoutes(c: ExtraCtx): Promise<boolean> {
     return c.send(200, { job }), true;
   }
 
+  if (route === 'GET /api/x/docs/notes') {
+    c.send(200, { notes: readNotes(c.home)[c.tenantKey] ?? {} });
+    return true;
+  }
+  if (route === 'POST /api/x/docs/notes') {
+    const b = await c.readJson();
+    const chapter = text(b['chapter'], 200);
+    const note = typeof b['text'] === 'string' ? b['text'].slice(0, 4000) : '';
+    if (!chapter) return c.send(400, { error: 'Which chapter?' }), true;
+    const all = readNotes(c.home);
+    const mine = (all[c.tenantKey] ??= {});
+    if (note.trim()) mine[chapter] = note;
+    else delete mine[chapter];
+    mkdirSync(c.home, { recursive: true });
+    writeFileSync(join(c.home, 'architecture-notes.json'), JSON.stringify(all, null, 2), { mode: 0o600 });
+    const doc = lastArchitecture.get(c.tenantKey)?.chapters.find((ch) => ch.title === chapter);
+    if (doc) doc.note = note.trim() ? note : undefined;
+    c.send(200, { saved: true });
+    return true;
+  }
   if (route === 'POST /api/x/docs/run') {
     const t = c.need();
     const job = c.background('Architecture document', async (progress) => {
-      const a = await collectArchitecture(t, { tenant: c.tenantLabel, now: c.now(), onProgress: progress });
+      const a = await collectArchitecture(t, { tenant: c.tenantLabel, now: c.now(), onProgress: progress, chapterNotes: readNotes(c.home)[c.tenantKey] ?? {} });
       lastArchitecture.set(c.tenantKey, a);
       const rows = a.chapters.flatMap((ch) => ch.sections.map((s) => [ch.title, s.title, s.summary] as Cell[]));
-      return { extra: { title: a.title, generated: a.generated, summary: a.summary, chapters: a.chapters.map((ch) => ({ title: ch.title, lead: ch.lead, flow: ch.flow, sections: ch.sections.map((s) => ({ title: s.title, summary: s.summary, rows: s.table ? s.table.rows.length : 0 })) })), notes: a.notes }, table: tableResult(a.title, ['Chapter', 'Section', 'Summary'], rows, Date.now(), a.notes) };
+      return { extra: { title: a.title, generated: a.generated, summary: a.summary, chapters: a.chapters.map((ch) => ({ title: ch.title, lead: ch.lead, flow: ch.flow, flows: ch.flows, facts: ch.facts, technical: ch.technical === true, note: ch.note ?? '', sections: ch.sections.slice(0, 12).map((s) => ({ title: s.title, summary: s.summary, rows: s.table ? s.table.rows.length : 0 })), more: Math.max(0, ch.sections.length - 12) })), notes: a.notes }, table: tableResult(a.title, ['Chapter', 'Section', 'Summary'], rows, Date.now(), a.notes) };
     });
     return c.send(200, { job }), true;
   }

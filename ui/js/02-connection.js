@@ -57,7 +57,7 @@
   var OLD_PAGES = ['home', 'schedules', 'roles', 'checks', 'lookup', 'certs', 'monthly', 'warnings', 'nerm', 'logs', 'build'];
   function hideAllPages() {
     $('app').classList.add('hidden');
-    OLD_PAGES.concat(['tenant-page', 'xpage', 'secbar']).forEach(function (p) { $(p).classList.add('hidden'); });
+    OLD_PAGES.concat(['tenant-page', 'xpage', 'secbar', 'backbar']).forEach(function (p) { $(p).classList.add('hidden'); });
     document.body.style.setProperty('--sec', '0px');
   }
   function showPage(name) {
@@ -65,6 +65,7 @@
     $('partner').classList.add('hidden');
     hideAllPages();
     rememberSectionPage(name);
+    takeBack(name);
     drawSectionBar(name);
     if (XPAGES[name]) { $('xpage').classList.remove('hidden'); renderXPage(); return; }
     $('app').classList.toggle('hidden', name !== 'reports');

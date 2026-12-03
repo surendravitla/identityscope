@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { inflateRawSync } from 'node:zlib';
-import { collectArchitecture, docBlocks, triggerInWords, workflowInWords } from '../core/architecture.js';
+import { collectArchitecture, docBlocks, transformInWords, triggerInWords, workflowInWords, workflowNodes } from '../core/architecture.js';
 import { auditSample, campaignPreview, drawSample, goLiveChecklist } from '../core/auditkit.js';
 import { DEPRECATED } from '../core/deprecated-list.js';
 import { deprecatedStatus, findApiCalls, scanWorkflows } from '../core/deprecated.js';
@@ -56,6 +56,22 @@ describe('architecture document in words', () => {
   });
 });
 
+describe('architecture document: transforms and workflows', () => {
+  it('explains a transform step by step', () => {
+    const t = { type: 'firstValid', attributes: { values: [{ type: 'accountAttribute', attributes: { sourceName: 'Workday', attributeName: 'WORK_EMAIL' } }, { type: 'static', attributes: { value: 'none' } }] } };
+    assert.deepEqual(transformInWords(t), ['Takes WORK_EMAIL from Workday if it is filled.', 'Otherwise takes the fixed text "none".']);
+    const nested = { type: 'lower', attributes: { input: { type: 'substring', attributes: { begin: 0, end: 3, input: { type: 'identityAttribute', attributes: { name: 'lastname' } } } } } };
+    assert.deepEqual(transformInWords(nested), ['Takes the characters of the identity attribute lastname from position 0 up to position 3.', 'Writes the result so far in lower case.']);
+    assert.match(transformInWords({ type: 'somethingNew', attributes: { a: 1 } })[0]!, /somethingNew/);
+  });
+  it('draws a workflow with its branches', () => {
+    const def = { start: 'Get', steps: { Get: { actionId: 'sp:get-identity', nextStep: 'Has manager' }, 'Has manager': { type: 'choice', choices: [{ comparator: 'IsPresent', 'variableA.$': '$.manager', nextStep: 'Mail' }], defaultStep: 'End' }, Mail: { actionId: 'sp:send-email', nextStep: 'End' }, End: { type: 'success' } } };
+    const n = workflowNodes({ type: 'EVENT', attributes: { id: 'idn:identity-attributes-changed' } }, def);
+    assert.deepEqual(n.map((x) => x.kind), ['start', 'step', 'decision', 'step', 'end']);
+    assert.match(n[2]!.text, /IsPresent .* → Mail; otherwise → End/);
+  });
+});
+
 describe('new pages on the demo tenant (read-only)', () => {
   it('reads everything without a call outside the read allow-list', async () => {
     const mock = await startMockIsc();
@@ -64,7 +80,13 @@ describe('new pages on the demo tenant (read-only)', () => {
       const asked: string[] = [];
       const t: Transport = { request: (r) => (asked.push(`${r.method} ${r.path}`), assertReadOnly(r), http.request(r)) };
       const arch = await collectArchitecture(t, { tenant: 'demo-tenant' });
-      assert.ok(arch.chapters.length >= 7);
+      assert.ok(arch.chapters.length >= 10);
+      assert.equal(arch.chapters[1]!.title, 'Gaps and risks');
+      assert.ok(arch.chapters.some((c) => c.title.startsWith('Identity profile: ') && c.flows?.length === 2 && c.facts?.length === 4));
+      assert.ok(arch.chapters.some((c) => c.title === 'Sources, one by one' && c.technical));
+      const withNote = await collectArchitecture(t, { tenant: 'demo-tenant', chapterNotes: { 'Gaps and risks': 'Agreed with audit in May.' } });
+      assert.ok(docBlocks(withNote, 'leadership').some((b) => b.type === 'note' && b.text === 'Agreed with audit in May.'));
+      assert.ok(docBlocks(arch, 'full').some((b) => b.type === 'vflow') && !docBlocks(arch, 'leadership').some((b) => b.type === 'vflow' || b.type === 'kv'));
       assert.ok(arch.chapters.some((c) => c.flow && c.flow.length >= 3));
       const full = docBlocks(arch, 'full');
       const short = docBlocks(arch, 'leadership');

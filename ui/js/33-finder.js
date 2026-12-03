@@ -1,7 +1,7 @@
   // ---------- Quick finder: every page, tab and report in one search (Ctrl+K) ----------
   // Each entry: [label, where it is, extra words people search for, how to go there].
   function finderEntries() {
-    var go = function (page, set) { return function () { if (set) set(); showPage(page); }; };
+    var go = function (page, set) { return function () { leaving(); if (set) set(); showPage(page); }; };
     var tab = function (obj, key, id) { return function () { obj()[key] = id; }; };
     var list = [
       ['Reports', 'All reports, by category', 'library run schedule export', go('reports')],
@@ -35,7 +35,7 @@
     (state.reports || []).forEach(function (r) {
       var d = r.definition || r;
       if (!d || !d.name) return;
-      list.push([d.name, 'Report · ' + (d.category || ''), (d.description || '') + ' ' + (d.tags || []).join(' '), function () { showPage('reports'); loadLibrary(d.id); }]);
+      list.push([d.name, 'Report · ' + (d.category || ''), (d.description || '') + ' ' + (d.tags || []).join(' '), function () { leaving(); showPage('reports'); loadLibrary(d.id); }]);
     });
     return list;
   }

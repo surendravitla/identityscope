@@ -43,7 +43,7 @@
     });
     return el('div', {}, input, list);
   }
-  function openIdentity(id) { state.lk.tab = 'person'; showPage('lookup'); openPerson(id); }
+  function openIdentity(id, from) { leaving(from); state.lk.tab = 'person'; showPage('lookup'); openPerson(id); }
 
   // Moved here from Warnings and Audit, so each lives in one place.
   var MOVED = {};
@@ -84,8 +84,8 @@
     if (L.kind === 'role') acts.appendChild(el('button', { className: 'act' + (L.act === 'why' ? ' on' : ''), onclick: function () { L.act = 'why'; renderXPage(); } }, el('b', { text: 'Why is someone in it, or not?' }), el('span', { text: 'Checks one identity against each rule of the role' })));
     acts.appendChild(el('button', { className: 'act' + (L.act === 'breaks' ? ' on' : ''), onclick: function () { L.act = 'breaks'; if (!X.breaks.data && !X.breaks.busy) xRun(X.breaks, '/api/x/what-breaks/run', { kind: L.kind, id: L.id }); else renderXPage(); } }, el('b', { text: 'What depends on it?' }), el('span', { text: 'Everything that would be affected if it were removed' })));
     if (L.kind === 'role') {
-      acts.appendChild(el('button', { className: 'act', onclick: function () { state.roleTab = 'impact'; state.imp.roleId = L.id; showPage('roles'); } }, el('b', { text: 'Preview a change' }), el('span', { text: 'Opens in Changes > Roles' })));
-      acts.appendChild(el('button', { className: 'act', onclick: function () { state.roleTab = 'compare'; showPage('roles'); } }, el('b', { text: 'Compare with another role' }), el('span', { text: 'Opens in Changes > Roles' })));
+      acts.appendChild(el('button', { className: 'act', onclick: function () { leaving(L.name); state.roleTab = 'impact'; state.imp.roleId = L.id; showPage('roles'); } }, el('b', { text: 'Preview a change' }), el('span', { text: 'Opens in Changes > Roles' })));
+      acts.appendChild(el('button', { className: 'act', onclick: function () { leaving(L.name); state.roleTab = 'compare'; showPage('roles'); } }, el('b', { text: 'Compare with another role' }), el('span', { text: 'Opens in Changes > Roles' })));
     }
     w.appendChild(acts);
     if (L.act === 'why' && L.kind === 'role') {
@@ -173,7 +173,7 @@
     w.appendChild(section(d.label + ', last ' + d.days + ' days', d.rows.length, el('div', {}, el('div', { className: 'bar', style: 'justify-content:flex-end;margin-bottom:8px' }, downloads(S.job)),
       simpleTable(['Item', 'Date', 'Measured', 'Result', 'Why', ''], d.rows.map(function (r) {
         return [r.subject, r.date, r.measured, el('span', { className: 'chg ' + (r.pass ? 'gain' : 'lose'), text: r.pass ? 'Passed' : 'Explain' }), r.why,
-          isPeople ? el('button', { className: 'btn link', style: 'padding:0', text: d.population === 'leavers' ? 'Leaver proof' : 'Open', onclick: function () { openIdentity(r.id); } }) : ''];
+          isPeople ? el('button', { className: 'btn link', style: 'padding:0', text: d.population === 'leavers' ? 'Leaver proof' : 'Open', onclick: function () { openIdentity(r.id, r.subject); } }) : ''];
       })))));
     xNotes(w, d);
   };
@@ -229,7 +229,7 @@
 
   // ---------- Changes: go-live checklist ----------
   // Each failed item opens the exact tab, check or report that lists what failed.
-  var openReport = function (id) { return function () { showPage('reports'); loadLibrary(id); }; };
+  var openReport = function (id) { return function () { leaving(); showPage('reports'); loadLibrary(id); }; };
   var openCheck = function (id) { return jump('checks', function () { state.chk.selected = id; }); };
   var GOLIVE_LINK = {
     'source-owner': ['Show sources without an owner', openCheck('sources-in-error')],
@@ -256,7 +256,7 @@
       if (i.area !== area) { area = i.area; card.appendChild(el('div', { className: 'lab', style: 'margin-top:12px', text: area })); }
       card.appendChild(el('div', { className: 'lrow' },
         el('span', {}, el('b', { className: i.ok === true ? 'pos' : i.ok === false ? 'neg' : 'warnc', text: i.ok === true ? '✓  ' : i.ok === false ? '✗  ' : '?  ' }), el('b', { text: i.label }), el('div', { className: 'muted small', style: 'margin-left:22px', text: i.detail + (i.examples.length ? ': ' + i.examples.join(', ') + (i.count > i.examples.length ? ' and ' + (i.count - i.examples.length) + ' more' : '') : '') })),
-        i.ok === false && GOLIVE_LINK[i.id] ? el('button', { className: 'btn link', style: 'padding:0;white-space:nowrap', text: GOLIVE_LINK[i.id][0], onclick: GOLIVE_LINK[i.id][1] }) : null));
+        i.ok === false && GOLIVE_LINK[i.id] ? el('button', { className: 'btn link', style: 'padding:0;white-space:nowrap', text: GOLIVE_LINK[i.id][0] + ' →', onclick: function () { leaving(i.label); GOLIVE_LINK[i.id][1](); } }) : null));
     });
     w.appendChild(card);
     xNotes(w, d);
@@ -324,9 +324,9 @@
   }
   XPAGES.docs = function (w) {
     var D = X.docs;
-    xHead(w, 'file', 'Architecture document', 'How this tenant handles joiners, movers and leavers, written from the tenant itself: sources, identity profiles, lifecycle states, roles, approvals and workflows, with flow charts. As PDF or Word, short for leadership or full for the team.',
+    xHead(w, 'file', 'Architecture document', 'How this tenant handles joiners, movers and leavers, written from the tenant itself: gaps and risks, a chapter for each identity profile, every source, each workflow as a flow chart and each transform in words. As PDF or Word, short for leadership or full for the team.',
       el('button', { className: 'btn primary', disabled: !!D.busy, onclick: function () { xRun(D, '/api/x/docs/run', {}); } }, icon('play'), D.data ? 'Create again' : 'Create document'));
-    if (!D.data && !D.busy && !D.error) w.appendChild(el('p', { className: 'muted', text: 'Reads configuration only: no identities or accounts. It takes about a minute on most tenants.' }));
+    if (!D.data && !D.busy && !D.error) w.appendChild(el('p', { className: 'muted', text: 'Reads the configuration, counts accounts per source and identities per role, and reads one active identity per identity profile to use as the worked example. It takes a few minutes on a large tenant.' }));
     if (xWait(w, D)) return;
     var d = D.data;
     var dl = function (format, audience, label, primary) { return el('a', { className: 'btn' + (primary ? ' primary' : ''), href: '/api/x/docs/download?format=' + format + '&audience=' + audience + '&k=' + encodeURIComponent(KEY), download: '' }, icon('download'), label); };
@@ -337,8 +337,19 @@
       el('p', { className: 'muted small', style: 'margin:12px 0 0', text: 'The PDF uses standard fonts: names in non-Latin scripts show as "?" there. The Word file keeps every character and can be edited.' })));
     w.appendChild(section('Summary', d.summary.length, el('ul', { style: 'margin:0;padding-left:20px' }, d.summary.map(function (s) { return el('li', { style: 'margin:4px 0', text: s }); }))));
     d.chapters.forEach(function (ch) {
-      w.appendChild(section(ch.title, ch.sections.length, el('div', {}, el('p', { style: 'margin:0', text: ch.lead }), ch.flow ? flowBoxes(ch.flow) : null,
-        ch.sections.map(function (s) { return el('div', { className: 'lrow' }, el('span', {}, el('b', { text: s.title + ': ' }), s.summary), s.rows ? el('span', { className: 'muted small', text: fmtNum(s.rows) + ' rows' }) : null); }))));
+      var noteBox = el('textarea', { className: 'input', rows: '2', style: 'width:100%;margin-top:6px', placeholder: 'Why the business chose this. Written once, kept on this computer, and printed at the end of this chapter.' });
+      noteBox.value = ch.note || '';
+      var saved = el('span', { className: 'muted small' });
+      var saveBtn = el('button', { className: 'btn sm', onclick: function () {
+        api('/api/x/docs/notes', 'POST', { chapter: ch.title, text: noteBox.value }).then(function () { ch.note = noteBox.value; saved.textContent = noteBox.value.trim() ? 'Saved. It is in the next download.' : 'Note removed.'; }).catch(function (e) { saved.textContent = errorText(e); });
+      } }, icon('save'), 'Save note');
+      w.appendChild(section(ch.title + (ch.technical ? ' (full document only)' : ''), ch.sections.length + (ch.more || 0), el('div', {}, el('p', { style: 'margin:0', text: ch.lead }),
+        ch.facts ? xStats(ch.facts.map(function (f) { return [f.value, f.label]; })) : null,
+        ch.flow ? flowBoxes(ch.flow) : null,
+        (ch.flows || []).map(function (f) { return el('div', {}, el('div', { className: 'lab', style: 'margin-top:12px', text: f.title }), flowBoxes(f.steps)); }),
+        ch.sections.map(function (s) { return el('div', { className: 'lrow' }, el('span', {}, el('b', { text: s.title + (s.summary ? ': ' : '') }), s.summary), s.rows ? el('span', { className: 'muted small', text: fmtNum(s.rows) + ' rows' }) : null); }),
+        ch.more ? el('p', { className: 'muted small', style: 'margin:8px 0 0', text: 'And ' + fmtNum(ch.more) + ' more in the document.' }) : null,
+        el('div', { className: 'lab', style: 'margin-top:14px', text: 'Your notes for this chapter' }), noteBox, el('div', { className: 'bar', style: 'margin-top:6px' }, saveBtn, saved))));
     });
     xNotes(w, d);
   };

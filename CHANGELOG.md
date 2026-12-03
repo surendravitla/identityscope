@@ -8,8 +8,14 @@ A new layout and a set of new pages. Still read-only, and still the same 28 read
 
 - **Six sections across the top** instead of twelve tabs: Health, Investigate, Reports, Audit,
   Changes, Tenant, with the pages of a section in one row under them. Each page lives in one
-  section. A blue header, one accent colour, no gradients, and a new Home page with plain counts
-  from the last instant check.
+  section. A new Home page with plain counts from the last instant check.
+- **A new look you can change.** A calm neutral page with one accent colour and no white areas.
+  The Appearance button in the top bar switches between light and dark (or follows the computer)
+  and offers six accent colours; electric blue is the default. The choice is remembered in the
+  browser on that computer. Red, amber and green always mean problem, look and fine.
+- **A way back.** When a link takes you to another page (an item on Home, a line of the go-live
+  checklist, a sampled identity, a role, a search result), a bar at the top leads back to where
+  you were, with your results still there.
 - **Nothing is saved unless you choose it.** A tenant added under All tenants is kept for the
   session only; nothing about it is written to this computer. A tick box saves it (encrypted) for
   next time and for scheduled runs. **Forget all saved secrets** removes everything saved.
@@ -27,8 +33,15 @@ A new layout and a set of new pages. Still read-only, and still the same 28 read
 - **Changes**: sign-off sheet for a tenant comparison; go-live checklist; deprecated API check of
   workflows and of a folder of scripts on this computer.
 - **Reports**: owner statements (one page per owner, to download).
-- **Tenant**: architecture document for joiners, movers and leavers with flow charts, as PDF and
-  Word, short for leadership or full for the team. Written without any added library.
+- **Tenant**: architecture document for joiners, movers and leavers, as PDF and Word, short for
+  leadership or full for the team, written without any added library. It has a gaps and risks
+  chapter, a chapter for every identity profile with its own flow charts and the identities in
+  each lifecycle state, a page for every source (connector, how accounts are matched, counts), a
+  flow chart for every workflow with its branches, every transform explained in words, the number
+  of identities in each role given by rule, and a notes box per chapter for the business reason
+  (kept on this computer, printed at the end of the chapter). One active identity per identity
+  profile is read as the worked example, so its name and attribute values are in the full document.
+  This adds one read to the allow-list: how a source matches accounts to identities.
 - **Last logon reports**: three more columns (account locked, password last changed, account
   expires), and the lifecycle state box now takes a typed value as well as a pick from the list.
 - IdentityScope notes when ISC answers one of its own calls with `X-Deprecated: true`, and a test

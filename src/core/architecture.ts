@@ -32,12 +32,26 @@ export interface DocSection {
   table?: DocTable;
   /** Detail for the technical team; left out of the leadership version. */
   technical?: boolean;
+  /** Further blocks shown after the table: key facts, numbered steps, a flow chart. */
+  blocks?: DocBlock[];
+}
+export interface FlowNode {
+  title: string;
+  text: string;
+  kind: 'start' | 'step' | 'decision' | 'end';
 }
 export interface DocChapter {
   title: string;
   lead: string;
+  facts?: { label: string; value: string }[];
   flow?: FlowStep[];
+  /** More flow charts, each with a heading. */
+  flows?: { title: string; steps: FlowStep[] }[];
   sections: DocSection[];
+  /** Only for the full document. */
+  technical?: boolean;
+  /** What the person wrote about this chapter in IdentityScope. */
+  note?: string;
 }
 export interface Architecture {
   title: string;
@@ -163,7 +177,195 @@ function criteriaAttributes(c: Criteria | null | undefined, out: Set<string>): v
   for (const k of c.children ?? []) criteriaAttributes(k, out);
 }
 
-export async function collectArchitecture(t: Transport, o: { tenant: string; now?: Date; onProgress?: (m: string) => void }): Promise<Architecture> {
+// ---------- A transform explained in words ----------
+
+type Tr = Record<string, unknown>;
+const q = (v: unknown) => `"${String(v ?? '')}"`;
+/** One short phrase for a value that goes into a transform. */
+function phrase(x: unknown, names: Map<string, string>): string {
+  if (x === undefined || x === null) return 'the value coming in';
+  if (typeof x !== 'object') return q(x);
+  const t = x as Tr;
+  const a = obj(t['attributes']);
+  switch (str(t['type'])) {
+    case 'accountAttribute':
+      return `${str(a['attributeName']) ?? '?'} from ${str(a['sourceName']) ?? str(a['applicationName']) ?? 'the source'}`;
+    case 'identityAttribute':
+      return `the identity attribute ${str(a['name']) ?? '?'}`;
+    case 'static':
+      return /\$|#/.test(String(a['value'] ?? '')) ? `a text built from variables (${short(String(a['value']), 60)})` : `the fixed text ${q(a['value'])}`;
+    case 'reference':
+      return `the result of transform ${names.get(String(a['id'])) ?? str(a['id']) ?? '?'}`;
+    case 'rule':
+      return `the result of rule ${str(a['name']) ?? '?'}`;
+    case 'firstValid':
+      return `the first filled value of ${arr(a['values']).map((v) => phrase(v, names)).join(', ')}`;
+    case 'concat':
+      return arr(a['values']).map((v) => phrase(v, names)).join(' + ');
+    case 'lower':
+      return `${phrase(a['input'], names)} in lower case`;
+    case 'upper':
+      return `${phrase(a['input'], names)} in upper case`;
+    case 'trim':
+      return `${phrase(a['input'], names)} without spaces around it`;
+    default:
+      return `the result of a ${str(t['type']) ?? 'transform'} step`;
+  }
+}
+const SIMPLE = new Set(['accountAttribute', 'identityAttribute', 'static', 'reference', 'rule', undefined]);
+/** The steps of a transform in the order they happen. */
+export function transformInWords(def: unknown, names: Map<string, string> = new Map(), depth = 0): string[] {
+  const t = obj(def);
+  const a = obj(t['attributes']);
+  const type = str(t['type']);
+  const out: string[] = [];
+  const input = a['input'];
+  if (input && typeof input === 'object' && !SIMPLE.has(str(obj(input)['type'])) && depth < 4) out.push(...transformInWords(input, names, depth + 1));
+  const from = input && SIMPLE.has(str(obj(input)['type'])) ? phrase(input, names) : out.length ? 'the result so far' : 'the value coming in';
+  const values = arr(a['values']);
+  switch (type) {
+    case 'accountAttribute':
+      out.push(`Takes ${phrase(t, names)}${a['accountSortAttribute'] ? `, from the account that comes ${a['accountSortDescending'] === true ? 'last' : 'first'} when sorted by ${String(a['accountSortAttribute'])}` : ''}${a['accountFilter'] ?? a['accountPropertyFilter'] ? ', looking only at accounts that match a filter' : ''}.`);
+      break;
+    case 'identityAttribute':
+    case 'static':
+    case 'reference':
+    case 'rule':
+      out.push(`Uses ${phrase(t, names)}.`);
+      break;
+    case 'firstValid':
+      values.forEach((v, i) => out.push(i === 0 ? `Takes ${phrase(v, names)} if it is filled.` : `Otherwise takes ${phrase(v, names)}${i === values.length - 1 ? '.' : ' if it is filled.'}`));
+      break;
+    case 'concat':
+      out.push(`Joins, in this order: ${values.map((v) => phrase(v, names)).join(', then ')}.`);
+      break;
+    case 'conditional':
+      out.push(`Checks the condition ${q(a['expression'])}. If it is true the result is ${phrase(a['positiveCondition'], names)}; otherwise ${phrase(a['negativeCondition'], names)}.`);
+      break;
+    case 'lookup': {
+      const table = obj(a['table']);
+      const keys = Object.keys(table).filter((k) => k !== 'default');
+      out.push(`Looks up ${from} in a table of ${keys.length} entries${keys.length ? ` (for example ${q(keys[0])} becomes ${q(table[keys[0]!])})` : ''}; ${'default' in table ? `anything else becomes ${q(table['default'])}` : 'a value that is not in the table gives an error'}.`);
+      break;
+    }
+    case 'replace':
+      out.push(`In ${from}, replaces what matches ${q(a['regex'])} with ${q(a['replacement'])}.`);
+      break;
+    case 'replaceAll':
+      out.push(`In ${from}, makes ${Object.keys(obj(a['table'])).length} replacements from a table.`);
+      break;
+    case 'substring':
+      out.push(`Takes the characters of ${from} from position ${String(a['begin'] ?? 0)}${a['end'] !== undefined && a['end'] !== -1 ? ` up to position ${String(a['end'])}` : ' to the end'}.`);
+      break;
+    case 'split':
+      out.push(`Splits ${from} at ${q(a['delimiter'])} and takes part number ${Number(a['index'] ?? 0) + 1}.`);
+      break;
+    case 'lower':
+      out.push(`Writes ${from} in lower case.`);
+      break;
+    case 'upper':
+      out.push(`Writes ${from} in upper case.`);
+      break;
+    case 'trim':
+      out.push(`Removes spaces at the start and end of ${from}.`);
+      break;
+    case 'leftPad':
+    case 'rightPad':
+      out.push(`Fills ${from} up to ${String(a['length'])} characters with ${q(a['padding'] ?? ' ')} on the ${type === 'leftPad' ? 'left' : 'right'}.`);
+      break;
+    case 'dateFormat':
+      out.push(`Reads ${from} as a date written like ${q(a['inputFormat'] ?? 'ISO8601')} and writes it like ${q(a['outputFormat'] ?? 'ISO8601')}.`);
+      break;
+    case 'dateMath':
+      out.push(`Calculates a date from ${from} with ${q(a['expression'])}${a['roundUp'] === true ? ', rounded up' : ''}.`);
+      break;
+    case 'dateCompare':
+      out.push(`Compares two dates: ${phrase(a['firstDate'], names)} ${String(a['operator'] ?? '?').toLowerCase()} ${phrase(a['secondDate'], names)}. If true the result is ${q(a['positiveCondition'])}; otherwise ${q(a['negativeCondition'])}.`);
+      break;
+    case 'e164phone':
+      out.push(`Writes ${from} as an international phone number${a['defaultRegion'] ? ` (region ${String(a['defaultRegion'])} when none is given)` : ''}.`);
+      break;
+    case 'iso3166':
+      out.push(`Turns ${from} into a country code (${String(a['format'] ?? 'alpha2')}).`);
+      break;
+    case 'normalizeNames':
+      out.push(`Tidies the capital letters of the name in ${from} (for example "mcdonald" becomes "McDonald").`);
+      break;
+    case 'decomposeDiacriticalMarks':
+      out.push(`Removes accents from ${from} (for example "Zoë" becomes "Zoe").`);
+      break;
+    case 'indexOf':
+    case 'lastIndexOf':
+      out.push(`Finds the position of the ${type === 'indexOf' ? 'first' : 'last'} ${q(a['substring'])} in ${from}.`);
+      break;
+    case 'usernameGenerator':
+      out.push(`Builds a user name from ${arr(a['patterns']).length} patterns, trying each in turn until one is not taken${arr(a['patterns']).length ? ` (first pattern: ${q(arr(a['patterns'])[0])})` : ''}.`);
+      break;
+    case 'uuid':
+      out.push('Creates a new unique ID.');
+      break;
+    case 'randomAlphaNumeric':
+    case 'randomNumeric':
+      out.push(`Creates ${String(a['length'] ?? '?')} random ${type === 'randomNumeric' ? 'digits' : 'letters and digits'}.`);
+      break;
+    case 'base64Encode':
+    case 'base64Decode':
+      out.push(`${type === 'base64Encode' ? 'Encodes' : 'Decodes'} ${from} as Base64.`);
+      break;
+    case 'getReferenceIdentityAttribute':
+      out.push(`Reads the attribute ${q(a['attributeName'])} of another identity (${String(a['uid'] ?? 'the manager')}).`);
+      break;
+    case 'getEndOfString':
+      out.push(`Takes the last ${String(a['numChars'])} characters of ${from}.`);
+      break;
+    default:
+      out.push(`Applies a ${type ?? 'transform'} step to ${from}. Its settings: ${short(JSON.stringify(a), 180)}`);
+  }
+  const variables = Object.keys(a).filter((k) => !['input', 'values', 'expression', 'positiveCondition', 'negativeCondition', 'table', 'regex', 'replacement', 'begin', 'end', 'delimiter', 'index', 'length', 'padding', 'inputFormat', 'outputFormat', 'roundUp', 'firstDate', 'secondDate', 'operator', 'defaultRegion', 'format', 'substring', 'patterns', 'attributeName', 'sourceName', 'applicationName', 'name', 'value', 'id', 'uid', 'numChars', 'requiresPeriodicRefresh', 'accountSortAttribute', 'accountSortDescending', 'accountFilter', 'accountPropertyFilter', 'accountReturnFirstLink', 'throwOnNullValue', 'ignoreErrors', 'sourceCheck', 'cloudMaxSize', 'cloudMaxUniqueChecks', 'cloudRequired'].includes(k));
+  if (depth === 0 && variables.length && (type === 'conditional' || type === 'static')) out.push(`It uses these named values: ${variables.map((k) => `${k} = ${phrase(a[k], names)}`).join('; ')}.`);
+  return out;
+}
+
+/** The steps of a workflow as boxes, following every branch once. */
+export function workflowNodes(trigger: unknown, definition: unknown): FlowNode[] {
+  const def = obj(definition);
+  const steps = obj(def['steps']);
+  const nodes: FlowNode[] = [{ title: 'Starts', text: triggerInWords(trigger), kind: 'start' }];
+  const queue = [str(def['start'])].filter((x): x is string => !!x);
+  const seen = new Set<string>();
+  while (queue.length && nodes.length < 24) {
+    const id = queue.shift()!;
+    if (seen.has(id) || !(id in steps)) continue;
+    seen.add(id);
+    const s = obj(steps[id]);
+    const choices = arr(s['choices']).map(obj);
+    const type = String(s['type'] ?? '').toLowerCase();
+    if (choices.length) {
+      const exits = choices.map((c) => `${[c['comparator'] ?? c['type'], c['variableA.$'] ?? c['variableA'], c['variableB.$'] ?? c['variableB']].filter((x) => x !== undefined).map(String).join(' ') || 'if it matches'} → ${String(c['nextStep'])}`);
+      if (s['defaultStep']) exits.push(`otherwise → ${String(s['defaultStep'])}`);
+      nodes.push({ title: `${id}?`, text: short(exits.join('; '), 260), kind: 'decision' });
+      for (const c of choices) if (str(c['nextStep'])) queue.push(str(c['nextStep'])!);
+      if (str(s['defaultStep'])) queue.push(str(s['defaultStep'])!);
+    } else if (type === 'success' || type === 'failure') {
+      nodes.push({ title: id, text: type === 'success' ? 'Ends successfully' : `Ends with an error${str(s['failureMessage']) ? `: ${str(s['failureMessage'])}` : ''}`, kind: 'end' });
+    } else {
+      const next = str(s['nextStep']);
+      nodes.push({ title: id, text: `${stepWords(s)}${next ? ` (next: ${next})` : ''}`, kind: 'step' });
+      if (next) queue.push(next);
+    }
+  }
+  const total = Object.keys(steps).length;
+  if (total > seen.size) nodes.push({ title: 'And more', text: `${total - seen.size} further steps are not drawn`, kind: 'end' });
+  return nodes;
+}
+
+async function count(t: Transport, path: string, query: Record<string, string | number | boolean>, body?: unknown): Promise<number | null> {
+  const r = await t.request({ method: body ? 'POST' : 'GET', path, query: { ...query, limit: 1, count: true }, body });
+  const n = Number(r.headers['x-total-count']);
+  return r.headers['x-total-count'] !== undefined && Number.isFinite(n) ? n : null;
+}
+
+export async function collectArchitecture(t: Transport, o: { tenant: string; now?: Date; onProgress?: (m: string) => void; chapterNotes?: Record<string, string> }): Promise<Architecture> {
   const notes: string[] = [];
   const read = async (label: string, path: string, query: Record<string, string | number | boolean> = {}, max = 20_000): Promise<Record<string, unknown>[]> => {
     o.onProgress?.(`Reading ${label}...`);
@@ -476,10 +678,228 @@ export async function collectArchitecture(t: Transport, o: { tenant: string; now
     ],
   });
 
+  // ---------- Numbers: who holds each role that is given by rule ----------
+  const holders = new Map<string, number | null>();
+  let hi = 0;
+  for (const r of ruleRoles.slice(0, 120)) {
+    if (++hi % 10 === 1) o.onProgress?.(`Counting identities in roles given by rule... ${hi} of ${Math.min(ruleRoles.length, 120)}`);
+    try {
+      holders.set(String(r['id']), await count(t, '/search/v1', {}, { indices: ['identities'], query: { query: `@access(id:${JSON.stringify(String(r['id']))})` }, includeNested: false }));
+    } catch {
+      holders.set(String(r['id']), null);
+    }
+  }
+  const joiner = chapters.find((c) => c.title.startsWith('Joiner'));
+  const birth = joiner?.sections.find((x) => x.title.startsWith('Roles given by rule'));
+  if (birth?.table) {
+    birth.table = { columns: ['Role', 'Given when', 'Gives', 'Identities', 'Owner'], widths: [2.2, 4, 1.6, 1.1, 1.5], rows: ruleRoles.slice(0, 400).map((r, i) => [birth.table!.rows[i]![0]!, birth.table!.rows[i]![1]!, birth.table!.rows[i]![2]!, holders.get(String(r['id'])) === null || holders.get(String(r['id'])) === undefined ? '—' : num(holders.get(String(r['id']))!), birth.table!.rows[i]![3]!]) };
+  }
+
+  // ---------- One chapter for every identity profile, with one real identity as the example ----------
+  const profileChapters: DocChapter[] = [];
+  const exampleOf = new Map<string, { name: string; attributes: Record<string, unknown> }>();
+  for (const p of profiles.slice(0, 40)) {
+    const pid = String(p['id']);
+    const pname = String(p['name']);
+    o.onProgress?.(`Describing identity profile ${pname}...`);
+    let example: { name: string; attributes: Record<string, unknown> } | undefined;
+    try {
+      const r = await t.request({ method: 'POST', path: '/search/v1', query: { limit: 1 }, body: { indices: ['identities'], query: { query: `identityProfile.id:${JSON.stringify(pid)} AND NOT inactive:true` }, includeNested: false, sort: ['id'] } });
+      const d = obj(arr(r.data)[0]);
+      if (d['id']) example = { name: str(d['displayName']) ?? str(d['name']) ?? String(d['id']), attributes: obj(d['attributes']) };
+    } catch {
+      /* the example is left out */
+    }
+    if (example) exampleOf.set(pname, example);
+    const mine = mappingRows.filter((r) => r[0] === pname);
+    const myStates = states.get(pid) ?? [];
+    const rowsOfStates = stateRows.filter((r) => r[0] === pname);
+    const leaver = rowsOfStates.filter((r) => /disable|delete/.test(r[3]!));
+    const total = Number(p['identityCount']) || 0;
+    const src = str(obj(p['authoritativeSource'])['name']) ?? '—';
+    profileChapters.push({
+      title: `Identity profile: ${pname}`,
+      lead: `${pname} builds ${total ? num(total) : 'its'} identities from ${src}. It fills ${plural(mine.length, 'identity attribute')} and has ${plural(myStates.length, 'lifecycle state')}.`,
+      facts: [
+        { label: 'Identities', value: total ? num(total) : '—' },
+        { label: 'Comes from', value: src },
+        { label: 'Lifecycle states', value: num(myStates.length) },
+        { label: 'Attributes filled', value: num(mine.length) },
+      ],
+      flows: [
+        {
+          title: 'Joiner',
+          steps: [
+            { title: `1. Record in ${src}`, text: 'A new record appears in the authoritative source' },
+            { title: '2. Identity is built', text: `${plural(mine.length, 'attribute')}, ${num(mine.filter((r) => r[3] !== 'copied as it is').length)} through a transform or rule` },
+            { title: '3. Lifecycle state is set', text: rowsOfStates.length ? `One of: ${list(rowsOfStates.map((r) => r[1]!), 4)}` : 'No lifecycle state is defined' },
+            { title: '4. Roles by rule', text: ruleRoles.length ? `Any of the ${plural(ruleRoles.length, 'role')} whose rule the identity meets` : 'No role is given by rule' },
+            { title: '5. Accounts are created', text: createSources.length ? `On the sources the roles need; create rules exist on ${plural(createSources.length, 'source')}` : 'No create policy was found' },
+            { title: '6. Automation', text: wfCreated.length ? list(wfCreated.map((w) => String(w['name'])), 3) : 'No workflow starts on "identity created"' },
+          ],
+        },
+        {
+          title: 'Leaver',
+          steps: [{ title: `Record ends in ${src}`, text: 'The source marks the identity as gone' }, ...(leaver.length ? leaver.slice(0, 5).map((r) => ({ title: `State "${r[1]}"`, text: short(`${r[3]}; tells ${r[5]}`, 150) })) : [{ title: 'No leaver state', text: 'No lifecycle state of this profile disables or deletes accounts' }])],
+        },
+      ],
+      sections: [
+        {
+          title: 'Identities in each lifecycle state',
+          summary: rowsOfStates.length ? `${plural(rowsOfStates.length, 'lifecycle state')}; ${plural(leaver.length, 'one disables or deletes', 'of them disable or delete')} accounts.` : 'This profile has no lifecycle state.',
+          paragraphs: [],
+          table: { columns: ['Lifecycle state', 'Identities', 'Accounts', 'Access given', 'Who is told'], widths: [2, 1.2, 3.6, 2, 1.6], rows: rowsOfStates.map((r) => r.slice(1)) },
+        },
+        {
+          title: 'How its attributes are filled',
+          summary: `${num(mine.filter((r) => r[3] === 'copied as it is').length)} copied as they are, ${num(mine.filter((r) => r[3] !== 'copied as it is').length)} through a transform or rule.${example ? ` The last column shows what ${example.name} has today.` : ''}`,
+          paragraphs: example ? [`${example.name} is one active identity of this profile, picked as the worked example.`] : [],
+          table: { columns: ['Identity attribute', 'Comes from', 'Through', example ? `Example: ${short(example.name, 28)}` : 'Example'], widths: [2, 2.8, 2.4, 2.8], rows: mine.map((r) => [r[1]!, r[2]!, r[3]!, example ? short(String(example.attributes[r[1]!] ?? '—'), 60) : '—']) },
+          technical: true,
+        },
+      ],
+    });
+  }
+  if (profiles.length > 40) notes.push('The first 40 identity profiles each have their own chapter.');
+
+  // ---------- One page per source ----------
+  const sourceSections: DocSection[] = [];
+  const srcList = sources.slice(0, 150);
+  let si = 0;
+  for (const sObj of srcList) {
+    const id = String(sObj['id']);
+    const name = String(sObj['name']);
+    if (++si % 10 === 1) o.onProgress?.(`Describing sources... ${si} of ${srcList.length}`);
+    let accounts: number | null = null;
+    let unlinked: number | null = null;
+    let matched = 'not read';
+    if (/^[A-Za-z0-9-]{1,64}$/.test(id)) {
+      try {
+        accounts = await count(t, '/accounts/v1', { filters: `sourceId eq ${JSON.stringify(id)}`, offset: 0 });
+        unlinked = await count(t, '/accounts/v1', { filters: `sourceId eq ${JSON.stringify(id)} and uncorrelated eq true`, offset: 0 });
+      } catch {
+        /* counts stay unknown */
+      }
+      try {
+        const c = obj((await t.request({ method: 'GET', path: `/sources/v1/${id}/correlation-config` })).data);
+        const rules = arr(c['attributeAssignments']).map(obj);
+        matched = rules.length ? rules.map((r) => `account ${String(r['value'] ?? '?')} ${String(r['operation'] ?? 'EQ').toLowerCase() === 'eq' ? '=' : String(r['operation']).toLowerCase()} identity ${String(r['property'] ?? '?').replace(/^attribute\./, '')}${r['ignoreCase'] === true ? ' (ignoring case)' : ''}`).join(', then ') : 'no matching rule is set';
+      } catch (e) {
+        matched = (e as { status?: number }).status === 404 ? 'no matching rule is set' : `not read (${(e as { status?: number }).status === 403 ? 'no permission' : 'ISC returned an error'})`;
+      }
+    }
+    const pol = createPolicies.get(id);
+    const disabling = stateRows.filter((r) => /disable|delete/.test(r[3]!) && (r[3]!.includes('all sources') ? !r[3]!.includes(`except`) || !r[3]!.includes(name) : r[3]!.includes(name))).map((r) => `${r[1]} (${r[0]})`);
+    const isAuth = sObj['authoritative'] === true;
+    sourceSections.push({
+      title: `Source: ${name}`,
+      summary: '',
+      paragraphs: [],
+      technical: true,
+      blocks: [
+        {
+          type: 'kv',
+          rows: [
+            ['Connector', `${str(sObj['type']) ?? str(sObj['connectorName']) ?? '—'}${str(obj(sObj['cluster'])['name']) ? `, through ${str(obj(sObj['cluster'])['name'])}` : ''}`],
+            ['Role', isAuth ? `Authoritative: identities come from it (${list(profiles.filter((p) => String(obj(p['authoritativeSource'])['id']) === id).map((p) => String(p['name'])), 3) || 'no profile uses it yet'})` : 'Managed: ISC reads its accounts and can change them'],
+            ['Owner', str(obj(sObj['owner'])['name']) ?? 'none'],
+            ['Accounts', accounts === null ? 'not counted' : `${num(accounts)}${unlinked ? `, of which ${num(unlinked)} are not linked to an identity` : ''}`],
+            ['Matched to identities by', matched],
+            ['Creates accounts with', pol ? `${plural(arr(pol['fields']).length, 'field')} (see "How accounts are created")` : isAuth ? 'not applicable' : 'no create policy'],
+            ['Accounts disabled or deleted in', disabling.length ? list(disabling, 5) : 'no lifecycle state'],
+            ['Connection', sObj['healthy'] === false ? `reports a problem${str(sObj['status']) ? ` (${str(sObj['status'])})` : ''}` : 'no problem reported'],
+          ],
+        },
+      ],
+    });
+  }
+  if (sources.length > srcList.length) notes.push(`The first ${srcList.length} sources each have their own page.`);
+
+  // ---------- Each workflow as its own flow chart ----------
+  const wfSections: DocSection[] = [...workflows].sort((a, b) => Number(b['enabled'] === true) - Number(a['enabled'] === true)).slice(0, 80).map((w) => ({
+    title: `Workflow: ${String(w['name'])}`,
+    summary: '',
+    paragraphs: [],
+    technical: true,
+    blocks: [
+      { type: 'kv', rows: [['Switched on', w['enabled'] === true ? 'yes' : 'no'], ['Starts', triggerInWords(w['trigger'])], ['Steps', num(Object.keys(obj(obj(w['definition'])['steps'])).length)], ['Owner', str(obj(w['owner'])['name']) ?? 'none'], ['What it is for', short(str(w['description']) ?? '—', 240)]] as [string, string][] },
+      { type: 'vflow', nodes: workflowNodes(w['trigger'], w['definition']) },
+    ] as DocBlock[],
+  }));
+  if (workflows.length > 80) notes.push('The first 80 workflows (those switched on first) each have their own flow chart.');
+  const automation = chapters.find((c) => c.title === 'Automation');
+  automation?.sections.push(...wfSections);
+
+  // ---------- Each transform in words ----------
+  const exampleFor = (transform: string): string | undefined => {
+    const row = mappingRows.find((r) => r[3] === `transform ${transform}`);
+    const ex = row ? exampleOf.get(row[0]!) : undefined;
+    return row && ex ? `For ${ex.name} (${row[0]}), ${row[1]} is ${JSON.stringify(String(ex.attributes[row[1]!] ?? ''))} today.` : undefined;
+  };
+  const trSections: DocSection[] = transforms.slice(0, 200).map((x) => {
+    const name = String(x['name']);
+    const ex = exampleFor(name);
+    return {
+      title: `Transform: ${name}`,
+      summary: '',
+      paragraphs: [],
+      technical: true,
+      blocks: [
+        { type: 'kv', rows: [['Type', str(x['type']) ?? '—'], ['Used by', [...(transformUse.get(name) ?? [])].map((pn) => `${pn} → ${mappingRows.filter((r) => r[0] === pn && r[3] === `transform ${name}`).map((r) => r[1]).join(', ')}`).join('; ') || 'no identity profile directly']] as [string, string][] },
+        { type: 'bullets', numbered: true, items: transformInWords(x, transformName) },
+        ...(ex ? [{ type: 'p', text: `Example. ${ex}`, muted: true } as DocBlock] : []),
+      ] as DocBlock[],
+    };
+  });
+  if (transforms.length > 200) notes.push('The first 200 transforms are explained in words.');
+  const appendix = chapters.find((c) => c.title.startsWith('Appendix'));
+  appendix?.sections.splice(1, 0, ...trSections);
+  if (appendix) appendix.technical = true;
+
+  // ---------- Gaps and risks, found from the configuration alone ----------
+  const risks: [string, string, string][] = [];
+  const risk = (level: 'High' | 'Medium' | 'Low', n: number, one: string, many: string, why: string, which: string[] = []) => {
+    if (n > 0) risks.push([level, `${n === 1 ? one : many.replace('{n}', num(n))}${which.length ? `: ${list(which, 5)}` : ''}`, why]);
+  };
+  const noLeaver = profiles.filter((p) => !(states.get(String(p['id'])) ?? []).some((st) => st['enabled'] !== false && arr(st['accountActions']).map(obj).some((x) => /DISABLE|DELETE/i.test(String(x['action'] ?? '')))));
+  risk('High', noLeaver.length, '1 identity profile has no state that disables accounts', '{n} identity profiles have no state that disables accounts', 'An identity of that profile that leaves keeps its accounts enabled.', noLeaver.map((p) => String(p['name'])));
+  risk('High', approvals.get('no approval') ?? 0, '1 requestable item needs no approval', '{n} requestable items need no approval', 'Anyone who can request it gets it without anybody deciding.');
+  risk('Medium', noOwner(sources), '1 source has no owner', '{n} sources have no owner', 'Nobody is asked to approve or review its access.', sources.filter((x) => !str(obj(x['owner'])['id'])).map((x) => String(x['name'])));
+  risk('Medium', noOwner(roles), '1 role has no owner', '{n} roles have no owner', 'Approvals that say "owner" have nobody to go to.', roles.filter((x) => !str(obj(x['owner'])['id'])).map((x) => String(x['name'])));
+  risk('Medium', noOwner(aps), '1 access profile has no owner', '{n} access profiles have no owner', 'Approvals that say "owner" have nobody to go to.', aps.filter((x) => !str(obj(x['owner'])['id'])).map((x) => String(x['name'])));
+  risk('Medium', sources.filter((x) => x['healthy'] === false).length, '1 source reports a connection problem', '{n} sources report a connection problem', 'ISC cannot read or change accounts there until it is fixed.', sources.filter((x) => x['healthy'] === false).map((x) => String(x['name'])));
+  risk('Medium', sod.length ? 0 : 1, 'No separation-of-duties policy is defined', '', 'Conflicting access is not detected by ISC.');
+  risk('Medium', profiles.filter((p) => !(states.get(String(p['id'])) ?? []).length).length, '1 identity profile has no lifecycle state', '{n} identity profiles have no lifecycle state', 'Nothing happens automatically when its identities join or leave.', profiles.filter((p) => !(states.get(String(p['id'])) ?? []).length).map((p) => String(p['name'])));
+  const offRule = ruleRoles.filter((r) => r['enabled'] === false);
+  risk('Low', offRule.length, '1 role given by rule is switched off', '{n} roles given by rule are switched off', 'Its rule is not applied; check whether it is still needed.', offRule.map((r) => String(r['name'])));
+  const emptyRule = ruleRoles.filter((r) => holders.get(String(r['id'])) === 0);
+  risk('Low', emptyRule.length, '1 role given by rule has nobody in it', '{n} roles given by rule have nobody in them', 'The rule matches no identity; it may be out of date.', emptyRule.map((r) => String(r['name'])));
+  const unused = transforms.filter((x) => !transformUse.has(String(x['name'])) && !JSON.stringify([transforms.filter((y) => y !== x), [...createPolicies.values()]]).includes(JSON.stringify(String(x['name']))));
+  risk('Low', unused.length, '1 transform is not used anywhere that could be read', '{n} transforms are not used anywhere that could be read', 'Candidates for clean-up, after checking they are not used in a rule.');
+  risk('Low', workflows.length - enabledWf.length, '1 workflow is switched off', '{n} workflows are switched off', 'Check whether they are drafts or forgotten.');
+  const order = { High: 0, Medium: 1, Low: 2 } as Record<string, number>;
+  risks.sort((a, b) => order[a[0]]! - order[b[0]]!);
+  const riskChapter: DocChapter = {
+    title: 'Gaps and risks',
+    lead: risks.length ? `${plural(risks.length, 'finding')} from the configuration: ${num(risks.filter((r) => r[0] === 'High').length)} high, ${num(risks.filter((r) => r[0] === 'Medium').length)} medium, ${num(risks.filter((r) => r[0] === 'Low').length)} low. Each is a prompt to look, not proof of a problem; it may be right for your design.` : 'No gap was found in what could be read from the configuration.',
+    sections: risks.length ? [{ title: 'Findings', summary: '', paragraphs: [], table: { columns: ['Level', 'Finding', 'Why it matters'], widths: [1, 5, 4], rows: risks } }] : [],
+  };
+  if (!risks.length) riskChapter.flow = [{ title: 'Nothing found', text: 'Owners, approvals, leaver states and controls are all in place' }];
+
+  // Order: picture, gaps, the three stories, each profile, the model, controls, automation, sources, appendix.
+  const at = (title: string) => chapters.findIndex((c) => c.title.startsWith(title));
+  chapters.splice(1, 0, riskChapter);
+  chapters.splice(at('Access model'), 0, ...profileChapters);
+  if (sourceSections.length) chapters.splice(at('Appendix'), 0, { title: 'Sources, one by one', lead: `A page for each of the ${plural(sources.length, 'source')}: how it connects, how its accounts are matched to identities, and what ISC does there.`, sections: sourceSections, technical: true });
+  // The tenant-wide tables that now live in the profile chapters are dropped from the story chapters.
+  for (const c of chapters) c.sections = c.sections.filter((x) => x.title !== 'How identity attributes are filled' && x.title !== 'What each lifecycle state does');
+  for (const c of chapters) if (o.chapterNotes?.[c.title]?.trim()) c.note = o.chapterNotes[c.title];
+
   const summary = [
     chapters[0]!.lead,
     `Joiners: ${ruleRoles.length ? `${plural(ruleRoles.length, 'role')} are given automatically by rule` : 'no role is given automatically'}, and ${createSources.length ? `accounts are created by rule on ${plural(createSources.length, 'source')}` : 'no account create rule was found'}.`,
     `Movers: ${depends.size ? `access by rule depends on ${plural(depends.size, 'identity attribute')} (${list([...depends.keys()].sort(), 5)})` : 'no role rule depends on an identity attribute'}. Requested access does not move by itself.`,
+    `Gaps and risks: ${risks.length ? `${num(risks.filter((r) => r[0] === 'High').length)} high and ${num(risks.filter((r) => r[0] !== 'High').length)} other findings` : 'none found'}.`,
     `Leavers: ${plural(stateRows.filter((r) => /disable|delete/.test(r[3]!)).length, 'lifecycle state disables or deletes', 'lifecycle states disable or delete')} accounts.`,
     `Controls: ${plural(sod.length, 'separation-of-duties policy', 'separation-of-duties policies')}; ${approvals.get('no approval') ? `${plural(approvals.get('no approval')!, 'requestable item needs', 'requestable items need')} no approval` : 'every requestable item has an approval step'}.`,
     `Automation: ${num(enabledWf.length)} of ${plural(workflows.length, 'workflow')} switched on.`,
@@ -511,7 +931,11 @@ export type DocBlock =
   | { type: 'h1'; text: string }
   | { type: 'h2'; text: string }
   | { type: 'p'; text: string; muted?: boolean }
-  | { type: 'bullets'; items: string[] }
+  | { type: 'bullets'; items: string[]; numbered?: boolean }
+  | { type: 'facts'; facts: { label: string; value: string }[] }
+  | { type: 'kv'; rows: [string, string][] }
+  | { type: 'vflow'; nodes: FlowNode[] }
+  | { type: 'note'; title: string; text: string }
   | { type: 'flow'; steps: FlowStep[] }
   | { type: 'table'; table: DocTable };
 
@@ -523,14 +947,20 @@ export function docBlocks(a: Architecture, audience: Audience): DocBlock[] {
   out.push({ type: 'h1', text: 'Summary' });
   out.push({ type: 'bullets', items: a.summary });
   for (const ch of a.chapters) {
+    if (ch.technical && audience !== 'full') continue;
     const sections = ch.sections.filter((s) => audience === 'full' || !s.technical);
-    if (!sections.length && !ch.flow) continue;
+    if (!sections.length && !ch.flow && !ch.flows?.length) continue;
     out.push({ type: 'h1', text: ch.title });
     out.push({ type: 'p', text: ch.lead });
+    if (ch.facts?.length) out.push({ type: 'facts', facts: ch.facts });
     if (ch.flow?.length) out.push({ type: 'flow', steps: ch.flow });
+    for (const f of ch.flows ?? []) {
+      out.push({ type: 'h2', text: f.title });
+      out.push({ type: 'flow', steps: f.steps });
+    }
     for (const s of sections) {
       out.push({ type: 'h2', text: s.title });
-      out.push({ type: 'p', text: s.summary });
+      if (s.summary) out.push({ type: 'p', text: s.summary });
       if (audience === 'full') for (const p of s.paragraphs) out.push({ type: 'p', text: p, muted: true });
       if (s.table?.rows.length && (audience === 'full' || s.table.rows.length <= 12)) {
         const rows = s.table.rows.slice(0, 3000);
@@ -539,7 +969,9 @@ export function docBlocks(a: Architecture, audience: Audience): DocBlock[] {
       } else if (s.table?.rows.length && audience === 'leadership') {
         out.push({ type: 'p', text: `The full document lists all ${s.table.rows.length.toLocaleString('en-US')}.`, muted: true });
       }
+      for (const blk of s.blocks ?? []) out.push(blk);
     }
+    if (ch.note?.trim()) out.push({ type: 'note', title: 'Notes for this chapter', text: ch.note.trim() });
   }
   out.push({ type: 'h1', text: 'About this document' });
   out.push({ type: 'bullets', items: [`Read from ${a.tenant} on ${a.generated.slice(0, 10)}. Create it again after a change to bring it up to date.`, ...a.notes] });
