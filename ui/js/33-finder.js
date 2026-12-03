@@ -10,7 +10,7 @@
     ];
     SECTIONS.forEach(function (sec) { sec[3].forEach(function (p) { if (XPAGES[p[0]]) list.push([p[1], sec[1] + ' > ' + p[1], sec[2], go(p[0])]); }); });
     var add = function (page, pageLabel, holder, key, tabs) {
-      tabs.forEach(function (t) { list.push([t[1], pageLabel + ' > ' + t[1], (t[2] || '') + ' ' + pageLabel, go(page, tab(holder, key, t[0]))]); });
+      tabs.forEach(function (t) { if (page === 'certs' && (t[0] === 'outmodel' || t[0] === 'composition')) { list.push([t[1], 'Access Model > ' + t[1], (t[2] || '') + ' roles access model', go(page, tab(holder, key, t[0]))]); return; } list.push([t[1], pageLabel + ' > ' + t[1], (t[2] || '') + ' ' + pageLabel, go(page, tab(holder, key, t[0]))]); });
     };
     add('warnings', 'Warnings', wnState, 'tab', WN_TABS.map(function (t) { return [t[0], t[1], t[3]]; }));
     add('lookup', 'Lookup', function () { return state.lk; }, 'tab', [['person', 'Identity', 'user identity everything one identity has accounts access requests events'], ['source', 'Source', 'application connector errors aggregation'], ['ownership', 'Ownership', 'owners owner left without owner']]);
@@ -30,7 +30,7 @@
       ['speed', 'Provisioning speed', 'slow removals how long'], ['adminaccts', 'Admin accounts', 'privileged admin service test accounts linked'],
       ['exceptions', 'Exceptions', 'accepted risk exception register'], ['trail', 'Request trail', 'access request approvals approver comment decision audit history who approved'], ['chain', 'Approver chain', 'approval schemes who approves governance group revoke approval'], ['leavertimes', 'Leaver removal times', 'termination leaver sla disabled how long per identity'], ['attrhist', 'Attribute changes', 'manager change department title history who changed'], ['owners', 'Entitlement owners', 'owner review holders who has my entitlement'], ['changes', 'Change history', 'snapshot drift baseline approved release what changed'],
       ['evidence', 'Evidence pack', 'auditor zip excel evidence']]);
-    add('roles', 'Role tools', function () { return state; }, 'roleTab', [['compare', 'Compare roles', 'role differences'], ['impact', 'Preview a role change', 'criteria membership who gains loses simulate'], ['mining', 'Find candidate roles', 'role mining common access']]);
+    add('roles', 'Access Model', function () { return state; }, 'roleTab', [['compare', 'Compare roles', 'role differences'], ['impact', 'Preview a role change', 'criteria membership who gains loses simulate'], ['mining', 'Find candidate roles', 'role mining common access']]);
     add('monthly', 'Insights', function () { return state.inz; }, 'tab', [['monthly', 'Monthly report', 'management summary trend'], ['reclaim', 'License reclaim', 'cost dormant licenses save money'], ['requests', 'Access requests', 'approvers requested reject rate']]);
     (state.reports || []).forEach(function (r) {
       var d = r.definition || r;

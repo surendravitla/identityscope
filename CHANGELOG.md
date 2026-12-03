@@ -7,9 +7,12 @@ IdentityScope is read-only: no version can create, change or delete anything in 
 A new layout, a set of new pages and a Developer toolkit. Still read-only. One read scope is new
 (`idn:source-schema:read`, 29 in all); without it everything else works as before.
 
-- **Seven sections across the top** instead of twelve tabs: Health, Investigate, Reports, Audit,
-  Changes, Developer, Tenant, with the pages of a section in one row under them. Each page lives in one
-  section. A new Home page with plain counts from the last instant check.
+- **Eight sections across the top** instead of twelve tabs: Health, Investigate, Reports, Audit,
+  Access Model, Go-Live Readiness, Developer, Tenant. The pages of a section are listed in a colour
+  panel on the left. Each page lives in one section. Audit is four pages instead of one with
+  fourteen tabs (Certifications, Who has what, Speed and history, Evidence pack). Access Model holds
+  everything about roles; Go-Live Readiness holds the checklist, compare and sign off, campaign
+  preview and deprecated APIs. A new Home page with counts from the last instant check.
 - **Developer toolkit**, a new section for people who build connectors, transforms, workflows and
   rules. The transform lab, account create preview and workflow lab moved here as **Test lab**. New:
   **Builders** (transform recipes and all transform types, account create policy, workflow
@@ -20,11 +23,12 @@ A new layout, a set of new pages and a Developer toolkit. Still read-only. One r
   (transform or workflow JSON in plain words) and **Testers** (regular expression, date pattern,
   search query). Builders produce text to copy; nothing is created in ISC. Two read endpoints are
   new on the allow-list: source schemas and the workflow library.
-- **A new look you can change.** The accent colour fills the top bar and a dotted band on Home, with solid red, amber,
-  green and accent tiles for the counts of the last instant check.
-  The Appearance button in the top bar switches between light and dark (or follows the computer)
-  and offers six accent colours; electric blue is the default. The choice is remembered in the
-  browser on that computer. Red, amber and green always mean problem, look and fine.
+- **A new look you can change.** The accent colour fills the top bar, the panel on the left and a
+  dotted band on Home; cards are lightly tinted, and the counts on Home are solid red, amber, green
+  and accent tiles. The Appearance button in the top bar switches between light and dark (or
+  follows the computer), offers six accent colours (electric blue is the default) and two text
+  sizes. Text is larger than before throughout. The choice is remembered in the browser on that
+  computer. Red, amber and green always mean problem, look and fine.
 - **A way back.** When a link takes you to another page (an item on Home, a line of the go-live
   checklist, a sampled identity, a role, a search result), a bar at the top leads back to where
   you were, with your results still there.

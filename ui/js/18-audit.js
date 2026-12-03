@@ -6,9 +6,20 @@
     outer.textContent = '';
     var w = el('div', { className: 'wrap', style: 'max-width:1240px' });
     outer.appendChild(w);
+    var P = AU_PAGE[state.page] || AU_PAGE.certs;
+    var memo = state.auMemo || (state.auMemo = {});
+    if (P[2].indexOf(state.au.tab) < 0) state.au.tab = memo[P[0]] || P[2][0];
+    memo[P[0]] = state.au.tab;
     w.appendChild(el('div', { className: 'rhead', style: 'margin-bottom:4px' }, el('span', { className: 'cat-ico', style: 'color:#be185d;background:#fce8f1' }, icon('cert')),
-      el('div', {}, el('h2', { text: 'Audit' }), el('p', { className: 'desc', text: 'Certifications, separation of duties, review coverage, access outliers, provisioning speed, configuration changes and a ready-made evidence pack for auditors. Read-only.' }))));
-    groupedTabs(w, 'au', AU_GROUPS, AU_TABS, state.au.tab, function (id) { state.au.tab = id; renderAudit(); });
+      el('div', {}, el('h2', { text: P[0] }), el('p', { className: 'desc', text: P[1] }))));
+    if (P[2].length > 1) {
+      var row = el('div', { className: 'tabs' });
+      P[2].forEach(function (id) {
+        var t = AU_TABS.filter(function (x) { return x[0] === id; })[0];
+        if (t) row.appendChild(el('button', { className: 'tab' + (state.au.tab === id ? ' active' : ''), onclick: function () { state.au.tab = id; renderAudit(); } }, icon(t[2]), t[1]));
+      });
+      w.appendChild(row);
+    }
     if (state.au.tab === 'sod') renderSod(w);
     else if (state.au.tab === 'changes') renderChanges(w);
     else if (state.au.tab === 'evidence') renderEvidence(w);

@@ -9,7 +9,7 @@
   /** Redraws whichever page the shared tools are on. */
   function rerenderHost() {
     if (state.page === 'tenant') renderTenant();
-    else if (state.page === 'certs') renderAudit();
+    else if (AU_PAGE[state.page]) renderAudit();
     else renderBuild();
   }
   function renderBuild() {

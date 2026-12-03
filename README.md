@@ -76,16 +76,17 @@ releases do in `SHA256SUMS.txt`) lets people check they have the original.
 
 ## Report screen
 
-**Seven sections, one place for each thing.** The bar at the top has Home and seven sections; each
-section shows its pages in a row under it.
+**Eight sections, one place for each thing.** The bar at the top has Home and eight sections; the
+pages of a section are listed in a panel on the left (in a row under the bar on a narrow window).
 
 | Section | The question it answers | Pages |
 |---|---|---|
 | **Health** | Is everything working today? | Instant check (with a health score), Warnings, What changed, Logs |
-| **Investigate** | Tell me everything about this one thing | Identity or source (with incident pack and leaver proof), Role or access, Request |
-| **Reports** | Give me a list across the tenant | Library, Schedules, Insights, Owner statements |
-| **Audit** | What can I hand to an auditor? | Sample workbench, Reviews and evidence, Campaign preview |
-| **Changes** | What happens before I change something? | Roles, Compare and sign off, Go-live checklist, Deprecated APIs |
+| **Investigate** | Tell me everything about this one thing | Identity or source (with incident pack and leaver proof), Request |
+| **Reports** | Give me a list across the tenant | Report library, Schedules, Monthly insights, Owner statements |
+| **Audit** | What can I hand to an auditor? | Certifications, Who has what, Speed and history, Evidence pack, Sample workbench |
+| **Access Model** | What is in our roles, who has them and why? | Compare roles, Role or access lookup, What is in every role, Access outside roles, Role change preview, Role mining |
+| **Go-Live Readiness** | Is this tenant ready to go live? | Go-live checklist, Compare and sign off, Campaign preview, Deprecated APIs |
 | **Developer** | How do I build and test this? | Test lab (transform lab, account create preview, workflow lab), Builders, Web Services helper, Connector review, Explain this, Testers |
 | **Tenant** | How is this tenant set up? | Overview, Architecture document, Non-employees |
 
@@ -113,11 +114,11 @@ What the newer pages do:
   pass or "explain" for each item. The sample number makes the same draw repeatable.
 - **Campaign preview** (Audit): an estimate of a manager certification before you start it:
   identities, access items, reviewers by workload, reviewers who left. ISC builds the real campaign.
-- **Compare and sign off** (Changes): the tenant comparison with a tick per reviewed difference
+- **Compare and sign off** (Go-Live Readiness): the tenant comparison with a tick per reviewed difference
   and a sign-off sheet. The ticks stay in the browser tab.
-- **Go-live checklist** (Changes): owners, connections, Virtual Appliances, lifecycle states,
+- **Go-live checklist** (Go-Live Readiness): owners, connections, Virtual Appliances, lifecycle states,
   workflows and controls in one list.
-- **Deprecated APIs** (Changes): finds ISC API calls in your workflows, and in a folder of scripts
+- **Deprecated APIs** (Go-Live Readiness): finds ISC API calls in your workflows, and in a folder of scripts
   on this computer if you name one, and marks those SailPoint's specification lists as deprecated.
   The list is packed with each version (its date is shown), so it is as current as the version
   you run. It cannot see calls other programs make to the tenant. IdentityScope also notes when
@@ -139,7 +140,7 @@ What the newer pages do:
   cloud rules is not included.
 
 **Appearance.** The slider button in the top bar switches between light and dark (or follows the
-computer) and offers six accent colours. The choice is remembered in the browser on that computer;
+computer) and offers six accent colours and two text sizes. The choice is remembered in the browser on that computer;
 nothing about the tenant is stored with it. **A way back:** when a link takes you to another page,
 a bar at the top leads back to where you were.
 
@@ -152,7 +153,7 @@ Opens the report screen in your browser (http://localhost:4317). It runs only on
 in that process's memory and is never sent to the page.
 
 After connecting you land on **Home**: the counts from the last instant check, what needs
-attention today, and the seven sections; the name at the top left brings you back to it. The **Reports** page has a searchable gallery of the ready-made reports and a point-and-click **report
+attention today, and the eight sections; the name at the top left brings you back to it. The **Reports** page has a searchable gallery of the ready-made reports and a point-and-click **report
 designer**: pick what a row is (identities, identities and their accounts or access, accounts, entitlements,
 roles, access profiles, sources, audit events, requests, review decisions, campaigns), add filters,
 choose columns or counts, sort, preview and save. Fields and value suggestions come from a sample of
@@ -362,7 +363,7 @@ check daily.
   access, approvers with their decisions, speed and requests waiting now, and the most requested
   and most rejected access, with a weekly trend.
 
-**Compare and sign off** (Changes): connect a second tenant with a personal access token (kept in
+**Compare and sign off** (Go-Live Readiness): connect a second tenant with a personal access token (kept in
 memory only) and compare by name: sources, provisioning policies, transforms, connector rules (code included), where
 rules are used, identity profiles, lifecycle states, identity attributes, roles, access profiles,
 governance groups, access request segments, SOD policies, password policies, workflows, event trigger
@@ -515,7 +516,7 @@ else is refused before it leaves your computer.
 numbers and quoted values from each message, so 200 errors about 200 identities show as the two or three
 problems behind them (`provisioning-error-causes` report, the instant check and the source page).
 
-**Role tools** (top menu) answer two questions before anyone changes a role. The preview also
+**Role tools** (Access Model) answer two questions before anyone changes a role. The preview also
 shows, for each condition on its own, how many identities match it, how many have any value for the
 attribute and its most common values, so a typo in a value or an attribute that is not searchable
 in ISC is easy to spot.

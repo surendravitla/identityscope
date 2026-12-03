@@ -22,14 +22,14 @@ IdentityScope only reads from Identity Security Cloud. It never changes anything
 - [Warnings: tenant health](#warnings-tenant-health)
 - [Audit: reviews](#audit-reviews)
 - [Audit: who has what](#audit-who-has-what)
-- [Audit: samples and campaigns](#audit-samples-and-campaigns)
+- [Audit: samples](#audit-samples)
 - [Audit: speed and history](#audit-speed-and-history)
 - [Health: what changed](#health-what-changed)
 - [Audit: evidence](#audit-evidence)
-- [Changes](#changes)
+- [Go-Live Readiness](#go-live-readiness)
 - [Tenant](#tenant)
 - [Developer toolkit](#developer-toolkit)
-- [Role tools](#role-tools)
+- [Access Model](#access-model)
 - [Insights and owner statements](#insights-and-owner-statements)
 - [Non-employees (NERM)](#non-employees-nerm)
 - [Ready-made reports](#ready-made-reports)
@@ -186,22 +186,6 @@ Who owns every source, role, access profile, entitlement, workflow and identity 
   - Hand over the objects listed under "Owned by identities who left" (Excel download for the handover).
   - Click an owner to see everything they own before they change jobs.
 - **Needs:** Read access to sources, roles, access profiles, entitlements, workflows and identity profiles.
-
-### Role or access profile
-
-Answers two questions about one role or access profile: why an identity is in it or not, and what depends on it before you change or remove it.
-
-- **Where:** Investigate > Role or access
-- **Run it:** Pick a role, then a question
-- **Example:** “Dana does not meet the rules: lifecycle state is inactive”.
-- **How to read it:**
-  - “Why” checks the identity against every rule of the role and shows the value the identity has.
-  - “What depends on it” counts the identities who have it and lists the roles, lifecycle states, policies and open requests that mention it.
-  - Nothing is removed or changed.
-- **What to do next:**
-  - A rule shows “No”: fix the attribute at its source, then let ISC refresh the identity.
-  - Before removing a role, hand the list to its owner.
-- **Needs:** Reads only. Uses the read scopes in the README; nothing is changed in ISC.
 
 ### Stuck requests
 
@@ -752,7 +736,7 @@ Active identities without a manager, an email or an attribute you choose, and em
 
 Campaign progress, every reviewer’s progress and decisions, and reviews that may be rubber-stamped.
 
-- **Where:** Audit > Reviews and evidence > Reviews > Certifications
+- **Where:** Audit > Certifications > Certifications
 - **Run it:** press **Read campaigns**
 - **Example:** Per campaign: progress, reviewers behind, and reviewers who approved everything within minutes.
 - **How to read it:**
@@ -768,7 +752,7 @@ Campaign progress, every reviewer’s progress and decisions, and reviews that m
 
 Which sources and privileged entitlements a certification campaign reviewed in the period, and which none did.
 
-- **Where:** Audit > Reviews and evidence > Reviews > Review coverage
+- **Where:** Audit > Certifications > Review coverage
 - **Run it:** press **Check coverage**
 - **Example:** Access that no campaign of the last year has reviewed.
 - **How to read it:**
@@ -783,7 +767,7 @@ Which sources and privileged entitlements a certification campaign reviewed in t
 
 Certifications passed on to another reviewer.
 
-- **Where:** Audit > Reviews and evidence > Reviews > Reassigned reviews
+- **Where:** Audit > Certifications > Reassigned reviews
 - **Run it:** press **Find reassigned reviews**
 - **Example:** “Mgr review · from Bob to Megan · reason: on leave · 3 of 9 decided”.
 - **How to read it:**
@@ -796,7 +780,7 @@ Certifications passed on to another reviewer.
 
 Rules for access one identity should not hold together, and everyone who breaks them.
 
-- **Where:** Audit > Reviews and evidence > Reviews > Separation of duties
+- **Where:** Audit > Certifications > Separation of duties
 - **Run it:** press **Check rules**
 - **Example:** “Create vendor + Approve payment: 3 identities hold both”.
 - **How to read it:**
@@ -812,7 +796,7 @@ Rules for access one identity should not hold together, and everyone who breaks 
 
 Findings someone accepted, with a reason, who accepted it and an end date.
 
-- **Where:** Audit > Reviews and evidence > Reviews > Exceptions
+- **Where:** Audit > Certifications > Exceptions
 - **Run it:** press **Add an exception**
 - **Example:** A register of accepted findings with owner, reason and expiry, kept on this computer.
 - **How to read it:**
@@ -829,7 +813,7 @@ Findings someone accepted, with a reason, who accepted it and an end date.
 
 Active identities with far more access items than the median of their group (department by default).
 
-- **Where:** Audit > Reviews and evidence > Who has what > Access outliers
+- **Where:** Audit > Who has what > Access outliers
 - **Run it:** press **Find outliers**
 - **Example:** Identities holding far more access than others with the same department and title.
 - **How to read it:**
@@ -840,39 +824,11 @@ Active identities with far more access items than the median of their group (dep
   - Compare by job title or another attribute if department is too broad.
 - **Needs:** sp:search:read on identities.
 
-### Outside roles
-
-Entitlements active identities hold directly instead of through a role or access profile.
-
-- **Where:** Audit > Reviews and evidence > Who has what > Outside roles
-- **Run it:** press **Find direct access**
-- **Example:** “Domain Admins · 6 holders · 5 directly (83%)”, then the identities behind it.
-- **How to read it:**
-  - Directly = by request, by an admin, or found on the source by aggregation.
-  - "Never given by a role" entitlements are not in any role or access profile that someone has.
-- **What to do next:**
-  - Put common direct access into a role or access profile; review privileged direct access first.
-- **Needs:** sp:search:read on identities.
-
-### What is in every role
-
-One row per role, access profile and entitlement.
-
-- **Where:** Audit > Reviews and evidence > Who has what > What is in every role
-- **Run it:** press **Read every role**
-- **Example:** “Sales · Olga · by criteria · VPN · vpn-users · Active Directory”.
-- **How to read it:**
-  - Entitlements put straight into a role have no access profile.
-  - Empty roles grant nothing.
-- **What to do next:**
-  - Give the download to role owners for review; remove or fill empty roles.
-- **Needs:** idn:role-unchecked:read and idn:access-profile:read.
-
 ### Admin accounts
 
 Accounts named like admin, svc, test or shared that are linked to an identity.
 
-- **Where:** Audit > Reviews and evidence > Who has what > Admin accounts
+- **Where:** Audit > Who has what > Admin accounts
 - **Run it:** press **Find admin accounts**
 - **Example:** Privileged accounts per source, with owner and last sign-in.
 - **How to read it:**
@@ -886,7 +842,7 @@ Accounts named like admin, svc, test or shared that are linked to an identity.
 
 Each entitlement owner with what they own and how many identities hold it.
 
-- **Where:** Audit > Reviews and evidence > Who has what > Entitlement owners
+- **Where:** Audit > Who has what > Entitlement owners
 - **Run it:** press **Read owners**
 - **Example:** “Sam Lee · 14 entitlements · 320 holders”; filter by owner and download their list.
 - **How to read it:**
@@ -896,7 +852,7 @@ Each entitlement owner with what they own and how many identities hold it.
   - Give each owner their filtered download; replace owners who left.
 - **Needs:** Read access to entitlements; sp:search:read on identities.
 
-## Audit: samples and campaigns
+## Audit: samples
 
 ### Sample workbench
 
@@ -913,28 +869,13 @@ Draws a random sample for an auditor from leavers, joiners or access requests of
   - Open a leaver from the table to get the leaver proof.
 - **Needs:** Reads only. Uses the read scopes in the README; nothing is changed in ISC.
 
-### Campaign preview
-
-Estimates a manager certification before you start it in ISC: identities and access items in scope, who would review them, and reviewers who have left.
-
-- **Where:** Audit > Campaign preview
-- **Run it:** press **Preview**
-- **Example:** “2,604 identities, 41,200 access items, 180 reviewers, 12 identities without a manager”.
-- **How to read it:**
-  - The numbers are an estimate from search; ISC builds the real campaign.
-  - A reviewer with a very large number of items is a sign to split the campaign.
-- **What to do next:**
-  - Give identities without a manager a manager, or plan a reviewer for them.
-  - Reassign reviews of managers who left before starting.
-- **Needs:** Reads only. Uses the read scopes in the README; nothing is changed in ISC.
-
 ## Audit: speed and history
 
 ### Provisioning speed
 
 How long account changes take per source, and access removals (disable, delete) that took longer than your limit or are still not done.
 
-- **Where:** Audit > Reviews and evidence > Speed and history > Provisioning speed
+- **Where:** Audit > Speed and history > Provisioning speed
 - **Run it:** press **Measure**
 - **Example:** Median and slowest time to provision per source.
 - **How to read it:**
@@ -949,7 +890,7 @@ How long account changes take per source, and access removals (disable, delete) 
 
 Per leaver: when leaving started and how long each account took to be disabled.
 
-- **Where:** Audit > Reviews and evidence > Speed and history > Leaver removal times
+- **Where:** Audit > Speed and history > Leaver removal times
 - **Run it:** press **Time the leavers**
 - **Example:** “Moe Park · lifecycle change 09:02 · slowest removal 5 h · Salesforce still enabled · late”.
 - **How to read it:**
@@ -963,7 +904,7 @@ Per leaver: when leaving started and how long each account took to be disabled.
 
 Changes of the attributes you follow, between looks by IdentityScope.
 
-- **Where:** Audit > Reviews and evidence > Speed and history > Attribute changes
+- **Where:** Audit > Speed and history > Attribute changes
 - **Run it:** press **Look now**
 - **Example:** “Ann · title · Clerk → Boss · seen 2026-11-21”.
 - **How to read it:**
@@ -1042,7 +983,7 @@ Compare the configuration now with an approved baseline: what was added, removed
 
 One zip with the reports auditors ask for, a README and SHA-256 fingerprints of every file.
 
-- **Where:** Audit > Reviews and evidence > Changes and evidence > Evidence pack
+- **Where:** Audit > Evidence pack
 - **Run it:** press **Build the pack**
 - **Example:** One zip of the reports auditors ask for, with a cover sheet.
 - **How to read it:**
@@ -1054,27 +995,13 @@ One zip with the reports auditors ask for, a README and SHA-256 fingerprints of 
   - Keep a copy: rebuilding later gives today’s data, not the data of that day.
 - **Needs:** Whatever each part reads: search, sources, campaigns and certifications, access requests.
 
-## Changes
-
-### Compare and sign off
-
-Compares this tenant with another one, for example sandbox with production, and turns the differences into a sheet to review and sign.
-
-- **Where:** Changes > Compare and sign off
-- **Run it:** Connect the other tenant, compare, then Make sign-off sheet
-- **Example:** “9 of 11 differences reviewed”.
-- **How to read it:**
-  - Tick a difference when you have reviewed it. The ticks stay in this browser tab only.
-  - “Only in this tenant” has not been promoted yet; “Changed” differs between the two.
-- **What to do next:**
-  - Make the sign-off sheet and attach it to the change record.
-- **Needs:** Reads only. Uses the read scopes in the README; nothing is changed in ISC.
+## Go-Live Readiness
 
 ### Go-live checklist
 
 Checks whether the tenant is ready: owners, source connections, Virtual Appliances, lifecycle states, workflows, owners of roles and access profiles, and controls.
 
-- **Where:** Changes > Go-live checklist
+- **Where:** Go-Live Readiness > Go-live checklist
 - **Run it:** press **Run the checklist**
 - **Example:** “7 of 10 checks pass; 3 roles have no owner”.
 - **How to read it:**
@@ -1085,11 +1012,40 @@ Checks whether the tenant is ready: owners, source connections, Virtual Applianc
   - Download the list for the go-live meeting.
 - **Needs:** Reads only. Uses the read scopes in the README; nothing is changed in ISC.
 
+### Compare and sign off
+
+Compares this tenant with another one, for example sandbox with production, and turns the differences into a sheet to review and sign.
+
+- **Where:** Go-Live Readiness > Compare and sign off
+- **Run it:** Connect the other tenant, compare, then Make sign-off sheet
+- **Example:** “9 of 11 differences reviewed”.
+- **How to read it:**
+  - Tick a difference when you have reviewed it. The ticks stay in this browser tab only.
+  - “Only in this tenant” has not been promoted yet; “Changed” differs between the two.
+- **What to do next:**
+  - Make the sign-off sheet and attach it to the change record.
+- **Needs:** Reads only. Uses the read scopes in the README; nothing is changed in ISC.
+
+### Campaign preview
+
+Estimates a manager certification before you start it in ISC: identities and access items in scope, who would review them, and reviewers who have left.
+
+- **Where:** Go-Live Readiness > Campaign preview
+- **Run it:** press **Preview**
+- **Example:** “2,604 identities, 41,200 access items, 180 reviewers, 12 identities without a manager”.
+- **How to read it:**
+  - The numbers are an estimate from search; ISC builds the real campaign.
+  - A reviewer with a very large number of items is a sign to split the campaign.
+- **What to do next:**
+  - Give identities without a manager a manager, or plan a reviewer for them.
+  - Reassign reviews of managers who left before starting.
+- **Needs:** Reads only. Uses the read scopes in the README; nothing is changed in ISC.
+
 ### Deprecated APIs
 
 Finds calls to ISC APIs in your workflows, and in a folder of scripts on this computer if you name one, and marks the ones SailPoint has deprecated.
 
-- **Where:** Changes > Deprecated APIs
+- **Where:** Go-Live Readiness > Deprecated APIs
 - **Run it:** press **Check**
 - **Example:** “Workflow Leaver notification calls a deprecated API”.
 - **How to read it:**
@@ -1297,13 +1253,13 @@ Try a regular expression, a date pattern or a search query before you use it.
   - The regular expression runs in the browser; Java reads nearly all patterns the same way.
   - The search query runs in your tenant as a read and shows the count only.
 
-## Role tools
+## Access Model
 
 ### Role tools
 
 Compare roles side by side, and preview who would gain or lose a role before you change its membership criteria in ISC.
 
-- **Where:** Changes > Roles > Compare roles
+- **Where:** Access Model > Compare roles
 - **Run it:** press **Compare**
 - **Example:** What two or more roles share and where they differ.
 - **How to read it:**
@@ -1316,11 +1272,55 @@ Compare roles side by side, and preview who would gain or lose a role before you
   - Download the list of identities affected for the change approval.
 - **Needs:** Role read (idn:role-unchecked:read or idn:role-checked:read) and search.
 
+### Role or access profile
+
+Answers two questions about one role or access profile: why an identity is in it or not, and what depends on it before you change or remove it.
+
+- **Where:** Access Model > Role or access lookup
+- **Run it:** Pick a role, then a question
+- **Example:** “Dana does not meet the rules: lifecycle state is inactive”.
+- **How to read it:**
+  - “Why” checks the identity against every rule of the role and shows the value the identity has.
+  - “What depends on it” counts the identities who have it and lists the roles, lifecycle states, policies and open requests that mention it.
+  - Nothing is removed or changed.
+- **What to do next:**
+  - A rule shows “No”: fix the attribute at its source, then let ISC refresh the identity.
+  - Before removing a role, hand the list to its owner.
+- **Needs:** Reads only. Uses the read scopes in the README; nothing is changed in ISC.
+
+### What is in every role
+
+One row per role, access profile and entitlement.
+
+- **Where:** Access Model > What is in every role
+- **Run it:** press **Read every role**
+- **Example:** “Sales · Olga · by criteria · VPN · vpn-users · Active Directory”.
+- **How to read it:**
+  - Entitlements put straight into a role have no access profile.
+  - Empty roles grant nothing.
+- **What to do next:**
+  - Give the download to role owners for review; remove or fill empty roles.
+- **Needs:** idn:role-unchecked:read and idn:access-profile:read.
+
+### Outside roles
+
+Entitlements active identities hold directly instead of through a role or access profile.
+
+- **Where:** Access Model > Access outside roles
+- **Run it:** press **Find direct access**
+- **Example:** “Domain Admins · 6 holders · 5 directly (83%)”, then the identities behind it.
+- **How to read it:**
+  - Directly = by request, by an admin, or found on the source by aggregation.
+  - "Never given by a role" entitlements are not in any role or access profile that someone has.
+- **What to do next:**
+  - Put common direct access into a role or access profile; review privileged direct access first.
+- **Needs:** sp:search:read on identities.
+
 ### Role change preview
 
 Who would gain or lose a role if its membership criteria changed.
 
-- **Where:** Changes > Roles > Preview a role change
+- **Where:** Access Model > Role change preview
 - **Run it:** press **Preview**
 - **Example:** “Changing the criteria adds 12 identities and removes 3”.
 - **How to read it:**
@@ -1333,7 +1333,7 @@ Who would gain or lose a role if its membership criteria changed.
 
 Entitlements most identities with the same attribute value (for example the same department) already hold: candidates for a birthright role.
 
-- **Where:** Changes > Roles > Find candidate roles
+- **Where:** Access Model > Role mining
 - **Run it:** press **Find**
 - **Example:** Groups of identities who share the same access and could become a role.
 - **How to read it:**

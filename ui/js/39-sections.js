@@ -2,15 +2,35 @@
   // Every page lives in exactly one section. An entry is [page, label, marked new].
   var SECTIONS = [
     ['health', 'Health', 'Is everything working today?', [['checks', 'Instant check'], ['warnings', 'Warnings'], ['changed', 'What changed', 1], ['logs', 'Logs']]],
-    ['investigate', 'Investigate', 'Everything about one identity, source, role or request.', [['lookup', 'Identity or source'], ['rolelook', 'Role or access', 1], ['request', 'Request', 1]]],
-    ['reports', 'Reports', 'Lists across the whole tenant, to export or send.', [['reports', 'Library'], ['schedules', 'Schedules'], ['monthly', 'Insights'], ['statements', 'Owner statements', 1]]],
-    ['audit', 'Audit', 'What can I hand to an auditor?', [['sample', 'Sample workbench', 1], ['certs', 'Reviews and evidence'], ['campaign', 'Campaign preview', 1]]],
-    ['changes', 'Changes', 'What would happen before I change something?', [['roles', 'Roles'], ['signoff', 'Compare and sign off', 1], ['golive', 'Go-live checklist', 1], ['apis', 'Deprecated APIs', 1]]],
+    ['investigate', 'Investigate', 'Everything about one identity, source or request.', [['lookup', 'Identity or source'], ['request', 'Request', 1]]],
+    ['reports', 'Reports', 'Lists across the whole tenant, to export or send.', [['reports', 'Report library'], ['schedules', 'Schedules'], ['monthly', 'Monthly insights'], ['statements', 'Owner statements', 1]]],
+    ['audit', 'Audit', 'What can I hand to an auditor?', [['certs', 'Certifications'], ['auwho', 'Who has what'], ['auspeed', 'Speed and history'], ['auevid', 'Evidence pack'], ['sample', 'Sample workbench', 1]]],
+    ['model', 'Access Model', 'Roles and access: what is in them, who has them and why.', [['roles', 'Compare roles'], ['rolelook', 'Role or access lookup', 1], ['rmcomp', 'What is in every role'], ['rmout', 'Access outside roles'], ['rolechg', 'Role change preview'], ['rolemine', 'Role mining']]],
+    ['ready', 'Go-Live Readiness', 'Is this tenant ready to go live?', [['golive', 'Go-live checklist', 1], ['signoff', 'Compare and sign off', 1], ['campaign', 'Campaign preview', 1], ['apis', 'Deprecated APIs', 1]]],
     ['developer', 'Developer', 'Build and test connectors, transforms, workflows and rules.', [['build', 'Test lab'], ['devmake', 'Builders', 1], ['devws', 'Web Services helper', 1], ['devsource', 'Connector review', 1], ['devexplain', 'Explain this', 1], ['devtry', 'Testers', 1]]],
     ['tenant', 'Tenant', 'How this tenant is set up.', [['tenant', 'Overview'], ['docs', 'Architecture document', 1], ['nerm', 'Non-employees']]]
   ];
+  // Some pages share one drawing area: the four Audit pages and two Access Model pages are drawn by the
+  // audit renderer, the three role tools by the roles renderer. name -> [area, tabs or role tab, title, description].
+  var AU_PAGE = {
+    certs: ['Certifications', 'Certification campaigns, what was never reviewed, reassigned reviews, exceptions and separation of duties. Read-only.', ['certs', 'coverage', 'reassigned', 'exceptions', 'sod']],
+    auwho: ['Who has what', 'Unusual access compared with peers, admin accounts and who owns each entitlement. Read-only.', ['outliers', 'adminaccts', 'owners']],
+    auspeed: ['Speed and history', 'How fast access is given and removed, and how identity attributes changed. Read-only.', ['speed', 'leavertimes', 'attrhist']],
+    auevid: ['Evidence pack', 'One download for the auditor, built from the tenant as it is now. Read-only.', ['evidence']],
+    rmcomp: ['What is in every role', 'Every role and access profile with what it contains. Read-only.', ['composition']],
+    rmout: ['Access outside roles', 'Entitlements people hold on their own, not through any role or access profile. Read-only.', ['outmodel']]
+  };
+  var ROLE_PAGE = { roles: ['compare', 'Compare roles'], rolechg: ['impact', 'Role change preview'], rolemine: ['mining', 'Role mining'] };
+  function areaOf(page) { return AU_PAGE[page] ? 'certs' : ROLE_PAGE[page] ? 'roles' : page; }
+  // A link that only knows the tab it wants (from older code) lands on the page that holds that tab.
+  function pageForTab(page) {
+    var k;
+    if (page === 'certs') { for (k in AU_PAGE) if (AU_PAGE[k][2].indexOf(state.au.tab) >= 0) return k; }
+    if (page === 'roles') { for (k in ROLE_PAGE) if (ROLE_PAGE[k][0] === state.roleTab) return k; }
+    return page;
+  }
   // Pages drawn into the shared #xpage box: name -> function (wrap).
-  var SEC_ICON = { health: 'pulse', investigate: 'search', reports: 'file', audit: 'cert', changes: 'sliders', developer: 'code', tenant: 'db' };
+  var SEC_ICON = { health: 'pulse', investigate: 'search', reports: 'file', audit: 'cert', model: 'layers', ready: 'tick', developer: 'code', tenant: 'db' };
   var XPAGES = {};
   function sectionOf(page) {
     for (var i = 0; i < SECTIONS.length; i++) for (var j = 0; j < SECTIONS[i][3].length; j++) if (SECTIONS[i][3][j][0] === page) return SECTIONS[i];
@@ -21,7 +41,9 @@
   }
   function fitSectionBar() {
     var h = 0;
-    ['secbar', 'backbar', 'demo-bar'].forEach(function (id) { if (!$(id).classList.contains('hidden')) h += $(id).offsetHeight; });
+    // The pages of a section sit in a panel on the left on a wide window, and in a row under the top bar on a narrow one.
+    var side = window.innerWidth > 1100;
+    ['backbar', 'demo-bar'].concat(side ? [] : ['secbar']).forEach(function (id) { if (!$(id).classList.contains('hidden')) h += $(id).offsetHeight; });
     document.body.style.setProperty('--head-h', document.querySelector('header').offsetHeight + 'px');
     document.body.style.setProperty('--sec', h + 'px');
   }
@@ -56,9 +78,11 @@
     markSection(page === 'home' ? 'home' : sec ? sec[0] : null);
     bar.textContent = '';
     bar.classList.toggle('hidden', !sec);
+    document.body.classList.toggle('withside', !!sec);
     if (sec) {
+      bar.appendChild(el('div', { className: 'sectitle', text: sec[1] }));
       sec[3].forEach(function (p) {
-        bar.appendChild(el('button', { className: 'secpill' + (p[0] === page ? ' on' : ''), 'aria-pressed': String(p[0] === page), onclick: function () { if (p[0] === 'schedules') state.editing = null; showPage(p[0]); } }, p[1]));
+        bar.appendChild(el('button', { className: 'secpill' + (p[0] === page ? ' on' : ''), 'aria-pressed': String(p[0] === page), onclick: function () { if (p[0] === 'schedules') state.editing = null; showPage(p[0], true); } }, p[1]));
       });
     }
     fitSectionBar();
@@ -77,7 +101,7 @@
     // A section opens on the page last used in it, or on its first page.
     $('side-' + s[0]).addEventListener('click', function () {
       var memo = state.secMemo || (state.secMemo = {});
-      showPage(memo[s[0]] || s[3][0][0]);
+      showPage(memo[s[0]] || s[3][0][0], true);
     });
   });
   function rememberSectionPage(page) {
@@ -165,8 +189,8 @@
     var grid = el('div', { className: 'secgrid', style: 'flex:2' });
     SECTIONS.forEach(function (s) {
       grid.appendChild(el('div', { className: 'seccard' },
-        el('button', { className: 'sechead', onclick: function () { showPage(s[3][0][0]); } }, el('span', { className: 'tic' }, icon(SEC_ICON[s[0]])), el('span', {}, el('h3', { text: s[1] }), el('p', { text: s[2] }))),
-        el('div', { className: 'chips' }, s[3].map(function (p) { return el('button', { className: 'chipbtn', onclick: function () { showPage(p[0]); } }, p[1]); }))));
+        el('button', { className: 'sechead', onclick: function () { showPage(s[3][0][0], true); } }, el('span', { className: 'tic' }, icon(SEC_ICON[s[0]])), el('span', {}, el('h3', { text: s[1] }), el('p', { text: s[2] }))),
+        el('div', { className: 'chips' }, s[3].map(function (p) { return el('button', { className: 'chipbtn', onclick: function () { showPage(p[0], true); } }, p[1]); }))));
     });
     cols.appendChild(grid);
     var att = el('div', { className: 'card', style: 'flex:1;margin:0' });
@@ -190,12 +214,13 @@
   // ---------- Appearance: light or dark, and the accent colour ----------
   // Kept in this browser on this computer only. Nothing about the tenant is stored.
   var ACCENTS = [['blue', 'Electric blue', '#2563eb'], ['emerald', 'Emerald', '#0e9f6e'], ['violet', 'Violet', '#7c3aed'], ['cyan', 'Cyan', '#0891b2'], ['tangerine', 'Tangerine', '#ea6a0c'], ['magenta', 'Magenta', '#d61f7f']];
-  var look = { theme: 'auto', accent: 'blue' };
-  try { var savedLook = JSON.parse(localStorage.getItem('identityscope-look') || '{}'); if (savedLook.theme) look.theme = savedLook.theme; if (savedLook.accent) look.accent = savedLook.accent; } catch (e) { /* no storage: the choice lasts until the page is closed */ }
+  var look = { theme: 'auto', accent: 'blue', text: 'normal' };
+  try { var savedLook = JSON.parse(localStorage.getItem('identityscope-look') || '{}'); if (savedLook.theme) look.theme = savedLook.theme; if (savedLook.accent) look.accent = savedLook.accent; if (savedLook.text === 'large') look.text = 'large'; } catch (e) { /* no storage: the choice lasts until the page is closed */ }
   var prefersDark = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
   function applyLook() {
     var dark = look.theme === 'dark' || (look.theme === 'auto' && prefersDark && prefersDark.matches);
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    document.documentElement.setAttribute('data-text', look.text === 'large' ? 'large' : 'normal');
     document.documentElement.setAttribute('data-accent', ACCENTS.some(function (a) { return a[0] === look.accent; }) ? look.accent : 'blue');
   }
   function saveLook() { applyLook(); try { localStorage.setItem('identityscope-look', JSON.stringify(look)); } catch (e) { /* ignore */ } }
@@ -217,6 +242,10 @@
       box.appendChild(el('div', { className: 'lab', text: 'Accent colour' }));
       box.appendChild(el('div', { className: 'opts' }, ACCENTS.map(function (a) {
         return el('button', { className: 'dot' + (look.accent === a[0] ? ' on' : ''), title: a[1], 'aria-label': a[1], style: 'background:' + a[2], onclick: function () { look.accent = a[0]; saveLook(); draw(); } });
+      })));
+      box.appendChild(el('div', { className: 'lab', text: 'Text size' }));
+      box.appendChild(el('div', { className: 'opts' }, [['normal', 'Normal'], ['large', 'Large']].map(function (t) {
+        return el('button', { className: 'opt' + (look.text === t[0] ? ' on' : ''), onclick: function () { look.text = t[0]; saveLook(); draw(); fitSectionBar(); } }, t[1]);
       })));
       box.appendChild(el('p', { className: 'muted small', style: 'margin:12px 0 0', text: 'Remembered in this browser on this computer. Red, amber and green always mean problem, look and fine.' }));
     };

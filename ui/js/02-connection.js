@@ -59,15 +59,21 @@
     $('app').classList.add('hidden');
     OLD_PAGES.concat(['tenant-page', 'xpage', 'secbar', 'backbar']).forEach(function (p) { $(p).classList.add('hidden'); });
     document.body.style.setProperty('--sec', '0px');
+    document.body.classList.remove('withside');
   }
-  function showPage(name) {
+  function showPage(name, exact) {
+    // exact: the person chose this very page. Otherwise a link that set a tab lands on the page holding it.
+    if (!exact) name = pageForTab(name);
+    if (ROLE_PAGE[name]) state.roleTab = ROLE_PAGE[name][0];
     state.page = name;
+    var page = name;
+    name = areaOf(page);
     $('partner').classList.add('hidden');
     hideAllPages();
-    rememberSectionPage(name);
-    takeBack(name);
-    drawSectionBar(name);
-    if (XPAGES[name]) { $('xpage').classList.remove('hidden'); renderXPage(); return; }
+    rememberSectionPage(page);
+    takeBack(page);
+    drawSectionBar(page);
+    if (XPAGES[page]) { $('xpage').classList.remove('hidden'); renderXPage(); return; }
     $('app').classList.toggle('hidden', name !== 'reports');
     OLD_PAGES.forEach(function (p) { $(p).classList.toggle('hidden', name !== p); });
     if (name === 'home') renderHomePage();

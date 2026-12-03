@@ -122,19 +122,19 @@
     if (p === 'changed') return { adminact: 'wn-adminact', sensitive: 'wn-sensitive', history: 'changes' }[state.x.tabs.changed || 'adminact'];
     if (p === 'request') return { stuckreq: 'wn-stuckreq', trail: 'trail', chain: 'chain' }[state.x.tabs.request || 'stuckreq'];
     if ({ rolelook: 1, sample: 1, campaign: 1, signoff: 1, golive: 1, apis: 1, statements: 1, docs: 1, devws: 1, devsource: 1, devmake: 1, devexplain: 1, devtry: 1 }[p]) return 'x-' + p;
-    if (p === 'certs') return state.au.tab === 'certs' ? 'certs' : state.au.tab;
+    if (AU_PAGE[p]) return state.au.tab === 'certs' ? 'certs' : state.au.tab;
     if (p === 'monthly') return state.inz.tab;
     if (p === 'warnings') return state.wn && state.wn.tab === 'movers' ? 'movers' : 'wn-' + (state.wn ? state.wn.tab : 'ending');
     if (p === 'tenant' && state.tn) {
       var moved = { workflows: 'build-health', transforms: 'build-impact', cmap: 'build-cmap' }[state.tn.tab];
       if (moved) return moved;
     }
-    if (p === 'roles' && state.roleTab === 'mining') return 'mining';
+    if (ROLE_PAGE[p] && state.roleTab === 'mining') return 'mining';
     if (p === 'build') return 'build-' + state.bt.tab;
     if (p === 'nerm') return 'nerm-' + nmState().tab;
     if (p === 'logs') return 'logs-' + lgState().tab;
     if (p === 'tenant' && state.tn && state.tn.tab === 'rules') return 'rules';
-    if (p === 'roles' && state.roleTab === 'impact') return 'build-roles';
+    if (ROLE_PAGE[p] && state.roleTab === 'impact') return 'build-roles';
     if (p === 'lookup') return state.lk.tab === 'ownership' ? 'ownership' : state.lk.tab === 'source' ? 'lookup-source' : 'lookup-person';
     return p;
   }

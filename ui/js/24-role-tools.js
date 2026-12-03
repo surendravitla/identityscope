@@ -28,12 +28,7 @@
     var w = el('div', { className: 'wrap', style: 'max-width:1180px' });
     outer.appendChild(w);
     w.appendChild(el('div', { className: 'rhead', style: 'margin-bottom:4px' }, catIcon('Access model'),
-      el('div', {}, el('h2', { text: 'Role tools' }), el('p', { className: 'desc', text: 'Understand roles before you change them. Read-only: nothing is changed in ISC.' }))));
-    var tabs = el('div', { className: 'tabs' });
-    [['compare', 'Compare roles', 'cols'], ['impact', 'Preview a role change', 'eye'], ['mining', 'Find candidate roles', 'search']].forEach(function (t) {
-      tabs.appendChild(el('button', { className: 'tab' + (state.roleTab === t[0] ? ' active' : ''), onclick: function () { state.roleTab = t[0]; renderRoles(); } }, icon(t[2]), t[1]));
-    });
-    w.appendChild(tabs);
+      el('div', {}, el('h2', { text: (ROLE_PAGE[state.page] || ROLE_PAGE.roles)[1] }), el('p', { className: 'desc', text: { compare: 'See how two to six roles overlap and differ.', impact: 'Who would gain or lose a role if its membership criteria changed.', mining: 'Groups of people who hold the same access: candidates for a role.' }[state.roleTab] + ' Read-only: nothing is changed in ISC.' }))));
     if (state.roleTab === 'compare') renderCompare(w); else if (state.roleTab === 'mining') renderMining(w); else renderImpact(w);
   }
 
