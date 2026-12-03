@@ -26,8 +26,8 @@ A new layout, a set of new pages and a Developer toolkit. Still read-only. One r
 - **A new look you can change.** The accent colour fills the top bar, the panel on the left and a
   dotted band on Home; cards are lightly tinted, and the counts on Home are solid red, amber, green
   and accent tiles. The Appearance button in the top bar switches between light and dark (or
-  follows the computer), offers six accent colours (electric blue is the default) and two text
-  sizes. Text is larger than before throughout. The choice is remembered in the browser on that
+  follows the computer), offers six single colours (electric blue is the default), six colourful
+  gradient themes (Sunset, Ocean, Aurora, Berry, Forest, Midnight) and two text sizes. Text is larger than before throughout. The choice is remembered in the browser on that
   computer. Red, amber and green always mean problem, look and fine.
 - **A way back.** When a link takes you to another page (an item on Home, a line of the go-live
   checklist, a sampled identity, a role, a search result), a bar at the top leads back to where

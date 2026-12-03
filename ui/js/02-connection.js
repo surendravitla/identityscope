@@ -26,7 +26,10 @@
     state.ins = null; state.sd = {}; state.ch = {}; state.rc = {}; state.rq = { days: 90 }; state.mn.data = null; state.ev = { days: 365 };
     state.wn = null;
     state.ct.data = null; state.ow.data = null; state.cp.info = null; state.cp.data = null; state.mr.data = null;
-    $('tenant').textContent = (tenant || '') + (user ? ' · ' + user : '');
+    // The chip shows the short tenant name; the full address is in its tooltip.
+    var shortName = String(tenant || '').replace(/^https?:\/\//, '').replace(/\.api\.[a-z0-9.-]+$/i, '');
+    $('tenant').textContent = shortName + (user ? ' · ' + user : '');
+    $('tenant-chip').title = (tenant || '') + (user ? ' · ' + user : '');
     state.picks = {};
     state.disc = {};
     state.chk.meta = null; state.chk.results = null; state.chk.selected = null;

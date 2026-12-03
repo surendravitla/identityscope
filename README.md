@@ -140,7 +140,7 @@ What the newer pages do:
   cloud rules is not included.
 
 **Appearance.** The slider button in the top bar switches between light and dark (or follows the
-computer) and offers six accent colours and two text sizes. The choice is remembered in the browser on that computer;
+computer) and offers six single colours, six colourful gradient themes and two text sizes. The choice is remembered in the browser on that computer;
 nothing about the tenant is stored with it. **A way back:** when a link takes you to another page,
 a bar at the top leads back to where you were.
 

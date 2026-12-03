@@ -214,6 +214,7 @@
   // ---------- Appearance: light or dark, and the accent colour ----------
   // Kept in this browser on this computer only. Nothing about the tenant is stored.
   var ACCENTS = [['blue', 'Electric blue', '#2563eb'], ['emerald', 'Emerald', '#0e9f6e'], ['violet', 'Violet', '#7c3aed'], ['cyan', 'Cyan', '#0891b2'], ['tangerine', 'Tangerine', '#ea6a0c'], ['magenta', 'Magenta', '#d61f7f']];
+  var THEMES = [['sunset', 'Sunset', 'linear-gradient(100deg,#dd5a0a,#d11a6a 55%,#6d2fd0)'], ['ocean', 'Ocean', 'linear-gradient(100deg,#0b7fc0,#1d5fe0 55%,#4338ca)'], ['aurora', 'Aurora', 'linear-gradient(100deg,#0a8f63,#0889a3 55%,#4f52d9)'], ['berry', 'Berry', 'linear-gradient(100deg,#c81e6a,#8427d6 55%,#4338ca)'], ['forest', 'Forest', 'linear-gradient(100deg,#4d7f0a,#04795a 55%,#0c615b)'], ['midnight', 'Midnight', 'linear-gradient(100deg,#131a3a,#312e81 55%,#6d28d9)']];
   var look = { theme: 'auto', accent: 'blue', text: 'normal' };
   try { var savedLook = JSON.parse(localStorage.getItem('identityscope-look') || '{}'); if (savedLook.theme) look.theme = savedLook.theme; if (savedLook.accent) look.accent = savedLook.accent; if (savedLook.text === 'large') look.text = 'large'; } catch (e) { /* no storage: the choice lasts until the page is closed */ }
   var prefersDark = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
@@ -221,7 +222,7 @@
     var dark = look.theme === 'dark' || (look.theme === 'auto' && prefersDark && prefersDark.matches);
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
     document.documentElement.setAttribute('data-text', look.text === 'large' ? 'large' : 'normal');
-    document.documentElement.setAttribute('data-accent', ACCENTS.some(function (a) { return a[0] === look.accent; }) ? look.accent : 'blue');
+    document.documentElement.setAttribute('data-accent', ACCENTS.concat(THEMES).some(function (a) { return a[0] === look.accent; }) ? look.accent : 'blue');
   }
   function saveLook() { applyLook(); try { localStorage.setItem('identityscope-look', JSON.stringify(look)); } catch (e) { /* ignore */ } }
   applyLook();
@@ -239,9 +240,13 @@
       box.appendChild(el('div', { className: 'opts' }, [['light', 'Light'], ['dark', 'Dark'], ['auto', 'Same as this computer']].map(function (t) {
         return el('button', { className: 'opt' + (look.theme === t[0] ? ' on' : ''), onclick: function () { look.theme = t[0]; saveLook(); draw(); } }, t[1]);
       })));
-      box.appendChild(el('div', { className: 'lab', text: 'Accent colour' }));
+      box.appendChild(el('div', { className: 'lab', text: 'One colour' }));
       box.appendChild(el('div', { className: 'opts' }, ACCENTS.map(function (a) {
         return el('button', { className: 'dot' + (look.accent === a[0] ? ' on' : ''), title: a[1], 'aria-label': a[1], style: 'background:' + a[2], onclick: function () { look.accent = a[0]; saveLook(); draw(); } });
+      })));
+      box.appendChild(el('div', { className: 'lab', text: 'Colourful themes' }));
+      box.appendChild(el('div', { className: 'opts' }, THEMES.map(function (a) {
+        return el('button', { className: 'dot wide' + (look.accent === a[0] ? ' on' : ''), title: a[1], 'aria-label': a[1], style: 'background:' + a[2], onclick: function () { look.accent = a[0]; saveLook(); draw(); } });
       })));
       box.appendChild(el('div', { className: 'lab', text: 'Text size' }));
       box.appendChild(el('div', { className: 'opts' }, [['normal', 'Normal'], ['large', 'Large']].map(function (t) {
