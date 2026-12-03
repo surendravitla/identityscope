@@ -20,7 +20,8 @@ A new layout, a set of new pages and a Developer toolkit. Still read-only. One r
   (transform or workflow JSON in plain words) and **Testers** (regular expression, date pattern,
   search query). Builders produce text to copy; nothing is created in ISC. Two read endpoints are
   new on the allow-list: source schemas and the workflow library.
-- **A new look you can change.** A calm neutral page with one accent colour and no white areas.
+- **A new look you can change.** The accent colour fills the top bar and a dotted band on Home, with solid red, amber,
+  green and accent tiles for the counts of the last instant check.
   The Appearance button in the top bar switches between light and dark (or follows the computer)
   and offers six accent colours; electric blue is the default. The choice is remembered in the
   browser on that computer. Red, amber and green always mean problem, look and fine.

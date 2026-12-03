@@ -117,7 +117,8 @@ describe('API credentials', () => {
 
   it('shows the token expiry in the Health check', async () => {
     const text = await runDoctor(t, '9.9.9', 'test-client');
-    assert.match(text, /Token in use: expires \d{4}-\d\d-\d\d \(in \d+ days?\)/);
+    // The mock tenant lives on a fixed day and the health check reads the real clock, so after that day the token shows as expired.
+    assert.match(text, /Token in use: (expires \d{4}-\d\d-\d\d \(in \d+ days?\)|expired \d+ days? ago \(\d{4}-\d\d-\d\d\))/);
   });
 
   it('serves the page data and the header warning', async () => {

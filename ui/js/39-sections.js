@@ -137,17 +137,19 @@
   function renderHomePage() {
     var w = $('home');
     w.textContent = '';
+    var band = el('div', { className: 'homeband' });
+    w.appendChild(band);
     var body = el('div', { className: 'homein' });
     w.appendChild(body);
     var hour = new Date().getHours();
-    body.appendChild(el('div', { className: 'hometop' },
+    band.appendChild(el('div', { className: 'hometop' },
       el('div', { style: 'flex:1;min-width:280px' }, el('h1', { text: hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening' }),
         el('div', { className: 'muted', text: ($('tenant').textContent || 'Your tenant') + ' · read-only · nothing in your tenant is ever changed' + (state.demo ? ' · demo tenant, all data is made up' : '') }),
         el('button', { className: 'bigfind', onclick: function () { openFinder(); } }, icon('search'), 'Search an identity, a page or a report (Ctrl K)')),
       el('button', { className: 'btn primary', onclick: function () { showPage('checks'); } }, icon('pulse'), 'Run the instant check')));
     var tiles = el('div', { className: 'hometiles' });
     body.appendChild(tiles);
-    var tile = function (value, label, kind, ico) { return el('button', { className: 'hometile', onclick: function () { showPage('checks'); } }, el('span', { className: 'tic ' + kind }, icon(ico)), el('span', {}, el('b', { text: value }), el('span', { className: 'l', text: label }))); };
+    var tile = function (value, label, kind, ico) { return el('button', { className: 'hometile ' + (kind || 'acc'), onclick: function () { showPage('checks'); } }, el('span', { className: 'tic ' + kind }, icon(ico)), el('span', {}, el('b', { text: value }), el('span', { className: 'l', text: label }))); };
     var drawTiles = function (h) {
       tiles.textContent = '';
       var bad = 0, warn = 0;

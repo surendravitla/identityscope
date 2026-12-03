@@ -470,3 +470,43 @@ header{gap:6px;padding:0 16px}
 nav#nav .navbtn{padding:7px 10px;font-size:14px}
 header .hbtn{padding:6px 10px}
 @media (max-width:1700px){.findbox kbd{display:none}}
+
+/* ---- colour: the accent fills the top bar and the Home band; solid colour tiles ---- */
+:root{--solid:#2563eb;--solid2:#173fa8;--on-solid:#fff;--on-solid2:#dbe6ff;--t-bad:#c0392b;--t-warn:#c77d0a;--t-ok:#1f8a55;
+  --bg:#eef1f6;--panel:#fff;--sunken:#e9edf5;--line:#d3daea;--line2:#bcc6dc;--text:#14203a;--text2:#33405e;--muted:#55617d;--faint:#66728c;--head:var(--solid)}
+html[data-accent=emerald]{--solid:#0b7a55;--solid2:#075239;--on-solid2:#d5f1e5;--bg:#eef4f1;--sunken:#e6efea;--line:#d0dfd8;--line2:#b6cbc1}
+html[data-accent=violet]{--solid:#6d35d9;--solid2:#4c22a0;--on-solid2:#e6dcfb;--bg:#f1eff7;--sunken:#eae6f4;--line:#d9d3ea;--line2:#c3badb}
+html[data-accent=tangerine]{--solid:#c2570c;--solid2:#8f3f08;--on-solid2:#fbe3d0;--bg:#f6f1ec;--sunken:#f0e9e1;--line:#e4d8cc;--line2:#d1c1b0}
+html[data-accent=magenta]{--solid:#bd1a72;--solid2:#8a1253;--on-solid2:#fad9ea;--bg:#f6eff3;--sunken:#f0e6ec;--line:#e6d4de;--line2:#d4bccb}
+html[data-accent=cyan]{--solid:#0b7790;--solid2:#075567;--on-solid2:#d3eef5;--bg:#edf3f5;--sunken:#e4edf0;--line:#cfdde2;--line2:#b5c9d0}
+html[data-theme=dark]{--bg:#16181d;--panel:#22252c;--sunken:#1b1e24;--line:#343842;--line2:#474c58;--text:#f1f2f5;--text2:#d0d3da;--muted:#a2a7b3;--faint:#989dab;
+  --t-bad:#a8322a;--t-warn:#a5680c;--t-ok:#1b7449;--head:var(--solid2)}
+html[data-theme=dark]{--band:color-mix(in srgb,var(--solid2) 72%,#000)}
+:root{--band:var(--solid2)}
+header{background:var(--head);color:var(--on-solid);border-bottom-color:transparent}
+.brand{color:#fff}
+.logo{background:#fff;color:var(--solid)}
+nav#nav .navbtn{color:var(--on-solid2)}
+nav#nav .navbtn:hover{background:rgba(255,255,255,.14);color:#fff}
+nav#nav .navbtn.active{background:rgba(255,255,255,.22);color:#fff}
+header .hbtn,header .tenant,.findbox{border-color:rgba(255,255,255,.35);color:var(--on-solid2);background:transparent}
+header .hbtn:hover,.findbox:hover{background:rgba(255,255,255,.14);color:#fff}
+header #btn-partner-nav{background:#fff;color:var(--solid);border-color:#fff}
+header #btn-partner-nav:hover{background:#fff;filter:brightness(.95)}
+header .calls{color:var(--on-solid2)}
+.findbox kbd{border-color:rgba(255,255,255,.35);color:var(--on-solid2)}
+.homeband{background-color:var(--band);background-image:radial-gradient(rgba(255,255,255,.16) 1.6px,transparent 1.7px);background-size:22px 22px;padding:28px 0 72px}
+.homeband .hometop{max-width:1300px;margin:0 auto;padding:0 28px}
+.homeband h1{color:#fff}
+.homeband .muted{color:var(--on-solid2)}
+.homeband .bigfind{border:0;background:#fff;color:#55617d}
+.homeband .btn.primary{background:#fff;color:var(--solid2);border-color:#fff;font-weight:700}
+.homein{padding-top:0}
+.hometiles{margin-top:-46px;position:relative}
+.hometile{border:0;color:#fff;background:var(--solid);box-shadow:0 6px 18px rgba(10,20,50,.16)}
+.hometile.bad{background:var(--t-bad)}.hometile.warn{background:var(--t-warn)}.hometile.ok{background:var(--t-ok)}
+.hometile:hover{filter:brightness(1.07)}
+.hometile span.l{color:rgba(255,255,255,.92)}
+.hometile .tic,.hometile .tic.bad,.hometile .tic.warn,.hometile .tic.ok{background:rgba(255,255,255,.22);color:#fff}
+.seccard .tic,.xhead .tic{background:var(--solid);color:#fff}
+html[data-theme=dark] .homeband .bigfind{background:var(--panel);color:var(--muted)}
