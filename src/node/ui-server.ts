@@ -871,7 +871,8 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       const r = registry();
       const history = new History(join(home, 'history.json'));
       return send(res, 200, {
-        tenants: r.list().map((t) => ({ ...t, hasSecret: r.hasSecret(t.id) })),
+        tenants: r.list().map((t) => ({ ...t, hasSecret: r.hasSecret(t.id), saved: r.isSaved(t.id) })),
+        savedSecrets: Object.keys(readSecrets(home)).length,
         lastKnown: lastKnown(r, history),
         lastRun: partnerLast,
         checks: CHECKS.filter((c) => readOverviewChecks(home).includes(c.id)).map((c) => ({ id: c.id, label: c.label, unit: c.unit })),
@@ -888,14 +889,21 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       saveSettings({ ...readSettings(), overviewChecks: same ? undefined : ids });
       return send(res, 200, { checks: readOverviewChecks(home) });
     }
+    if (route === 'POST /api/secrets/forget') {
+      // Removes every saved secret: tenant secrets, the tenant for automatic runs, the mail password and chat addresses.
+      const names = Object.keys(readSecrets(home));
+      if (names.length) writeSecrets(Object.fromEntries(names.map((n) => [n, undefined])), home);
+      log(`saved secrets removed: ${names.length}`);
+      return send(res, 200, { removed: names.length });
+    }
     if (route === 'POST /api/tenants') {
       const b = await readJson(req);
-      const input = { name: String(b['name'] ?? ''), baseUrl: String(b['baseUrl'] ?? '').trim(), clientId: String(b['clientId'] ?? '').trim(), clientSecret: String(b['clientSecret'] ?? '').trim(), notes: b['notes'] === undefined ? undefined : String(b['notes']) };
+      const input = { name: String(b['name'] ?? ''), baseUrl: String(b['baseUrl'] ?? '').trim(), clientId: String(b['clientId'] ?? '').trim(), clientSecret: String(b['clientSecret'] ?? '').trim(), notes: b['notes'] === undefined ? undefined : String(b['notes']), save: b['save'] === true };
       if (!input.baseUrl || !input.clientId || !input.clientSecret) throw new HttpProblem(400, 'Enter the tenant, client ID and client secret.');
       const note = await testTenant(input);
       try {
         const entry = registry().add(input);
-        log(`all tenants: added tenant ${entry.name}`);
+        log(`all tenants: added tenant ${entry.name} (${input.save ? 'saved on this computer' : 'this session only'})`);
         return send(res, 200, { tenant: entry, note });
       } catch (e) {
         throw new HttpProblem(400, (e as Error).message);
@@ -928,7 +936,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
           note = await testTenant(next);
         }
         try {
-          const entry = r.update(id!, { name: b['name'] === undefined ? undefined : String(b['name']), baseUrl: next.baseUrl, clientId: next.clientId, clientSecret: secret || undefined, notes: b['notes'] === undefined ? undefined : String(b['notes']) });
+          const entry = r.update(id!, { name: b['name'] === undefined ? undefined : String(b['name']), baseUrl: next.baseUrl, clientId: next.clientId, clientSecret: secret || undefined, save: typeof b['save'] === 'boolean' ? b['save'] : undefined, notes: b['notes'] === undefined ? undefined : String(b['notes']) });
           return send(res, 200, { tenant: entry, note });
         } catch (e) {
           throw new HttpProblem(400, (e as Error).message);

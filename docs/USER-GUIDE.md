@@ -1,6 +1,6 @@
 # IdentityScope user guide
 
-Version 0.28.12. This guide lists every screen and report, where to find it, how to run it, an
+Version 0.29.0. This guide lists every screen and report, where to find it, how to run it, an
 example of what you get, how to read it and what to do next. It is built from the same help text
 the tool shows under **? Help**, so it matches what you see.
 
@@ -47,7 +47,7 @@ IdentityScope only reads from Identity Security Cloud. It never changes anything
 
 ## How every screen works
 
-1. Open the section from the menu on the left, then the page in the row at the top, then the tab (the path is given with each feature below).
+1. Open the section from the bar at the top, then the page in the row under it, then the tab (the path is given with each feature below).
 2. Set the options next to the button (period, source, attribute).
 3. Press the blue button. A progress line shows what is being read. Large tenants take longer; you can open other tabs meanwhile.
 4. Read the numbers at the top, then the table. Yellow notes say what the result is based on and what was left out.

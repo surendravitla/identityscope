@@ -983,6 +983,9 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
           return reply(200, FORM_DEFINITIONS);
       }
       if (url.pathname === '/password-policies/v1' && req.headers['x-sailpoint-experimental'] !== 'true') return reply(400, { messages: [{ text: "Experimental Header 'X-SailPoint-Experimental' is missing or invalid." }] });
+      // Like ISC: roles and access profiles cannot be sorted by ID.
+      if ((url.pathname === '/roles/v1' || url.pathname === '/access-profiles/v1') && !/^-?(name|created|modified)$/.test(url.searchParams.get('sorters') ?? 'name'))
+        return reply(400, { messages: [{ text: `Invalid sort properties: "${url.searchParams.get('sorters')}". Supported properties are "[name, created, modified]"..` }] });
       if (CONFIG_LISTS[url.pathname]) return list(CONFIG_LISTS[url.pathname]!);
       const runs = /^\/workflows\/v1\/([^/]+)\/executions$/.exec(url.pathname);
       // Like ISC: pages above a size are refused as "too much data" (EXECUTIONS.maxPage), and with

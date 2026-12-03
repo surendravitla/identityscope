@@ -19,6 +19,7 @@
   }
   function fitSectionBar() {
     var bar = $('secbar');
+    document.body.style.setProperty('--head', document.querySelector('header').offsetHeight + 'px');
     document.body.style.setProperty('--sec', ((bar.classList.contains('hidden') ? 0 : bar.offsetHeight) + $('demo-bar').offsetHeight) + 'px');
   }
   function drawSectionBar(page) {
@@ -27,7 +28,6 @@
     bar.textContent = '';
     bar.classList.toggle('hidden', !sec);
     if (sec) {
-      bar.appendChild(el('h2', { text: sec[1] }));
       sec[3].forEach(function (p) {
         bar.appendChild(el('button', { className: 'secpill' + (p[0] === page ? ' on' : ''), 'aria-pressed': String(p[0] === page), onclick: function () { if (p[0] === 'schedules') state.editing = null; showPage(p[0]); } }, p[1]));
       });
@@ -76,7 +76,7 @@
     return { score: Math.round(100 - lost * 100 / n), checks: n, last: last, why: why };
   }
   function scoreRing(score) {
-    var r = 52, c = 2 * Math.PI * r, color = score >= 80 ? '#12a3ae' : score >= 60 ? '#d97706' : '#b42318';
+    var r = 52, c = 2 * Math.PI * r, color = score >= 80 ? '#1e40af' : score >= 60 ? '#d97706' : '#b42318';
     var ns = 'http://www.w3.org/2000/svg';
     var svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('viewBox', '0 0 124 124'); svg.setAttribute('width', '124'); svg.setAttribute('height', '124');
@@ -103,50 +103,59 @@
   }
 
   // ---------- Home ----------
+  // Where the "Open" of a check on Home and a "Show" of the go-live checklist lead: the exact tab.
+  function jump(page, set) { return function () { if (set) set(); showPage(page); }; }
   function renderHomePage() {
     var w = $('home');
     w.textContent = '';
-    var wrap = el('div', { className: 'wrap' });
-    w.appendChild(wrap);
-    var builtins = (state.reports || []).filter(function (r) { return !r.custom; }).length;
-    wrap.appendChild(el('div', { className: 'hero' },
-      el('h2', { text: 'Welcome to IdentityScope' }),
-      el('p', { text: 'One-click answers about your SailPoint Identity Security Cloud tenant' + (state.demo ? ' (this is the demo tenant: all data is made up).' : '.') }),
-      el('div', { className: 'hero-stats' },
-        el('div', {}, el('b', { text: String(builtins || 48) }), 'ready-made reports'),
-        el('div', {}, el('b', { text: 'Read-only' }), 'nothing changes in ISC'),
-        el('span', { style: 'flex:1' }),
-        el('button', { className: 'btn', style: 'align-self:center', onclick: function () { showPage('checks'); } }, icon('pulse'), 'Run the instant check'),
-        el('button', { className: 'btn', style: 'align-self:center', onclick: function () { openFinder(); } }, icon('search'), 'Search'))));
-    var top = el('div');
-    wrap.appendChild(top);
+    var band = el('div', { className: 'homeband' }, el('div', { className: 'homein' },
+      el('h1', { text: 'Home' }),
+      el('p', { text: ($('tenant').textContent || 'Your tenant') + ' · read-only · nothing in your tenant is ever changed' + (state.demo ? ' · demo tenant, all data is made up' : '') }),
+      el('button', { className: 'bigfind', onclick: function () { openFinder(); } }, icon('search'), 'Search an identity, a page or a report (Ctrl K)')));
+    w.appendChild(band);
+    var body = el('div', { className: 'homein', style: 'padding-bottom:28px' });
+    w.appendChild(body);
+    var tiles = el('div', { className: 'hometiles' });
+    body.appendChild(tiles);
+    var tile = function (value, label, cls) { return el('button', { className: 'hometile', onclick: function () { showPage('checks'); } }, el('b', { className: cls || '', text: value }), el('span', { text: label })); };
+    var drawTiles = function (h, m) {
+      tiles.textContent = '';
+      var bad = 0, warn = 0;
+      if (h) h.why.forEach(function (x) { if (x.status === 'bad') bad++; else warn++; });
+      tiles.appendChild(tile(h ? String(bad) : '—', bad === 1 ? 'problem' : 'problems', h && bad ? 'neg' : ''));
+      tiles.appendChild(tile(h ? String(warn) : '—', 'to look at', h && warn ? 'warnc' : ''));
+      tiles.appendChild(tile(h ? String(h.checks - bad - warn) : '—', 'checks fine', h ? 'pos' : ''));
+      tiles.appendChild(tile(h ? ago(h.last) : 'Not run yet', 'last instant check', ''));
+    };
+    drawTiles(null);
+    var cols = el('div', { className: 'homecols' });
+    body.appendChild(cols);
+    var grid = el('div', { className: 'secgrid', style: 'flex:2' });
+    SECTIONS.forEach(function (s) {
+      grid.appendChild(el('div', { className: 'seccard' },
+        el('button', { className: 'sechead', onclick: function () { showPage(s[3][0][0]); } }, el('h3', {}, el('span', { className: 'secic', text: s[1].charAt(0) }), s[1]), el('p', { text: s[2] })),
+        el('div', { className: 'chips' }, s[3].map(function (p) { return el('button', { className: 'chipbtn', onclick: function () { showPage(p[0]); } }, p[1]); }))));
+    });
+    cols.appendChild(grid);
+    var att = el('div', { className: 'card', style: 'flex:1;margin:0' });
+    cols.appendChild(att);
+    var runBtn = function () { return el('button', { className: 'btn primary', style: 'margin-top:12px', onclick: function () { showPage('checks'); } }, icon('pulse'), 'Run the instant check'); };
+    att.appendChild(el('b', { style: 'font-size:16px', text: 'Needs attention today' }));
+    att.appendChild(el('p', { className: 'muted', style: 'margin:6px 0 0', text: 'Run the instant check to see what needs attention.' }));
+    att.appendChild(runBtn());
     api('/api/checks').then(function (m) {
       var h = healthScore(m);
-      if (!h) {
-        top.appendChild(el('div', { className: 'banner idle', style: 'margin-bottom:18px' }, el('b', { text: 'Start with the instant check' }), el('span', { text: 'It gives this tenant a health score and shows what needs attention today.' }), el('span', { style: 'flex:1' }),
-          el('button', { className: 'btn sm primary', onclick: function () { showPage('checks'); } }, icon('pulse'), 'Run it now')));
-        return;
-      }
-      var att = el('div', { className: 'card', style: 'flex:2 1 380px;margin:0' }, el('div', { className: 'lab', text: h.why.length ? 'Needs attention today' : 'Nothing needs attention' }));
-      h.why.slice(0, 4).forEach(function (x) {
-        att.appendChild(el('button', { className: 'lrow linkrow', onclick: function () { state.chk.selected = x.id; showPage('checks'); } },
+      if (!h) return;
+      drawTiles(h, m);
+      att.textContent = '';
+      att.appendChild(el('b', { style: 'font-size:16px', text: h.why.length ? 'Needs attention today' : 'Nothing needs attention' }));
+      h.why.slice(0, 6).forEach(function (x) {
+        att.appendChild(el('button', { className: 'lrow linkrow', onclick: jump('checks', function () { state.chk.selected = x.id; }) },
           el('span', {}, el('b', { className: x.status === 'bad' ? 'neg' : 'warnc', text: x.value === null || x.value === undefined ? '' : fmtNum(x.value) + ' ' }), x.label), el('span', { className: 'go', text: 'Open' })));
       });
       if (!h.why.length) att.appendChild(el('p', { className: 'muted', style: 'margin:6px 0 0', text: 'Every check from the last run is within its limits.' }));
-      top.appendChild(el('div', { style: 'display:flex;flex-wrap:wrap;gap:16px;margin-bottom:20px' }, scoreCard(h, false), att));
+      att.appendChild(runBtn());
     }).catch(function () {});
-    wrap.appendChild(el('h3', { className: 'h-sec', text: 'Where do you want to go?' }));
-    var grid = el('div', { className: 'secgrid' });
-    SECTIONS.forEach(function (s) {
-      grid.appendChild(el('div', { className: 'seccard' },
-        el('button', { className: 'sechead', onclick: function () { showPage(s[3][0][0]); } }, el('h3', { text: s[1] }), el('p', { text: s[2] })),
-        el('div', { className: 'chips' }, s[3].map(function (p) {
-          return el('button', { className: 'chipbtn' + (p[2] ? ' new' : ''), onclick: function () { showPage(p[0]); } }, p[1]);
-        }))));
-    });
-    wrap.appendChild(grid);
-    wrap.appendChild(el('p', { className: 'muted small', style: 'margin-top:14px', text: 'Several tenants? "All tenants" at the top right shows the daily checks of each one side by side.' }));
   }
-
   // Lets a test or a bookmark open a page by name.
   window.__go = function (p) { showPage(p); };

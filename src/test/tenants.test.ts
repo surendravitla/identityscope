@@ -30,7 +30,7 @@ describe('tenant list', () => {
   it('keeps names in tenants.json and each secret only in the owner-only secrets file', () => {
     const home = mkdtempSync(join(tmpdir(), 'iscr-tn-'));
     const r = new TenantRegistry(home);
-    const a = r.add({ name: 'Acme Corp', baseUrl: acme.url, clientId: 'test-client', clientSecret: 'test-secret', notes: 'renewal in June' });
+    const a = r.add({ name: 'Acme Corp', baseUrl: acme.url, clientId: 'test-client', clientSecret: 'test-secret', notes: 'renewal in June', save: true });
     assert.match(a.id, /^[A-Z0-9]{8}$/);
     const file = readFileSync(join(home, 'tenants.json'), 'utf8');
     assert.equal(file.includes('test-secret'), false, 'no secret in the list');
@@ -40,7 +40,7 @@ describe('tenant list', () => {
     assert.throws(() => r.add({ name: 'Acme again', baseUrl: acme.url, clientId: 'x', clientSecret: 'y' }), /already in the list/);
     assert.throws(() => r.add({ name: '', baseUrl: 'acme', clientId: 'x', clientSecret: 'y' }), /name/);
     assert.throws(() => r.add({ name: 'Plain', baseUrl: 'http://evil.example.com', clientId: 'x', clientSecret: 'y' }), /Enter the tenant/, 'only https (or this computer, for tests)');
-    const b = r.add({ name: 'Globex', baseUrl: 'globex', clientId: 'c', clientSecret: 's' });
+    const b = r.add({ name: 'Globex', baseUrl: 'globex', clientId: 'c', clientSecret: 's', save: true });
     assert.equal(r.get(b.id)!.baseUrl, 'https://globex.api.identitynow.com');
     r.update(b.id, { name: 'Globex Inc', clientSecret: 'new-secret' });
     assert.equal(r.get(b.id)!.name, 'Globex Inc');
@@ -161,5 +161,34 @@ describe('partner screen', () => {
     assert.equal((await call(`/api/tenants/${id}`, 'DELETE')).status, 200);
     assert.equal(((await call('/api/tenants')).data['tenants'] as unknown[]).length, 1);
     assert.equal((await call('/api/tenants/ZZZZZZZZ', 'DELETE')).status, 404);
+  });
+});
+
+describe('a tenant is kept for this session only unless saving is chosen', () => {
+  it('writes nothing to this computer without the tick, and moves on and off disk with it', async () => {
+    const { existsSync, readdirSync } = await import('node:fs');
+    const home = mkdtempSync(join(tmpdir(), 'iscr-session-'));
+    const r = new TenantRegistry(home);
+    const t = r.add({ name: 'Acme Corp', baseUrl: 'acme', clientId: 'cid', clientSecret: 'only-in-memory' });
+    assert.deepEqual(readdirSync(home), [], 'no file at all: not the name, the address, the client ID or the secret');
+    assert.equal(r.isSaved(t.id), false);
+    assert.equal(r.hasSecret(t.id), true);
+    assert.equal(new TenantRegistry(home).credentials(t.id)?.clientSecret, 'only-in-memory', 'usable until the program closes');
+    assert.equal(r.list().length, 1);
+
+    // Ticking the box later stores it; unticking takes it off the computer again.
+    r.update(t.id, { save: true });
+    assert.equal(r.isSaved(t.id), true);
+    assert.ok(existsSync(join(home, 'tenants.json')));
+    assert.equal(Object.values(readSecrets(home)).includes('only-in-memory'), true);
+    assert.equal(readFileSync(join(home, 'secrets.json'), 'utf8').includes('only-in-memory'), false, 'encrypted on disk');
+    r.update(t.id, { save: false });
+    assert.equal(r.isSaved(t.id), false);
+    assert.deepEqual(Object.keys(readSecrets(home)), []);
+    assert.equal(readFileSync(join(home, 'tenants.json'), 'utf8').includes('Acme'), false);
+    assert.equal(r.credentials(t.id)?.clientSecret, 'only-in-memory');
+
+    assert.equal(r.remove(t.id), true);
+    assert.equal(r.list().length, 0);
   });
 });

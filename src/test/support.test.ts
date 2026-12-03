@@ -31,7 +31,7 @@ describe('support file', () => {
   it('describes the setup without any secret or customer detail', () => {
     const home = mkdtempSync(join(tmpdir(), 'iscr-sup-'));
     writeSecrets({ ISC_CLIENT_SECRET: 'super-secret-value' }, home);
-    new TenantRegistry(home).add({ name: 'Acme Corp', baseUrl: 'https://acme.api.identitynow.com', clientId: 'cid-1', clientSecret: 'tenant-secret-value' });
+    new TenantRegistry(home).add({ name: 'Acme Corp', baseUrl: 'https://acme.api.identitynow.com', clientId: 'cid-1', clientSecret: 'tenant-secret-value', save: true });
     writeFileSync(join(home, 'settings.json'), JSON.stringify({ signIn: { baseUrl: 'https://globex.api.identitynow.com', clientId: 'oauth-client-9' }, sod: [{ name: 'x' }], checks: { 'va-clusters': { warn: 1 } } }));
     writeFileSync(join(home, 'schedules.yaml'), 'jobs:\n  - name: daily-instant-check\n    report: "@instant-check"\n    sendWhen: new\n    webhook:\n      url: env:TEAMS\n');
     mkdirSync(join(home, 'logs'));

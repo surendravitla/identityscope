@@ -40,14 +40,34 @@ const ID = /^[A-Z0-9]{8}$/;
 const MAX_TENANTS = 500;
 const secretName = (id: string) => `ISC_TENANT_${id}_SECRET`;
 
+/**
+ * Tenants added without "save on this computer": kept in memory only, until the program closes.
+ * Nothing about them is written to disk, not the name, the address, the client ID or the secret.
+ */
+const sessionOnly = new Map<string, Map<string, { entry: TenantEntry; secret: string }>>();
+
 export class TenantRegistry {
   private readonly file: string;
+  private get session(): Map<string, { entry: TenantEntry; secret: string }> {
+    let m = sessionOnly.get(this.home);
+    if (!m) sessionOnly.set(this.home, (m = new Map()));
+    return m;
+  }
 
   constructor(private readonly home: string) {
     this.file = join(home, 'tenants.json');
   }
 
   list(): TenantEntry[] {
+    return [...this.saved(), ...[...this.session.values()].map((x) => x.entry)];
+  }
+
+  /** Whether the tenant and its secret are stored on this computer (false: this session only). */
+  isSaved(id: string): boolean {
+    return !this.session.has(id);
+  }
+
+  private saved(): TenantEntry[] {
     if (!existsSync(this.file)) return [];
     try {
       const d = JSON.parse(readFileSync(this.file, 'utf8')) as { tenants?: TenantEntry[] };
@@ -63,40 +83,62 @@ export class TenantRegistry {
 
   /** Whether a secret is saved for this tenant (the secret itself is never returned). */
   hasSecret(id: string): boolean {
-    return Boolean(readSecrets(this.home)[secretName(id)]);
+    return this.session.has(id) || Boolean(readSecrets(this.home)[secretName(id)]);
   }
 
   credentials(id: string): TenantCredentials | undefined {
     const t = this.get(id);
-    const secret = readSecrets(this.home)[secretName(id)];
+    const secret = this.session.get(id)?.secret ?? readSecrets(this.home)[secretName(id)];
     return t && secret ? { baseUrl: t.baseUrl, clientId: t.clientId, clientSecret: secret } : undefined;
   }
 
-  add(input: { name: string; baseUrl: string; clientId: string; clientSecret: string; notes?: string }, now = new Date()): TenantEntry {
+  /** `save: true` stores the tenant and its secret on this computer; otherwise it lives in memory until the program closes. */
+  add(input: { name: string; baseUrl: string; clientId: string; clientSecret: string; notes?: string; save?: boolean }, now = new Date()): TenantEntry {
     const list = this.list();
     if (list.length >= MAX_TENANTS) throw new Error(`At most ${MAX_TENANTS} tenants.`);
-    const entry = validate({ ...input, id: newId(list), added: now.toISOString() });
+    const { save, ...fields } = input;
+    const entry = validate({ ...fields, id: newId(list), added: now.toISOString() });
     if (!input.clientSecret) throw new Error('Enter the client secret.');
     if (list.some((t) => t.baseUrl === entry.baseUrl)) throw new Error('This tenant is already in the list.');
+    if (save !== true) {
+      this.session.set(entry.id, { entry, secret: input.clientSecret });
+      return entry;
+    }
     writeSecrets({ [secretName(entry.id)]: input.clientSecret }, this.home);
-    this.save([...list, entry]);
+    this.save([...this.saved(), entry]);
     return entry;
   }
 
-  update(id: string, input: { name?: string; baseUrl?: string; clientId?: string; clientSecret?: string; notes?: string }): TenantEntry {
-    const list = this.list();
-    const i = list.findIndex((t) => t.id === id);
-    if (i < 0) throw new Error('Unknown tenant.');
-    const entry = validate({ ...list[i]!, ...strip(input) });
-    if (list.some((t, j) => j !== i && t.baseUrl === entry.baseUrl)) throw new Error('Another entry already uses this tenant.');
-    if (input.clientSecret) writeSecrets({ [secretName(id)]: input.clientSecret }, this.home);
-    list[i] = entry;
-    this.save(list);
+  update(id: string, input: { name?: string; baseUrl?: string; clientId?: string; clientSecret?: string; notes?: string; save?: boolean }): TenantEntry {
+    const all = this.list();
+    const before = all.find((t) => t.id === id);
+    if (!before) throw new Error('Unknown tenant.');
+    const { save, ...fields } = input;
+    const entry = validate({ ...before, ...strip(fields) });
+    if (all.some((t) => t.id !== id && t.baseUrl === entry.baseUrl)) throw new Error('Another entry already uses this tenant.');
+    const wasSaved = this.isSaved(id);
+    const secret = input.clientSecret || this.credentials(id)?.clientSecret || '';
+    const toDisk = save === undefined ? wasSaved : save;
+    if (toDisk) {
+      if (!secret) throw new Error('Enter the client secret.');
+      if (input.clientSecret || !wasSaved) writeSecrets({ [secretName(id)]: secret }, this.home);
+      this.session.delete(id);
+      this.save([...this.saved().filter((t) => t.id !== id), entry]);
+    } else {
+      if (wasSaved) {
+        // Taken off the computer: the list entry and the secret are removed from disk.
+        writeSecrets({ [secretName(id)]: undefined }, this.home);
+        this.save(this.saved().filter((t) => t.id !== id));
+      }
+      if (secret) this.session.set(id, { entry, secret });
+      else this.session.delete(id);
+    }
     return entry;
   }
 
   remove(id: string): boolean {
-    const list = this.list();
+    if (this.session.delete(id)) return true;
+    const list = this.saved();
     const left = list.filter((t) => t.id !== id);
     if (left.length === list.length) return false;
     writeSecrets({ [secretName(id)]: undefined }, this.home);

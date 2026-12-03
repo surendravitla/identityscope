@@ -25,7 +25,7 @@
     var back = $('nav').classList.contains('hidden')
       ? el('button', { className: 'btn', onclick: function () { hidePartner(); api('/api/state').then(showConnect); } }, icon('logout'), 'Back to sign-in')
       : el('button', { className: 'btn', onclick: function () { hidePartner(); showPage('home'); } }, 'Back to ' + ($('tenant').textContent || 'the tenant'));
-    pageHead(w, 'db', '#0e7c66', '#e3f5f0', 'All tenants', 'The instant check of all your tenants in one place: sandbox, QA and production of one company, or the tenants of every customer a partner looks after. Read-only: each tenant uses its own credentials, kept only on this computer.', back);
+    pageHead(w, 'db', '#0e7c66', '#e3f5f0', 'All tenants', 'The instant check of all your tenants in one place: sandbox, QA and production of one company, or the tenants of every customer a partner looks after. Read-only: each tenant uses its own credentials, kept for this session unless you choose to save them on this computer.', back);
     if (!P.data) { w.appendChild(el('div', { className: 'progress' }, el('span', { className: 'spinner' }), 'Loading...')); loadPartner().then(renderPartner).catch(function (e) { w.appendChild(el('div', { className: 'error', text: errorText(e) })); }); return; }
     var d = P.data;
     var R = state.ptRun;
@@ -34,6 +34,14 @@
     only.addEventListener('change', function () { P.only = only.checked; renderPartner(); });
     w.appendChild(el('div', { className: 'bar', style: 'margin-bottom:14px' },
       el('button', { className: 'btn', onclick: function () { P.form = { isNew: true }; renderPartner(); } }, icon('plus'), 'Add a tenant'),
+      d.savedSecrets ? (function () {
+        var b = el('button', { className: 'btn ghost', title: 'Removes every secret saved on this computer', onclick: function () {
+          b.replaceWith(el('span', { className: 'inline' }, el('span', { text: 'Remove all ' + d.savedSecrets + ' saved secrets from this computer (tenants, the tenant for scheduled runs, mail password, chat addresses)? Scheduled runs stop until you save them again.' }),
+            el('button', { className: 'btn sm', onclick: function () { api('/api/secrets/forget', 'POST', {}).then(function (r) { P.data = null; toast(r.removed + ' saved secrets removed'); renderPartner(); }).catch(function (e) { toast(errorText(e)); }); } }, 'Yes, remove all'),
+            el('button', { className: 'btn sm ghost', onclick: function () { renderPartner(); } }, 'No')));
+        } }, icon('trash'), 'Forget all saved secrets (' + d.savedSecrets + ')');
+        return b;
+      })() : null,
       el('label', { className: 'inline small' }, only, 'Only tenants that need attention'),
       el('span', { style: 'flex:1' }),
       el('button', { className: 'btn', 'aria-expanded': String(!!P.pick), onclick: function () { P.pick = P.pick ? null : d.checks.map(function (c) { return c.id; }); renderPartner(); } }, icon('cols'), 'Checks (' + d.checks.length + ' of ' + (d.allChecks || d.checks).length + ')'), runBtn));
@@ -84,7 +92,7 @@
     rows.forEach(function (x) {
       var t = x.t;
       var tr = el('tr', { className: P.sel && P.sel.id === t.id ? 'sel' : '' });
-      tr.appendChild(el('td', {}, el('b', { text: t.name }), el('div', { className: 'muted small', text: new URL(t.baseUrl).host }), t.hasSecret ? null : el('div', { className: 'error small', text: 'No secret saved' }), tokenNote(x.r)));
+      tr.appendChild(el('td', {}, el('b', { text: t.name }), el('div', { className: 'muted small', text: new URL(t.baseUrl).host }), t.hasSecret ? el('div', { className: 'small ' + (t.saved ? 'muted' : 'sessiontag'), text: t.saved ? 'Saved on this computer' : 'This session only' }) : el('div', { className: 'error small', text: 'No secret: edit and enter it' }), tokenNote(x.r)));
       tr.appendChild(el('td', {}, x.overall === 'none' ? el('span', { className: 'muted small', text: 'Not checked yet' }) : el('span', { className: 'pstat ' + ST_CLS[x.overall], text: x.r && x.r.error ? 'Could not check' : ST_WORD[x.overall] })));
       if (x.r && x.r.error) {
         tr.appendChild(el('td', { colSpan: String(d.checks.length), className: 'small' }, el('span', { className: 'error', style: 'display:inline-block;margin:0', text: x.r.error })));
@@ -102,7 +110,7 @@
       });
       tr.appendChild(el('td', { style: 'white-space:nowrap' },
         el('button', { className: 'btn sm primary', title: 'Open this tenant with all pages', disabled: !t.hasSecret, onclick: function () { openTenant(t); } }, 'Open'),
-        el('button', { className: 'btn sm ghost', title: 'Edit', onclick: function () { P.form = { id: t.id, name: t.name, baseUrl: t.baseUrl, clientId: t.clientId, notes: t.notes || '' }; renderPartner(); } }, icon('sliders')),
+        el('button', { className: 'btn sm ghost', title: 'Edit', onclick: function () { P.form = { id: t.id, name: t.name, baseUrl: t.baseUrl, clientId: t.clientId, notes: t.notes || '', save: t.saved === true }; renderPartner(); } }, icon('sliders')),
         el('button', { className: 'btn sm ghost', title: 'Check only this tenant', disabled: !!R.busy, onclick: function () { partnerRun({ ids: [t.id] }); } }, icon('play'))));
       body.appendChild(tr);
       if (P.sel && P.sel.id === t.id) {
@@ -195,7 +203,7 @@
     var save = el('button', { className: 'btn primary', onclick: function () {
       msg.textContent = '';
       save.disabled = true;
-      var body = { name: F.name, baseUrl: F.baseUrl, clientId: F.clientId, clientSecret: F.clientSecret || '', notes: F.notes };
+      var body = { name: F.name, baseUrl: F.baseUrl, clientId: F.clientId, clientSecret: F.clientSecret || '', notes: F.notes, save: F.save === true };
       (F.isNew ? api('/api/tenants', 'POST', body) : api('/api/tenants/' + F.id, 'PUT', body)).then(function (r) {
         P.form = null; P.data = null;
         toast((F.isNew ? 'Added ' : 'Saved ') + r.tenant.name + (r.note ? ' · ' + r.note : ''));
@@ -215,7 +223,14 @@
         el('label', { className: 'field' }, el('span', { className: 'lbl', text: 'Client ID' }), inp('clientId')),
         el('label', { className: 'field' }, el('span', { className: 'lbl', text: F.isNew ? 'Client secret' : 'Client secret (leave empty to keep the saved one)' }), inp('clientSecret', '', 'password'))),
       el('label', { className: 'field' }, el('span', { className: 'lbl', text: 'Notes (optional)' }), inp('notes', 'e.g. contract ends June, contact: J. Smith')),
-      el('p', { className: 'muted small', text: 'Use a personal access token or API client of a read-only identity in that tenant (for a customer\u2019s tenant, ask the customer for one). The secret is kept only in the owner-only secrets file on this computer and is never shown again. IdentityScope tests the connection before saving.' }),
+      (function () {
+        var cb = el('input', { type: 'checkbox', id: 'pt-save', style: 'width:18px;height:18px;margin:0' });
+        cb.checked = F.save === true;
+        cb.addEventListener('change', function () { F.save = cb.checked; });
+        return el('div', { className: 'savebox' }, el('label', { className: 'bar', style: 'gap:10px;cursor:pointer', htmlFor: 'pt-save' }, cb, el('b', { text: 'Save this tenant and its secret on this computer' })),
+          el('div', { className: 'muted small', style: 'margin:4px 0 0 28px', text: 'Not ticked: the tenant is kept only until you close IdentityScope, and nothing about it is written to this computer. Ticked: it is stored encrypted for your Windows user, so it is here next time and scheduled runs can use it.' }));
+      })(),
+      el('p', { className: 'muted small', text: 'Use a personal access token or API client of a read-only identity in that tenant (for a customer\u2019s tenant, ask the customer for one). The secret is never shown again. IdentityScope tests the connection first.' }),
       el('div', { className: 'bar' }, save, el('button', { className: 'btn ghost', onclick: function () { P.form = null; renderPartner(); } }, 'Cancel'), el('span', { style: 'flex:1' }), remove),
       msg);
   }

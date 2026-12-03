@@ -6,14 +6,21 @@ IdentityScope is read-only: no version can create, change or delete anything in 
 
 A new layout and a set of new pages. Still read-only, and still the same 28 read scopes.
 
-- **Six sections in a menu on the left** instead of twelve tabs across the top: Health,
-  Investigate, Reports, Audit, Changes, Tenant. Each page lives in one section. Search and
-  All tenants stay at the top of every page. New colours and a new Home page.
+- **Six sections across the top** instead of twelve tabs: Health, Investigate, Reports, Audit,
+  Changes, Tenant, with the pages of a section in one row under them. Each page lives in one
+  section. A blue header, one accent colour, no gradients, and a new Home page with plain counts
+  from the last instant check.
+- **Nothing is saved unless you choose it.** A tenant added under All tenants is kept for the
+  session only; nothing about it is written to this computer. A tick box saves it (encrypted) for
+  next time and for scheduled runs. **Forget all saved secrets** removes everything saved.
+  Tenants saved by an earlier version stay saved until you remove them.
+- Each failed item of the go-live checklist, and each item under "Needs attention" on Home, opens
+  the exact tab, check or report that lists what failed.
 - **Moved, so each thing has one place**: Admin activity, Sensitive changes and Change history are
   now *Health > What changed*. Stuck requests, Request trail and Approver chain are now
   *Investigate > Request*. Compare tenants is now *Changes > Compare and sign off*.
-- **Health score** from the last instant check, on Home and on the Instant check page, with what
-  lowers it. IdentityScope's own calculation.
+- **Health score** from the last instant check on the Instant check page, with what lowers it.
+  IdentityScope's own calculation.
 - **Investigate**: incident pack and leaver proof for one identity; for a role or access profile,
   why an identity is in it or not and what depends on it.
 - **Audit**: sample workbench with a repeatable random sample; campaign preview.
@@ -27,6 +34,9 @@ A new layout and a set of new pages. Still read-only, and still the same 28 read
 - IdentityScope notes when ISC answers one of its own calls with `X-Deprecated: true`, and a test
   fails when SailPoint's specification deprecates an API it reads. One is marked today (the list
   of form definitions, used by the tenant comparison); it still works.
+- Fixed: reading all roles or access profiles could fail with "Invalid sort properties: id" on a
+  real tenant (seen in the architecture document; the request trail and model insights used the
+  same call). They are now sorted by creation date, and the test tenant refuses the sort ISC refuses.
 - Not tested on a real tenant yet: every new page was run on the made-up demo tenant only. The
   Word file was opened in LibreOffice, not in Microsoft Word.
 

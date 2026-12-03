@@ -76,8 +76,8 @@ releases do in `SHA256SUMS.txt`) lets people check they have the original.
 
 ## Report screen
 
-**Six sections, one place for each thing.** The menu on the left has Home and six sections; each
-section shows its pages in a short row at the top.
+**Six sections, one place for each thing.** The bar at the top has Home and six sections; each
+section shows its pages in a row under it.
 
 | Section | The question it answers | Pages |
 |---|---|---|
@@ -93,7 +93,7 @@ search finds every page, tab and report by name or by what you need ("rotate sec
 
 What the newer pages do:
 
-- **Health score** (Home and Instant check): one number from the last instant check. Every check
+- **Health score** (Instant check): one number from the last instant check. Every check
   counts the same; a check in trouble costs its full share, one to look at costs half. It is
   IdentityScope's own calculation, not a SailPoint figure, and the page lists what lowers it.
 - **What changed** (Health): who changed what in ISC, changes to sensitive settings, and how the
@@ -138,8 +138,8 @@ Opens the report screen in your browser (http://localhost:4317). It runs only on
 (127.0.0.1), with a random key in the address so other web sites cannot use it. Your client secret stays
 in that process's memory and is never sent to the page.
 
-After connecting you land on **Home**: the health score, what needs attention today, and the six
-sections; the name at the top left brings you back to it. The **Reports** page has a searchable gallery of the ready-made reports and a point-and-click **report
+After connecting you land on **Home**: the counts from the last instant check, what needs
+attention today, and the six sections; the name at the top left brings you back to it. The **Reports** page has a searchable gallery of the ready-made reports and a point-and-click **report
 designer**: pick what a row is (identities, identities and their accounts or access, accounts, entitlements,
 roles, access profiles, sources, audit events, requests, review decisions, campaigns), add filters,
 choose columns or counts, sort, preview and save. Fields and value suggestions come from a sample of
@@ -513,7 +513,11 @@ fix it, or **Open** to switch to that tenant with every page. A tenant that cann
 example an expired token) shows why and does not stop the others. Schedule **All tenants** on the
 Schedules page for one daily summary by email, Teams or Slack, sent only when something is new or worse
 in any tenant. The list (`tenants.json`) holds names, addresses and client IDs; each tenant's secret
-is kept in the owner-only secrets file and never reaches the screen.
+never reaches the screen. **A tenant you add is kept for this session only**: nothing about it (name,
+address, client ID or secret) is written to this computer, and it is gone when you close IdentityScope.
+Tick **Save this tenant and its secret on this computer** to keep it; it is then stored encrypted in
+the owner-only secrets file, which scheduled runs need. **Forget all saved secrets** on the same page
+removes everything that was saved.
 
 **Share reports** (Reports page): export your own reports to one `.json` pack and import packs from
 colleagues or other companies. You see each report before it is added; ready-made reports are never

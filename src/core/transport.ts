@@ -194,7 +194,8 @@ export async function* pageList(
     return;
   }
   if (total <= LIST_CAP) {
-    yield* pageKnown(t, path, query, total, max);
+    // Roles, access profiles and requests cannot be sorted by ID (ISC answers 400); they sort by creation date.
+    yield* pageKnown(t, path, query, total, max, split.byId ? 'id' : 'created');
     return;
   }
   // More than 10,000: read by creation date, oldest first.
@@ -248,11 +249,12 @@ async function* pageKnown(
   query: Record<string, string | number | boolean | undefined>,
   n: number,
   max: number,
+  sorters = 'id',
 ): AsyncGenerator<Record<string, unknown>> {
   const offsets: number[] = [];
   for (let o = 0; o < Math.min(n, LIST_CAP, max === Infinity ? LIST_CAP : max + PAGE_SIZE); o += PAGE_SIZE) offsets.push(o);
   const fetchPage = (offset: number) =>
-    t.request({ method: 'GET', path, query: { ...query, sorters: 'id', limit: Math.min(PAGE_SIZE, LIST_CAP - offset), offset } }).then((r) => (Array.isArray(r.data) ? (r.data as Record<string, unknown>[]) : []));
+    t.request({ method: 'GET', path, query: { ...query, sorters, limit: Math.min(PAGE_SIZE, LIST_CAP - offset), offset } }).then((r) => (Array.isArray(r.data) ? (r.data as Record<string, unknown>[]) : []));
   const inFlight: Promise<Record<string, unknown>[]>[] = [];
   let next = 0;
   let seen = 0;

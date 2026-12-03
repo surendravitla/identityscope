@@ -228,6 +228,21 @@
   };
 
   // ---------- Changes: go-live checklist ----------
+  // Each failed item opens the exact tab, check or report that lists what failed.
+  var openReport = function (id) { return function () { showPage('reports'); loadLibrary(id); }; };
+  var openCheck = function (id) { return jump('checks', function () { state.chk.selected = id; }); };
+  var GOLIVE_LINK = {
+    'source-owner': ['Show sources without an owner', openCheck('sources-in-error')],
+    'source-health': ['Show sources with a problem', openCheck('sources-in-error')],
+    va: ['Show Virtual Appliances', jump('tenant', function () { state.tn.tab = 'clusters'; })],
+    'profile-states': ['Show lifecycle settings', jump('warnings', function () { wnState().tab = 'lcset'; })],
+    'leaver-state': ['Show lifecycle settings', jump('warnings', function () { wnState().tab = 'lcset'; })],
+    workflows: ['Show failed workflow runs', openCheck('workflow-failures')],
+    'role-owner': ['Open report: roles without owner', openReport('roles-without-owner')],
+    'ap-owner': ['Open report: access profiles without owner', openReport('access-profiles-without-owner')],
+    processing: ['Open report: processing errors', openReport('identities-with-processing-errors')],
+    sod: ['Show separation of duties', jump('certs', function () { state.au.tab = 'sod'; })]
+  };
   XPAGES.golive = function (w) {
     var G = X.golive;
     xHead(w, 'check', 'Go-live checklist', 'Is this tenant ready? Owners, connections, lifecycle states, workflows and controls, checked in one go.',
@@ -240,8 +255,8 @@
     d.items.forEach(function (i) {
       if (i.area !== area) { area = i.area; card.appendChild(el('div', { className: 'lab', style: 'margin-top:12px', text: area })); }
       card.appendChild(el('div', { className: 'lrow' },
-        el('span', {}, el('b', { className: i.ok === true ? 'pos' : i.ok === false ? 'neg' : 'warnc', text: i.ok === true ? '✓  ' : i.ok === false ? '✗  ' : '?  ' }), el('b', { text: i.label }), el('div', { className: 'muted small', style: 'margin-left:22px', text: i.detail + (i.examples.length ? ': ' + i.examples.slice(0, 6).join(', ') + (i.examples.length > 6 ? '...' : '') : '') })),
-        i.ok === false && i.page ? el('button', { className: 'btn link', style: 'padding:0', text: 'Look', onclick: function () { showPage(i.page); } }) : null));
+        el('span', {}, el('b', { className: i.ok === true ? 'pos' : i.ok === false ? 'neg' : 'warnc', text: i.ok === true ? '✓  ' : i.ok === false ? '✗  ' : '?  ' }), el('b', { text: i.label }), el('div', { className: 'muted small', style: 'margin-left:22px', text: i.detail + (i.examples.length ? ': ' + i.examples.join(', ') + (i.count > i.examples.length ? ' and ' + (i.count - i.examples.length) + ' more' : '') : '') })),
+        i.ok === false && GOLIVE_LINK[i.id] ? el('button', { className: 'btn link', style: 'padding:0;white-space:nowrap', text: GOLIVE_LINK[i.id][0], onclick: GOLIVE_LINK[i.id][1] }) : null));
     });
     w.appendChild(card);
     xNotes(w, d);
