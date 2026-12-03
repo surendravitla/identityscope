@@ -102,6 +102,11 @@ const AT = {
   'x-golive': ['Changes > Go-live checklist', 'Run the checklist', '“7 of 10 checks pass; 3 roles have no owner”.'],
   'x-apis': ['Changes > Deprecated APIs', 'Check', '“Workflow Leaver notification calls a deprecated API”.'],
   'x-statements': ['Reports > Owner statements', 'Read owners, then Make statement', '“Frank Ito owns 3 roles and 2 sources; 31 accounts are not linked to an identity”.'],
+  'x-devmake': ['Developer > Builders', 'pick a tab, fill the form and press **Copy JSON** or **Copy code**', 'A transform that builds an email address from first and last name.'],
+  'x-devws': ['Developer > Web Services helper', 'paste a sample response', 'Root path $.data and the mapping line “profileEmail = profile.email”.'],
+  'x-devsource': ['Developer > Connector review', 'Review', '“No matching rule is set, so every account stays unlinked.”'],
+  'x-devexplain': ['Developer > Explain this', 'Explain', '“Writes mail from HR in lower case.”'],
+  'x-devtry': ['Developer > Testers', 'type a pattern, or press **Count** for a search query', '“2,601 found”.'],
   'x-docs': ['Tenant > Architecture document', 'Create document', 'A PDF or Word file with a flow chart for joiners, movers and leavers.'],
 };
 const ORDER = [
@@ -123,7 +128,7 @@ const ORDER = [
   ['Audit: evidence', ['evidence']],
   ['Changes', ['x-signoff', 'x-golive', 'x-apis']],
   ['Tenant', ['x-docs', 'tenant', 'build-health', 'build-impact', 'build-cmap', 'rules']],
-  ['Build & test', ['build-tlab', 'build-policy', 'build-wlab']],
+  ['Developer toolkit', ['build-tlab', 'build-policy', 'build-wlab', 'x-devmake', 'x-devws', 'x-devsource', 'x-devexplain', 'x-devtry']],
   ['Role tools', ['roles', 'build-roles', 'mining']],
   ['Insights and owner statements', ['monthly', 'reclaim', 'requests', 'x-statements']],
   ['Non-employees (NERM)', ['nerm-overview', 'nerm-sync', 'nerm-sessions', 'nerm-risk', 'nerm-users']],
@@ -175,7 +180,7 @@ for (const [group, keys] of ORDER) {
   for (const k of keys) {
     const h = HELP[k];
     const [where0, button, example] = AT[k];
-    const where = where0.replace(/^Warnings/, 'Health > Warnings').replace(/^Lookup/, 'Investigate > Identity or source').replace(/^Audit >(?! Sample| Campaign)/, 'Audit > Reviews and evidence >').replace(/^Tenant >(?! Architecture)/, 'Tenant > Overview >').replace(/^Build & test/, 'Changes > Transforms and workflows').replace(/^Role tools/, 'Changes > Roles').replace(/^Insights/, 'Reports > Insights').replace(/^Non-employees/, 'Tenant > Non-employees').replace(/^Schedules/, 'Reports > Schedules').replace(/^Instant check/, 'Health > Instant check').replace(/^Logs/, 'Health > Logs');
+    const where = where0.replace(/^Warnings/, 'Health > Warnings').replace(/^Lookup/, 'Investigate > Identity or source').replace(/^Audit >(?! Sample| Campaign)/, 'Audit > Reviews and evidence >').replace(/^Tenant >(?! Architecture)/, 'Tenant > Overview >').replace(/^Build & test/, 'Developer > Test lab').replace(/^Role tools/, 'Changes > Roles').replace(/^Insights/, 'Reports > Insights').replace(/^Non-employees/, 'Tenant > Non-employees').replace(/^Schedules/, 'Reports > Schedules').replace(/^Instant check/, 'Health > Instant check').replace(/^Logs/, 'Health > Logs');
     out += `### ${h.title}\n\n${h.what}\n\n`;
     out += `- **Where:** ${where}\n- **Run it:** ${/^[a-z]/.test(button) ? button[0].toUpperCase() + button.slice(1) : `press **${button}**`}\n- **Example:** ${example}\n`;
     if (h.read?.length) out += `- **How to read it:**\n${h.read.map((x) => `  - ${x}`).join('\n')}\n`;

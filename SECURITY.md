@@ -7,7 +7,7 @@ how to report a problem.
 
 | Risk | How it is handled |
 | --- | --- |
-| The tool changes or deletes data in a tenant | Every request goes through `assertReadOnly`, an allow-list of forty read-only endpoints (thirty-nine `GET`s and `POST /search/v1`, which is a read). Anything else throws before a request is sent. The UI Development Kit adapter applies the same check. |
+| The tool changes or deletes data in a tenant | Every request goes through `assertReadOnly`, an allow-list of forty-two read-only endpoints (forty-one `GET`s and `POST /search/v1`, which is a read). Anything else throws before a request is sent. The UI Development Kit adapter applies the same check. |
 | Credentials leak through files or logs | Secrets come from environment variables (`env:NAME` in configuration files); the loader warns when one is written in a file. Tokens and secrets never appear in logs or error messages, and webhook URLs are never logged. |
 | Over-privileged credentials | The README lists the scope each dataset needs, so a dedicated identity can hold read permissions only. |
 | Data reaches the wrong people | Emails carry data only as attachments; bodies show counts unless `previewRows` is set. Chat webhooks never receive rows. A job's `scope` is applied after the report's own filters and cannot be overridden by parameters. |

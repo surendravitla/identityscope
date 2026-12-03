@@ -76,7 +76,7 @@ releases do in `SHA256SUMS.txt`) lets people check they have the original.
 
 ## Report screen
 
-**Six sections, one place for each thing.** The bar at the top has Home and six sections; each
+**Seven sections, one place for each thing.** The bar at the top has Home and seven sections; each
 section shows its pages in a row under it.
 
 | Section | The question it answers | Pages |
@@ -85,7 +85,8 @@ section shows its pages in a row under it.
 | **Investigate** | Tell me everything about this one thing | Identity or source (with incident pack and leaver proof), Role or access, Request |
 | **Reports** | Give me a list across the tenant | Library, Schedules, Insights, Owner statements |
 | **Audit** | What can I hand to an auditor? | Sample workbench, Reviews and evidence, Campaign preview |
-| **Changes** | What happens before I change something? | Roles, Transforms and workflows, Compare and sign off, Go-live checklist, Deprecated APIs |
+| **Changes** | What happens before I change something? | Roles, Compare and sign off, Go-live checklist, Deprecated APIs |
+| **Developer** | How do I build and test this? | Test lab (transform lab, account create preview, workflow lab), Builders, Web Services helper, Connector review, Explain this, Testers |
 | **Tenant** | How is this tenant set up? | Overview, Architecture document, Non-employees |
 
 **All tenants** and a search box (**Ctrl+K**, Cmd+K on a Mac) stay at the top of every page. The
@@ -151,7 +152,7 @@ Opens the report screen in your browser (http://localhost:4317). It runs only on
 in that process's memory and is never sent to the page.
 
 After connecting you land on **Home**: the counts from the last instant check, what needs
-attention today, and the six sections; the name at the top left brings you back to it. The **Reports** page has a searchable gallery of the ready-made reports and a point-and-click **report
+attention today, and the seven sections; the name at the top left brings you back to it. The **Reports** page has a searchable gallery of the ready-made reports and a point-and-click **report
 designer**: pick what a row is (identities, identities and their accounts or access, accounts, entitlements,
 roles, access profiles, sources, audit events, requests, review decisions, campaigns), add filters,
 choose columns or counts, sort, preview and save. Fields and value suggestions come from a sample of
@@ -377,7 +378,30 @@ is a job that shows in the tenant, and the API client needs SP-Config access (sp
 sp:config:manage). It is off by default and never used by change history or the drift check. Role
 membership criteria are not compared yet.
 
-**Transforms and workflows** (Changes): try changes before you make them in ISC. Everything on this page runs on
+**Developer toolkit** (Developer): everything for the person who builds connectors, transforms,
+workflows and rules, in one place. All of it either works on text you paste or reads ISC; what a
+builder produces is text for you to copy into ISC yourself. Nothing is created in the tenant.
+
+- **Builders.** A transform from a recipe (email from names, first filled value, lookup table,
+  lifecycle state from dates, date format, part of a text, condition, name capitals, phone number,
+  zero padding, manager attribute, unique user name) or from any of the 37 transform types; an
+  account create policy from a form; a workflow skeleton from the triggers and actions your own
+  tenant offers, with starters for the ones it supports; and starter code with the inputs and the
+  return value for 19 rule types (cloud, connector, JDBC, SAP, Web Services and the six PowerShell
+  rules), plus a check of your own rule text for common mistakes.
+- **Web Services helper.** From a sample JSON or XML response: the root path, the response mapping
+  and a path tester; paging steps for five paging styles; a curl command split into the settings
+  ISC asks for, with secrets hidden; and the usual reasons an aggregation reads 0 accounts.
+- **Connector review.** For one source: owner, connection, schema, matching rule, create policy
+  and, for a Web Services source, every operation, each marked Fix, Look or OK.
+- **Explain this.** The JSON of any transform or workflow in plain words, with what looks broken.
+- **Testers.** Regular expression, date pattern, and a search query counted in your tenant.
+
+The rule starters and paging steps follow SailPoint's documentation as read when this version was
+written; check them against the guide for your connector version. The rule check reads text only:
+it does not compile or run a rule.
+
+**Test lab** (Developer): try changes before you make them in ISC. Everything on this page runs on
 this computer or only reads ISC: nothing is created, changed, tested or started in the tenant.
 
 - **Transform lab**: run a transform on this computer and see each step, without
@@ -557,7 +581,7 @@ Connect in one of two ways:
 
 1. ISC: **Admin** → **Global** → **Security Settings** → **API Management** → **New**.
 2. Grant types: **Authorization Code** and **Refresh Token**. Redirect URL: `http://localhost:4317/callback`.
-3. Scopes: the 28 read scopes listed under [Permissions](#permissions). (`sp:scopes:all` also
+3. Scopes: the 29 read scopes listed under [Permissions](#permissions). (`sp:scopes:all` also
    works and is simpler to set, but it lets the client ask for everything its user may do; the
    read scopes are the careful choice. Either way users are limited by their own user level.)
 4. Give the **client ID** to report users. If ISC created the client with a secret, users enter it under
@@ -774,7 +798,7 @@ Use a personal access token, not an API client with the *Client Credentials* gra
 endpoints accept user tokens only, so a client-credentials client can sign in but most screens
 would be refused.
 
-**All read scopes in one list** (28). Select these when you create the token:
+**All read scopes in one list** (29). Select these when you create the token:
 
 ```
 sp:search:read
@@ -791,6 +815,7 @@ idn:remote-client:read
 sp:workflow:read
 sp:workflow-execution:read
 idn:transform:read
+idn:source-schema:read
 idn:provisioning-policy:read
 idn:workgroup:read
 idn:attr-sync-source-config:read
@@ -809,14 +834,15 @@ sp:config:read
 
 ### What each group is for
 
-You do not need all 28 to start. A missing scope never breaks the tool: the screen that needs it
+You do not need all 29 to start. A missing scope never breaks the tool: the screen that needs it
 says which permission is missing, and everything else keeps working.
 
 | Scopes | Needed for |
 | --- | --- |
 | `sp:search:read`, `idn:sources:read` | **Signing in at all.** The connection test reads the source list, and most reports, checks and warnings search identities, events and account activity. |
 | `idn:accounts:read`, `idn:entitlement:read`, `idn:campaign:read`, `idn:access-request-status:read`, `idn:identity-profile:read`, `idn:role-unchecked:read`, `idn:access-profile:read` | **Reports and the Instant check**: accounts, entitlements, certification campaigns and review items, access requests, identity profiles, roles and access profiles. |
-| `idn:remote-client:read`, `sp:workflow:read`, `sp:workflow-execution:read`, `idn:transform:read` | **Tenant page, Logs, Build & test**: Virtual Appliances, workflows and their runs, transforms. |
+| `idn:remote-client:read`, `sp:workflow:read`, `sp:workflow-execution:read`, `idn:transform:read` | **Tenant page, Logs, Developer toolkit**: Virtual Appliances, workflows and their runs, transforms. |
+| `idn:source-schema:read` | **Developer > Connector review**: the account and group schema of the source you review. Without it the review still runs and says the schema could not be read. |
 | `sp:all-personal-access-tokens:read`, `sp:oauth-client:read` | **API credentials** (Tenant page) and the **API credentials** check of the Instant check: every personal access token and API client, who owns it and when it expires. With `sp:my-personal-access-tokens:read` instead of the first, only the token owner's own tokens are shown. |
 | `sp:config:read` | Comparing **cloud rules** between tenants. The comparison itself stays off until you switch it on, because it is the one feature that makes ISC create something (an export job). |
 | `idn:identity-profile-lifecycle-state:read`, `idn:workgroup:read`, `idn:attr-sync-source-config:read`, `idn:mis-account:read` | **Warnings**: lifecycle settings and Coming up, governance groups and group approvals, attribute sync drift, service accounts. |
@@ -880,7 +906,7 @@ returns certifications the token's identity may review, so run it with a certifi
 
 ## Security
 
-- **Read-only**: every request is checked against a fixed allow-list of forty read endpoints (plus three opt-in connector diagnostics, see below) before it
+- **Read-only**: every request is checked against a fixed allow-list of forty-two read endpoints (plus three opt-in connector diagnostics, see below) before it
   is sent; anything else is refused, including in the UI Development Kit adapter. Requests to NERM
   go through their own allow-list: `GET` only, on seven read endpoints.
 - **No other servers involved**: data travels only between ISC and where you run the tool.

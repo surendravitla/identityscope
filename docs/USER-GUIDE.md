@@ -28,7 +28,7 @@ IdentityScope only reads from Identity Security Cloud. It never changes anything
 - [Audit: evidence](#audit-evidence)
 - [Changes](#changes)
 - [Tenant](#tenant)
-- [Build & test](#build--test)
+- [Developer toolkit](#developer-toolkit)
 - [Role tools](#role-tools)
 - [Insights and owner statements](#insights-and-owner-statements)
 - [Non-employees (NERM)](#non-employees-nerm)
@@ -1122,7 +1122,7 @@ Writes a document about how this tenant handles joiners, movers and leavers, fro
 
 ### Tenant
 
-The size and health of the setup: counts, Virtual Appliances, workflows, transforms, API credentials and a comparison with another tenant. To try transforms and workflows before changing them, see Build & test.
+The size and health of the setup: counts, Virtual Appliances, workflows, transforms, API credentials and a comparison with another tenant. To try transforms and workflows before changing them, see Developer > Test lab.
 
 - **Where:** Tenant (Overview, Virtual Appliances, Workflows, Transforms, API credentials, Compare tenants)
 - **Run it:** Open a tab
@@ -1196,13 +1196,13 @@ Every connector and cloud rule and where it is used.
   - Remove unused rules after a check; deploy missing ones before they are called.
 - **Needs:** Read access to sources, transforms, identity profiles and connector rules; sp:config:read for the export.
 
-## Build & test
+## Developer toolkit
 
 ### Transform lab
 
 Run a transform on this computer and see each step. Nothing is saved to ISC.
 
-- **Where:** Changes > Transforms and workflows > Transform lab
+- **Where:** Developer > Test lab > Transform lab
 - **Run it:** press **Run**
 - **Example:** Paste a transform and sample values, see the result for each step without touching the tenant.
 - **How to read it:**
@@ -1217,7 +1217,7 @@ Run a transform on this computer and see each step. Nothing is saved to ISC.
 
 What a source's provisioning policy would produce for one identity, worked out on this computer. Nothing is created.
 
-- **Where:** Changes > Transforms and workflows > Account create preview
+- **Where:** Developer > Test lab > Account create preview
 - **Run it:** press **Preview**
 - **Example:** What a create-account policy would produce for a chosen identity.
 - **How to read it:**
@@ -1232,7 +1232,7 @@ What a source's provisioning policy would produce for one identity, worked out o
 
 Walk a workflow step by step on this computer with a trigger you give it. Nothing is called, so the workflow does not need to be disabled.
 
-- **Where:** Changes > Transforms and workflows > Workflow lab
+- **Where:** Developer > Test lab > Workflow lab
 - **Run it:** press **Run**
 - **Example:** Walk a workflow definition with sample input and see which branch it takes.
 - **How to read it:**
@@ -1242,6 +1242,60 @@ Walk a workflow step by step on this computer with a trigger you give it. Nothin
 - **What to do next:**
   - "Replay with my edits" shows which real runs would take a different path before you publish a change.
 - **Needs:** sp:workflow:read, sp:workflow-execution:read.
+
+### Builders
+
+Forms that produce the JSON of a transform, an account create policy or a workflow, and starter code for every rule type, to copy into ISC yourself. IdentityScope never creates anything in the tenant.
+
+- **Where:** Developer > Builders
+- **Run it:** Pick a tab, fill the form and press **Copy JSON** or **Copy code**
+- **Example:** A transform that builds an email address from first and last name.
+- **How to read it:**
+  - The workflow builder offers the triggers and actions your own tenant has.
+  - The rule check reads the text for common mistakes; it does not compile or run the rule.
+
+### Web Services helper
+
+Helps build a Web Services connector from a sample response: the root path, the response mapping, the paging steps and the settings from a curl command. All of it is worked out in this browser tab; nothing is sent to ISC.
+
+- **Where:** Developer > Web Services helper
+- **Run it:** Paste a sample response
+- **Example:** Root path $.data and the mapping line “profileEmail = profile.email”.
+- **How to read it:**
+  - The root path points at the list that holds one item per account. Attribute paths are then written from one item of that list.
+  - Check the paging steps against the paging page of your connector version before relying on them.
+
+### Connector review
+
+Reads one source and lists what is set up and what is missing: owner, connection, schema, matching rule, create policy and, for a Web Services source, every operation.
+
+- **Where:** Developer > Connector review
+- **Run it:** press **Review**
+- **Example:** “No matching rule is set, so every account stays unlinked.”
+- **How to read it:**
+  - Fix: something will not work as it is. Look: worth a check. OK: in place.
+  - Addresses are shown with secrets hidden. Passwords and tokens are never read.
+
+### Explain this
+
+Reads the JSON of a transform or a workflow and writes it in plain words, with notes on anything that looks broken.
+
+- **Where:** Developer > Explain this
+- **Run it:** press **Explain**
+- **Example:** “Writes mail from HR in lower case.”
+- **How to read it:**
+  - Worked out on this computer.
+
+### Testers
+
+Try a regular expression, a date pattern or a search query before you use it.
+
+- **Where:** Developer > Testers
+- **Run it:** Type a pattern, or press **Count** for a search query
+- **Example:** “2,601 found”.
+- **How to read it:**
+  - The regular expression runs in the browser; Java reads nearly all patterns the same way.
+  - The search query runs in your tenant as a read and shows the count only.
 
 ## Role tools
 

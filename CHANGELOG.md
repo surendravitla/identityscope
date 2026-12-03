@@ -4,11 +4,22 @@ IdentityScope is read-only: no version can create, change or delete anything in 
 
 ## 0.29.0
 
-A new layout and a set of new pages. Still read-only, and still the same 28 read scopes.
+A new layout, a set of new pages and a Developer toolkit. Still read-only. One read scope is new
+(`idn:source-schema:read`, 29 in all); without it everything else works as before.
 
-- **Six sections across the top** instead of twelve tabs: Health, Investigate, Reports, Audit,
-  Changes, Tenant, with the pages of a section in one row under them. Each page lives in one
+- **Seven sections across the top** instead of twelve tabs: Health, Investigate, Reports, Audit,
+  Changes, Developer, Tenant, with the pages of a section in one row under them. Each page lives in one
   section. A new Home page with plain counts from the last instant check.
+- **Developer toolkit**, a new section for people who build connectors, transforms, workflows and
+  rules. The transform lab, account create preview and workflow lab moved here as **Test lab**. New:
+  **Builders** (transform recipes and all transform types, account create policy, workflow
+  skeletons from your tenant's own triggers and actions, starter code for 19 rule types and a rule
+  check), **Web Services helper** (root path and response mapping from a sample JSON or XML
+  response, paging steps, curl command to settings, why an aggregation reads 0 accounts),
+  **Connector review** (what is set up and what is missing on one source), **Explain this**
+  (transform or workflow JSON in plain words) and **Testers** (regular expression, date pattern,
+  search query). Builders produce text to copy; nothing is created in ISC. Two read endpoints are
+  new on the allow-list: source schemas and the workflow library.
 - **A new look you can change.** A calm neutral page with one accent colour and no white areas.
   The Appearance button in the top bar switches between light and dark (or follows the computer)
   and offers six accent colours; electric blue is the default. The choice is remembered in the

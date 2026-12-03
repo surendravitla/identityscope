@@ -126,7 +126,8 @@
   add($('side-investigate'), [icon('search'), 'Investigate']);
   add($('side-reports'), [icon('file'), 'Reports']);
   add($('side-audit'), [icon('cert'), 'Audit']);
-  add($('side-changes'), [icon('code'), 'Changes']);
+  add($('side-changes'), [icon('sliders'), 'Changes']);
+  add($('side-developer'), [icon('code'), 'Developer']);
   add($('side-tenant'), [icon('db'), 'Tenant']);
   add($('btn-find'), [icon('search'), el('span', { text: 'Search an identity, a page or a report' }), el('kbd', { text: 'Ctrl K' })]);
   $('btn-find').addEventListener('click', function () { openFinder(); });

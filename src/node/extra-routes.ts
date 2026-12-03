@@ -7,6 +7,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { auditSample, campaignPreview, goLiveChecklist, POPULATIONS, sampleTable, type Population } from '../core/auditkit.js';
 import { collectArchitecture, type Architecture } from '../core/architecture.js';
+import { checkRule, explain, reviewSource, RULE_STARTERS, trySearch, workflowLibrary } from '../core/devkit.js';
 import { DEPRECATED_AS_OF, deprecatedStatus, scanWorkflows, type ApiFinding } from '../core/deprecated.js';
 import { deprecatedSeen } from '../core/http-transport.js';
 import { incidentPack, leaverProof, whatBreaks, whyInRole } from '../core/investigate.js';
@@ -212,6 +213,51 @@ export async function extraRoutes(c: ExtraCtx): Promise<boolean> {
     const title = `Sign-off sheet: ${text(b['from'], 120) || 'tenant A'} to ${text(b['to'], 120) || 'tenant B'}, ${c.now().toISOString().slice(0, 10)}`;
     const open = rows.filter((r) => r[3] !== 'Reviewed').length;
     const job = c.background('Sign-off sheet', async () => ({ extra: { rows: rows.length, open }, table: tableResult(title, ['Kind', 'Name', 'Difference', 'Reviewed', 'Note'], rows, Date.now(), [`${rows.length - open} of ${rows.length} differences reviewed.`, 'Reviewed by: ____________________    Date: ____________    Approved by: ____________________']) }));
+    return c.send(200, { job }), true;
+  }
+
+  // ----- Developer toolkit -----
+  if (route === 'POST /api/x/dev/explain') {
+    const b = await c.readJson();
+    try {
+      c.send(200, explain(typeof b['text'] === 'string' ? b['text'].slice(0, 400_000) : ''));
+    } catch (e) {
+      c.send(400, { error: (e as Error).message });
+    }
+    return true;
+  }
+  if (route === 'GET /api/x/dev/rules') {
+    c.send(200, { rules: RULE_STARTERS });
+    return true;
+  }
+  if (route === 'POST /api/x/dev/rule-check') {
+    const b = await c.readJson();
+    c.send(200, { findings: checkRule(typeof b['code'] === 'string' ? b['code'].slice(0, 400_000) : '', text(b['type'], 80) || undefined) });
+    return true;
+  }
+  if (route === 'GET /api/x/dev/library') {
+    c.send(200, await workflowLibrary(c.need()));
+    return true;
+  }
+  if (route === 'POST /api/x/dev/search') {
+    const b = await c.readJson();
+    try {
+      c.send(200, await trySearch(c.need(), text(b['index'], 40), text(b['query'], 2000)));
+    } catch (e) {
+      c.send(400, { error: (e as Error).message.split('\n')[0] });
+    }
+    return true;
+  }
+  if (route === 'POST /api/x/dev/source-review/run') {
+    const t = c.need();
+    const b = await c.readJson();
+    const id = text(b['sourceId']);
+    if (!ID.test(id)) return c.send(400, { error: 'Pick a source.' }), true;
+    const job = c.background('Connector setup review', async (progress) => {
+      const o = await reviewSource(t, id, progress);
+      const rows = [...o.findings.map((f) => ['Finding', f.level, f.text] as Cell[]), ...o.facts.map(([k, v]) => ['Fact', k, v] as Cell[]), ...o.operations.map((op) => ['Operation', op.type, `${op.method} ${op.url}; root path ${op.rootPath || 'none'}; ${op.mapped} mapped; paging ${op.paging ? 'yes' : 'no'}`] as Cell[])];
+      return { extra: o, table: tableResult(`Connector setup review: ${o.source.name}`, ['Kind', 'Level or name', 'Detail'], rows, Date.now(), o.notes) };
+    });
     return c.send(200, { job }), true;
   }
 

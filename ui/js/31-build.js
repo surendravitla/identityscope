@@ -19,7 +19,7 @@
     var w = el('div', { className: 'wrap', style: 'max-width:1240px' });
     outer.appendChild(w);
     w.appendChild(el('div', { className: 'rhead', style: 'margin-bottom:4px' }, el('span', { className: 'cat-ico', style: 'color:#6d28d9;background:#ede9fe' }, icon('code')),
-      el('div', {}, el('h2', { text: 'Build & test' }), el('p', { className: 'desc', text: 'Try changes before you make them in ISC. Everything here runs on this computer or only reads ISC: nothing is created, changed or started.' }))));
+      el('div', {}, el('h2', { text: 'Test lab' }), el('p', { className: 'desc', text: 'Try changes before you make them in ISC. Everything here runs on this computer or only reads ISC: nothing is created, changed or started.' }))));
     var tabs = el('div', { className: 'tabs' });
     BUILD_TABS.forEach(function (t) {
       tabs.appendChild(el('button', { className: 'tab' + (B.tab === t[0] ? ' active' : ''), onclick: function () { B.tab = t[0]; renderBuild(); } }, icon(t[2]), t[1]));

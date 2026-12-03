@@ -984,6 +984,30 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
       }
       if (url.pathname === '/password-policies/v1' && req.headers['x-sailpoint-experimental'] !== 'true') return reply(400, { messages: [{ text: "Experimental Header 'X-SailPoint-Experimental' is missing or invalid." }] });
       if (/^\/sources\/v1\/[A-Za-z0-9-]+\/correlation-config$/.test(url.pathname)) return reply(200, { id: 'corr-1', name: 'Correlation', attributeAssignments: url.pathname.includes('wd') ? [] : [{ property: 'attribute.uid', value: 'sAMAccountName', operation: 'EQ', ignoreCase: true }] });
+      if (/^\/sources\/v1\/[A-Za-z0-9-]+\/schemas$/.test(url.pathname))
+        return list([
+          { id: 'sch-1', name: 'account', identityAttribute: 'sAMAccountName', displayAttribute: 'displayName', attributes: [{ name: 'sAMAccountName', type: 'STRING' }, { name: 'displayName', type: 'STRING' }, { name: 'mail', type: 'STRING' }, { name: 'memberOf', type: 'STRING', isEntitlement: true, isMultiValued: true }] },
+          { id: 'sch-2', name: 'group', identityAttribute: 'distinguishedName', displayAttribute: 'cn', attributes: [{ name: 'distinguishedName', type: 'STRING' }, { name: 'cn', type: 'STRING' }] },
+        ]);
+      if (url.pathname === '/workflow-library/v1/triggers')
+        return list([
+          { id: 'idn:identity-created', name: 'Identity Created', type: 'EVENT', description: 'Starts when an identity is created.', inputExample: { identity: { id: '2c9180', name: 'alice.ng', type: 'IDENTITY' }, attributes: { firstname: 'Alice' } }, formFields: [{ name: 'filter.$', helpText: 'Only start when this is true', required: false, type: 'text' }] },
+          { id: 'idn:identity-attributes-changed', name: 'Identity Attributes Changed', type: 'EVENT', description: 'Starts when one or more attributes of an identity change.', inputExample: { identity: { id: '2c9180', name: 'alice.ng' }, changes: [{ attribute: 'department', oldValue: 'Sales', newValue: 'Finance' }] }, formFields: [{ name: 'filter.$', helpText: 'Only start when this is true', required: false, type: 'text' }] },
+          { id: 'idn:va-cluster-status-change', name: 'VA Cluster Status Change', type: 'EVENT', description: 'Starts when the health of a Virtual Appliance cluster changes.', formFields: [] },
+          { id: 'idn:scheduled-trigger', name: 'Scheduled Trigger', type: 'SCHEDULED', description: 'Starts on a schedule.', formFields: [{ name: 'cronString', helpText: 'When to run', required: true, type: 'text' }] },
+        ]);
+      if (url.pathname === '/workflow-library/v1/actions')
+        return list([
+          { id: 'sp:get-identity', name: 'Get Identity', type: 'ACTION', description: 'Reads one identity.', formFields: [{ name: 'id.$', helpText: 'The identity to read', required: true, type: 'text' }] },
+          { id: 'sp:send-email', name: 'Send Email', type: 'ACTION', description: 'Sends an email.', formFields: [{ name: 'recipientEmailList.$', helpText: 'Who gets it', required: true, type: 'text' }, { name: 'subject', helpText: 'Subject', required: true, type: 'text' }, { name: 'body', helpText: 'Text of the email', required: true, type: 'text' }] },
+          { id: 'sp:http', name: 'HTTP Request', type: 'ACTION', description: 'Calls a web address.', formFields: [{ name: 'url', helpText: 'Address', required: true, type: 'text' }, { name: 'method', helpText: 'GET, POST...', required: true, type: 'text' }] },
+          { id: 'sp:access:manage', name: 'Manage Access', type: 'ACTION', description: 'Adds or removes access for an identity.', formFields: [{ name: 'requestedFor.$', helpText: 'Who', required: true, type: 'text' }] },
+        ]);
+      if (url.pathname === '/workflow-library/v1/operators')
+        return list([
+          { id: 'sp:compare-strings', name: 'Compare Strings', type: 'OPERATOR', description: 'Takes one path or another by comparing two texts.', formFields: [{ name: 'variableA.$', helpText: 'First value', required: true, type: 'text' }, { name: 'variableB', helpText: 'Second value', required: true, type: 'text' }] },
+          { id: 'sp:operator-success', name: 'End Step - Success', type: 'OPERATOR', description: 'Ends the workflow successfully.', formFields: [] },
+        ]);
       // Like ISC: roles and access profiles cannot be sorted by ID.
       if ((url.pathname === '/roles/v1' || url.pathname === '/access-profiles/v1') && !/^-?(name|created|modified)$/.test(url.searchParams.get('sorters') ?? 'name'))
         return reply(400, { messages: [{ text: `Invalid sort properties: "${url.searchParams.get('sorters')}". Supported properties are "[name, created, modified]"..` }] });

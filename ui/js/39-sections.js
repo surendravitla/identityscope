@@ -5,11 +5,12 @@
     ['investigate', 'Investigate', 'Everything about one identity, source, role or request.', [['lookup', 'Identity or source'], ['rolelook', 'Role or access', 1], ['request', 'Request', 1]]],
     ['reports', 'Reports', 'Lists across the whole tenant, to export or send.', [['reports', 'Library'], ['schedules', 'Schedules'], ['monthly', 'Insights'], ['statements', 'Owner statements', 1]]],
     ['audit', 'Audit', 'What can I hand to an auditor?', [['sample', 'Sample workbench', 1], ['certs', 'Reviews and evidence'], ['campaign', 'Campaign preview', 1]]],
-    ['changes', 'Changes', 'What would happen before I change something?', [['roles', 'Roles'], ['build', 'Transforms and workflows'], ['signoff', 'Compare and sign off', 1], ['golive', 'Go-live checklist', 1], ['apis', 'Deprecated APIs', 1]]],
+    ['changes', 'Changes', 'What would happen before I change something?', [['roles', 'Roles'], ['signoff', 'Compare and sign off', 1], ['golive', 'Go-live checklist', 1], ['apis', 'Deprecated APIs', 1]]],
+    ['developer', 'Developer', 'Build and test connectors, transforms, workflows and rules.', [['build', 'Test lab'], ['devmake', 'Builders', 1], ['devws', 'Web Services helper', 1], ['devsource', 'Connector review', 1], ['devexplain', 'Explain this', 1], ['devtry', 'Testers', 1]]],
     ['tenant', 'Tenant', 'How this tenant is set up.', [['tenant', 'Overview'], ['docs', 'Architecture document', 1], ['nerm', 'Non-employees']]]
   ];
   // Pages drawn into the shared #xpage box: name -> function (wrap).
-  var SEC_ICON = { health: 'pulse', investigate: 'search', reports: 'file', audit: 'cert', changes: 'code', tenant: 'db' };
+  var SEC_ICON = { health: 'pulse', investigate: 'search', reports: 'file', audit: 'cert', changes: 'sliders', developer: 'code', tenant: 'db' };
   var XPAGES = {};
   function sectionOf(page) {
     for (var i = 0; i < SECTIONS.length; i++) for (var j = 0; j < SECTIONS[i][3].length; j++) if (SECTIONS[i][3][j][0] === page) return SECTIONS[i];

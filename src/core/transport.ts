@@ -59,6 +59,8 @@ const READ_ONLY: { method: Request['method']; pattern: RegExp }[] = [
   { method: 'GET', pattern: /^\/sources\/v1\/[A-Za-z0-9-]+$/ },
   { method: 'GET', pattern: /^\/sources\/v1\/[A-Za-z0-9-]+\/provisioning-policies$/ },
   { method: 'GET', pattern: /^\/sources\/v1\/[A-Za-z0-9-]+\/correlation-config$/ },
+  { method: 'GET', pattern: /^\/sources\/v1\/[A-Za-z0-9-]+\/schemas$/ },
+  { method: 'GET', pattern: /^\/workflow-library\/v1\/(triggers|actions|operators)$/ },
   { method: 'GET', pattern: /^\/managed-clusters\/v1$/ },
   { method: 'GET', pattern: /^\/managed-clients\/v1$/ },
   { method: 'GET', pattern: /^\/workflows\/v1$/ },
