@@ -9,6 +9,7 @@
     if (st && st.signIn) {
       if (st.signIn.baseUrl && !$('si-base').value) $('si-base').value = st.signIn.baseUrl;
       if (st.signIn.clientId && !$('si-client').value) $('si-client').value = st.signIn.clientId;
+      if (st.signIn.baseUrl || st.signIn.clientId) { $('si-remember').checked = true; $('si-remembered').style.display = ''; }
       $('redirect-uri').textContent = st.signIn.redirectUri;
     }
     if (st && st.saved && st.saved.hasCredentials) {
@@ -53,7 +54,7 @@
       chip.appendChild(el('span', { className: 'tk-long', text: long }));
       chip.appendChild(el('span', { className: 'tk-short', text: short }));
       chip.title = 'The personal access token IdentityScope uses (' + m.name + ') expires ' + (m.expires || '').slice(0, 10) + '. Create a new one in ISC and sign in again with it; scheduled reports stop working when it expires.';
-      chip.onclick = function () { state.tn.tab = 'credentials'; showPage('tenant'); };
+      chip.onclick = function () { state.x.tabs.nonhuman = 'credentials'; showPage('nonhuman'); };
       chip.classList.remove('hidden');
     }).catch(function () {});
   }
@@ -120,7 +121,7 @@
     var err = $('signin-error');
     err.classList.add('hidden');
     var win = window.open('about:blank', '_blank');
-    api('/api/login/start', 'POST', { baseUrl: $('si-base').value, clientId: $('si-client').value, clientSecret: $('si-secret').value }).then(function (r) {
+    api('/api/login/start', 'POST', { baseUrl: $('si-base').value, clientId: $('si-client').value, clientSecret: $('si-secret').value, remember: $('si-remember').checked }).then(function (r) {
       $('si-secret').value = '';
       if (win) win.location.href = r.authorizeUrl;
       $('signin-link').href = r.authorizeUrl;
@@ -150,4 +151,6 @@
   $('btn-disconnect').addEventListener('click', function () {
     api('/api/disconnect', 'POST', {}).then(function () { return api('/api/state'); }).then(showConnect);
   });
-
+  $('si-forget').addEventListener('click', function () {
+    api('/api/login/forget', 'POST', {}).then(function () { $('si-base').value = ''; $('si-client').value = ''; $('si-remember').checked = false; $('si-remembered').style.display = 'none'; toast('Forgotten'); }).catch(function (e) { toast(errorText(e)); });
+  });

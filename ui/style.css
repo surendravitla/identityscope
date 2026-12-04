@@ -580,3 +580,9 @@ nav#nav{flex-shrink:0}
 header .tenant{flex:0 1 auto;min-width:0}
 #tenant{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:1250px){nav#nav{flex-shrink:1}}
+
+.keepbox{display:flex;gap:9px;align-items:center;margin:0 0 12px;font-size:calc(13.5px*var(--fs,1));cursor:pointer}.keepbox input{width:17px;height:17px;margin:0}
+.sgs{display:inline-flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden;background:var(--panel);flex-wrap:wrap}
+.sg{padding:7px 13px;border:0;background:none;color:var(--text2);cursor:pointer;font-size:calc(13.5px*var(--fs,1));white-space:nowrap}
+.sg:hover{background:var(--sunken)}
+.sg.on{background:var(--btn,var(--accent));color:var(--btn-text,#fff);font-weight:600}

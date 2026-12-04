@@ -537,7 +537,9 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       for (const [k, v] of pendingLogins) if (Date.now() - v.created > 10 * 60_000) pendingLogins.delete(k);
       pendingLogins.set(p.state, p);
       mkdirSync(home, { recursive: true });
-      saveSettings({ ...readSettings(), signIn: { baseUrl, clientId } });
+      // The tenant and client ID are kept for next time only when the person ticked the box; otherwise anything kept earlier is removed.
+      const { signIn: _old, ...rest } = readSettings();
+      saveSettings(b['remember'] === true ? { ...rest, signIn: { baseUrl, clientId } } : rest);
       return send(res, 200, { authorizeUrl: p.authorizeUrl });
     }
     if (route === 'POST /api/remember') {
@@ -889,10 +891,17 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       saveSettings({ ...readSettings(), overviewChecks: same ? undefined : ids });
       return send(res, 200, { checks: readOverviewChecks(home) });
     }
+    if (route === 'POST /api/login/forget') {
+      const { signIn: _gone, ...rest } = readSettings();
+      saveSettings(rest);
+      return send(res, 200, { ok: true });
+    }
     if (route === 'POST /api/secrets/forget') {
       // Removes every saved secret: tenant secrets, the tenant for automatic runs, the mail password and chat addresses.
       const names = Object.keys(readSecrets(home));
       if (names.length) writeSecrets(Object.fromEntries(names.map((n) => [n, undefined])), home);
+      const { signIn: remembered, ...rest } = readSettings();
+      if (remembered) saveSettings(rest);
       log(`saved secrets removed: ${names.length}`);
       return send(res, 200, { removed: names.length });
     }

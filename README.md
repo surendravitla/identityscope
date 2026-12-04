@@ -103,6 +103,15 @@ What the newer pages do:
 - **Incident pack** and **Leaver proof** (Investigate, on the page of one identity): everything
   about the identity in one file; and for a leaver, which accounts are closed, which are still
   enabled, and when each change happened. Dates go back as far as ISC keeps its events.
+- **Access map** (Investigate): a picture of what one identity can reach and through what path:
+  accounts, roles, access profiles and entitlements, with privileged access in red. It can also
+  start from an entitlement (who can reach it, and through which roles) or from a source. Large
+  sets are folded into one box until opened; the picture can be downloaded. A direct entitlement
+  is shown as direct; the map cannot tell whether it was requested or set outside ISC.
+- **Non-human identities** (Investigate): service accounts, machine accounts, API clients and
+  personal access tokens in one list with owner, last use and what stands out. The earlier
+  Service accounts and API credentials pages are its two detail tabs. Last-used dates and owners
+  of machine accounts are shown where ISC has them.
 - **Role or access** (Investigate): why an identity is in a role or not, rule by rule; and what
   depends on a role or access profile (identities, roles, lifecycle states, separation-of-duties
   policies, open requests) before you change or remove it.
@@ -844,7 +853,7 @@ says which permission is missing, and everything else keeps working.
 | `idn:accounts:read`, `idn:entitlement:read`, `idn:campaign:read`, `idn:access-request-status:read`, `idn:identity-profile:read`, `idn:role-unchecked:read`, `idn:access-profile:read` | **Reports and the Instant check**: accounts, entitlements, certification campaigns and review items, access requests, identity profiles, roles and access profiles. |
 | `idn:remote-client:read`, `sp:workflow:read`, `sp:workflow-execution:read`, `idn:transform:read` | **Tenant page, Logs, Developer toolkit**: Virtual Appliances, workflows and their runs, transforms. |
 | `idn:source-schema:read` | **Developer > Connector review**: the account and group schema of the source you review. Without it the review still runs and says the schema could not be read. |
-| `sp:all-personal-access-tokens:read`, `sp:oauth-client:read` | **API credentials** (Tenant page) and the **API credentials** check of the Instant check: every personal access token and API client, who owns it and when it expires. With `sp:my-personal-access-tokens:read` instead of the first, only the token owner's own tokens are shown. |
+| `sp:all-personal-access-tokens:read`, `sp:oauth-client:read` | **API credentials** (Investigate > Non-human identities) and the **API credentials** check of the Instant check: every personal access token and API client, who owns it and when it expires. With `sp:my-personal-access-tokens:read` instead of the first, only the token owner's own tokens are shown. |
 | `sp:config:read` | Comparing **cloud rules** between tenants. The comparison itself stays off until you switch it on, because it is the one feature that makes ISC create something (an export job). |
 | `idn:identity-profile-lifecycle-state:read`, `idn:workgroup:read`, `idn:attr-sync-source-config:read`, `idn:mis-account:read` | **Warnings**: lifecycle settings and Coming up, governance groups and group approvals, attribute sync drift, service accounts. |
 | `idn:provisioning-policy:read`, `idn:rule-management-connector:read`, `idn:identity-profile-attribute:read`, `idn:sod-policy:read`, `idn:password-policy:read`, `sp:trigger-service-subscriptions:read`, `sp:forms:read`, `idn:segment:read` | **Compare tenants, Change history, Drift check, Sensitive changes**, and the account create preview: the configuration kinds they compare. |
@@ -893,7 +902,7 @@ sub-admins and is often not offered when you create a token.
 | Tenant page (clusters, workflows, transforms) | `idn:remote-client:read`, `sp:workflow:read`, `sp:workflow-execution:read`, `idn:transform:read` | Org admin |
 | Build & test, Tenant > Transforms, Workflows and Credential map | Transform lab and impact: `idn:transform:read`, `idn:identity-profile:read`, `idn:sources:read`, `sp:search:read`; on identities and account preview also `idn:accounts:read`; workflow lab, replay and health: `sp:workflow:read`, `sp:workflow-execution:read`; drift check: the scopes of Change history; role preview: those of Role tools | Org admin |
 | Certifications page | `idn:campaign:read` (a certification admin sees every reviewer) | Org admin, Certification admin |
-| API credentials (Tenant page) | `sp:all-personal-access-tokens:read` or `sp:my-personal-access-tokens:read`, `sp:oauth-client:read` | Any (all tokens: Org admin) |
+| API credentials (Investigate > Non-human identities) | `sp:all-personal-access-tokens:read` or `sp:my-personal-access-tokens:read`, `sp:oauth-client:read` | Any (all tokens: Org admin) |
 | Connector diagnostics (opt-in) | `idn:source-connector:manage` (only needed if you turn diagnostics on) | Org admin |
 | License reclaim | `sp:search:read`, `idn:sources:read`, `idn:accounts:read` | Org admin, Source admin |
 | Separation of duties, Find candidate roles | `sp:search:read` | Org admin, Report admin |

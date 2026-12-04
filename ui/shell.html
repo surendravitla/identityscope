@@ -49,6 +49,8 @@
       <details class="adv" style="margin:-4px 0 16px"><summary>Client secret (only if your admin says so)</summary>
         <input id="si-secret" class="input" type="password" autocomplete="off" style="margin-top:8px">
       </details>
+      <label class="keepbox"><input type="checkbox" id="si-remember"><span>Remember this tenant and client ID on this computer</span></label>
+      <div class="hint" id="si-remembered" style="margin:-6px 0 12px;display:none">Filled in from last time. <button type="button" class="btn link" id="si-forget" style="padding:0">Forget them</button></div>
       <button class="btn primary" id="btn-signin" style="width:100%;padding:10px">Sign in with SailPoint</button>
       <div id="signin-wait" class="hidden progress"><span class="spinner"></span><span>Finish signing in on the SailPoint tab that opened. This page continues by itself. <a id="signin-link" target="_blank" rel="noopener">Open sign-in page</a></span></div>
       <div id="signin-error" class="error hidden"></div>

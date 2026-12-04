@@ -29,6 +29,19 @@ A new layout, a set of new pages and a Developer toolkit. Still read-only. One r
   follows the computer), offers six single colours (electric blue is the default), six colourful
   gradient themes (Sunset, Ocean, Aurora, Berry, Forest, Midnight) and two text sizes. Text is larger than before throughout. The choice is remembered in the browser on that
   computer. Red, amber and green always mean problem, look and fine.
+- **Access map** (Investigate): draws what one identity can reach and through what path, who can
+  reach one entitlement, or what gives access on one source. Privileged access is red, large sets
+  fold into one box, and the picture can be downloaded.
+- **Non-human identities** (Investigate): service and machine accounts, API clients and personal
+  access tokens in one list. Service accounts (from Warnings) and API credentials (from Tenant)
+  moved here as its detail tabs.
+- **The sign-in screen remembers nothing unless you tick a box.** "Sign in with SailPoint" kept
+  the tenant address and OAuth client ID for next time without asking. It now keeps them only when
+  "Remember this tenant and client ID on this computer" is ticked, and "Forget them" (or Forget
+  all saved secrets) removes them. Signing in once without the tick clears what an earlier
+  version kept.
+- The stress test takes a number of entitlements. With one and two million made-up entitlements
+  the pages that read every entitlement finished within the 2 GB limit.
 - **A way back.** When a link takes you to another page (an item on Home, a line of the go-live
   checklist, a sampled identity, a role, a search result), a bar at the top leads back to where
   you were, with your results still there.

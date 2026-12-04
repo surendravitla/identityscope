@@ -5,6 +5,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
+import { entitlementMap, findEntitlements, identityMap, sourceMap } from '../core/access-map.js';
+import { nonHumanIdentities, nonHumanTable } from '../core/non-human.js';
 import { auditSample, campaignPreview, goLiveChecklist, POPULATIONS, sampleTable, type Population } from '../core/auditkit.js';
 import { collectArchitecture, type Architecture } from '../core/architecture.js';
 import { checkRule, explain, reviewSource, RULE_STARTERS, trySearch, workflowLibrary } from '../core/devkit.js';
@@ -61,6 +63,34 @@ export async function extraRoutes(c: ExtraCtx): Promise<boolean> {
   if (route === 'GET /api/x/meta') {
     c.send(200, { populations: POPULATIONS, deprecatedAsOf: DEPRECATED_AS_OF, deprecatedSeen: [...deprecatedSeen].sort() });
     return true;
+  }
+
+  if (route === 'POST /api/x/map/run') {
+    const t = c.need();
+    const b = await c.readJson();
+    const start = b['start'] === 'entitlement' ? 'entitlement' : b['start'] === 'source' ? 'source' : 'identity';
+    const id = text(b['id']);
+    if (!ID.test(id)) return c.send(400, { error: 'Pick where the map starts.' }), true;
+    const job = c.background('Access map', async (progress) => {
+      const o = start === 'identity' ? await identityMap(t, id, progress) : start === 'entitlement' ? await entitlementMap(t, id, progress, text(b['name']) || undefined) : await sourceMap(t, id, progress);
+      const label = new Map(o.nodes.map((n) => [n.id, n]));
+      const rows = o.edges.map(([a, z]) => [label.get(a)?.label ?? a, label.get(a)?.sub ?? null, label.get(z)?.label ?? z, label.get(z)?.sub ?? null, label.get(z)?.privileged ? 'privileged' : null] as Cell[]);
+      return { extra: o, table: tableResult(`Access map: ${o.title}`, ['From', 'Kind', 'To', 'Kind or source', 'Note'], rows, Date.now(), [...o.facts, ...o.notes]) };
+    });
+    return c.send(200, { job }), true;
+  }
+  if (route === 'GET /api/x/find-entitlements') {
+    c.send(200, { entitlements: await findEntitlements(c.need(), c.url.searchParams.get('q') ?? '') });
+    return true;
+  }
+  if (route === 'POST /api/x/nonhuman/run') {
+    const t = c.need();
+    const job = c.background('Non-human identities', async (progress) => {
+      const o = await nonHumanIdentities(t, { now: c.now(), onProgress: progress });
+      const tb = nonHumanTable(o);
+      return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('Non-human identities', tb.columns, tb.rows, Date.now(), o.notes) };
+    });
+    return c.send(200, { job }), true;
   }
 
   if (route === 'POST /api/x/why-role/run') {

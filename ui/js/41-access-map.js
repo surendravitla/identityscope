@@ -1,0 +1,177 @@
+  // ---------- Investigate: access map and non-human identities ----------
+  state.x.map = { start: 'identity', id: '', open: {}, onlyPriv: false, sel: null };
+  state.x.nh = { kind: 'all', view: 'attention', filter: '' };
+  var MAP_START = [['identity', 'Start from an identity'], ['entitlement', 'Start from an entitlement'], ['source', 'Start from a source']];
+  function openMap(start, id, from, name) { var M = X.map; if (state.page === 'amap' && M.data) M.prev = { start: M.start, id: M.id, title: M.data.title, q: M.q }; else { M.prev = null; if (from) leaving(from); } M.start = start; M.id = id; M.q = name || ''; M.open = {}; M.sel = null; M.data = null; showPage('amap'); xRun(M, '/api/x/map/run', { start: start, id: id, name: name }); }
+
+  // Boxes a parent has too many of are shown as one box until it is opened.
+  function mapLayout(d, M) {
+    var nodes = d.nodes.filter(function (n) { return !M.onlyPriv || n.kind !== 'entitlement' || n.privileged; });
+    var keep = {}; nodes.forEach(function (n) { keep[n.id] = n; });
+    var edges = d.edges.filter(function (e) { return keep[e[0]] && keep[e[1]]; });
+    if (M.onlyPriv && d.start === 'identity') {
+      // Keep only what leads to something privileged.
+      var live = {}; nodes.forEach(function (n) { if (n.kind === 'entitlement' || n.kind === 'identity' || (n.kind === 'account' && n.privileged)) live[n.id] = 1; });
+      for (var pass = 0; pass < 4; pass++) edges.forEach(function (e) { if (live[e[1]]) live[e[0]] = 1; });
+      nodes = nodes.filter(function (n) { return live[n.id]; }); edges = edges.filter(function (e) { return live[e[0]] && live[e[1]]; });
+    }
+    var parentOf = {}; edges.forEach(function (e) { if (!parentOf[e[1]]) parentOf[e[1]] = e[0]; });
+    var alias = {}, out = [], groups = {};
+    var LIMIT = 6;
+    var byParent = {};
+    nodes.forEach(function (n) { if (n.kind === 'entitlement' || n.kind === 'accessProfile' || n.kind === 'role') { var k = (parentOf[n.id] || '-') + '|' + n.col; (byParent[k] = byParent[k] || []).push(n); } });
+    nodes.forEach(function (n) {
+      var k = (parentOf[n.id] || '-') + '|' + n.col, sib = byParent[k];
+      if (d.start === 'identity' && sib && sib.length > LIMIT && !M.open[k] && n.kind !== 'role') {
+        if (!groups[k]) {
+          var priv = sib.filter(function (x) { return x.privileged; }).length, word = n.kind === 'entitlement' ? 'entitlements' : 'access profiles';
+          groups[k] = { id: 'grp:' + k, kind: n.kind, col: n.col, label: fmtNum(sib.length) + ' ' + word, sub: (priv ? priv + ' privileged · ' : '') + 'click to open', privileged: priv > 0, group: k };
+          out.push(groups[k]);
+        }
+        alias[n.id] = groups[k].id;
+      } else out.push(n);
+    });
+    var seen = {}, lines = [];
+    edges.forEach(function (e) { var a = alias[e[0]] || e[0], z = alias[e[1]] || e[1], k = a + '>' + z; if (a !== z && !seen[k]) { seen[k] = 1; lines.push([a, z]); } });
+    // Order each column by where its neighbours sit, so lines cross less.
+    var cols = [], at = {};
+    out.forEach(function (n) { (cols[n.col] = cols[n.col] || []).push(n); });
+    var order = d.start === 'identity' ? cols.map(function (_, i) { return i; }) : [2, 1, 0, 3];
+    order.forEach(function (ci) {
+      var list = cols[ci] || [];
+      list.forEach(function (n, i) { var ys = []; lines.forEach(function (l) { if (l[1] === n.id && at[l[0]] !== undefined) ys.push(at[l[0]]); if (l[0] === n.id && at[l[1]] !== undefined) ys.push(at[l[1]]); }); n._w = ys.length ? ys.reduce(function (a, b) { return a + b; }, 0) / ys.length : 1e6 + i; });
+      list.sort(function (a, b) { return a._w - b._w; });
+      list.forEach(function (n, i) { at[n.id] = i; });
+    });
+    return { cols: cols, lines: lines };
+  }
+  function drawMap(d, M) {
+    var five = d.columns.length >= 5, L = mapLayout(d, M), W = five ? 172 : 210, H = 46, GX = five ? 44 : 64, GY = 10, TOP = 30;
+    var ns = 'http://www.w3.org/2000/svg', pos = {}, rows = 0;
+    L.cols.forEach(function (list) { rows = Math.max(rows, (list || []).length); });
+    var height = TOP + rows * (H + GY) + 10, width = d.columns.length * (W + GX) - GX + 4;
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('width', width); svg.setAttribute('height', height); svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height); svg.setAttribute('xmlns', ns);
+    svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Access map of ' + d.title); svg.style.fontFamily = 'inherit';
+    var mk = function (tag, a, parent) { var e = document.createElementNS(ns, tag); Object.keys(a).forEach(function (k) { e.setAttribute(k, a[k]); }); (parent || svg).appendChild(e); return e; };
+    d.columns.forEach(function (c, i) { mk('text', { x: i * (W + GX) + 2, y: 14, 'font-size': 11.5, 'font-weight': 700, fill: 'var(--muted)', 'letter-spacing': '.06em' }).textContent = c.toUpperCase(); });
+    L.cols.forEach(function (list, ci) {
+      var off = (rows - (list || []).length) * (H + GY) / 2;
+      (list || []).forEach(function (n, i) { pos[n.id] = { x: ci * (W + GX), y: TOP + off + i * (H + GY), n: n }; });
+    });
+    // The path through the selected box is drawn stronger.
+    var hot = {};
+    if (M.sel && pos[M.sel]) { var grow = function (id, dir) { L.lines.forEach(function (l) { if (l[dir] === id) { hot[l[0] + '>' + l[1]] = 1; grow(l[1 - dir], dir); } }); }; grow(M.sel, 1); grow(M.sel, 0); }
+    L.lines.forEach(function (l) {
+      var a = pos[l[0]], z = pos[l[1]]; if (!a || !z) return;
+      if (a.x > z.x) { var t = a; a = z; z = t; }
+      var x1 = a.x + W, y1 = a.y + H / 2, x2 = z.x, y2 = z.y + H / 2, mx = (x1 + x2) / 2, on = hot[l[0] + '>' + l[1]], red = z.n.privileged && (z.n.kind === 'entitlement');
+      mk('path', { d: 'M' + x1 + ',' + y1 + ' C' + mx + ',' + y1 + ' ' + mx + ',' + y2 + ' ' + x2 + ',' + y2, fill: 'none', stroke: on ? 'var(--accent)' : red ? 'var(--danger)' : 'var(--line2)', 'stroke-width': on ? 2.6 : red ? 1.8 : 1.3, opacity: M.sel && !on ? 0.45 : 1 });
+    });
+    var cut = function (s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+    Object.keys(pos).forEach(function (id) {
+      var p = pos[id], n = p.n, main = n.kind === 'identity' || (d.start !== 'identity' && (n.kind === d.start));
+      var g = mk('g', { tabindex: 0, role: 'button', 'aria-label': n.label + (n.sub ? ', ' + n.sub : ''), style: 'cursor:pointer' });
+      mk('rect', { x: p.x, y: p.y, width: W, height: H, rx: 9, fill: main ? 'var(--solid, var(--accent))' : n.privileged ? 'var(--danger-soft)' : n.group ? 'var(--sunken)' : 'var(--panel)', stroke: M.sel === id ? 'var(--accent)' : n.privileged ? 'var(--danger)' : 'var(--line2)', 'stroke-width': M.sel === id ? 3 : 1.4, 'stroke-dasharray': n.group ? '5 3' : 'none' }, g);
+      mk('text', { x: p.x + 11, y: p.y + 19, 'font-size': 13, 'font-weight': 700, fill: main ? '#fff' : 'var(--text)' }, g).textContent = cut(n.label, five ? 21 : 26);
+      var sub = [n.count !== undefined && n.count !== null && n.kind !== 'people' ? fmtNum(n.count) + (n.count === 1 ? ' identity' : ' identities') : '', n.sub || ''].filter(Boolean).join(' · ');
+      mk('text', { x: p.x + 11, y: p.y + 35, 'font-size': 11.5, fill: main ? '#e6ecff' : 'var(--muted)' }, g).textContent = cut(sub, five ? 27 : 33);
+      mk('title', {}, g).textContent = n.label + (sub ? ' — ' + sub : '');
+      var act = function () { if (n.group) M.open[n.group] = true; else M.sel = M.sel === id ? null : id; renderXPage(); };
+      g.addEventListener('click', act);
+      g.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(); } });
+    });
+    return { svg: svg, lines: L.lines, pos: pos };
+  }
+  // The picture as a file: the colours of the page are written into it, so it looks the same anywhere.
+  function saveMapPicture(svg, title) {
+    var copy = svg.cloneNode(true), cs = getComputedStyle(document.documentElement);
+    var text = new XMLSerializer().serializeToString(copy).replace(/var\((--[a-z0-9-]+)(?:,\s*var\((--[a-z0-9-]+)\))?\)/g, function (_, a, b) { return (cs.getPropertyValue(a) || (b && cs.getPropertyValue(b)) || '#888').trim(); });
+    text = text.replace('<svg ', '<svg style="background:' + (cs.getPropertyValue('--bg') || '#fff').trim() + ';font-family:Segoe UI,Arial,sans-serif" ');
+    var a = el('a', { href: URL.createObjectURL(new Blob([text], { type: 'image/svg+xml' })), download: 'access-map-' + String(title).replace(/[^A-Za-z0-9._-]+/g, '-') + '.svg' });
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  XPAGES.amap = function (w) {
+    var M = X.map;
+    xHead(w, 'layers', 'Access map', 'What one identity can reach and through what path, who can reach one entitlement, or what gives access on one source. Nothing is changed in ISC.');
+    var seg = el('div', { className: 'sgs' }, MAP_START.map(function (s) { return el('button', { className: 'sg' + (M.start === s[0] ? ' on' : ''), 'aria-pressed': String(M.start === s[0]), onclick: function () { if (M.start !== s[0]) { M.prev = null; M.start = s[0]; M.id = ''; M.data = null; M.error = null; M.sel = null; M.open = {}; M.q = ''; renderXPage(); } } }, s[1]); }));
+    var pickBox;
+    var go = function (id) { M.id = id; M.open = {}; M.sel = null; xRun(M, '/api/x/map/run', { start: M.start, id: id }); };
+    if (M.start === 'identity') pickBox = identityFinder(M, function (p) { go(p.id); });
+    else if (M.start === 'source') pickBox = picker({ options: loadPick('sources'), value: M.id, placeholder: 'Choose a source...', onChange: function (v) { if (v) go(v); } });
+    else {
+      var input = el('input', { className: 'input', value: M.q || '', placeholder: 'Name of an entitlement, for example Domain Admins' }), list = el('div'), timer;
+      input.addEventListener('input', function () {
+        M.q = input.value; clearTimeout(timer);
+        timer = setTimeout(function () {
+          var asked = M.q; if (asked.trim().length < 2) { list.textContent = ''; return; }
+          api('/api/x/find-entitlements?q=' + encodeURIComponent(asked)).then(function (r) {
+            if (asked !== M.q) return; list.textContent = '';
+            if (!r.entitlements.length) { list.appendChild(el('div', { className: 'muted', style: 'padding:8px', text: 'No entitlement found.' })); return; }
+            list.appendChild(el('div', { className: 'matches' }, r.entitlements.slice(0, 10).map(function (m) { return el('button', { className: 'match', onclick: function () { M.q = m.name; go(m.id); } }, el('b', { text: m.name }), el('span', { className: 'muted', text: [m.source, m.privileged ? 'privileged' : ''].filter(Boolean).join(' · ') })); })));
+          }).catch(function (e) { list.textContent = ''; list.appendChild(el('div', { className: 'error', text: errorText(e) })); });
+        }, 300);
+      });
+      pickBox = el('div', {}, input, list);
+    }
+    var privSeg = el('div', { className: 'sgs' }, [[false, 'Everything'], [true, 'Privileged only']].map(function (s) { return el('button', { className: 'sg' + (M.onlyPriv === s[0] ? ' on' : ''), onclick: function () { M.onlyPriv = s[0]; M.sel = null; renderXPage(); } }, s[1]); }));
+    w.appendChild(el('section', { className: 'card' }, el('div', { className: 'bar', style: 'gap:12px;align-items:flex-start' }, seg, el('div', { style: 'flex:1;min-width:260px' }, pickBox), M.start === 'identity' ? privSeg : null)));
+    if (!M.id && !M.busy) { w.appendChild(el('p', { className: 'muted', text: M.start === 'identity' ? 'Search for an identity to draw what it can reach.' : M.start === 'entitlement' ? 'Search for an entitlement to see who can reach it and how.' : 'Pick a source to see what gives access on it.' })); return; }
+    if (xWait(w, M)) return;
+    var d = M.data, drawn = drawMap(d, M);
+    if (M.prev) w.appendChild(el('div', { className: 'bar', style: 'margin:0 0 10px' }, el('button', { className: 'btn sm ghost', onclick: function () { var p = M.prev; M.prev = null; M.start = p.start; M.id = p.id; M.q = p.q; M.open = {}; M.sel = null; M.data = null; renderXPage(); xRun(M, '/api/x/map/run', { start: p.start, id: p.id }); } }, '← Back to the map of ' + M.prev.title)));
+    w.appendChild(el('div', { className: 'bar', style: 'margin:0 0 10px;gap:8px' }, el('b', { style: 'font-size:16px', text: d.title }), d.facts.map(function (f) { return el('span', { className: 'chg ' + (/privileged|inactive|direct/.test(f) ? 'lose' : ''), text: f }); }), el('span', { style: 'flex:1' }),
+      Object.keys(M.open).length ? el('button', { className: 'btn sm ghost', onclick: function () { M.open = {}; renderXPage(); } }, 'Close all groups') : null,
+      el('button', { className: 'btn sm', onclick: function () { saveMapPicture(drawn.svg, d.title); } }, icon('download'), 'Download picture'), downloads(M.job)));
+    w.appendChild(el('section', { className: 'card', style: 'overflow:auto;max-height:62vh;padding:16px' }, drawn.svg));
+    var sel = M.sel && drawn.pos[M.sel] && drawn.pos[M.sel].n;
+    if (sel) {
+      // The path back to the start, in words.
+      var path = [], cur = M.sel, guard = 0;
+      while (guard++ < 8) { var up = drawn.lines.filter(function (l) { return l[1] === cur; })[0]; if (!up) break; cur = up[0]; if (drawn.pos[cur]) path.unshift(drawn.pos[cur].n.label); }
+      var acts = [];
+      if (sel.ref && sel.kind === 'entitlement' && d.start !== 'entitlement') acts.push(el('button', { className: 'btn link', onclick: function () { openMap('entitlement', sel.ref, 'Access map of ' + d.title, sel.label); } }, 'Who else can reach it? →'));
+      if (sel.ref && (sel.kind === 'role' || sel.kind === 'accessProfile')) acts.push(el('button', { className: 'btn link', onclick: function () { leaving('Access map of ' + d.title); X.look.kind = sel.kind === 'role' ? 'role' : 'accessProfile'; X.look.id = sel.ref; X.look.name = sel.label; X.why = {}; X.breaks = {}; showPage('rolelook'); } }, 'Open ' + (sel.kind === 'role' ? 'role' : 'access profile') + ' →'));
+      if (sel.ref && sel.kind === 'identity') acts.push(el('button', { className: 'btn link', onclick: function () { openIdentity(sel.ref, 'Access map of ' + d.title); } }, 'Open identity →'));
+      w.appendChild(el('section', { className: 'card' }, el('div', { className: 'bar', style: 'gap:18px' }, el('b', { text: 'Selected: ' + sel.label }), sel.sub ? el('span', { className: 'muted', text: sel.sub }) : null,
+        path.length ? el('span', {}, 'Reached through ', el('b', { text: path.join(' → ') })) : null, sel.privileged ? el('span', { className: 'chg lose', text: 'privileged' }) : null, el('span', { style: 'flex:1' }), acts)));
+    } else w.appendChild(el('p', { className: 'muted small', text: 'Click a box to see the path to it. A box with a dashed edge holds several items: click it to open them.' }));
+    xNotes(w, d);
+  };
+
+  // ---------- Non-human identities: one page for accounts, API clients and tokens ----------
+  XPAGES.nonhuman = function (w) {
+    var N = X.nh;
+    xHead(w, 'code', 'Non-human identities', 'Service accounts, machine accounts, API clients and personal access tokens in one place: who owns each, when it was last used, and what stands out.',
+      el('button', { className: 'btn primary', disabled: !!N.busy, onclick: function () { xRun(N, '/api/x/nonhuman/run', {}); } }, icon('play'), N.data ? 'Read again' : 'Read them'));
+    var tab = xTabs(w, 'nonhuman', [['all', 'All in one list'], ['svc', 'Service accounts in detail'], ['credentials', 'API clients and tokens in detail']]);
+    if (tab === 'svc') { hostWarning(w, 'svc'); return; }
+    if (tab === 'credentials') { renderCredentials(w); return; }
+    if (xWait(w, N)) return;
+    var d = N.data, t = d.totals;
+    w.appendChild(xStats([[t.all, 'in all'], [t.accounts + t.machine, 'service and machine accounts'], [t.credentials, 'API clients and tokens'], [t.ownerProblem, 'no owner or owner left', t.ownerProblem ? 'lose' : ''], [t.unused, 'not used for ' + d.unusedDays + ' days', t.unused ? 'lose' : ''], [t.attention, 'need attention', t.attention ? 'lose' : 'gain']]));
+    var kinds = [['all', 'All'], ['Service account', 'Service accounts'], ['Machine account', 'Machine accounts'], ['API client', 'API clients'], ['Personal access token', 'Tokens']];
+    var f = el('input', { className: 'input', placeholder: 'Filter by name, owner or source', value: N.filter, style: 'max-width:280px' });
+    var box = el('div');
+    var draw = function () {
+      var q = N.filter.toLowerCase();
+      var rows = d.rows.filter(function (r) { return (N.kind === 'all' || r.kind === N.kind) && (N.view !== 'attention' || r.attention) && (!q || (r.name + ' ' + (r.owner || '') + ' ' + r.where).toLowerCase().indexOf(q) >= 0); });
+      box.textContent = '';
+      if (!rows.length) { box.appendChild(el('p', { className: 'muted', text: N.view === 'attention' ? 'Nothing needs attention with this filter.' : 'Nothing matches.' })); return; }
+      box.appendChild(simpleTable(['Kind', 'Name', 'Where', 'Owner', 'Owner status', 'Last used', 'What stands out', ''], rows.slice(0, 500).map(function (r) {
+        return [el('span', { className: 'tagc mis', text: r.kind }), el('b', { text: r.name }), r.where, r.owner || '—', el('span', { className: 'chg ' + (r.ownerStatus === 'active' ? 'gain' : r.ownerStatus === 'unknown' ? '' : 'lose'), text: r.ownerStatus }), r.lastUsed ? ago(r.lastUsed) : '—',
+          r.standsOut.length ? el('span', { className: r.attention ? 'neg' : 'muted', text: r.standsOut.join('; ') }) : '',
+          r.ownerId ? el('button', { className: 'btn link', style: 'padding:0;white-space:nowrap', text: "Owner's access map →", onclick: function () { openMap('identity', r.ownerId, 'Non-human identities'); } }) : ''];
+      })));
+      if (rows.length > 500) box.appendChild(el('p', { className: 'muted small', text: 'The first 500 of ' + fmtNum(rows.length) + ' are shown; the download has all.' }));
+    };
+    f.addEventListener('input', function () { N.filter = f.value; draw(); });
+    w.appendChild(el('section', { className: 'card' }, el('div', { className: 'bar', style: 'gap:10px' },
+      el('div', { className: 'sgs' }, kinds.map(function (k) { return el('button', { className: 'sg' + (N.kind === k[0] ? ' on' : ''), onclick: function () { N.kind = k[0]; renderXPage(); } }, k[1]); })),
+      el('div', { className: 'sgs' }, [['attention', 'Needs attention'], ['all', 'Everything']].map(function (k) { return el('button', { className: 'sg' + (N.view === k[0] ? ' on' : ''), onclick: function () { N.view = k[0]; renderXPage(); } }, k[1]); })),
+      f, el('span', { style: 'flex:1' }), downloads(N.job))));
+    w.appendChild(el('section', { className: 'card', style: 'padding:0;overflow:auto' }, box));
+    draw();
+    if (d.more) w.appendChild(el('div', { className: 'note', text: fmtNum(d.more) + ' more are in the download only.' }));
+    xNotes(w, d);
+  };

@@ -71,9 +71,14 @@ describe('Sign in with SailPoint', () => {
       assert.equal(st.data['signedInAs'], 'alice');
       const run = await t.call('/api/run', 'POST', { id: 'privileged-access' });
       assert.equal(run.status, 202);
-      // Settings keep the tenant and client ID for next time, never a secret.
-      const settings = readFileSync(join(t.home, 'settings.json'), 'utf8');
-      assert.deepEqual(JSON.parse(settings), { signIn: { baseUrl: t.mock.url, clientId: 'reports-app' } });
+      // Without the "remember" tick nothing about the tenant is kept for next time.
+      assert.deepEqual(JSON.parse(readFileSync(join(t.home, 'settings.json'), 'utf8')), {});
+      // With the tick the tenant and client ID are kept, never a secret; forgetting removes them.
+      const kept = await t.call('/api/login/start', 'POST', { baseUrl: t.mock.url, clientId: 'reports-app', remember: true });
+      assert.equal(kept.status, 200);
+      assert.deepEqual(JSON.parse(readFileSync(join(t.home, 'settings.json'), 'utf8')), { signIn: { baseUrl: t.mock.url, clientId: 'reports-app' } });
+      await t.call('/api/login/forget', 'POST', {});
+      assert.deepEqual(JSON.parse(readFileSync(join(t.home, 'settings.json'), 'utf8')), {});
       assert.equal(existsSync(join(t.home, 'secrets.json')), false);
       // The same sign-in link cannot be used twice.
       const replay = await fetch(back);

@@ -233,6 +233,51 @@ For every access profile, role and requestable entitlement: who approves a reque
   - Add an owner, fix the governance group, or add an approval step in the access item settings in ISC.
 - **Needs:** Read access to access profiles, roles, entitlements, sources and governance groups.
 
+### Access map
+
+Draws what one identity can reach and through what path (accounts, roles, access profiles, entitlements), who can reach one entitlement, or what gives access on one source.
+
+- **Where:** Investigate > Access map
+- **Run it:** Search for an identity, an entitlement or pick a source
+- **Example:** “Carl Diaz: 3 entitlements, 1 privileged, 2 direct”.
+- **How to read it:**
+  - Red boxes and lines are privileged access.
+  - A box with a dashed edge holds several items; click it to open them.
+  - Click a box to see the path to it in words. “Direct” means the entitlement sits on the account itself, not in a role or access profile.
+  - Numbers on roles and access profiles are how many identities hold them.
+- **What to do next:**
+  - Use “Who else can reach it?” on a privileged entitlement.
+  - Download the picture for a ticket or an audit file.
+- **Needs:** Reads only. Uses the read scopes in the README; nothing is changed in ISC.
+
+### Non-human identities
+
+Service accounts, machine accounts, API clients and personal access tokens in one list, with owner, last use and what stands out. The two detail tabs are the earlier Service accounts and API credentials pages.
+
+- **Where:** Investigate > Non-human identities
+- **Run it:** press **Read them**
+- **Example:** “11 in all, 7 with no owner or an owner who left”.
+- **How to read it:**
+  - “Needs attention” shows only entries with a finding: no owner, an owner who left, not used, never expires, or able to change things.
+  - Last-used dates and owners of machine accounts come from ISC where the tenant has them.
+- **What to do next:**
+  - Give every entry an owner who is still active.
+  - Remove or rotate what is no longer used.
+- **Needs:** Reads only. Uses the read scopes in the README; nothing is changed in ISC.
+
+### Service accounts
+
+Service and machine accounts with no owner, an owner who left, or no recent use.
+
+- **Where:** Investigate > Non-human identities > Service accounts in detail
+- **Run it:** press **Check service accounts**
+- **Example:** “svc-backup · owner Carl Diaz (terminated) · not used for 200 days”.
+- **How to read it:**
+  - Owners and last-used dates come from Machine Identity Security when the tenant has it.
+- **What to do next:**
+  - Give every enabled account an owner; disable the unused ones after checking.
+- **Needs:** idn:mis-account:read, or read access to accounts.
+
 ## Warnings: joiners, movers, leavers
 
 ### Coming up
@@ -378,19 +423,6 @@ Identities with more than one account on the same source.
 - **What to do next:**
   - Fix the correlation or merge the HR records.
 - **Needs:** sp:search:read on identities.
-
-### Service accounts
-
-Service and machine accounts with no owner, an owner who left, or no recent use.
-
-- **Where:** Health > Warnings > Accounts > Service accounts
-- **Run it:** press **Check service accounts**
-- **Example:** “svc-backup · owner Carl Diaz (terminated) · not used for 200 days”.
-- **How to read it:**
-  - Owners and last-used dates come from Machine Identity Security when the tenant has it.
-- **What to do next:**
-  - Give every enabled account an owner; disable the unused ones after checking.
-- **Needs:** idn:mis-account:read, or read access to accounts.
 
 ### ISC admins
 

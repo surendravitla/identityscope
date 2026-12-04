@@ -48,7 +48,7 @@
   // Moved here from Warnings and Audit, so each lives in one place.
   var MOVED = {};
   WN_TABS.forEach(function (t) { MOVED[t[0]] = t; });
-  var movedWn = ['adminact', 'sensitive', 'stuckreq'];
+  var movedWn = ['adminact', 'sensitive', 'stuckreq', 'svc'];
   var movedAu = ['changes', 'trail', 'chain'];
   WN_TABS = WN_TABS.filter(function (t) { return movedWn.indexOf(t[0]) < 0; });
   WN_GROUPS.forEach(function (g) { g[1] = g[1].filter(function (id) { return movedWn.indexOf(id) < 0; }); });
@@ -56,7 +56,7 @@
   AU_GROUPS = AU_GROUPS.map(function (g) { return [g[0], g[1].filter(function (id) { return movedAu.indexOf(id) < 0; })]; }).filter(function (g) { return g[1].length; });
   function hostWarning(w, id) {
     var W = wnState();
-    ({ adminact: wnAdminActivity, sensitive: wnSensitive, stuckreq: wnStuckReq })[id](w, W[id] || {}, MOVED[id][3]);
+    ({ adminact: wnAdminActivity, sensitive: wnSensitive, stuckreq: wnStuckReq, svc: wnServiceAccounts })[id](w, W[id] || {}, MOVED[id][3]);
   }
 
   XPAGES.changed = function (w) {

@@ -2,7 +2,7 @@
   // Every page lives in exactly one section. An entry is [page, label, marked new].
   var SECTIONS = [
     ['health', 'Health', 'Is everything working today?', [['checks', 'Instant check'], ['warnings', 'Warnings'], ['changed', 'What changed', 1], ['logs', 'Logs']]],
-    ['investigate', 'Investigate', 'Everything about one identity, source or request.', [['lookup', 'Identity or source'], ['request', 'Request', 1]]],
+    ['investigate', 'Investigate', 'Everything about one identity, source or request, and what each can reach.', [['lookup', 'Identity or source'], ['request', 'Request', 1], ['amap', 'Access map', 1], ['nonhuman', 'Non-human identities', 1]]],
     ['reports', 'Reports', 'Lists across the whole tenant, to export or send.', [['reports', 'Report library'], ['schedules', 'Schedules'], ['monthly', 'Monthly insights'], ['statements', 'Owner statements', 1]]],
     ['audit', 'Audit', 'What can I hand to an auditor?', [['certs', 'Certifications'], ['auwho', 'Who has what'], ['auspeed', 'Speed and history'], ['auevid', 'Evidence pack'], ['sample', 'Sample workbench', 1]]],
     ['model', 'Access Model', 'Roles and access: what is in them, who has them and why.', [['roles', 'Compare roles'], ['rolelook', 'Role or access lookup', 1], ['rmcomp', 'What is in every role'], ['rmout', 'Access outside roles'], ['rolechg', 'Role change preview'], ['rolemine', 'Role mining']]],

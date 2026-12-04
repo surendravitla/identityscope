@@ -132,3 +132,48 @@ describe('new pages on the demo tenant (read-only)', () => {
     }
   });
 });
+
+describe('access map and non-human identities (read-only)', () => {
+  it('draws paths for an identity, an entitlement and a source, and lists non-human identities', async () => {
+    const { identityMap, entitlementMap, sourceMap, findEntitlements } = await import('../core/access-map.js');
+    const { nonHumanIdentities } = await import('../core/non-human.js');
+    const { pageSearch } = await import('../core/transport.js');
+    const mock = await startMockIsc();
+    try {
+      const http = new HttpTransport({ baseUrl: mock.url, clientId: 'test-client', clientSecret: 'test-secret' });
+      const asked: string[] = [];
+      const t: Transport = { request: (r) => (asked.push(`${r.method} ${r.path}`), assertReadOnly(r), http.request(r)) };
+      let withAccess: Record<string, unknown> | undefined;
+      for await (const d of pageSearch(t, ['identities'], '*', { includeNested: true, max: 50 })) if (!withAccess && Array.isArray(d['access']) && (d['access'] as unknown[]).length) withAccess = d;
+      assert.ok(withAccess, 'the test tenant has an identity with access');
+      const m = await identityMap(t, String(withAccess!['id']));
+      assert.equal(m.nodes.filter((n) => n.kind === 'identity').length, 1);
+      assert.ok(m.nodes.some((n) => n.kind === 'entitlement' || n.kind === 'accessProfile' || n.kind === 'role'));
+      // Every line joins two boxes that exist, and every box except the identity is reached by a line.
+      const ids = new Set(m.nodes.map((n) => n.id));
+      assert.ok(m.edges.every(([a, z]) => ids.has(a) && ids.has(z)));
+      const reached = new Set(m.edges.map((e) => e[1]));
+      assert.deepEqual(m.nodes.filter((n) => n.kind !== 'identity' && !reached.has(n.id)).map((n) => n.label), []);
+
+      const ent = (withAccess!['access'] as Record<string, unknown>[]).find((a) => String(a['type']).toUpperCase() === 'ENTITLEMENT');
+      if (ent) {
+        const em = await entitlementMap(t, String(ent['id']));
+        assert.equal(em.start, 'entitlement');
+        assert.ok(em.nodes.some((n) => n.kind === 'people'));
+      }
+      const src = String((await http.request({ method: 'GET', path: '/sources/v1', query: { limit: 1 } })).data instanceof Array ? ((await http.request({ method: 'GET', path: '/sources/v1', query: { limit: 1 } })).data as Record<string, unknown>[])[0]!['id'] : '');
+      const sm = await sourceMap(t, src);
+      assert.ok(sm.nodes.some((n) => n.kind === 'source'));
+      assert.ok(Array.isArray(await findEntitlements(t, 'admin')));
+      assert.deepEqual(await findEntitlements(t, 'a'), []);
+
+      const nh = await nonHumanIdentities(t, { now: new Date() });
+      assert.ok(nh.rows.length > 0);
+      assert.equal(nh.totals.all, nh.rows.length);
+      assert.ok(nh.rows.every((r) => typeof r.attention === 'boolean' && r.ownerStatus.length > 0));
+      assert.deepEqual([...new Set(asked.filter((l) => !/^(GET |POST \/search\/v1$)/.test(l)))], []);
+    } finally {
+      await mock.close();
+    }
+  });
+});

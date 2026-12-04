@@ -12,6 +12,8 @@ const PEOPLE = Number(arg('people', 200000));
 const MEMORY = Number(arg('memory', 2048));
 // How much access one person holds. Real tenants often have several hundred items per person.
 const ACCESS = Number(arg('access', 40));
+// How many entitlements the tenant has in all. Large tenants have one or two million.
+const ENTS = Number(arg('entitlements', 20000));
 const NOW = new Date('2026-11-20T12:00:00Z');
 const day = (d) => new Date(NOW.getTime() - d * 86400000).toISOString();
 const pad = (n) => String(n).padStart(8, '0');
@@ -41,7 +43,7 @@ const account = (i) => ({ origin: i % 3 ? 'PROVISIONED' : 'AGGREGATED', hasEntit
 const LISTS = {
   '/sources/v1': [SOURCES.length, (i) => SOURCES[i]],
   '/accounts/v1': [PEOPLE * 4, account],
-  '/entitlements/v1': [20000, (i) => ({ id: `e${i}`, name: `Ent ${i}`, value: `cn=g${i}`, attribute: 'memberOf', source: { id: `src${1 + (i % 5)}`, name: `Source ${1 + (i % 5)}` }, privileged: i % 100 === 0, requestable: i % 50 === 0, owner: i % 3 ? { id: `i${pad(1 + (i % 300))}`, name: `u${1 + (i % 300)}` } : null, description: i % 4 ? 'd' : null })],
+  '/entitlements/v1': [ENTS, (i) => ({ id: `e${i}`, name: `Ent ${i}`, value: `cn=g${i}`, attribute: 'memberOf', source: { id: `src${1 + (i % 5)}`, name: `Source ${1 + (i % 5)}` }, privileged: i % 100 === 0, requestable: i % 50 === 0, owner: i % 3 ? { id: `i${pad(1 + (i % 300))}`, name: `u${1 + (i % 300)}` } : null, description: i % 4 ? 'd' : null })],
   '/roles/v1': [2000, (i) => ({ id: `r${i}`, name: `Role ${i}`, enabled: true, requestable: i % 2 === 0, owner: { id: 'i00000002', name: 'u2' }, membership: { type: 'STANDARD' }, accessProfiles: [{ id: `ap${i}` }, { id: `ap${i + 1}` }], entitlements: [], accessRequestConfig: { approvalSchemes: [{ approverType: 'MANAGER' }] } })],
   '/access-profiles/v1': [5000, (i) => ({ id: `ap${i}`, name: `AP ${i}`, enabled: true, requestable: true, owner: { id: 'i00000002', name: 'u2' }, source: { id: 'src1', name: 'Source 1' }, entitlements: Array.from({ length: 8 }, (_, k) => ({ id: `e${i + k}`, name: `Ent ${i + k}` })), accessRequestConfig: { approvalSchemes: [{ approverType: 'OWNER' }] } })],
   '/workgroups/v1': [50, (i) => ({ id: `g${i}`, name: `Group ${i}`, memberCount: 3, connectionCount: i % 4, owner: { id: 'i00000002', name: 'u2' } })],
@@ -139,6 +141,9 @@ const CASES = {
   'Access outliers': async (t) => { const m = await D('core/audit-readiness.js'); return `${(await m.accessOutliers(t, {})).rows?.length ?? 'ok'} rows`; },
   'Identity data': async (t) => { const m = await D('core/audit-readiness.js'); await m.identityDataQuality(t, {}); return 'ok'; },
   'Find candidate roles': async (t) => { const m = await D('core/insights.js'); await m.roleMining(t, {}); return 'ok'; },
+  'Ownership (reads every entitlement)': async (t) => { const m = await D('core/ownership.js'); const o = await m.ownershipOverview(t); return `${o.objects.length} owned objects, ${o.owners.length} owners`; },
+  'Entitlement owners': async (t) => { const m = await D('core/operations-watch.js'); const o = await m.entitlementOwners(t); return `${o.owners.length} owners`; },
+  'Report: entitlements without owner': async (t) => report(t, 'entitlements-without-owner'),
   'Report: managers and direct reports': async (t) => report(t, 'managers-and-direct-reports'),
   'Report: entitlement holders (every assignment)': async (t) => report(t, 'role-membership-counts'),
 };
@@ -160,7 +165,7 @@ if (process.env.STRESS_CASE) {
   let failed = 0;
   for (const name of Object.keys(CASES)) {
     if (only && !name.toLowerCase().includes(only.toLowerCase())) continue;
-    const r = spawnSync(process.execPath, [`--max-old-space-size=${MEMORY}`, fileURLToPath(import.meta.url), '--people', String(PEOPLE), '--access', String(ACCESS)], { env: { ...process.env, STRESS_CASE: name }, encoding: 'utf8', timeout: 1800000 });
+    const r = spawnSync(process.execPath, [`--max-old-space-size=${MEMORY}`, fileURLToPath(import.meta.url), '--people', String(PEOPLE), '--access', String(ACCESS), '--entitlements', String(ENTS)], { env: { ...process.env, STRESS_CASE: name }, encoding: 'utf8', timeout: 1800000 });
     let res; try { res = JSON.parse(r.stdout.trim().split('\n').pop()); } catch { res = { ok: false, out: /heap out of memory/.test(r.stderr) ? 'OUT OF MEMORY (process died)' : (r.stderr || 'no output').slice(-160), seconds: '?', peakMB: '?' }; }
     if (!res.ok) failed++;
     console.log(`${res.ok ? 'ok  ' : 'FAIL'} ${name.padEnd(46)} ${String(res.seconds).padStart(5)} s ${String(res.peakMB).padStart(6)} MB  ${res.out}`);
