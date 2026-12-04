@@ -232,10 +232,16 @@
       w.appendChild(el('div', { className: 'banner ' + tone }, el('b', { text: 'Ends in ' + R.outcome + (R.endStep ? ' at "' + R.endStep + '"' : '') }), el('span', { text: R.path.join(' → ') })));
       R.warnings.forEach(function (x) { w.appendChild(el('div', { className: 'note', text: x })); });
       if (R.failure) w.appendChild(el('div', { className: 'error', text: R.failure }));
-      w.appendChild(section('Steps', R.steps.length, simpleTable(['Step', 'Kind', 'What happens', 'Details', 'Next'], R.steps.map(function (s) {
-        var details = s.resolved !== undefined ? s.resolved : s.output;
-        return [el('span', { style: 'padding-left:' + (s.depth * 14) + 'px', text: s.step }), s.kind + (s.mocked ? ' (' + s.mocked + ' output)' : ''), el('span', {}, s.note || '', s.warning ? el('div', {}, pill(s.warning, 'lose')) : null), details === undefined ? null : el('code', { className: 'small', style: 'white-space:pre-wrap;word-break:break-word', text: JSON.stringify(details) }), s.next || null];
-      }), 'Simulated steps')));
+      // Same cards as a real run, so a simulated step and a recorded one read alike.
+      w.appendChild(section('Steps', R.steps.length, el('div', {}, R.steps.map(function (st, i) {
+        var how = st.mocked ? 'uses the output you gave' : st.kind === 'action' ? 'not called from here' : 'worked out here';
+        return el('div', { style: 'margin-left:' + (st.depth * 18) + 'px' }, stepCard((i + 1) + ' · ' + st.step, st.kind + ' · ' + how, st.warning ? 'diff' : '', [
+          st.note ? el('div', { className: 'small', style: 'margin:4px 0', text: st.note }) : null,
+          st.resolved !== undefined ? el('div', {}, el('div', { className: 'lbl', text: 'Input, with values filled in' }), labBox(st.resolved)) : null,
+          st.output !== undefined ? el('div', {}, el('div', { className: 'lbl', style: 'margin-top:6px', text: 'Output' }), labBox(st.output)) : null,
+          st.next ? el('div', { className: 'muted small', style: 'margin-top:6px', text: 'Next: ' + st.next }) : null,
+          st.warning ? el('div', { style: 'margin-top:6px' }, pill(st.warning, 'lose')) : null]));
+      }))));
     }
     renderRealRun(w, L, rr);
     renderReplay(w, L, rr);

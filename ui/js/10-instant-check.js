@@ -134,9 +134,21 @@
     var fx = fixCard(m.id);
     if (fx && (!r || r.status !== 'ok')) card.appendChild(fx);
     if (!r) { card.appendChild(el('div', { className: 'muted', text: 'Run the checks to see the details.' })); return card; }
-    if (r.newItems && r.newItems.length) card.appendChild(el('div', { className: 'note', text: 'New since the previous check: ' + r.newItems.join('; ') + (r.newCount > r.newItems.length ? ' and ' + (r.newCount - r.newItems.length) + ' more' : '') }));
+    if (r.newItems && r.newItems.length) {
+      // One quiet line; the list opens on request.
+      state.chk.showNew = state.chk.showNew || {};
+      var open = state.chk.showNew[m.id];
+      card.appendChild(el('p', { className: 'muted small', style: 'margin:8px 0' }, el('b', { text: fmtNum(r.newCount) + ' new since the previous check. ' }),
+        el('button', { className: 'btn link', style: 'padding:0', text: open ? 'Hide' : 'Show which', onclick: function () { state.chk.showNew[m.id] = !open; renderChecks(); } })));
+      if (open) card.appendChild(el('ul', { className: 'muted small', style: 'margin:0 0 10px;padding-left:18px' }, r.newItems.map(function (x) { return el('li', { text: x }); }),
+        r.newCount > r.newItems.length ? el('li', { text: 'and ' + (r.newCount - r.newItems.length) + ' more' }) : null));
+    }
     if (r.status === 'error') { card.appendChild(el('div', { className: 'error', text: r.error })); return card; }
     var c = state.chk, rt = r.retry, showLater = false;
+    if (c.job && (r.rows.length || (rt && rt.laterRows.length))) {
+      var dl = function (f, label, primary) { return el('a', { className: 'btn sm' + (primary ? ' primary' : ''), href: '/api/jobs/' + c.job + '/download?format=' + f + '&check=' + encodeURIComponent(m.id) + '&k=' + encodeURIComponent(KEY), download: '' }, icon('download'), label); };
+      card.appendChild(el('div', { className: 'bar', style: 'margin:8px 0;gap:8px' }, el('span', { className: 'muted small', text: rt ? 'Download these rows, with the ones that succeeded later:' : 'Download these rows:' }), dl('xlsx', 'Excel', true), dl('csv', 'CSV'), dl('html', 'HTML')));
+    }
     if (rt && rt.failed) {
       c.retryView = c.retryView || {};
       showLater = c.retryView[m.id] === 'later' && rt.laterRows.length > 0;

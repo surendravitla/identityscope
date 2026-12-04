@@ -121,11 +121,21 @@
     if (!mdRun(w, H, 'service-accounts', 'Check service accounts', desc, extras, function () { return { unusedDays: H.unusedDays }; }, renderWarnings)) return;
     var d = H.data, T = d.totals;
     w.appendChild(el('div', { className: 'bigstats' }, stat(T.accounts, 'service and machine accounts'), stat(T.noOwner, 'without an owner', 'lose'), stat(T.enabledNoOwner, 'of them enabled', 'lose'), stat(T.ownerLeft, 'whose owner left', 'lose'), stat(T.unused, 'not used for ' + H.unusedDays + ' days')));
-    if (!d.rows.length) return;
+    // The same three groups as on "All in one list": what ISC classified is below, the rest comes from that list's last read.
+    var un = state.x && state.x.nh && state.x.nh.data && state.x.nh.data.unclassified;
+    var found = un ? un.found : [];
+    w.appendChild(el('p', { className: 'muted small', style: 'margin:0 0 12px' }, 'Every account in the first table is one ISC has classified as a machine account. ',
+      un ? fmtNum(found.length) + ' more that ISC has not classified are listed under it, from the sources chosen on "All in one list".' : 'To also list accounts named like a service account and accounts ISC suggests, choose sources on "All in one list" and read them; they then appear here too.'));
+    if (!d.rows.length && !found.length) return;
     if (d.byOwner.length) w.appendChild(section('Who owns them', d.byOwner.length, simpleTable(['Owner', 'State', 'Accounts owned'], d.byOwner.slice(0, 200).map(function (o) { return [o.owner, o.ownerState === 'active' ? 'active' : pill(o.ownerState, 'lose'), fmtNum(o.accounts)]; }), 'Service account owners')));
-    w.appendChild(section('Accounts', d.rows.length + (d.more || 0), filteredTable(H, d.rows, ['Account', 'Source', 'Owner', 'Account', 'Last used', 'Findings'], function (r) {
-      return [el('span', {}, r.account, r.subtype ? el('div', { className: 'small muted', text: r.subtype }) : null), r.source, r.owner || el('span', { className: 'muted', text: 'none' }), r.enabled ? 'enabled' : 'disabled', r.lastUsed ? String(r.lastUsed).slice(0, 10) : '—', r.findings.length ? el('div', {}, r.findings.map(function (f) { return el('div', {}, pill(f, 'lose')); })) : ''];
+    w.appendChild(section('Accounts', d.rows.length + (d.more || 0), filteredTable(H, d.rows, ['How it was found', 'Account', 'Source', 'Owner', 'State', 'Last used', 'Findings'], function (r) {
+      return [el('span', { className: 'tagc mis', text: 'Classified in ISC' }), el('span', {}, r.account, r.subtype ? el('div', { className: 'small muted', text: r.subtype }) : null), r.source, r.owner || el('span', { className: 'muted', text: 'none' }), r.enabled ? 'enabled' : 'disabled', r.lastUsed ? String(r.lastUsed).slice(0, 10) : '—', r.findings.length ? el('div', {}, r.findings.map(function (f) { return el('div', {}, pill(f, 'lose')); })) : ''];
     }, 'Service and machine accounts')));
+    if (found.length) {
+      w.appendChild(section('Not classified in ISC', found.length, el('div', {}, simpleTable(['How it was found', 'Account', 'Source', 'Identity', 'State', 'Why'], found.slice(0, 2000).map(function (r) {
+        return [el('span', { className: 'tagc ' + (r.how === 'Suggested by ISC' ? 'sug' : 'add'), text: r.how }), r.account, r.source, r.identity, r.disabled ? 'disabled' : 'enabled', r.why + (r.hasAccess ? ' · has access' : '')];
+      }), 'Accounts not classified in ISC'), el('p', { className: 'muted small', text: 'The download on "All in one list" has these rows.' }))));
+    }
   }
 
   // Warnings > Several accounts

@@ -353,7 +353,7 @@ async function measure(spec: CheckSpec, s: CheckSetting, o: RunChecksOptions, no
     case 'workflow-failures': {
       const w = await workflowsOverview(t, now, days ?? 1);
       const r = await workflowRetries(t, w.failed, w.runs);
-      const cells = (x: (typeof r.rows)[number]): Cell[] => [x.workflow, x.started || null, x.subject || null, x.step || null, x.result, x.later || null, x.id];
+      const cells = (x: (typeof r.rows)[number]): Cell[] => [x.workflow, x.started ? x.started.replace('T', ' ').slice(0, 19) : null, x.subject || null, x.step || null, x.result, x.later || null, x.id];
       const open = r.rows.filter((x) => x.result !== 'Succeeded later');
       const rows = open.map(cells);
       return { value: rows.length, columns: ['Workflow', 'Started', 'For', 'Failed step', 'Result', 'Later run', 'Run ID'], rows, top: topBy(rows, 0), retry: { failed: r.totals.failed, later: r.totals.later, part: 0, still: rows.length, laterRows: r.rows.filter((x) => x.result === 'Succeeded later').map(cells) } };

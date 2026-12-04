@@ -59,6 +59,13 @@ A new layout, a set of new pages and a Developer toolkit. Still read-only. One r
   result.
 - **`identityscope forget`** lists what the computer has saved about tenants; `--yes` removes
   it.
+- **Every check's rows can be downloaded** (Excel, CSV, HTML) from its card on the Instant check.
+  For Provisioning errors and Failed workflow runs the file also holds the failures that
+  succeeded later, with a Result column. "New since the previous check" is now one short line
+  with the list behind "Show which".
+- **Service accounts in detail** shows how each account was found, and lists the accounts ISC has
+  not classified under the classified ones. **Simulated workflow steps** are drawn as the same
+  cards as a real run.
 - **The sign-in screen remembers nothing unless you tick a box.** "Sign in with SailPoint" kept
   the tenant address and OAuth client ID for next time without asking. It now keeps them only when
   "Remember this tenant and client ID on this computer" is ticked, and "Forget them" (or Forget

@@ -7,7 +7,7 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { OPERATORS } from '../core/conditions.js';
 import { DATASETS } from '../core/datasets.js';
-import { CHECKS, OVERVIEW_DEFAULT, checksHeadline, checksTable, runChecks, type CheckSetting } from '../core/checks.js';
+import { CHECKS, OVERVIEW_DEFAULT, checksHeadline, checksTable, runChecks, type CheckResult, type CheckSetting } from '../core/checks.js';
 import { discoverFields, pickOptions } from '../core/discover.js';
 import { findPeople, personDetail, sourceDetail, sourcesOverview } from '../core/lookup.js';
 import { attributeChanges } from './attribute-history.js';
@@ -2312,10 +2312,22 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       if (!job?.result) throw new HttpProblem(404, 'Run the report first.');
       const format = (url.searchParams.get('format') ?? 'xlsx') as Format;
       if (!['xlsx', 'csv', 'html', 'json'].includes(format)) throw new HttpProblem(400, 'Unknown format');
-      const bytes = render(job.result, format);
+      // ?check=<id>: the rows of one check of an instant check, with the ones that succeeded later.
+      let table = job.result;
+      const checkId = url.searchParams.get('check');
+      if (checkId) {
+        const one = ((job.extra as { results?: CheckResult[] } | undefined)?.results ?? []).find((r) => r.id === checkId);
+        if (!one) throw new HttpProblem(404, 'That check is not in this run.');
+        const rows = [...one.rows, ...(one.retry?.laterRows ?? [])];
+        const notes = [one.summary];
+        if (one.retry) notes.push(`${one.retry.failed} failed in all, ${one.retry.later} succeeded on a later try, ${one.retry.failed - one.retry.later} not yet succeeded. The column Result says which.`);
+        if (one.value !== null && one.value > one.rows.length) notes.push(`The first ${one.rows.length} of ${one.value} are listed.`);
+        table = tableResult(one.label, one.columns, rows, job.started, notes);
+      }
+      const bytes = render(table, format);
       res.writeHead(200, {
         'content-type': MIME[format],
-        'content-disposition': `attachment; filename="${fileName(job.result.definition.id, job.result.generatedAt, format)}"`,
+        'content-disposition': `attachment; filename="${fileName(table.definition.id, table.generatedAt, format)}"`,
         'cache-control': 'no-store',
         'x-content-type-options': 'nosniff',
       });
