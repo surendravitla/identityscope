@@ -32,14 +32,14 @@ import { supportFile } from './support.js';
 import { IS_EXE, IS_NODE_BUNDLE, UPDATE_URL } from './runtime.js';
 import { credentialsOverview, ownTokenExpiry, withoutSecrets } from '../core/credentials.js';
 import { TransformEngine } from '../core/lab/transforms.js';
-import { readMappings, readTransforms, runOnPeople } from '../core/lab/transform-people.js';
-import { allStepNames, readHistory, replay, simulate, type ReplayResult } from '../core/lab/workflows.js';
+import { accountsOf, identityInput, readMappings, readTransforms, runOnPeople } from '../core/lab/transform-people.js';
+import { allStepNames, readHistory, recordedSteps, replay, simulate, type ReplayResult } from '../core/lab/workflows.js';
 import { credentialMap } from '../core/lab/credential-map.js';
 import { transformImpact } from '../core/lab/transform-impact.js';
 import { policyPreview } from '../core/lab/policy-preview.js';
 import { listExecutions, workflowHealth } from '../core/lab/workflow-health.js';
 import { Baselines, drift } from './drift.js';
-import { pageList, listWarnings } from '../core/transport.js';
+import { pageList, pageSearch, listWarnings } from '../core/transport.js';
 import { accessEnding, ATTRIBUTE_NAME, catalogQuality, identityGrowth, iscAdmins, levelLabel, peopleEnding, reviewerReminders, stuckOnLeavers, type PeopleEndingSettings } from '../core/warnings.js';
 import { newAdmins, readCounts, recordCount } from './keep.js';
 import { eachPerson, leaverWork, linkedAdminAccounts, missedJoiners, moverLeftoversStreamed, readPeople } from '../core/lifecycle-gaps.js';
@@ -433,8 +433,8 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     await stopDemo();
     // The made-up data is dated relative to this moment (see demo/tenant.ts).
     if (!process.env['IDENTITYSCOPE_DEMO_NOW']) process.env['IDENTITYSCOPE_DEMO_NOW'] = new Date().toISOString();
-    const { startMockIsc } = await import('../demo/tenant.js');
-    const d = await startMockIsc({ keepLog: false });
+    const { startMockIsc, DEMO_EXTRA_ACCOUNTS } = await import('../demo/tenant.js');
+    const d = await startMockIsc({ keepLog: false, discovery: true, extraAccounts: DEMO_EXTRA_ACCOUNTS });
     try {
       await connect({ baseUrl: d.url, clientId: 'test-client', clientSecret: 'test-secret' }, true);
     } catch (e) {
@@ -1064,6 +1064,17 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         }),
       });
     }
+    if (route === 'GET /api/lab/identity') {
+      // One real identity as transform input: its attributes and its accounts with their attributes.
+      const t = need();
+      const id = url.searchParams.get('id') ?? '';
+      if (!/^[A-Za-z0-9-]+$/.test(id)) throw new HttpProblem(400, 'Pick an identity.');
+      let found: Record<string, unknown> | undefined;
+      for await (const d of pageSearch(t, ['identities'], `id:${id}`, { includeNested: false, max: 1, fields: ['id', 'name', 'displayName', 'email', 'attributes'] })) found = d;
+      if (!found) throw new HttpProblem(404, 'ISC has no identity with that ID.');
+      const input = identityInput(found, (await accountsOf(t, [id])).get(id) ?? []);
+      return send(res, 200, withoutSecrets({ name: found['displayName'] ?? found['name'], identity: input.identity, accounts: input.accounts }));
+    }
     if (route === 'GET /api/lab/workflows') {
       const t = need();
       const list: Record<string, unknown>[] = [];
@@ -1076,6 +1087,40 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       if (!def || typeof def !== 'object' || !(def as Record<string, unknown>)['steps']) throw new HttpProblem(400, 'The definition needs "start" and "steps".');
       const mocks = (b['mocks'] && typeof b['mocks'] === 'object' ? b['mocks'] : {}) as Record<string, unknown>;
       return send(res, 200, withoutSecrets(simulate(def as Parameters<typeof simulate>[0], b['trigger'] ?? {}, { mocks, now: opts.now?.() ?? new Date() })));
+    }
+    if (route === 'POST /api/lab/workflow/run') {
+      // One real run, step by step, with the simulator's walk through the same trigger beside it.
+      const t = need();
+      const b = await readJson(req);
+      const id = String(b['workflowId'] ?? '');
+      if (!/^[A-Za-z0-9-]+$/.test(id)) throw new HttpProblem(400, 'Pick a workflow.');
+      const list = await listExecutions(t, id, { max: 25 });
+      const runs = list
+        .map((r) => ({ id: String(r['id'] ?? ''), status: String(r['status'] ?? ''), started: String(r['startTime'] ?? ''), closed: String(r['closeTime'] ?? '') }))
+        .filter((r) => /^[A-Za-z0-9-]+$/.test(r.id))
+        .sort((x, y) => y.started.localeCompare(x.started));
+      const wanted = String(b['executionId'] ?? '');
+      const pick = runs.find((r) => r.id === wanted) ?? runs[0];
+      if (!pick) return send(res, 200, { runs, run: null });
+      let h: unknown;
+      try {
+        h = (await t.request({ method: 'GET', path: `/workflow-executions/v1/${pick.id}/history-v2` })).data;
+      } catch (e) {
+        if ((e as { status?: number }).status !== 404) throw e;
+        return send(res, 200, { runs, run: { ...pick, missing: 'ISC has no history for this run. It keeps history for 90 days.' } });
+      }
+      const real = recordedSteps(h);
+      const draft = b['definition'] && typeof b['definition'] === 'object' ? (b['definition'] as Parameters<typeof simulate>[0]) : undefined;
+      const def = (b['useDraft'] === true ? draft : undefined) ?? ((h as Record<string, unknown>)['definition'] as Parameters<typeof simulate>[0] | undefined) ?? draft;
+      let sim: ReturnType<typeof simulate> | undefined;
+      let compared: ReplayResult | undefined;
+      if (def && real.trigger !== undefined) {
+        const rec = readHistory(h, allStepNames(def));
+        const now = opts.now?.() ?? new Date();
+        sim = simulate(def, rec.trigger, { recorded: rec.outputs, maxLoopItems: 0, now });
+        compared = replay(def, rec, pick.id, { now });
+      }
+      return send(res, 200, withoutSecrets({ runs, run: { ...pick, status: pick.status || real.status, trigger: real.trigger, steps: real.steps, sim, compared, usedDraft: b['useDraft'] === true && Boolean(draft), noDefinition: !def } }));
     }
     if (route === 'POST /api/lab/workflow/replay') {
       const t = need();

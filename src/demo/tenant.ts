@@ -168,8 +168,8 @@ export const IDENTITIES = [
 ];
 
 export const UNCORRELATED = [
-  { id: 'ua1', name: 'svc_backup', nativeIdentity: 'CN=svc_backup', sourceId: 'src-ad', sourceName: 'Active Directory', uncorrelated: true, disabled: false, hasEntitlements: true, isMachine: true, created: daysAgo(400) },
-  { id: 'ua2', name: 'svc_sql', nativeIdentity: 'CN=svc_sql', sourceId: 'src-ad', sourceName: 'Active Directory', uncorrelated: true, disabled: false, hasEntitlements: true, isMachine: true, created: daysAgo(380) },
+  { id: 'ua1', name: 'svc-backup', nativeIdentity: 'CN=svc_backup', sourceId: 'src-ad', sourceName: 'Active Directory', uncorrelated: true, disabled: false, hasEntitlements: true, isMachine: true, created: daysAgo(400) },
+  { id: 'ua2', name: 'svc-reports', nativeIdentity: 'CN=svc_sql', sourceId: 'src-ad', sourceName: 'Active Directory', uncorrelated: true, disabled: false, hasEntitlements: true, isMachine: true, created: daysAgo(380) },
   { id: 'ua3', name: 'test01', nativeIdentity: 'CN=test01', sourceId: 'src-ad', sourceName: 'Active Directory', uncorrelated: true, disabled: true, hasEntitlements: false, isMachine: false, created: daysAgo(90) },
   { id: 'ua4', name: 'old.admin@sf', nativeIdentity: '005xx', sourceId: 'src-sf', sourceName: 'Salesforce', uncorrelated: true, disabled: false, hasEntitlements: true, isMachine: false, created: daysAgo(30), origin: 'AGGREGATED' },
 ];
@@ -417,18 +417,30 @@ export const WORKFLOWS = [
   },
 ];
 /** history-v2 documents of two real runs of the leaver workflow. */
-const historyOf = (input: Record<string, unknown>, executed: string[], status: string) => ({
-  definition: LEAVER_DEFINITION,
-  status,
-  history: [
-    { type: 'WorkflowExecutionStarted', timestamp: daysAgo(1), attributes: { input } },
-    ...executed.flatMap((n) => [
-      { type: 'ActivityTaskScheduled', timestamp: daysAgo(1), attributes: { displayName: n } },
-      { type: 'ActivityTaskCompleted', timestamp: daysAgo(1), attributes: { displayName: n, result: n === 'Get Identity' ? { id: 'id-dana', name: 'dana' } : {} } },
-    ]),
-    { type: 'WorkflowExecutionCompleted', timestamp: daysAgo(1), attributes: {} },
-  ],
-});
+const STEP_INPUT: Record<string, unknown> = {
+  'Get Identity': { id: 'id-dana' },
+  'Define Variable': { shortName: 'dan' },
+  'Is Leaver': { variableA: 'inactive', variableB: 'inactive' },
+  'HTTP Request': { method: 'POST', url: 'https://acme.service-now.com/api/now/table/incident', jsonRequestBody: { short_description: 'Leaver dana (dan)' } },
+};
+/** A run history. failAt: the step that ends in an error instead of a result. */
+const historyOf = (input: Record<string, unknown>, executed: string[], status: string, failAt?: string) => {
+  const at = (seconds: number) => new Date(Date.parse(daysAgo(1)) + seconds * 1000).toISOString();
+  return {
+    definition: LEAVER_DEFINITION,
+    status,
+    history: [
+      { type: 'WorkflowExecutionStarted', timestamp: at(0), attributes: { input } },
+      ...executed.flatMap((n, i) => [
+        { type: 'ActivityTaskScheduled', timestamp: at(i), attributes: { displayName: n, input: STEP_INPUT[n] } },
+        n === failAt
+          ? { type: 'ActivityTaskFailed', timestamp: at(i + 30), attributes: { displayName: n, error: '503 Service Unavailable from acme.service-now.com' } }
+          : { type: 'ActivityTaskCompleted', timestamp: at(i + 0.4), attributes: { displayName: n, result: n === 'Get Identity' ? { id: 'id-dana', name: 'dana' } : {} } },
+      ]),
+      { type: failAt ? 'WorkflowExecutionFailed' : 'WorkflowExecutionCompleted', timestamp: at(executed.length + 30), attributes: {} },
+    ],
+  };
+};
 const failedHistory = (request: string, user: string) => ({
   status: 'Failed',
   history: [
@@ -442,7 +454,7 @@ export const WORKFLOW_HISTORY: Record<string, unknown> = {
   'run-9': failedHistory('88421', 'isc-client-x'),
   'run-10': failedHistory('99107', 'isc-client-y'),
   'run-11': failedHistory('10233', 'isc-client-x'),
-  'run-1': historyOf({ identity: { id: 'id-dana', name: 'dana' }, changes: [{ attribute: 'cloudLifecycleState', oldValue: 'active', newValue: 'inactive' }] }, ['Get Identity', 'Define Variable', 'Is Leaver', 'HTTP Request'], 'Completed'),
+  'run-1': historyOf({ identity: { id: 'id-dana', name: 'dana' }, changes: [{ attribute: 'cloudLifecycleState', oldValue: 'active', newValue: 'inactive' }] }, ['Get Identity', 'Define Variable', 'Is Leaver', 'HTTP Request'], 'Failed', 'HTTP Request'),
   'run-2': historyOf({ identity: { id: 'id-eve', name: 'eve' }, changes: [{ attribute: 'department', oldValue: 'Sales', newValue: 'IT' }] }, ['Get Identity', 'Define Variable', 'Is Leaver'], 'Completed'),
 };
 export const WORKFLOW_RUNS: Record<string, Record<string, unknown>[]> = {
@@ -538,6 +550,8 @@ export const SEARCH_INDEXES: Record<string, Record<string, unknown>[]> = {
     { id: 'aa6', action: 'Delete Account', status: 'COMPLETE', stage: 'Completed', recipient: { id: 'id-carl', name: 'Carl Diaz' }, sources: 'Salesforce', errors: [], created: daysAgo(6), modified: daysAgo(3), accountRequests: [{ op: 'Delete', provisioningTarget: { name: 'Salesforce' }, result: { status: 'COMMITTED' } }] },
     { id: 'aa7', action: 'Lifecycle State Refresh', status: 'FAILED', stage: 'Completed', recipient: { id: 'id-u0004', name: 'User 0004' }, requester: { name: 'System' }, sources: 'Active Directory', errors: ['Password does not meet the domain policy'], created: daysAgo(30), accountRequests: [{ op: 'Create', provisioningTarget: { name: 'Active Directory' }, source: { id: 'src-ad', name: 'Active Directory' }, result: { status: 'FAILED', errors: ['Password does not meet the domain policy'] } }] },
     { id: 'aa8', action: 'Lifecycle State Refresh', status: 'COMPLETE', stage: 'Completed', recipient: { id: 'id-u0008', name: 'User 0008' }, requester: { name: 'System' }, sources: 'Active Directory', errors: [], created: daysAgo(7.5), accountRequests: [{ op: 'Create', provisioningTarget: { name: 'Active Directory' }, source: { id: 'src-ad', name: 'Active Directory' }, result: { status: 'COMMITTED' } }] },
+    { id: 'aa9', action: 'Modify Account', status: 'FAILED', stage: 'Completed', recipient: { id: 'id-bob', name: 'Bob Stone' }, requester: { name: 'System' }, sources: 'Active Directory', errors: ['Connection timed out'], created: daysAgo(0.35), trackingNumber: 'tr9', accountRequests: [{ op: 'Modify', provisioningTarget: { name: 'Active Directory' }, source: { id: 'src-ad', name: 'Active Directory' }, attributeRequests: [{ op: 'Add', name: 'memberOf', value: 'VPN Users' }, { op: 'Add', name: 'memberOf', value: 'Sales Share' }], result: { status: 'FAILED', errors: ['Connection timed out'] } }] },
+    { id: 'aa10', action: 'Modify Account', status: 'COMPLETE', stage: 'Completed', recipient: { id: 'id-bob', name: 'Bob Stone' }, requester: { name: 'System' }, sources: 'Active Directory', errors: [], created: daysAgo(0.3), trackingNumber: 'tr10', accountRequests: [{ op: 'Modify', provisioningTarget: { name: 'Active Directory' }, source: { id: 'src-ad', name: 'Active Directory' }, attributeRequests: [{ op: 'Add', name: 'memberOf', value: 'VPN Users' }], result: { status: 'COMMITTED' } }] },
     { id: 'aa3', action: 'Modify Account', status: 'FAILED', stage: 'Completed', recipient: { id: 'id-dana', name: 'Dana Fox' }, sources: 'Active Directory', errors: ['Timed out'], created: daysAgo(4) },
   ],
   events: [
@@ -565,6 +579,12 @@ export interface MockOptions {
   repeatPages?: boolean;
   /** Ignore the filters on /accounts/v1 (a server that does not apply them). */
   ignoreAccountFilters?: boolean;
+  /** The tenant has machine account discovery: single-account suggestions and the list of reasons are served. */
+  discovery?: boolean;
+  /** More accounts than the usual ones (the demo adds a few named like service accounts). */
+  extraAccounts?: Record<string, unknown>[];
+  /** Refuse "disabled" in an account filter, as a server that cannot count by it would. */
+  noDisabledFilter?: boolean;
   /** false: do not keep a record of every request (the demo runs for hours). */
   keepLog?: boolean;
   /** Search answers larger than this many characters are refused with HTTP 413, as ISC does. */
@@ -949,7 +969,8 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
         }
         // falls through
         case '/accounts/v1#all':
-          return list([...UNCORRELATED, ...CORRELATED_ACCOUNTS] as Record<string, unknown>[], {
+          if (opts.noDisabledFilter && /\bdisabled\b/.test(filters ?? '')) return reply(400, { messages: [{ text: 'Invalid filter property: "disabled"' }] });
+          return list([...UNCORRELATED, ...(opts.extraAccounts ?? []), ...CORRELATED_ACCOUNTS] as Record<string, unknown>[], {
             ignoreOffset: opts.repeatPages,
             ignoreFilters: opts.ignoreAccountFilters,
           });
@@ -1012,6 +1033,15 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
       if ((url.pathname === '/roles/v1' || url.pathname === '/access-profiles/v1') && !/^-?(name|created|modified)$/.test(url.searchParams.get('sorters') ?? 'name'))
         return reply(400, { messages: [{ text: `Invalid sort properties: "${url.searchParams.get('sorters')}". Supported properties are "[name, created, modified]"..` }] });
       if (CONFIG_LISTS[url.pathname]) return list(CONFIG_LISTS[url.pathname]!);
+      // Machine account discovery: 404 on a tenant without it, as ISC documents.
+      if (url.pathname === '/ai-recommendations/v1/reasons/machine-account-discovery')
+        return opts.discovery ? reply(200, [{ id: 'NO_INTERACTIVE_LOGON', message: 'Never used to sign in interactively' }, { id: 'NAME_PATTERN', message: 'Named like other machine accounts' }]) : reply(404, { messages: [{ text: 'not found' }] });
+      const rec = /^\/accounts\/v1\/([^/]+)\/recommendation$/.exec(url.pathname);
+      if (rec) {
+        if (!opts.discovery) return reply(404, { messages: [{ text: 'not found' }] });
+        const acc = [...UNCORRELATED, ...(opts.extraAccounts ?? [])].find((a) => a['id'] === rec[1]) as Record<string, unknown> | undefined;
+        return acc?.['suggestMachine'] ? reply(200, { id: `rec-${rec[1]}`, accountId: rec[1], sourceId: acc['sourceId'], isMachine: true, explanation: [{ id: 'NO_INTERACTIVE_LOGON' }, { id: 'NAME_PATTERN' }] }) : reply(200, '');
+      }
       const runs = /^\/workflows\/v1\/([^/]+)\/executions$/.exec(url.pathname);
       // Like ISC: pages above a size are refused as "too much data" (EXECUTIONS.maxPage), and with
       // EXECUTIONS.onlyFiltered only the failed-runs filter is accepted.
@@ -1066,3 +1096,12 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
     close: () => new Promise<void>((r) => server.close(() => r())),
   };
 }
+
+/** Accounts only the demo has: named like service accounts, not classified in ISC. */
+export const DEMO_EXTRA_ACCOUNTS: Record<string, unknown>[] = [
+  { id: 'xa1', name: 'svc_sql', nativeIdentity: 'CN=svc_sql2', sourceId: 'src-ad', sourceName: 'Active Directory', uncorrelated: true, disabled: false, hasEntitlements: true, isMachine: false, suggestMachine: true, created: daysAgo(300) },
+  { id: 'xa2', name: 'sql_agent', nativeIdentity: 'CN=sql_agent', sourceId: 'src-ad', sourceName: 'Active Directory', uncorrelated: true, disabled: false, hasEntitlements: true, isMachine: false, suggestMachine: true, created: daysAgo(250) },
+  { id: 'xa3', name: 'batch-payroll', nativeIdentity: 'CN=batch-payroll', sourceId: 'src-ad', sourceName: 'Active Directory', uncorrelated: true, disabled: true, hasEntitlements: false, isMachine: false, created: daysAgo(500) },
+  { id: 'xa4', name: 'bot-ticketing', nativeIdentity: '005bot', sourceId: 'src-sf', sourceName: 'Salesforce', uncorrelated: true, disabled: false, hasEntitlements: true, isMachine: false, created: daysAgo(120) },
+  { id: 'xa5', name: 'api.reports', nativeIdentity: '005api', sourceId: 'src-sf', sourceName: 'Salesforce', uncorrelated: false, identityId: 'id-bob', identity: { id: 'id-bob', name: 'Bob Stone' }, disabled: false, hasEntitlements: true, isMachine: false, created: daysAgo(60) },
+];

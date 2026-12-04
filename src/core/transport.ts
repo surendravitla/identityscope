@@ -72,6 +72,9 @@ const READ_ONLY: { method: Request['method']; pattern: RegExp }[] = [
   { method: 'GET', pattern: /^\/identity-attributes\/v1$/ },
   { method: 'GET', pattern: /^\/workgroups\/v1$/ },
   { method: 'GET', pattern: /^\/machine-accounts\/v1$/ },
+  // Machine account discovery: what ISC suggests for one account, and its list of reasons.
+  { method: 'GET', pattern: /^\/accounts\/v1\/[A-Za-z0-9-]+\/recommendation$/ },
+  { method: 'GET', pattern: /^\/ai-recommendations\/v1\/reasons\/machine-account-discovery$/ },
   { method: 'GET', pattern: /^\/workgroups\/v1\/[A-Za-z0-9-]+\/members$/ },
   { method: 'GET', pattern: /^\/sources\/v1\/[A-Za-z0-9-]+\/attribute-sync-config$/ },
   { method: 'GET', pattern: /^\/sod-policies\/v1$/ },

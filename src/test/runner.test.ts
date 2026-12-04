@@ -118,10 +118,10 @@ describe('scheduled jobs', () => {
       attachments.map((a) => a.filename),
       ['orphans-20261120-120000.xlsx', 'orphans-20261120-120000.csv'],
     );
-    assert.ok(!String(mail['html']).includes('svc_backup'), 'no row data in the email body by default');
+    assert.ok(!String(mail['html']).includes('svc-backup'), 'no row data in the email body by default');
     assert.equal(posts.length, 1);
     assert.equal(posts[0]!.url, 'https://hooks.example.com/x');
-    assert.ok(!JSON.stringify(posts[0]!.body).includes('svc_backup'), 'no row data in chat messages');
+    assert.ok(!JSON.stringify(posts[0]!.body).includes('svc-backup'), 'no row data in chat messages');
     assert.match(JSON.stringify(posts[0]!.body), /AdaptiveCard/);
   });
 

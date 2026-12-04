@@ -6,7 +6,7 @@
  * ISC returns only the records that can match instead of every identity or account.
  *
  * The rule that keeps this safe: what is sent to ISC is never stricter than the report's own
- * condition. A condition that cannot be expressed with certainty is simply not sent, and the report
+ * condition. A condition that cannot be expressed with certainty is not sent, and the report
  * still checks every row itself. So narrowing can only make a report faster, never change it.
  *
  * Only syntax ISC documents is used: field:true, NOT, _exists_, date ranges, and @accounts(...) /

@@ -94,6 +94,42 @@
     }).catch(function (e) { state.running = false; state.runError = errorText(e); renderResult(); });
   }
   function cellText(v) { return v === null || v === undefined ? '' : typeof v === 'boolean' ? (v ? 'Yes' : 'No') : typeof v === 'number' ? fmtNum(v) : String(v); }
+  /**
+   * Accounts per source as stacked bars, for a result that has the four columns of the split
+   * (correlated or not, active or disabled). Returns null for every other report.
+   */
+  function accountSplitChart(r) {
+    var at = function (label) { for (var i = 0; i < r.columns.length; i++) if (r.columns[i].label === label) return i; return -1; };
+    var cSource = at('Source'), cAll = at('Accounts'), cUn = at('Uncorrelated'), cDis = at('Disabled'), cUnAct = at('Uncorrelated and active'), cUnDis = at('Uncorrelated and disabled');
+    if ([cSource, cAll, cUn, cDis, cUnAct, cUnDis].some(function (i) { return i < 0; })) return null;
+    var num = function (v) { return typeof v === 'number' ? v : null; };
+    var rows = r.rows.map(function (row) {
+      var all = num(row[cAll]), un = num(row[cUn]), dis = num(row[cDis]), unAct = num(row[cUnAct]), unDis = num(row[cUnDis]);
+      if (all === null) return null;
+      if (dis === null || un === null || unAct === null || unDis === null) return { name: row[cSource], all: all, parts: null };
+      return { name: row[cSource], all: all, parts: [all - un - (dis - unDis), dis - unDis, unAct, unDis] };
+    }).filter(function (x) { return x && x.all > 0; }).sort(function (a, b) { return b.all - a.all; });
+    if (!rows.length) return null;
+    var sum = function (i) { return rows.reduce(function (n, x) { return n + (x.parts ? x.parts[i] : 0); }, 0); };
+    var total = rows.reduce(function (n, x) { return n + x.all; }, 0);
+    var names = ['correlated, active', 'correlated, disabled', 'uncorrelated, active', 'uncorrelated, disabled'];
+    var shown = rows.slice(0, 15), max = shown[0].all;
+    var box = el('div', { className: 'splitchart' });
+    box.appendChild(el('div', { className: 'bigstats' },
+      [[total, 'accounts'], [sum(2) + sum(3), 'uncorrelated'], [sum(1) + sum(3), 'disabled'], [sum(2), 'uncorrelated and active', sum(2) ? 'lose' : ''], [sum(3), 'uncorrelated and disabled']].map(function (x) {
+        return el('div', { className: 'bigstat' + (x[2] ? ' ' + x[2] : '') }, el('b', { text: fmtNum(x[0]) }), el('span', { text: x[1] }));
+      })));
+    box.appendChild(el('div', { className: 'splitkey' }, names.map(function (n, i) { return el('span', {}, el('i', { className: 'sp' + i }), n); })));
+    shown.forEach(function (x) {
+      var bar = el('div', { className: 'splitbar', style: 'width:' + Math.max(1, x.all / max * 100).toFixed(1) + '%', role: 'img',
+        'aria-label': x.name + ': ' + (x.parts ? x.parts.map(function (v, i) { return fmtNum(v) + ' ' + names[i]; }).join(', ') : fmtNum(x.all) + ' accounts, active and disabled not counted') });
+      if (x.parts) x.parts.forEach(function (v, i) { if (v > 0) bar.appendChild(el('i', { className: 'sp' + i, style: 'width:' + (v / x.all * 100).toFixed(2) + '%', title: fmtNum(v) + ' ' + names[i] })); });
+      else bar.appendChild(el('i', { className: 'spx', style: 'width:100%', title: 'Active and disabled were not counted for this source' }));
+      box.appendChild(el('div', { className: 'splitrow' }, el('span', { className: 'splitname', text: x.name, title: x.name }), el('div', { className: 'splittrack' }, bar), el('span', { className: 'splitnum', text: fmtNum(x.all) })));
+    });
+    if (rows.length > shown.length) box.appendChild(el('p', { className: 'muted small', text: 'The 15 largest sources are drawn; the table has all ' + rows.length + '.' }));
+    return box;
+  }
   function renderResult() {
     var out = $('run-out');
     if (!out) return;
@@ -123,6 +159,8 @@
     if (r.total > r.shown) card.appendChild(el('div', { className: 'note', text: 'Showing the first ' + fmtNum(r.shown) + ' rows here. Downloads contain all ' + fmtNum(r.total) + '.' }));
     out.appendChild(card);
     if (!r.total) { card.appendChild(el('div', { className: 'empty' }, el('b', { text: 'No rows' }), 'Nothing in the tenant matches this report. That can be good news.')); return; }
+    var chart = accountSplitChart(r);
+    if (chart) card.appendChild(chart);
     var tableBox = el('div', { className: 'table-wrap' });
     card.appendChild(tableBox);
     function drawTable() {

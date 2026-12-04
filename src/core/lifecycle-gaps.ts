@@ -164,12 +164,12 @@ export function joinerWork(o: JoinerOptions = {}): { count(p: Person): void; che
   const minProfile = o.minProfile ?? 10;
   const startAttr = o.startDateAttribute && ATTRIBUTE.test(o.startDateAttribute) ? o.startDateAttribute : undefined;
   const joined = (p: Person) => !p.left && !PREHIRE.test(p.lifecycle ?? '');
-  // Step 1: per identity profile, how many joined people there are and how many have an account on each source.
+  // First, per identity profile: how many joined people there are and how many have an account on each source.
   const sizes = new Map<string, number>();
   const counts = new Map<string, Map<string, number>>();
   let active = 0;
   let withDate = 0;
-  // Step 2 works from these.
+  // The comparison below works from these.
   let expected: Map<string, string[]> | undefined;
   const rows: MissedJoiner[] = [];
   const birthright: MissedJoiners['birthright'] = [];

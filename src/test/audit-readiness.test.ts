@@ -54,7 +54,7 @@ describe('audit readiness', () => {
     const s = await provisioningSpeed(t, { now: NOW });
     assert.deepEqual(s.rows.map((r) => [r.source, r.op, r.count, r.medianHours, r.slower]), [['Salesforce', 'Delete', 1, 72, 1], ['Active Directory', 'Disable', 1, 2.4, 0]]);
     assert.deepEqual(s.slow.map((x) => [x.person, x.source, x.op, x.state, x.hours]), [['Dana Fox', 'Salesforce', 'Disable', 'not done', 48], ['Carl Diaz', 'Salesforce', 'Delete', 'done', 72]]);
-    assert.deepEqual(s.totals, { changes: 8, removals: 3, slowRemovals: 1, openRemovals: 1 });
+    assert.deepEqual(s.totals, { changes: 10, removals: 3, slowRemovals: 1, openRemovals: 1 });
     const relaxed = await provisioningSpeed(t, { now: NOW, removalLimitHours: 96 });
     assert.equal(relaxed.slow.length, 0);
   });

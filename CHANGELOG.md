@@ -34,7 +34,31 @@ A new layout, a set of new pages and a Developer toolkit. Still read-only. One r
   fold into one box, and the picture can be downloaded.
 - **Non-human identities** (Investigate): service and machine accounts, API clients and personal
   access tokens in one list. Service accounts (from Warnings) and API credentials (from Tenant)
-  moved here as its detail tabs.
+  moved here as its detail tabs. For sources you choose it also lists accounts named like a
+  service account (editable word list) and accounts ISC's machine account discovery suggests,
+  each as its own group, and compares ISC's machine account list with the machine flag on
+  accounts per source. Two reads are new on the allow-list for the suggestions.
+- **Failures that went through later are counted apart.** The Provisioning errors check now
+  works per item: a later change for the same identity, source, operation and item (one
+  attribute change, or the account) that succeeded marks the failure "Succeeded later". Items of
+  a request that did not go through while others did are "Part succeeded". The check counts and
+  alerts only on what has not succeeded; the rest is one click away. Failed workflow runs get
+  the same: a later completed run of the same workflow for the same identity (or the same input)
+  takes the failure out of the count. ISC does not mark retries, so the match is IdentityScope's
+  own. Row keys of the provisioning check changed, so exceptions accepted on it need accepting
+  again.
+- **Accounts per source** now also gives correlated, active, disabled, uncorrelated and active,
+  and uncorrelated and disabled, with a stacked bar per source. Active and disabled use ISC's
+  totals where ISC gives them (checked: disabled and not disabled must add up to the total);
+  otherwise the accounts of that source are read, up to 500,000. A column says how each source
+  was counted.
+- **Workflow lab: a real run, step by step.** Every step of one real run with its input, output,
+  time and error, beside the lab's walk through the same trigger input. A note says plainly
+  that the lab starts nothing in ISC.
+- **Transform lab: fill in from a real identity** and see the value ISC holds now beside the
+  result.
+- **`identityscope forget`** lists what the computer has saved about tenants; `--yes` removes
+  it.
 - **The sign-in screen remembers nothing unless you tick a box.** "Sign in with SailPoint" kept
   the tenant address and OAuth client ID for next time without asking. It now keeps them only when
   "Remember this tenant and client ID on this computer" is ticked, and "Forget them" (or Forget

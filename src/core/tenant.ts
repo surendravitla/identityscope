@@ -93,6 +93,7 @@ export interface WorkflowRun {
   status?: string;
   started?: string;
   closed?: string;
+  workflowId?: string;
 }
 
 export interface WorkflowInfo {
@@ -109,8 +110,9 @@ export interface WorkflowInfo {
 }
 
 /** Workflows with their recent runs (enabled workflows only are asked for runs). */
-export async function workflowsOverview(t: Transport, now = new Date(), days = 1): Promise<{ workflows: WorkflowInfo[]; failed: WorkflowRun[]; notes: string[] }> {
+export async function workflowsOverview(t: Transport, now = new Date(), days = 1): Promise<{ workflows: WorkflowInfo[]; failed: WorkflowRun[]; runs: WorkflowRun[]; notes: string[] }> {
   const notes: string[] = [];
+  const runsSeen: WorkflowRun[] = [];
   const list = await all(t, '/workflows/v1');
   const from = now.getTime() - days * 86_400_000;
   const failed: WorkflowRun[] = [];
@@ -146,9 +148,10 @@ export async function workflowsOverview(t: Transport, now = new Date(), days = 1
         `Runs of ${name}`,
       );
       const mapped = runs
-        .map((r) => ({ workflow: name, id: String(r['id']), status: str(r['status']), started: str(r['startTime']), closed: str(r['closeTime']) }))
+        .map((r) => ({ workflow: name, workflowId: info.id, id: String(r['id']), status: str(r['status']), started: str(r['startTime']), closed: str(r['closeTime']) }))
         .sort((a, b) => String(b.started ?? '').localeCompare(String(a.started ?? '')));
       info.lastRun = mapped[0];
+      runsSeen.push(...mapped);
       for (const r of mapped) {
         const at = Date.parse(r.started ?? '');
         if (!(at >= from)) continue;
@@ -163,7 +166,7 @@ export async function workflowsOverview(t: Transport, now = new Date(), days = 1
   }
   out.sort((a, b) => b.failedRecently - a.failedRecently || Number(b.enabled) - Number(a.enabled) || a.name.localeCompare(b.name));
   failed.sort((a, b) => String(b.started ?? '').localeCompare(String(a.started ?? '')));
-  return { workflows: out, failed, notes };
+  return { workflows: out, failed, runs: runsSeen, notes };
 }
 
 // ---------------------------------------------------------------- overview

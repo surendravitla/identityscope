@@ -409,6 +409,12 @@ export const DATASETS: Record<DatasetName, DatasetInfo> = {
       f('accountCount', 'Accounts', 'number'),
       f('uncorrelatedCount', 'Uncorrelated accounts', 'number'),
       f('uncorrelatedPercent', 'Uncorrelated %', 'number'),
+      f('correlatedCount', 'Correlated accounts', 'number'),
+      f('activeCount', 'Active accounts (needs the option split)', 'number'),
+      f('disabledCount', 'Disabled accounts (needs the option split)', 'number'),
+      f('uncorrelatedActiveCount', 'Uncorrelated and active (needs the option split)', 'number'),
+      f('uncorrelatedDisabledCount', 'Uncorrelated and disabled (needs the option split)', 'number'),
+      f('countedBy', 'How active and disabled were counted'),
     ],
   },
   accessRequests: {
@@ -580,11 +586,48 @@ async function countAccounts(t: Transport, filters: string): Promise<number | nu
   return Number.isFinite(n) ? n : null;
 }
 
-/** Every source with its account and uncorrelated-account totals, four sources at a time. */
+/**
+ * Active and disabled accounts of one source, in all and among the uncorrelated ones.
+ *
+ * ISC's documentation does not say that the account list can be counted by "disabled", so the
+ * counts are only trusted when disabled and not disabled add up to the total. Otherwise the
+ * accounts of the source are read and counted here, unless there are more than readLimit.
+ */
+async function splitByDisabled(t: Transport, id: string, all: number | null, readLimit: number): Promise<{ disabled: number | null; uncorrelatedDisabled: number | null; by: string }> {
+  const quoted = JSON.stringify(id);
+  try {
+    const [off, on, uncorrelatedOff] = await Promise.all([
+      countAccounts(t, `sourceId eq ${quoted} and disabled eq true`),
+      countAccounts(t, `sourceId eq ${quoted} and disabled eq false`),
+      countAccounts(t, `sourceId eq ${quoted} and uncorrelated eq true and disabled eq true`),
+    ]);
+    if (all !== null && off !== null && on !== null && uncorrelatedOff !== null && off + on === all && uncorrelatedOff <= off) return { disabled: off, uncorrelatedDisabled: uncorrelatedOff, by: 'ISC totals' };
+  } catch (e) {
+    const st = (e as { status?: number }).status;
+    if (st !== 400 && st !== 404 && st !== 501) throw e;
+  }
+  if (all !== null && all > readLimit) return { disabled: null, uncorrelatedDisabled: null, by: `not counted (more than ${readLimit.toLocaleString('en-US')} accounts to read)` };
+  let disabled = 0;
+  let uncorrelatedDisabled = 0;
+  for await (const a of pageList(t, '/accounts/v1', { filters: `sourceId eq ${quoted}` }, { max: readLimit + 1 })) {
+    if (a['disabled'] !== true) continue;
+    disabled++;
+    if (a['uncorrelated'] === true) uncorrelatedDisabled++;
+  }
+  return { disabled, uncorrelatedDisabled, by: 'reading the accounts' };
+}
+
+/**
+ * Every source with its account and uncorrelated-account totals, four sources at a time.
+ * With the option split, also active and disabled accounts.
+ */
 async function* fetchSourceAccountCounts(spec: SourceSpec, ctx: FetchContext): AsyncGenerator<Record<string, unknown>> {
   const sources: Record<string, unknown>[] = [];
   for await (const s of pageList(ctx.transport, '/sources/v1', { filters: asText(spec.filter) || undefined }, { max: ctx.max })) sources.push(s);
+  const split = spec.options?.['split'] === true;
+  const readLimit = Number(spec.options?.['readLimit']) > 0 ? Number(spec.options?.['readLimit']) : 500_000;
   const batch = 4;
+  let slow = 0;
   for (let i = 0; i < sources.length; i += batch) {
     const rows = await Promise.all(
       sources.slice(i, i + batch).map(async (s) => {
@@ -594,11 +637,23 @@ async function* fetchSourceAccountCounts(spec: SourceSpec, ctx: FetchContext): A
           countAccounts(ctx.transport, `uncorrelated eq true and sourceId eq ${id}`),
         ]);
         const percent = all && uncorrelated !== null ? Math.round((uncorrelated / all) * 1000) / 10 : all === 0 ? 0 : null;
-        return { ...s, accountCount: all, uncorrelatedCount: uncorrelated, uncorrelatedPercent: percent };
+        const row: Record<string, unknown> = { ...s, accountCount: all, uncorrelatedCount: uncorrelated, uncorrelatedPercent: percent, correlatedCount: all !== null && uncorrelated !== null ? all - uncorrelated : null };
+        if (!split) return row;
+        const d = all === 0 ? { disabled: 0, uncorrelatedDisabled: 0, by: 'ISC totals' } : await splitByDisabled(ctx.transport, String(s['id']), all, readLimit);
+        if (d.by !== 'ISC totals') slow++;
+        return {
+          ...row,
+          disabledCount: d.disabled,
+          activeCount: all !== null && d.disabled !== null ? all - d.disabled : null,
+          uncorrelatedDisabledCount: d.uncorrelatedDisabled,
+          uncorrelatedActiveCount: uncorrelated !== null && d.uncorrelatedDisabled !== null ? uncorrelated - d.uncorrelatedDisabled : null,
+          countedBy: d.by,
+        };
       }),
     );
     for (const r of rows) yield r;
   }
+  if (slow) ctx.onWarning?.(`ISC did not give totals of disabled accounts for ${slow} source${slow === 1 ? '' : 's'}, so their accounts were read and counted here. The column "Counted by" shows which.`);
 }
 
 /** Campaigns -> certifications -> review items, flattened with their campaign and certification. */

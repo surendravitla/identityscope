@@ -136,7 +136,26 @@
     if (!r) { card.appendChild(el('div', { className: 'muted', text: 'Run the checks to see the details.' })); return card; }
     if (r.newItems && r.newItems.length) card.appendChild(el('div', { className: 'note', text: 'New since the previous check: ' + r.newItems.join('; ') + (r.newCount > r.newItems.length ? ' and ' + (r.newCount - r.newItems.length) + ' more' : '') }));
     if (r.status === 'error') { card.appendChild(el('div', { className: 'error', text: r.error })); return card; }
-    if (!r.rows.length) { card.appendChild(el('div', { className: 'empty', text: 'Nothing found. Good.' })); return card; }
+    var c = state.chk, rt = r.retry, showLater = false;
+    if (rt && rt.failed) {
+      c.retryView = c.retryView || {};
+      showLater = c.retryView[m.id] === 'later' && rt.laterRows.length > 0;
+      var tiles = [[rt.failed, 'failed in all'], [rt.later, 'succeeded on a later try', 'gain']];
+      if (rt.part) tiles.push([rt.part, 'part succeeded']);
+      tiles.push([rt.still, m.id === 'workflow-failures' ? 'not yet succeeded' : 'still failing', rt.still ? 'lose' : '']);
+      card.appendChild(xStats(tiles));
+      var pick = function (v, label) { return el('button', { className: 'sg' + ((showLater ? 'later' : 'open') === v ? ' on' : ''), onclick: function () { c.retryView[m.id] = v; renderChecks(); } }, label); };
+      card.appendChild(el('div', { className: 'bar', style: 'margin:10px 0' }, el('div', { className: 'sgs' }, pick('open', 'Not yet succeeded (' + fmtNum(r.value) + ')'), pick('later', 'Succeeded later (' + fmtNum(rt.later) + ')')),
+        el('span', { className: 'muted small', text: 'The check counts only what has not succeeded yet.' })));
+    }
+    if (showLater) {
+      card.appendChild(el('div', { className: 'table-wrap', style: 'max-height:50vh' }, el('table', {},
+        el('thead', {}, el('tr', {}, r.columns.map(function (h) { return el('th', { text: h, style: 'cursor:default' }); }))),
+        el('tbody', {}, rt.laterRows.map(function (row) { return el('tr', {}, row.map(function (v) { return el('td', { className: v === null || v === '' ? 'empty-cell' : '', text: v === null || v === '' ? '—' : cellText(v) }); })); })))));
+      if (rt.later > rt.laterRows.length) card.appendChild(el('div', { className: 'note', text: 'Showing ' + rt.laterRows.length + ' of ' + fmtNum(rt.later) + '.' }));
+      return card;
+    }
+    if (!r.rows.length) { card.appendChild(el('div', { className: 'empty', text: rt && rt.later ? 'Nothing is still failing: every failure went through on a later try.' : 'Nothing found. Good.' })); return card; }
     card.appendChild(el('div', { className: 'table-wrap', style: 'max-height:50vh' }, el('table', {},
       el('thead', {}, el('tr', {}, r.columns.map(function (h) { return el('th', { text: h, style: 'cursor:default' }); }), m.growth ? null : el('th', { style: 'cursor:default' }, el('span', { className: 'sr-only', text: 'Exception' })))),
       el('tbody', {}, r.rows.map(function (row, i) {

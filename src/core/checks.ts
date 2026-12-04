@@ -9,6 +9,8 @@ import { eachPerson, joinerWork, leaverWork } from './lifecycle-gaps.js';
 import { runReport } from './engine.js';
 import { accessEnding, iscAdmins, levelLabel, peopleEnding, stuckOnLeavers, type PeopleEndingSettings } from './warnings.js';
 import { clusterHealth, workflowsOverview } from './tenant.js';
+import { provisioningRetries, retryCells, RETRY_COLUMNS, workflowRetries } from './retries.js';
+import { normalizeError } from './lab/workflow-health.js';
 import { pageList, pageSearch, type Transport } from './transport.js';
 import type { Cell, ReportDefinition } from './types.js';
 
@@ -50,7 +52,7 @@ export const CHECKS: CheckSpec[] = [
     report: 'provisioning-errors',
     daysParam: 'days',
     defaults: { warn: 1, bad: 20, days: 1 },
-    keyColumns: [0, 1, 2],
+    keyColumns: [0, 2, 3, 4],
   },
   {
     id: 'aggregation-failures',
@@ -233,8 +235,18 @@ export interface CheckResult {
   accepted: number;
   report?: string;
   params?: Record<string, unknown>;
+  /** Failures that went through on a later try: counted, and listed apart from the rows above. */
+  retry?: RetryInfo;
   error?: string;
   durationMs: number;
+}
+
+export interface RetryInfo {
+  failed: number;
+  later: number;
+  part: number;
+  still: number;
+  laterRows: Cell[][];
 }
 
 export interface RunChecksOptions {
@@ -259,6 +271,7 @@ interface Measured {
   columns: string[];
   rows: Cell[][];
   top?: { label: string; count: number }[];
+  retry?: RetryInfo;
 }
 
 const MAX_ROWS = 200;
@@ -295,9 +308,15 @@ async function measure(spec: CheckSpec, s: CheckSetting, o: RunChecksOptions, no
   };
   switch (spec.id) {
     case 'provisioning-errors': {
-      const r = await run('provisioning-errors', { days });
-      const causes = await runReport(o.loadReport('provisioning-error-causes'), { transport: t, params: { days }, now });
-      return { value: r.rows.length, ...r, top: causes.rows.slice(0, 3).map((x) => ({ label: `${x[0]} (${x[1] ?? '?'})`, count: Number(x[3]) })) };
+      const p = await provisioningRetries(t, { now, days });
+      const open = p.rows.filter((r) => r.result !== 'Succeeded later');
+      const causes = new Map<string, number>();
+      for (const r of open) {
+        const k = `${normalizeError(r.error) || 'No error text'} (${r.source})`;
+        causes.set(k, (causes.get(k) ?? 0) + 1);
+      }
+      const top = [...causes.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([label, count]) => ({ label, count }));
+      return { value: open.length, columns: RETRY_COLUMNS, rows: open.map(retryCells), top, retry: { ...p.totals, laterRows: p.rows.filter((r) => r.result === 'Succeeded later').slice(0, 500).map(retryCells) } };
     }
     case 'aggregation-failures': {
       const r = await run('aggregation-failures', { days });
@@ -333,8 +352,11 @@ async function measure(spec: CheckSpec, s: CheckSetting, o: RunChecksOptions, no
     }
     case 'workflow-failures': {
       const w = await workflowsOverview(t, now, days ?? 1);
-      const rows: Cell[][] = w.failed.map((r) => [r.workflow, r.started ?? null, r.status ?? null, r.id]);
-      return { value: rows.length, columns: ['Workflow', 'Started', 'Status', 'Run ID'], rows, top: topBy(rows, 0) };
+      const r = await workflowRetries(t, w.failed, w.runs);
+      const cells = (x: (typeof r.rows)[number]): Cell[] => [x.workflow, x.started || null, x.subject || null, x.step || null, x.result, x.later || null, x.id];
+      const open = r.rows.filter((x) => x.result !== 'Succeeded later');
+      const rows = open.map(cells);
+      return { value: rows.length, columns: ['Workflow', 'Started', 'For', 'Failed step', 'Result', 'Later run', 'Run ID'], rows, top: topBy(rows, 0), retry: { failed: r.totals.failed, later: r.totals.later, part: 0, still: rows.length, laterRows: r.rows.filter((x) => x.result === 'Succeeded later').map(cells) } };
     }
     case 'sources-in-error': {
       const r = await run('sources-needing-attention');
@@ -533,9 +555,10 @@ export async function runChecks(o: RunChecksOptions): Promise<CheckResult[]> {
           newCount = fresh.length;
           summary = `${fmt(m.value)} ${units(m.value, spec.unit)}${spec.daysParam && s.days !== undefined ? ` (${spec.id === 'stuck-requests' ? `older than ${s.days} days` : `last ${s.days} day${s.days === 1 ? '' : 's'}`})` : spec.id === 'workflow-failures' ? ` (last ${s.days} day${s.days === 1 ? '' : 's'})` : spec.id === 'stale-sources' || spec.id === 'campaigns-at-risk' ? ` (${s.days} days)` : ''}${prev?.keys && fresh.length ? `, ${fmt(fresh.length)} new since the previous check` : ''}`;
         }
+        if (m.retry?.later) summary += ` (${fmt(m.retry.later)} more succeeded on a later try)`;
         if (accepted) summary += ` (${fmt(accepted)} accepted as exception${accepted === 1 ? '' : 's'})`;
         const shown = m.rows.slice(0, MAX_ROWS);
-        out[i] = { ...base, status, value: m.value, newCount, newItems: fresh.slice(0, 10), summary, top: accepted ? topAgain(spec, measured, m) : m.top ?? [], columns: m.columns, rows: shown, keys, rowKeys: shown.map(keyOf), accepted, durationMs: Date.now() - started };
+        out[i] = { ...base, status, value: m.value, newCount, newItems: fresh.slice(0, 10), summary, top: accepted ? topAgain(spec, measured, m) : m.top ?? [], columns: m.columns, rows: shown, retry: m.retry, keys, rowKeys: shown.map(keyOf), accepted, durationMs: Date.now() - started };
       } catch (e) {
         const err = e as Error & { status?: number };
         const msg = err.status === 403 ? 'No permission for this check with the current sign-in or token.' : err.message;

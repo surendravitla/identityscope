@@ -1,6 +1,6 @@
   // ---------- Investigate: access map and non-human identities ----------
   state.x.map = { start: 'identity', id: '', open: {}, onlyPriv: false, sel: null };
-  state.x.nh = { kind: 'all', view: 'attention', filter: '' };
+  state.x.nh = { kind: 'all', view: 'attention', filter: '', sourceIds: [], words: ['svc', 'service', 'bot', 'app', 'api', 'batch', 'sa', 'sys', 'shared', 'generic'], askLimit: 300, showDiffer: {} };
   var MAP_START = [['identity', 'Start from an identity'], ['entitlement', 'Start from an entitlement'], ['source', 'Start from a source']];
   function openMap(start, id, from, name) { var M = X.map; if (state.page === 'amap' && M.data) M.prev = { start: M.start, id: M.id, title: M.data.title, q: M.q }; else { M.prev = null; if (from) leaving(from); } M.start = start; M.id = id; M.q = name || ''; M.open = {}; M.sel = null; M.data = null; showPage('amap'); xRun(M, '/api/x/map/run', { start: start, id: id, name: name }); }
 
@@ -76,7 +76,7 @@
       mk('text', { x: p.x + 11, y: p.y + 19, 'font-size': 13, 'font-weight': 700, fill: main ? '#fff' : 'var(--text)' }, g).textContent = cut(n.label, five ? 21 : 26);
       var sub = [n.count !== undefined && n.count !== null && n.kind !== 'people' ? fmtNum(n.count) + (n.count === 1 ? ' identity' : ' identities') : '', n.sub || ''].filter(Boolean).join(' · ');
       mk('text', { x: p.x + 11, y: p.y + 35, 'font-size': 11.5, fill: main ? '#e6ecff' : 'var(--muted)' }, g).textContent = cut(sub, five ? 27 : 33);
-      mk('title', {}, g).textContent = n.label + (sub ? ' — ' + sub : '');
+      mk('title', {}, g).textContent = n.label + (sub ? ', ' + sub : '');
       var act = function () { if (n.group) M.open[n.group] = true; else M.sel = M.sel === id ? null : id; renderXPage(); };
       g.addEventListener('click', act);
       g.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(); } });
@@ -142,28 +142,83 @@
   // ---------- Non-human identities: one page for accounts, API clients and tokens ----------
   XPAGES.nonhuman = function (w) {
     var N = X.nh;
-    xHead(w, 'code', 'Non-human identities', 'Service accounts, machine accounts, API clients and personal access tokens in one place: who owns each, when it was last used, and what stands out.',
-      el('button', { className: 'btn primary', disabled: !!N.busy, onclick: function () { xRun(N, '/api/x/nonhuman/run', {}); } }, icon('play'), N.data ? 'Read again' : 'Read them'));
+    var run = function () { xRun(N, '/api/x/nonhuman/run', { sourceIds: N.sourceIds, words: N.words, askLimit: N.askLimit }); };
+    xHead(w, 'code', 'Non-human identities', 'Service and machine accounts, API clients and personal access tokens in one place. Three ways an account gets here are kept apart: classified in ISC, suggested by ISC, and found by its name.',
+      el('button', { className: 'btn primary', disabled: !!N.busy, onclick: run }, icon('play'), N.data ? 'Read again' : 'Read them'));
     var tab = xTabs(w, 'nonhuman', [['all', 'All in one list'], ['svc', 'Service accounts in detail'], ['credentials', 'API clients and tokens in detail']]);
     if (tab === 'svc') { hostWarning(w, 'svc'); return; }
     if (tab === 'credentials') { renderCredentials(w); return; }
+    // What to look at beyond ISC's own classification: sources to read, and words to look for in names.
+    var word = el('input', { className: 'input', placeholder: 'Add a word', style: 'width:130px', maxlength: 20, 'aria-label': 'Add a word to look for in account names' });
+    var addWord = function () {
+      var v = word.value.trim().toLowerCase();
+      if (!/^[a-z0-9]{1,20}$/.test(v)) { toast('A word is letters and digits only.'); return; }
+      if (N.words.indexOf(v) < 0) N.words.push(v);
+      renderXPage();
+    };
+    word.addEventListener('keydown', function (e) { if (e.key === 'Enter') addWord(); });
+    var ask = el('input', { className: 'input', type: 'number', min: 0, max: 2000, value: N.askLimit, style: 'width:90px', 'aria-label': 'How many accounts to ask ISC about' });
+    ask.addEventListener('input', function () { N.askLimit = Math.max(0, Math.min(2000, Number(ask.value) || 0)); });
+    w.appendChild(el('section', { className: 'card' },
+      el('div', { className: 'bar', style: 'gap:16px;align-items:flex-start' },
+        sourcePick(N, true, function () { if (onXPage()) renderXPage(); }, 'Also look for unclassified accounts on'),
+        el('div', { style: 'flex:1;min-width:280px' },
+          el('div', { className: 'lbl', text: 'Words to look for in account names' }),
+          el('div', { className: 'bar', style: 'gap:6px;flex-wrap:wrap;margin-top:4px' }, N.words.map(function (x) {
+            return el('button', { className: 'tagc mis', title: 'Remove ' + x, 'aria-label': 'Remove the word ' + x, style: 'cursor:pointer;border:0', onclick: function () { N.words = N.words.filter(function (y) { return y !== x; }); renderXPage(); } }, x + ' ×');
+          }), word, el('button', { className: 'btn sm', onclick: addWord }, 'Add')),
+          el('label', { className: 'muted small', style: 'display:flex;gap:8px;align-items:center;margin-top:10px' }, 'Ask ISC what it suggests for up to', ask, 'accounts (ISC answers one account at a time; 0 skips it)'))),
+      el('p', { className: 'muted small', style: 'margin:10px 0 0', text: N.sourceIds.length ? 'Every account on the chosen sources is read, so large sources take a while.' : 'With no source chosen, only what ISC has classified is listed. Choose sources to also find accounts ISC has not classified.' })));
     if (xWait(w, N)) return;
-    var d = N.data, t = d.totals;
-    w.appendChild(xStats([[t.all, 'in all'], [t.accounts + t.machine, 'service and machine accounts'], [t.credentials, 'API clients and tokens'], [t.ownerProblem, 'no owner or owner left', t.ownerProblem ? 'lose' : ''], [t.unused, 'not used for ' + d.unusedDays + ' days', t.unused ? 'lose' : ''], [t.attention, 'need attention', t.attention ? 'lose' : 'gain']]));
-    var kinds = [['all', 'All'], ['Service account', 'Service accounts'], ['Machine account', 'Machine accounts'], ['API client', 'API clients'], ['Personal access token', 'Tokens']];
+    var d = N.data, t = d.totals, u = d.unclassified;
+    var found = u ? u.found : [];
+    var nSuggested = found.filter(function (r) { return r.how === 'Suggested by ISC'; }).length, nNamed = found.filter(function (r) { return r.how === 'Named like one'; }).length;
+    var stats = [[t.accounts + t.machine, 'classified in ISC']];
+    if (u) stats.push([u.discovery === 'on' ? nSuggested : '—', 'suggested by ISC, not classified'], [nNamed, 'named like one, not classified']);
+    stats.push([t.credentials, 'API clients and tokens'], [t.ownerProblem, 'no owner or owner left', t.ownerProblem ? 'lose' : ''], [t.attention, 'need attention', t.attention ? 'lose' : 'gain']);
+    w.appendChild(xStats(stats));
+    if (u && u.compare.length) {
+      var cmp = el('section', { className: 'card' }, el('h3', { style: 'margin-top:0', text: 'Compared with ISC' }),
+        simpleTable(['Source', 'On ISC’s machine account list', 'Accounts ISC flags as machine', 'Match', 'Suggested by ISC', 'Named like one'], u.compare.map(function (c) {
+          var same = c.inList !== null && !c.differ.length && c.inList === c.flagged;
+          var match = c.inList === null ? el('span', { className: 'muted', text: 'no list to compare' }) : same ? el('span', { className: 'chg gain', text: 'same' })
+            : el('span', {}, el('span', { className: 'chg lose', text: (c.differ.length || Math.abs(c.inList - c.flagged)) + ' differ' }), ' ', c.differ.length ? el('button', { className: 'btn link', style: 'padding:0', text: N.showDiffer[c.source] ? 'hide' : 'show them', onclick: function () { N.showDiffer[c.source] = !N.showDiffer[c.source]; renderXPage(); } }) : null,
+              N.showDiffer[c.source] ? el('div', { className: 'muted small', text: c.differ.join('; ') }) : null);
+          return [el('b', { text: c.source }), c.inList === null ? '—' : c.inList, c.flagged, match, c.suggested === null ? '—' : c.suggested, c.named];
+        })));
+      w.appendChild(cmp);
+    }
+    var kinds = [['all', 'All'], ['isc', 'Classified in ISC']];
+    if (u) kinds.push(['Suggested by ISC', 'Suggested by ISC'], ['Named like one', 'Named like one']);
+    kinds.push(['cred', 'API clients and tokens']);
+    if (!kinds.some(function (k) { return k[0] === N.kind; })) N.kind = 'all';
     var f = el('input', { className: 'input', placeholder: 'Filter by name, owner or source', value: N.filter, style: 'max-width:280px' });
     var box = el('div');
+    var isAccount = function (r) { return r.kind === 'Service account' || r.kind === 'Machine account'; };
     var draw = function () {
       var q = N.filter.toLowerCase();
-      var rows = d.rows.filter(function (r) { return (N.kind === 'all' || r.kind === N.kind) && (N.view !== 'attention' || r.attention) && (!q || (r.name + ' ' + (r.owner || '') + ' ' + r.where).toLowerCase().indexOf(q) >= 0); });
-      box.textContent = '';
-      if (!rows.length) { box.appendChild(el('p', { className: 'muted', text: N.view === 'attention' ? 'Nothing needs attention with this filter.' : 'Nothing matches.' })); return; }
-      box.appendChild(simpleTable(['Kind', 'Name', 'Where', 'Owner', 'Owner status', 'Last used', 'What stands out', ''], rows.slice(0, 500).map(function (r) {
-        return [el('span', { className: 'tagc mis', text: r.kind }), el('b', { text: r.name }), r.where, r.owner || '—', el('span', { className: 'chg ' + (r.ownerStatus === 'active' ? 'gain' : r.ownerStatus === 'unknown' ? '' : 'lose'), text: r.ownerStatus }), r.lastUsed ? ago(r.lastUsed) : '—',
+      var hit = function (text) { return !q || text.toLowerCase().indexOf(q) >= 0; };
+      var out = [];
+      if (N.kind === 'all' || N.kind === 'isc' || N.kind === 'cred') d.rows.forEach(function (r) {
+        if (N.kind === 'isc' && !isAccount(r)) return;
+        if (N.kind === 'cred' && isAccount(r)) return;
+        if (N.view === 'attention' && !r.attention) return;
+        if (!hit(r.name + ' ' + (r.owner || '') + ' ' + r.where)) return;
+        out.push([el('span', { className: 'tagc mis', text: isAccount(r) ? 'Classified in ISC' : r.kind }), el('b', { text: r.name }), r.where, r.owner || '—', el('span', { className: 'chg ' + (r.ownerStatus === 'active' ? 'gain' : r.ownerStatus === 'unknown' ? '' : 'lose'), text: r.ownerStatus }), r.enabled === false ? 'disabled' : r.enabled === true ? 'active' : '—', r.lastUsed ? ago(r.lastUsed) : '—',
           r.standsOut.length ? el('span', { className: r.attention ? 'neg' : 'muted', text: r.standsOut.join('; ') }) : '',
-          r.ownerId ? el('button', { className: 'btn link', style: 'padding:0;white-space:nowrap', text: "Owner's access map →", onclick: function () { openMap('identity', r.ownerId, 'Non-human identities'); } }) : ''];
-      })));
-      if (rows.length > 500) box.appendChild(el('p', { className: 'muted small', text: 'The first 500 of ' + fmtNum(rows.length) + ' are shown; the download has all.' }));
+          r.ownerId ? el('button', { className: 'btn link', style: 'padding:0;white-space:nowrap', text: "Owner's access map →", onclick: function () { openMap('identity', r.ownerId, 'Non-human identities'); } }) : '']);
+      });
+      // Unclassified accounts have no owner in ISC, so every one of them is something to look at.
+      if (N.kind === 'all' || N.kind === 'Suggested by ISC' || N.kind === 'Named like one') found.forEach(function (r) {
+        if (N.kind !== 'all' && r.how !== N.kind) return;
+        if (!hit(r.account + ' ' + r.source + ' ' + r.identity)) return;
+        out.push([el('span', { className: 'tagc ' + (r.how === 'Suggested by ISC' ? 'sug' : 'add'), text: r.how }), el('b', { text: r.account }), r.source, r.identity, el('span', { className: 'muted', text: 'not classified' }), r.disabled ? 'disabled' : 'active', '—',
+          el('span', { className: 'muted', text: r.why + (r.hasAccess ? ' · has access' : '') }), '']);
+      });
+      box.textContent = '';
+      if (!out.length) { box.appendChild(el('p', { className: 'muted', style: 'padding:14px', text: N.view === 'attention' && N.kind !== 'Suggested by ISC' && N.kind !== 'Named like one' ? 'Nothing needs attention with this filter.' : 'Nothing matches.' })); return; }
+      box.appendChild(simpleTable(['How it was found', 'Name', 'Where', 'Owner or identity', 'Owner status', 'State', 'Last used', 'What stands out', ''], out.slice(0, 500)));
+      if (out.length > 500) box.appendChild(el('p', { className: 'muted small', style: 'padding:0 14px', text: 'The first 500 of ' + fmtNum(out.length) + ' are shown; the download has all.' }));
     };
     f.addEventListener('input', function () { N.filter = f.value; draw(); });
     w.appendChild(el('section', { className: 'card' }, el('div', { className: 'bar', style: 'gap:10px' },
@@ -173,5 +228,7 @@
     w.appendChild(el('section', { className: 'card', style: 'padding:0;overflow:auto' }, box));
     draw();
     if (d.more) w.appendChild(el('div', { className: 'note', text: fmtNum(d.more) + ' more are in the download only.' }));
+    if (u) { d = { notes: (d.notes || []).concat(u.notes) }; }
     xNotes(w, d);
   };
+

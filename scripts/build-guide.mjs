@@ -96,7 +96,7 @@ const AT = {
   'nerm-users': ['Non-employees > Portal users who left', 'Check portal users', '“Carl Diaz · active in NERM · terminated in ISC”.'],
   'x-identity': ['Investigate > Identity or source', 'find an identity, then Incident pack or Leaver proof', '“1 account is still enabled: carl on Active Directory”.'],
   'x-amap': ['Investigate > Access map', 'search for an identity, an entitlement or pick a source', '“Carl Diaz: 3 entitlements, 1 privileged, 2 direct”.'],
-  'x-nonhuman': ['Investigate > Non-human identities', 'Read them', '“11 in all, 7 with no owner or an owner who left”.'],
+  'x-nonhuman': ['Investigate > Non-human identities', 'Read them (choose sources first to also find unclassified accounts)', '“2 classified in ISC, 2 suggested by ISC, 4 named like a service account”.'],
   'x-rolelook': ['Access Model > Role or access lookup', 'pick a role, then a question', '“Dana does not meet the rules: lifecycle state is inactive”.'],
   'x-sample': ['Audit > Sample workbench', 'Draw sample', '“Sample 877118: 25 of 412 leavers, 23 passed, 2 need explaining”.'],
   'x-campaign': ['Go-Live Readiness > Campaign preview', 'Preview', '“2,604 identities, 41,200 access items, 180 reviewers, 12 identities without a manager”.'],
@@ -141,6 +141,13 @@ const unknown = Object.keys(AT).filter((k) => !HELP[k]);
 if (missing.length || unknown.length) throw new Error(`guide out of step with the in-app help. No location for: ${missing.join(', ') || '-'}. No help for: ${unknown.join(', ') || '-'}`);
 
 const anchor = (s) => s.toLowerCase().replace(/[^a-z0-9 -]/g, '').replace(/ /g, '-');
+// Screenshots shown under a section heading. All taken on the demo tenant.
+const PICTURES = {
+  'Instant check and All tenants': [['instant-check', 'Instant check'], ['retries', 'Provisioning errors: what has not succeeded yet, and what went through on a later try']],
+  Investigate: [['access-map', 'Access map of one identity'], ['non-human', 'Non-human identities']],
+  'Developer toolkit': [['workflow-run', 'A real workflow run, step by step']],
+};
+
 let out = `# IdentityScope user guide
 
 Version ${version}. This guide lists every screen and report, where to find it, how to run it, an
@@ -179,6 +186,7 @@ ${ORDER.map(([g]) => `- [${g}](#${anchor(g)})`).join('\n')}
 `;
 for (const [group, keys] of ORDER) {
   out += `## ${group}\n\n`;
+  for (const [file, caption] of PICTURES[group] ?? []) out += `![${caption}](images/${file}.jpg)\n\n*${caption} (demo tenant, made-up data)*\n\n`;
   for (const k of keys) {
     const h = HELP[k];
     const [where0, button, example] = AT[k];
@@ -214,5 +222,6 @@ out += `## If something shows nothing
 - **Non-employees says "no permission":** add the \`nerm:api:read-only\` scope to the token and check the NERM address.
 - **A value looks wrong:** open the identity or source in **Lookup** to see the raw data ISC returned, then report it with a screenshot.
 `;
-writeFileSync('docs/USER-GUIDE.md', out);
+// Plain quotes, as typed on a keyboard.
+writeFileSync('docs/USER-GUIDE.md', out.replace(/[\u201C\u201D]/g, '"').replace(/\u2019/g, "'"));
 console.log(`wrote docs/USER-GUIDE.md: ${Object.keys(AT).length} features, ${reports.length} reports, ${out.split('\n').length} lines`);

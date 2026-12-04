@@ -44,7 +44,7 @@ describe('built-in reports against a simulated tenant', () => {
 
   it('uncorrelated accounts with their source owner', async () => {
     const r = await run('uncorrelated-accounts');
-    assert.deepEqual(col(r, 'Account'), ['svc_backup', 'svc_sql', 'test01', 'old.admin@sf']);
+    assert.deepEqual(col(r, 'Account'), ['svc-backup', 'svc-reports', 'test01', 'old.admin@sf']);
     assert.deepEqual(col(r, 'Source owner'), ['Frank Ito', 'Frank Ito', 'Frank Ito', null]);
     const filtered = mock.log.filter((l) => l.path === '/accounts/v1');
     assert.ok(filtered.every((l) => l.query['filters'] === 'uncorrelated eq true'), 'the filter is sent to ISC');
@@ -151,17 +151,18 @@ describe('built-in reports against a simulated tenant', () => {
     assert.deepEqual(col(await run('old-passwords', { days: 90 }), 'Account'), ['alice']);
     assert.equal((await run('old-passwords', { days: 10 })).rows.length, FILLER_COUNT - 1, 'User 0004 and User 0007 have no AD account');
     assert.deepEqual(col(await run('disabled-accounts-of-active-people'), 'Account'), ['alice@sf', 'W0005']);
-    assert.deepEqual(col(await run('machine-accounts', { sources: ['src-ad'] }), 'Account'), ['svc_backup', 'svc_sql']);
+    assert.deepEqual(col(await run('machine-accounts', { sources: ['src-ad'] }), 'Account'), ['svc-backup', 'svc-reports']);
   });
 
   it('daily provisioning and aggregation failures', async () => {
     const p = await run('provisioning-errors', { days: 1 });
-    assert.deepEqual(col(p, 'For'), ['Eve Ward', 'Alice Ng'], 'newest first');
-    assert.deepEqual(col(p, 'Errors'), ['Duplicate username eve@sf.example.com', 'Duplicate username alice@sf.example.com']);
-    assert.equal((await run('provisioning-errors', { days: 7 })).rows.length, 3);
+    assert.deepEqual(col(p, 'For'), ['Eve Ward', 'Alice Ng', 'Bob Stone'], 'newest first');
+    assert.deepEqual(col(p, 'Errors'), ['Duplicate username eve@sf.example.com', 'Duplicate username alice@sf.example.com', 'Connection timed out']);
+    assert.equal((await run('provisioning-errors', { days: 7 })).rows.length, 4);
     const causes = await run('provisioning-error-causes', { days: 7 });
     assert.deepEqual(causes.rows, [
       ['Duplicate username <email>', 'Salesforce', 'Create Account', 2],
+      ['Connection timed out', 'Active Directory', 'Modify Account', 1],
       ['Timed out', 'Active Directory', 'Modify Account', 1],
     ]);
     assert.deepEqual(col(await run('aggregation-failures', { days: 1 }), 'Source'), ['Salesforce']);
@@ -329,9 +330,28 @@ describe('summaries', () => {
     assert.deepEqual(col(r, 'Accounts'), [303, 1, 0, 0]);
     assert.deepEqual(col(r, 'Uncorrelated'), [3, 1, 0, 0]);
     assert.deepEqual(col(r, 'Uncorrelated %'), [1, 100, 0, 0]);
+    assert.deepEqual(col(r, 'Correlated'), [300, 0, 0, 0]);
+    assert.deepEqual(col(r, 'Active'), [302, 1, 0, 0]);
+    assert.deepEqual(col(r, 'Disabled'), [1, 0, 0, 0]);
+    assert.deepEqual(col(r, 'Uncorrelated and active'), [2, 1, 0, 0]);
+    assert.deepEqual(col(r, 'Uncorrelated and disabled'), [1, 0, 0, 0]);
+    assert.deepEqual(col(r, 'Counted by'), ['ISC totals', 'ISC totals', 'ISC totals', 'ISC totals']);
     const calls = mock.log.slice(before).filter((l) => l.path === '/accounts/v1');
-    assert.equal(calls.length, 8, 'two counts per source');
+    assert.equal(calls.length, 14, 'two counts per source, and three more for each source that has accounts');
     assert.ok(calls.every((c) => c.query['limit'] === '1' && c.query['count'] === 'true'));
+  });
+
+  it('reads the accounts of a source when ISC cannot count by disabled', async () => {
+    const strict = await startMockIsc({ noDisabledFilter: true });
+    try {
+      const r = await runReport(findBuiltin('accounts-by-source')!, { transport: new HttpTransport({ baseUrl: strict.url, clientId: 'test-client', clientSecret: 'test-secret' }), now: NOW });
+      assert.deepEqual(col(r, 'Disabled'), [1, 0, 0, 0]);
+      assert.deepEqual(col(r, 'Uncorrelated and active'), [2, 1, 0, 0]);
+      assert.deepEqual(col(r, 'Counted by'), ['reading the accounts', 'reading the accounts', 'ISC totals', 'ISC totals']);
+      assert.match(r.warnings.join(' '), /did not give totals of disabled accounts for 2 sources/);
+    } finally {
+      strict.close();
+    }
   });
 
   it('groups any report by a field, largest first', async () => {

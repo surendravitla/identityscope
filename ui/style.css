@@ -447,6 +447,7 @@ header .calls{color:var(--muted)}
 .callout.bad{background:var(--danger-soft);color:var(--danger)}.callout.ok{background:var(--ok-soft);color:var(--ok)}
 .tagc{font-size:calc(12px*var(--fs));font-weight:700;border-radius:6px;padding:2px 8px;white-space:nowrap}
 .tagc.chg{background:var(--danger-soft);color:var(--danger)}.tagc.add{background:var(--ok-soft);color:var(--ok)}.tagc.mis{background:var(--line);color:var(--text2)}
+.tagc.sug{background:var(--warn-soft);color:var(--warn)}
 .savebox{border:1px solid var(--line2);border-radius:10px;padding:12px 14px;margin:4px 0 12px;background:var(--sunken)}
 .sessiontag{color:var(--warn);font-weight:600}
 .looks{position:absolute;right:22px;top:60px;z-index:30;background:var(--panel);border:1px solid var(--line2);border-radius:14px;box-shadow:var(--shadow2);padding:14px 16px;width:270px;color:var(--text)}
@@ -586,3 +587,23 @@ header .tenant{flex:0 1 auto;min-width:0}
 .sg{padding:7px 13px;border:0;background:none;color:var(--text2);cursor:pointer;font-size:calc(13.5px*var(--fs,1));white-space:nowrap}
 .sg:hover{background:var(--sunken)}
 .sg.on{background:var(--btn,var(--accent));color:var(--btn-text,#fff);font-weight:600}
+
+/* Accounts per source: stacked bars */
+.splitchart{margin:14px 0 16px}
+.splitkey{display:flex;gap:16px;flex-wrap:wrap;font-size:calc(12.5px*var(--fs));color:var(--text2);margin-bottom:8px}
+.splitkey i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.splitrow{display:flex;align-items:center;gap:10px;margin-top:6px}
+.splitname{width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.splittrack{flex:1}.splitnum{width:80px;text-align:right;font-variant-numeric:tabular-nums}
+.splitbar{display:flex;height:16px;border-radius:4px;overflow:hidden;background:var(--sunken)}
+.splitbar i{display:block;height:100%}
+.sp0{background:#2563eb}.sp1{background:#9db7f5}.sp2{background:#d9480f}.sp3{background:#f3b79a}.spx{background:var(--line2)}
+
+/* Workflow lab: a real run beside the lab's walk */
+.wfcols{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+@media(max-width:1100px){.wfcols{grid-template-columns:1fr}}
+.wfstep{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;background:var(--panel)}
+.wfstep.bad{border-color:var(--danger);background:var(--danger-soft)}
+.wfstep.diff{border-color:var(--warn);background:var(--warn-soft)}
+.wfbox{margin:2px 0 0;font:calc(12.5px*var(--fs))/1.45 Consolas,Menlo,monospace;background:var(--sunken);border:1px solid var(--line);border-radius:8px;padding:8px 10px;white-space:pre-wrap;word-break:break-word;max-height:220px;overflow:auto}
+.wfbox.bad{color:var(--danger)}

@@ -28,9 +28,19 @@ describe('instant check', () => {
     const by = Object.fromEntries(r.map((x) => [x.id, x]));
     assert.equal(r.length, 17);
     assert.deepEqual([by['va-clusters']!.value, by['va-clusters']!.status], [2, 'bad']);
-    assert.deepEqual(by['workflow-failures']!.rows.map((x) => x[0]), ['Leaver notification']);
-    assert.deepEqual([by['provisioning-errors']!.value, by['provisioning-errors']!.status], [2, 'warn']);
-    assert.deepEqual(by['provisioning-errors']!.top, [{ label: 'Duplicate username <email> (Salesforce)', count: 2 }], 'top causes, without names');
+    assert.deepEqual(by['workflow-failures']!.rows.map((x) => [x[0], x[2], x[4]]), [['Leaver notification', 'dana', 'No later run']]);
+    // Four items failed; one went through on a later try and is counted apart.
+    assert.deepEqual([by['provisioning-errors']!.value, by['provisioning-errors']!.status], [3, 'warn']);
+    assert.deepEqual(by['provisioning-errors']!.top, [{ label: 'Duplicate username <email> (Salesforce)', count: 2 }, { label: 'Connection timed out (Active Directory)', count: 1 }], 'top causes, without names');
+    const retry = by['provisioning-errors']!.retry!;
+    assert.deepEqual([retry.failed, retry.later, retry.part, retry.still], [4, 1, 1, 2]);
+    assert.deepEqual(retry.laterRows.map((x) => [x[2], x[4], x[6]]), [['Bob Stone', 'Add: memberOf = VPN Users', 'Succeeded later']]);
+    assert.deepEqual(by['provisioning-errors']!.rows.map((x) => [x[2], x[4], x[6]]), [
+      ['Eve Ward', '(the account)', 'Still failing'],
+      ['Alice Ng', '(the account)', 'Still failing'],
+      ['Bob Stone', 'Add: memberOf = Sales Share', 'Part succeeded'],
+    ]);
+    assert.match(by['provisioning-errors']!.summary, /1 more succeeded on a later try/);
     assert.deepEqual([by['aggregation-failures']!.value, by['aggregation-failures']!.top], [1, [{ label: 'Salesforce', count: 1 }]]);
     assert.deepEqual(by['stale-sources']!.rows.map((x) => x[0]), ['Salesforce', 'Workday'], 'file sources are skipped; AD aggregated');
     assert.deepEqual(by['campaigns-at-risk']!.rows, [['Q4 SOX Review', '2026-11-30', '25%', 3]]);

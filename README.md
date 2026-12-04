@@ -90,6 +90,15 @@ pages of a section are listed in a panel on the left (in a row under the bar on 
 | **Developer** | How do I build and test this? | Test lab (transform lab, account create preview, workflow lab), Builders, Web Services helper, Connector review, Explain this, Testers |
 | **Tenant** | How is this tenant set up? | Overview, Architecture document, Non-employees |
 
+Pictures from the built-in demo tenant (every name and number in them is made up):
+
+| | |
+|---|---|
+| ![Home](docs/images/home.jpg) Home | ![Instant check](docs/images/instant-check.jpg) Instant check |
+| ![Failures that succeeded later](docs/images/retries.jpg) Provisioning errors, with retries counted apart | ![Access map](docs/images/access-map.jpg) Access map |
+| ![Non-human identities](docs/images/non-human.jpg) Non-human identities | ![Accounts per source](docs/images/accounts-per-source.jpg) Accounts per source |
+| ![A real workflow run](docs/images/workflow-run.jpg) A real workflow run, step by step | |
+
 **All tenants** and a search box (**Ctrl+K**, Cmd+K on a Mac) stay at the top of every page. The
 search finds every page, tab and report by name or by what you need ("rotate secret", "drift", "joiner").
 
@@ -111,7 +120,14 @@ What the newer pages do:
 - **Non-human identities** (Investigate): service accounts, machine accounts, API clients and
   personal access tokens in one list with owner, last use and what stands out. The earlier
   Service accounts and API credentials pages are its two detail tabs. Last-used dates and owners
-  of machine accounts are shown where ISC has them.
+  of machine accounts are shown where ISC has them. Choose sources and it also reads their
+  accounts for two more groups, kept apart from ISC's own classification: accounts **named like a
+  service account** (a word list you can edit: svc, service, bot, app, api, batch and so on, as a
+  separate part of the name) and accounts **ISC's machine account discovery suggests**, with ISC's
+  reasons. ISC answers for one account at a time, so you set how many to ask about. A table per
+  source shows whether ISC's machine account list and the machine flag on accounts give the same
+  number. On a tenant without Machine Identity Security the name group is the main list. A name
+  match is a guess.
 - **Role or access** (Investigate): why an identity is in a role or not, rule by rule; and what
   depends on a role or access profile (identities, roles, lifecycle states, separation-of-duties
   policies, open requests) before you change or remove it.
@@ -427,6 +443,13 @@ this computer or only reads ISC: nothing is created, changed, tested or started 
   change before you make it, and checks the engine against your own tenant. The engine matches 31 of
   the 34 runnable examples in SailPoint's transform documentation; the other three are formats only
   ISC can work out (three further examples contain errors in the documentation itself).
+- **A real run, step by step** (Workflow lab): pick a workflow, press **Latest runs from ISC** and
+  see one real run with every step's input, output, time and error as ISC recorded them, beside the
+  lab's own walk through the same trigger input. The lab never starts a workflow, so it creates no
+  run in ISC; to get a new one, press Test in ISC's workflow builder and read it here. What ISC
+  did not record for a step stays blank.
+- **Transform lab on a real identity**: fill the input boxes from one identity and see the value
+  ISC holds now beside the result worked out here.
 - **Workflow lab**: walk a workflow step by step on this computer with a trigger you give
   it: which branch each comparison takes, what each Define Variable step produces and what each action
   would send (secrets hidden). Nothing is called, so the workflow does not need to be disabled. Pretend
@@ -563,7 +586,9 @@ never reaches the screen. **A tenant you add is kept for this session only**: no
 address, client ID or secret) is written to this computer, and it is gone when you close IdentityScope.
 Tick **Save this tenant and its secret on this computer** to keep it; it is then stored encrypted in
 the owner-only secrets file, which scheduled runs need. **Forget all saved secrets** on the same page
-removes everything that was saved.
+removes everything that was saved. From a command prompt, `identityscope forget` lists what this
+computer has saved about tenants (secrets, the tenant list, the remembered sign-in) and
+`identityscope forget --yes` removes it; schedules and history are left alone.
 
 **Share reports** (Reports page): export your own reports to one `.json` pack and import packs from
 colleagues or other companies. You see each report before it is added; ready-made reports are never
@@ -632,7 +657,7 @@ several); on the command line give IDs, for example `--param sources=2c91...,2c9
 | | `recent-leavers` | Who became a leaver in the last N days, and how much access is left? |
 | | `logon-after-leaving` | Which accounts signed in within the last N days although their identity is inactive (left, terminated or on long leave)? |
 | Hygiene | `uncorrelated-accounts` | Which accounts are not linked to any identity? (pick sources to read only those) |
-| | `accounts-by-source` | Accounts and uncorrelated accounts per source, in seconds (uses ISC's totals) |
+| | `accounts-by-source` | Per source: accounts, correlated, uncorrelated, active, disabled, and uncorrelated accounts that are still active, with a bar chart. Totals come from ISC; active and disabled too where ISC gives them, otherwise the source's accounts are read |
 | | `machine-accounts` | Service and machine accounts, linked or not |
 | | `old-passwords` | Accounts of active identities with a password older than N days |
 | | `last-logon-by-source` | Every account on the sources you pick with its last logon date (Active Directory `lastLogonTimestamp`), days since, and the identity's lifecycle state |
@@ -916,7 +941,7 @@ returns certifications the token's identity may review, so run it with a certifi
 
 ## Security
 
-- **Read-only**: every request is checked against a fixed allow-list of forty-two read endpoints (plus three opt-in connector diagnostics, see below) before it
+- **Read-only**: every request is checked against a fixed allow-list of forty-four read endpoints (plus three opt-in connector diagnostics, see below) before it
   is sent; anything else is refused, including in the UI Development Kit adapter. Requests to NERM
   go through their own allow-list: `GET` only, on seven read endpoints.
 - **No other servers involved**: data travels only between ISC and where you run the tool.

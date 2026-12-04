@@ -2,7 +2,7 @@
  * Accepted exceptions: a known finding that someone with authority accepted,
  * with a reason and an end date. Kept on this computer (exceptions.json,
  * owner-only), per tenant. Ended or expired exceptions stay in the file as a
- * record; they simply no longer apply.
+ * record; they no longer apply.
  */
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';

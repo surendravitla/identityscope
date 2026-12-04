@@ -62,7 +62,7 @@ Ready-made reports and the ones you build. Pick a report, fill in its options an
 
 - **Where:** Reports
 - **Run it:** press **Preview or Run report**
-- **Example:** Pick “Terminated identities with active accounts”, press Run report: one row per identity and account, e.g. “Carl Diaz · Active Directory · carl.diaz · enabled”. Download as Excel.
+- **Example:** Pick "Terminated identities with active accounts", press Run report: one row per identity and account, e.g. "Carl Diaz · Active Directory · carl.diaz · enabled". Download as Excel.
 - **How to read it:**
   - "Show: Count by" turns any report into a summary: one row per value with how many.
   - Click a column heading to sort; type in "Filter these rows" to search what is shown.
@@ -79,7 +79,7 @@ Send reports or the instant check by email or Teams/Slack automatically, using W
 
 - **Where:** Reports > Schedules
 - **Run it:** press **New schedule**
-- **Example:** Run “Provisioning failures” every weekday at 07:00 and send it to the IAM team’s active ISC identities.
+- **Example:** Run "Provisioning failures" every weekday at 07:00 and send it to the IAM team's active ISC identities.
 - **How to read it:**
   - Email goes only to addresses of active identities in ISC (shared mailboxes can be allowed one by one).
   - Chat messages carry counts and check results only, never names.
@@ -90,13 +90,21 @@ Send reports or the instant check by email or Teams/Slack automatically, using W
 
 ## Instant check and All tenants
 
+![Instant check](images/instant-check.jpg)
+
+*Instant check (demo tenant, made-up data)*
+
+![Provisioning errors: what has not succeeded yet, and what went through on a later try](images/retries.jpg)
+
+*Provisioning errors: what has not succeeded yet, and what went through on a later try (demo tenant, made-up data)*
+
 ### Instant check
 
 Every daily check in one click. Each tile is green (fine), amber (look at it) or red (act now), based on the limits you set.
 
 - **Where:** Health > Instant check
 - **Run it:** press **Run all checks**
-- **Example:** A red tile “Provisioning failures: 37 (12 new)” with a link to the rows behind it.
+- **Example:** A red tile "Provisioning failures: 37 (12 new)" with a link to the rows behind it.
 - **How to read it:**
   - "N new" means rows that were not there at the previous check, so you see what changed since yesterday.
   - The small line is the trend: the value of each past check, kept on this computer.
@@ -126,18 +134,26 @@ The instant check of every tenant you look after, side by side: sandbox, QA and 
 
 ## Investigate
 
+![Access map of one identity](images/access-map.jpg)
+
+*Access map of one identity (demo tenant, made-up data)*
+
+![Non-human identities](images/non-human.jpg)
+
+*Non-human identities (demo tenant, made-up data)*
+
 ### Identity lookup
 
 One identity on one page: lifecycle state, manager, every account, all access, the last 30 days of provisioning, access requests and audit events.
 
 - **Where:** Investigate > Identity or source > Identity
 - **Run it:** Type a name
-- **Example:** Search “carl”: his lifecycle state, manager, 4 accounts, 23 access items, last 30 days of provisioning, and one timeline of everything that happened to him.
+- **Example:** Search "carl": his lifecycle state, manager, 4 accounts, 23 access items, last 30 days of provisioning, and one timeline of everything that happened to him.
 - **How to read it:**
   - The coloured lines at the top are hints: red needs action (locked account, failed provisioning), amber is worth checking (disabled account, no manager or email).
   - "Assigned directly" means the entitlement was given on its own, not through a role or access profile.
 - **What to do next:**
-  - Use it for "why can’t this identity log in" and "why does this identity have this access".
+  - Use it for "why can't this identity log in" and "why does this identity have this access".
   - Open in ISC jumps to the identity in the admin console.
 - **Needs:** Search (identities, account activities, events); access requests need an admin.
 
@@ -147,7 +163,7 @@ On the page of one identity: the incident pack puts everything known about the i
 
 - **Where:** Investigate > Identity or source
 - **Run it:** Find an identity, then Incident pack or Leaver proof
-- **Example:** “1 account is still enabled: carl on Active Directory”.
+- **Example:** "1 account is still enabled: carl on Active Directory".
 - **How to read it:**
   - Dates come from the events ISC still holds.
   - An account with no date was changed before that period or outside ISC.
@@ -168,7 +184,7 @@ Every source with its connection status and last aggregation; click one for coun
   - "Used by" lists the identity profiles that read this source; a failing authoritative source affects every identity in that profile.
   - The configuration hides passwords, secrets, keys and encrypted values.
 - **What to do next:**
-  - Open in ISC goes to the source’s configuration (Admin > Connections > Sources).
+  - Open in ISC goes to the source's configuration (Admin > Connections > Sources).
   - Connector diagnostics (test connection, ping VA cluster, peek) are off until you turn them on, and ask before every action.
 - **Needs:** Sources, accounts and entitlements read; diagnostics need source admin rights.
 
@@ -178,7 +194,7 @@ Who owns every source, role, access profile, entitlement, workflow and identity 
 
 - **Where:** Investigate > Identity or source > Ownership
 - **Run it:** Type an owner
-- **Example:** Everything “Frank Ito” owns: 3 roles, 12 access profiles, 2 sources, 40 entitlements, to hand over before he leaves.
+- **Example:** Everything "Frank Ito" owns: 3 roles, 12 access profiles, 2 sources, 40 entitlements, to hand over before he leaves.
 - **How to read it:**
   - Owners who left or no longer exist cannot approve requests or review access, so those requests and reviews get stuck.
   - "Not found" means the owner identity no longer exists.
@@ -193,7 +209,7 @@ Access requests still running after the limit, the phase each is in and on whom 
 
 - **Where:** Investigate > Request > Stuck requests
 - **Run it:** press **Find stuck requests**
-- **Example:** “VPN Users for Kim · running 3.2 days · Provisioning for 3 days · waiting for the change to be made on the application”.
+- **Example:** "VPN Users for Kim · running 3.2 days · Provisioning for 3 days · waiting for the change to be made on the application".
 - **How to read it:**
   - ISC shows a request as pending until its last phase ends, even after it was approved.
   - A churning source fills the queue that requests wait in.
@@ -207,11 +223,11 @@ Every access request in the period with each approval step: who decided, approve
 
 - **Where:** Investigate > Request > Request trail
 - **Run it:** press **Build the trail**
-- **Example:** “VPN Users for Eve, requested by Dana · 1. Frank approved ‘ok for 90 days’ · 2. Ida approved · completed”. Also how fast each approver decides.
+- **Example:** "VPN Users for Eve, requested by Dana · 1. Frank approved ‘ok for 90 days' · 2. Ida approved · completed". Also how fast each approver decides.
 - **How to read it:**
   - "Was" shows the original approver when a step was forwarded or reassigned.
   - A request with no approval step was auto-approved or needed no approval.
-  - “How fast approvers decide” times each step from the step before it (or from submission) to the decision.
+  - "How fast approvers decide" times each step from the step before it (or from submission) to the decision.
   - The download has one row per approval step.
 - **What to do next:**
   - Give the download to auditors as approval evidence.
@@ -224,7 +240,7 @@ For every access profile, role and requestable entitlement: who approves a reque
 
 - **Where:** Investigate > Request > Who approves what
 - **Run it:** press **Read approval settings**
-- **Example:** “VPN · 1. Manager of the identity · 2. Governance group: IAM Team · revoke: Owner”.
+- **Example:** "VPN · 1. Manager of the identity · 2. Governance group: IAM Team · revoke: Owner".
 - **How to read it:**
   - Steps are in approval order; "Manager of the identity" is the manager of whoever the access is for.
   - Problems: no approval at all, an owner step with no owner, a governance group that is empty or deleted.
@@ -239,14 +255,14 @@ Draws what one identity can reach and through what path (accounts, roles, access
 
 - **Where:** Investigate > Access map
 - **Run it:** Search for an identity, an entitlement or pick a source
-- **Example:** “Carl Diaz: 3 entitlements, 1 privileged, 2 direct”.
+- **Example:** "Carl Diaz: 3 entitlements, 1 privileged, 2 direct".
 - **How to read it:**
   - Red boxes and lines are privileged access.
   - A box with a dashed edge holds several items; click it to open them.
-  - Click a box to see the path to it in words. “Direct” means the entitlement sits on the account itself, not in a role or access profile.
+  - Click a box to see the path to it in words. "Direct" means the entitlement sits on the account itself, not in a role or access profile.
   - Numbers on roles and access profiles are how many identities hold them.
 - **What to do next:**
-  - Use “Who else can reach it?” on a privileged entitlement.
+  - Use "Who else can reach it?" on a privileged entitlement.
   - Download the picture for a ticket or an audit file.
 - **Needs:** Reads only. Uses the read scopes in the README; nothing is changed in ISC.
 
@@ -255,12 +271,16 @@ Draws what one identity can reach and through what path (accounts, roles, access
 Service accounts, machine accounts, API clients and personal access tokens in one list, with owner, last use and what stands out. The two detail tabs are the earlier Service accounts and API credentials pages.
 
 - **Where:** Investigate > Non-human identities
-- **Run it:** press **Read them**
-- **Example:** “11 in all, 7 with no owner or an owner who left”.
+- **Run it:** press **Read them (choose sources first to also find unclassified accounts)**
+- **Example:** "2 classified in ISC, 2 suggested by ISC, 4 named like a service account".
 - **How to read it:**
-  - “Needs attention” shows only entries with a finding: no owner, an owner who left, not used, never expires, or able to change things.
+  - "Needs attention" shows only entries with a finding: no owner, an owner who left, not used, never expires, or able to change things.
   - Last-used dates and owners of machine accounts come from ISC where the tenant has them.
+  - Choose sources to add two groups ISC has not classified: accounts named like a service account (the word must be a separate part of the name) and accounts ISC's machine account discovery suggests.
+  - "Compared with ISC" shows, per source, ISC's machine account list beside the accounts ISC flags as machine. They should be the same.
+  - A name match is a guess; treat that group as a list to review.
 - **What to do next:**
+  - Classify the accounts that are machine accounts in ISC, so they get an owner there.
   - Give every entry an owner who is still active.
   - Remove or rotate what is no longer used.
 - **Needs:** Reads only. Uses the read scopes in the README; nothing is changed in ISC.
@@ -271,7 +291,7 @@ Service and machine accounts with no owner, an owner who left, or no recent use.
 
 - **Where:** Investigate > Non-human identities > Service accounts in detail
 - **Run it:** press **Check service accounts**
-- **Example:** “svc-backup · owner Carl Diaz (terminated) · not used for 200 days”.
+- **Example:** "svc-backup · owner Carl Diaz (terminated) · not used for 200 days".
 - **How to read it:**
   - Owners and last-used dates come from Machine Identity Security when the tenant has it.
 - **What to do next:**
@@ -286,10 +306,10 @@ Identities whose start or end date falls in the next days, the lifecycle state t
 
 - **Where:** Health > Warnings > Joiners, movers, leavers > Coming up
 - **Run it:** press **Show who is coming up**
-- **Example:** “2026-12-01 · Ends · Sam Roe · Employees · active · To check: leaver state leaves accounts on”.
+- **Example:** "2026-12-01 · Ends · Sam Roe · Employees · active · To check: leaver state leaves accounts on".
 - **How to read it:**
-  - ISC decides the state from the profile’s mapping; this page does not predict it.
-  - “To check” lists what could go wrong on the day: no manager, no leaver state, a leaver state that leaves accounts on.
+  - ISC decides the state from the profile's mapping; this page does not predict it.
+  - "To check" lists what could go wrong on the day: no manager, no leaver state, a leaver state that leaves accounts on.
 - **What to do next:**
   - Fix the lifecycle state or the manager before the date; for starters, check the birthright accounts exist.
 - **Needs:** sp:search:read on identities; idn:identity-profile:read, idn:identity-profile-lifecycle-state:read and idn:sources:read for the states.
@@ -300,7 +320,7 @@ Active identities missing an account on a source that nearly everyone in their i
 
 - **Where:** Health > Warnings > Joiners, movers, leavers > Missed joiners
 - **Run it:** press **Find missed joiners**
-- **Example:** “User 0004: Create Account on Active Directory failed 3 days ago (Constraint violation)”.
+- **Example:** "User 0004: Create Account on Active Directory failed 3 days ago (Constraint violation)".
 - **How to read it:**
   - Birthright sources are worked out per identity profile; nothing needs setting up.
   - Identities created within the grace period are not flagged yet.
@@ -311,11 +331,11 @@ Active identities missing an account on a source that nearly everyone in their i
 
 ### Mover leftovers
 
-Access that almost nobody else in the identity’s group (department by default) has.
+Access that almost nobody else in the identity's group (department by default) has.
 
 - **Where:** Health > Warnings > Joiners, movers, leavers > Mover leftovers
 - **Run it:** press **Find leftovers**
-- **Example:** “Dana moved from Sales to Finance 20 days ago and still holds 4 Sales entitlements”.
+- **Example:** "Dana moved from Sales to Finance 20 days ago and still holds 4 Sales entitlements".
 - **How to read it:**
   - Often left over from a previous job, or granted as a one-off.
   - Groups need at least 10 identities.
@@ -329,7 +349,7 @@ Identities whose account on their own authoritative (HR) source is disabled whil
 
 - **Where:** Health > Warnings > Joiners, movers, leavers > Missed leavers
 - **Run it:** press **Find missed leavers**
-- **Example:** “Terminated 12 days ago, Salesforce account still enabled”.
+- **Example:** "Terminated 12 days ago, Salesforce account still enabled".
 - **How to read it:**
   - Accounts on the HR source and on ISC itself are not counted for leavers.
   - Identities active after their end date are on the End dates tab.
@@ -344,7 +364,7 @@ Active identities whose manager has left or is not in ISC.
 
 - **Where:** Health > Warnings > Joiners, movers, leavers > Manager left
 - **Run it:** press **Find identities**
-- **Example:** “14 active identities report to Moe Park (terminated)”.
+- **Example:** "14 active identities report to Moe Park (terminated)".
 - **How to read it:**
   - Narrow to contractors with a search query.
 - **What to do next:**
@@ -371,7 +391,7 @@ Accounts whose expiry attribute is within the period, and accounts that expired 
 
 - **Where:** Health > Warnings > Joiners, movers, leavers > Accounts expiring
 - **Run it:** press **Find expiring accounts**
-- **Example:** “svc-batch · Active Directory · expires 2026-12-05 · in 8 days”. 358 read, 301 set to never expire.
+- **Example:** "svc-batch · Active Directory · expires 2026-12-05 · in 8 days". 358 read, 301 set to never expire.
 - **How to read it:**
   - Read: never (in words, 0, -1, the AD maximum), FILETIME, Unix seconds or milliseconds, LDAP time, ISO dates, MM/dd/yyyy and dd/MM/yyyy with or without a time, and month names.
   - Day-first dates are detected per source (a value like 31/12/2026 anywhere).
@@ -388,7 +408,7 @@ Account states that ISC did not cause: disabled without an ISC disable, or enabl
 
 - **Where:** Health > Warnings > Accounts > Changed outside ISC
 - **Run it:** press **Find changes made outside ISC**
-- **Example:** “Sarah.Campbell · disabled, but ISC has sent no disable on record”.
+- **Example:** "Sarah.Campbell · disabled, but ISC has sent no disable on record".
 - **How to read it:**
   - Account state is from the last aggregation.
   - By default every disable and enable ISC still has on record is checked, not only recent ones.
@@ -403,7 +423,7 @@ Attributes ISC syncs to a source whose value on the account differs from ISC, pl
 
 - **Where:** Health > Warnings > Accounts > Attribute sync drift
 - **Run it:** press **Compare values**
-- **Example:** “Ben · email → mail · ISC: ben@x.com · account: old@x.com”.
+- **Example:** "Ben · email → mail · ISC: ben@x.com · account: old@x.com".
 - **How to read it:**
   - Only active identities and enabled accounts are compared.
   - Manager is compared by display name.
@@ -417,7 +437,7 @@ Identities with more than one account on the same source.
 
 - **Where:** Health > Warnings > Accounts > Several accounts
 - **Run it:** press **Find identities with several accounts**
-- **Example:** “Ann · Workday (authoritative) · 2 accounts: E1001, E2044”.
+- **Example:** "Ann · Workday (authoritative) · 2 accounts: E1001, E2044".
 - **How to read it:**
   - On the authoritative source it usually means a duplicate HR record or a rehire.
 - **What to do next:**
@@ -447,7 +467,7 @@ Provisioning per day, with a spike flagged when today or yesterday is far above 
 
 - **Where:** Health > Warnings > Provisioning > Mass changes
 - **Run it:** press **Check for spikes**
-- **Example:** “Accounts disabled: 900 on 2026-11-20 (usual 20): spike. Source: Active Directory 880”.
+- **Example:** "Accounts disabled: 900 on 2026-11-20 (usual 20): spike. Source: Active Directory 880".
 - **How to read it:**
   - Usual = the median day of the period before.
   - A spike lists the sources behind it.
@@ -461,7 +481,7 @@ The same change for the same identity and source sent many times.
 
 - **Where:** Health > Warnings > Provisioning > Provisioning loops
 - **Run it:** press **Find loops**
-- **Example:** “Pat · AD · Modify · Set title=CFO · sent 14 times in 7 days”.
+- **Example:** "Pat · AD · Modify · Set title=CFO · sent 14 times in 7 days".
 - **How to read it:**
   - Often an attribute sync whose value the connector changes back, or a request ISC keeps re-sending.
 - **What to do next:**
@@ -474,7 +494,7 @@ Per source: the delete threshold, how many account aggregations ran and failed, 
 
 - **Where:** Health > Warnings > Provisioning > Aggregation safety
 - **Run it:** press **Check aggregations**
-- **Example:** “Workday · delete threshold 100% · a broken read could remove every account in one run”.
+- **Example:** "Workday · delete threshold 100% · a broken read could remove every account in one run".
 - **How to read it:**
   - A high delete threshold lets one broken read remove most accounts.
   - Sources fed by file upload aggregate only when a file is loaded.
@@ -488,7 +508,7 @@ Password changes, resets and syncs that failed.
 
 - **Where:** Health > Warnings > Provisioning > Password failures
 - **Run it:** press **Find failed password changes**
-- **Example:** “ann · Password Change Failed · Salesforce · password does not meet policy”.
+- **Example:** "ann · Password Change Failed · Salesforce · password does not meet policy".
 - **How to read it:**
   - From audit events of type password activity.
 - **What to do next:**
@@ -509,7 +529,7 @@ Access granted through a request with an end date. ISC removes it on that date w
   - Comes from completed access requests that had an end date.
 - **What to do next:**
   - If the access is still needed, the identity requests it again with a later end date before it ends.
-- **Needs:** idn:access-request-status:read (an admin sees everyone’s requests); search on identities for managers.
+- **Needs:** idn:access-request-status:read (an admin sees everyone's requests); search on identities for managers.
 
 ### Waiting on leavers
 
@@ -532,7 +552,7 @@ Pending approvals assigned to a governance group, with how many members are stil
 
 - **Where:** Health > Warnings > Requests and reviews > Group approvals
 - **Run it:** press **Check group approvers**
-- **Example:** “VPN for Eve · waiting 9 days on Ops · 0 of 2 members active: nobody can approve”.
+- **Example:** "VPN for Eve · waiting 9 days on Ops · 0 of 2 members active: nobody can approve".
 - **How to read it:**
   - "Nobody can approve" means every member has left.
 - **What to do next:**
@@ -560,7 +580,7 @@ Items a reviewer revoked in a certification that the identity still holds.
 
 - **Where:** Health > Warnings > Requests and reviews > Revokes not done
 - **Run it:** press **Check revokes**
-- **Example:** “Carl Diaz · VPN Users · revoked in Q3 review, signed off 20 days ago · still held”.
+- **Example:** "Carl Diaz · VPN Users · revoked in Q3 review, signed off 20 days ago · still held".
 - **How to read it:**
   - ISC removes revoked access only after sign-off, so unsigned certifications show "waiting for sign-off".
   - "Still held" after sign-off: the removal failed, is still running, or the item also comes from a role, access profile or another assignment.
@@ -576,7 +596,7 @@ The signals of the threat screens added up per identity.
 
 - **Where:** Health > Warnings > Threat signals > Risk by identity
 - **Run it:** press **Add up the signals**
-- **Example:** “Pat Lee · score 13 · 3 screens · Sign-in: signed in after 6 failures | Self-approval: VPN Admins | Access spike: 48 items”.
+- **Example:** "Pat Lee · score 13 · 3 screens · Sign-in: signed in after 6 failures | Self-approval: VPN Admins | Access spike: 48 items".
 - **How to read it:**
   - Identities on more than one screen come first.
   - The score only orders the list.
@@ -591,10 +611,10 @@ Privileged entitlements an identity holds now and did not hold at the previous l
 
 - **Where:** Health > Warnings > Threat signals > Privileged access gained
 - **Run it:** press **Find new privileged access**
-- **Example:** “Pat Lee · Domain Admins · Active Directory · direct · No ISC record”.
+- **Example:** "Pat Lee · Domain Admins · Active Directory · direct · No ISC record".
 - **How to read it:**
   - The first run only remembers who holds what; findings appear from the second run.
-  - “No ISC record” means the access appeared at aggregation without ISC provisioning it: granted on the application, or arrived with a new account.
+  - "No ISC record" means the access appeared at aggregation without ISC provisioning it: granted on the application, or arrived with a new account.
   - Kept on this computer: identity and entitlement IDs, and the findings of the last 90 days.
 - **What to do next:**
   - Ask the application owner who granted it; remove it or put it through a request so it is approved and reviewed.
@@ -606,7 +626,7 @@ Accounts that appeared in the period and that ISC marks as aggregated, not provi
 
 - **Where:** Health > Warnings > Threat signals > Accounts created outside ISC
 - **Run it:** press **Find accounts created outside ISC**
-- **Example:** “svc-backup2 · Active Directory · appeared 2026-11-24 · nobody (uncorrelated) · already has access”.
+- **Example:** "svc-backup2 · Active Directory · appeared 2026-11-24 · nobody (uncorrelated) · already has access".
 - **How to read it:**
   - A source where most accounts are new was probably just connected; its accounts are listed last.
   - Accounts without an origin in ISC are left out and counted in a note.
@@ -620,7 +640,7 @@ Sign-ins to ISC that deserve a look: many failures for one identity, a success r
 
 - **Where:** Health > Warnings > Threat signals > Sign-in signals
 - **Run it:** press **Read sign-ins**
-- **Example:** “ann · 42 failed sign-ins on 2026-11-19 · signed in after 5 or more failures the same day”.
+- **Example:** "ann · 42 failed sign-ins on 2026-11-19 · signed in after 5 or more failures the same day".
 - **How to read it:**
   - From ISC audit events of type AUTH. Sign-ins handled by a separate identity provider are recorded there, not here.
   - The address table appears only if the events carry a network address.
@@ -634,7 +654,7 @@ Access requests approved by the identity who gets the access, or by whoever requ
 
 - **Where:** Health > Warnings > Threat signals > Self-approvals
 - **Run it:** press **Find self-approvals**
-- **Example:** “Domain Admins for Dan, requested by Dan, approved by Dan · approved their own access”.
+- **Example:** "Domain Admins for Dan, requested by Dan, approved by Dan · approved their own access".
 - **How to read it:**
   - Approvals by a governance group are not attributed to a member.
 - **What to do next:**
@@ -647,7 +667,7 @@ Identities who were given many access items in one day.
 
 - **Where:** Health > Warnings > Threat signals > Access spikes
 - **Run it:** press **Find access spikes**
-- **Example:** “Pat · 2026-11-19 · 48 access items added on Active Directory · requested by Pat”.
+- **Example:** "Pat · 2026-11-19 · 48 access items added on Active Directory · requested by Pat".
 - **How to read it:**
   - New joiners and role changes do this legitimately.
 - **What to do next:**
@@ -662,7 +682,7 @@ Reads the connector log of a Virtual Appliance from a copy on this computer and 
 
 - **Where:** Health > Logs > Connector log (ccg.log)
 - **Run it:** press **Read the log**
-- **Example:** “ERROR · Active Directory · Aggregate · 412 times · javax.naming.CommunicationException: dc01.acme.com:636 · first 02:10, last 03:55”.
+- **Example:** "ERROR · Active Directory · Aggregate · 412 times · javax.naming.CommunicationException: dc01.acme.com:636 · first 02:10, last 03:55".
 - **How to read it:**
   - ISC has no API for this file: copy it from the appliance (/home/sailpoint/log/ccg.log) or point to a folder where it is dropped.
   - Repeats are one row with a count; IDs, numbers and names are ignored when grouping.
@@ -670,7 +690,7 @@ Reads the connector log of a Virtual Appliance from a copy on this computer and 
   - Values that look like passwords, tokens or keys are hidden.
 - **What to do next:**
   - Open the detail of the most frequent error for the source that fails; the first line of the error detail usually names the cause (timeout, permission, certificate, bad attribute).
-  - Compare the time with “What ISC recorded”.
+  - Compare the time with "What ISC recorded".
 - **Needs:** None in ISC. The file must be readable on this computer.
 
 ### What ISC recorded
@@ -679,9 +699,9 @@ One timeline of aggregations, source changes and provisioning errors per source,
 
 - **Where:** Health > Logs > What ISC recorded
 - **Run it:** press **Read what ISC recorded**
-- **Example:** “2026-11-26 02:14 · Workday · Aggregation · FAILED · Aggregate Source Account Failed”.
+- **Example:** "2026-11-26 02:14 · Workday · Aggregation · FAILED · Aggregate Source Account Failed".
 - **How to read it:**
-  - This is ISC’s summary of each error, not the full connector log.
+  - This is ISC's summary of each error, not the full connector log.
   - Event names and statuses are shown as ISC wrote them.
 - **What to do next:**
   - A source failing while its cluster is not NORMAL: fix the appliance first.
@@ -696,12 +716,12 @@ What each lifecycle state of each identity profile does to accounts and access.
 
 - **Where:** Health > Warnings > Tenant health > Lifecycle settings
 - **Run it:** press **Read lifecycle states**
-- **Example:** “Employees · Terminated · turns off Active Directory · Accounts stay on for: Salesforce, ServiceNow”.
+- **Example:** "Employees · Terminated · turns off Active Directory · Accounts stay on for: Salesforce, ServiceNow".
 - **How to read it:**
   - A leaver state is one where ISC marks identities inactive, or whose name says so.
   - Findings: leaver states that turn nothing off, or leave some sources on; states switched off that still hold identities.
 - **What to do next:**
-  - Add the missing sources to the state’s account settings in the identity profile, or confirm a workflow handles them.
+  - Add the missing sources to the state's account settings in the identity profile, or confirm a workflow handles them.
 - **Needs:** idn:identity-profile:read, idn:identity-profile-lifecycle-state:read and idn:sources:read.
 
 ### Governance groups
@@ -710,7 +730,7 @@ Every governance group with its owner, members and where it is used.
 
 - **Where:** Health > Warnings > Tenant health > Governance groups
 - **Run it:** press **Check governance groups**
-- **Example:** “App Approvers · 0 of 3 members active · used in 12 places”.
+- **Example:** "App Approvers · 0 of 3 members active · used in 12 places".
 - **How to read it:**
   - A group with no active member cannot approve or review anything sent to it.
 - **What to do next:**
@@ -766,7 +786,7 @@ Active identities without a manager, an email or an attribute you choose, and em
 
 ### Certifications
 
-Campaign progress, every reviewer’s progress and decisions, and reviews that may be rubber-stamped.
+Campaign progress, every reviewer's progress and decisions, and reviews that may be rubber-stamped.
 
 - **Where:** Audit > Certifications > Certifications
 - **Run it:** press **Read campaigns**
@@ -778,7 +798,7 @@ Campaign progress, every reviewer’s progress and decisions, and reviews that m
 - **What to do next:**
   - Download the reviewer list and send reminders to the reviewers who are behind.
   - Reassign reviews of reviewers who are absent, or extend the deadline in ISC.
-- **Needs:** A certification admin’s sign-in or token sees every reviewer; others may see only their own reviews.
+- **Needs:** A certification admin's sign-in or token sees every reviewer; others may see only their own reviews.
 
 ### Review coverage
 
@@ -801,7 +821,7 @@ Certifications passed on to another reviewer.
 
 - **Where:** Audit > Certifications > Reassigned reviews
 - **Run it:** press **Find reassigned reviews**
-- **Example:** “Mgr review · from Bob to Megan · reason: on leave · 3 of 9 decided”.
+- **Example:** "Mgr review · from Bob to Megan · reason: on leave · 3 of 9 decided".
 - **How to read it:**
   - Shows who passed it on, the reason given, and whether the new reviewer is still active.
 - **What to do next:**
@@ -814,7 +834,7 @@ Rules for access one identity should not hold together, and everyone who breaks 
 
 - **Where:** Audit > Certifications > Separation of duties
 - **Run it:** press **Check rules**
-- **Example:** “Create vendor + Approve payment: 3 identities hold both”.
+- **Example:** "Create vendor + Approve payment: 3 identities hold both".
 - **How to read it:**
   - An identity breaks a rule when they hold any item of side A and any item of side B, however they got it (role, access profile, request).
   - Write items as ISC shows them; add the source in brackets to be exact, e.g. "Domain Admins (Active Directory)". Case is ignored.
@@ -876,7 +896,7 @@ Each entitlement owner with what they own and how many identities hold it.
 
 - **Where:** Audit > Who has what > Entitlement owners
 - **Run it:** press **Read owners**
-- **Example:** “Sam Lee · 14 entitlements · 320 holders”; filter by owner and download their list.
+- **Example:** "Sam Lee · 14 entitlements · 320 holders"; filter by owner and download their list.
 - **How to read it:**
   - Owners who left come first.
   - Holders are counted for up to 3,000 entitlements.
@@ -892,10 +912,10 @@ Draws a random sample for an auditor from leavers, joiners or access requests of
 
 - **Where:** Audit > Sample workbench
 - **Run it:** press **Draw sample**
-- **Example:** “Sample 877118: 25 of 412 leavers, 23 passed, 2 need explaining”.
+- **Example:** "Sample 877118: 25 of 412 leavers, 23 passed, 2 need explaining".
 - **How to read it:**
   - The sample number makes the draw repeatable: the same number, period and data give the same items.
-  - “Explain” means the item did not pass the test printed under the options; it is a prompt to look, not a verdict.
+  - "Explain" means the item did not pass the test printed under the options; it is a prompt to look, not a verdict.
 - **What to do next:**
   - Download the sample with its results for the auditor.
   - Open a leaver from the table to get the leaver proof.
@@ -924,7 +944,7 @@ Per leaver: when leaving started and how long each account took to be disabled.
 
 - **Where:** Audit > Speed and history > Leaver removal times
 - **Run it:** press **Time the leavers**
-- **Example:** “Moe Park · lifecycle change 09:02 · slowest removal 5 h · Salesforce still enabled · late”.
+- **Example:** "Moe Park · lifecycle change 09:02 · slowest removal 5 h · Salesforce still enabled · late".
 - **How to read it:**
   - Start is the lifecycle state change event when ISC has one, otherwise the first disable ISC sent.
   - Accounts on the authoritative source are left out.
@@ -938,7 +958,7 @@ Changes of the attributes you follow, between looks by IdentityScope.
 
 - **Where:** Audit > Speed and history > Attribute changes
 - **Run it:** press **Look now**
-- **Example:** “Ann · title · Clerk → Boss · seen 2026-11-21”.
+- **Example:** "Ann · title · Clerk → Boss · seen 2026-11-21".
 - **How to read it:**
   - The first look records values only.
   - Kept on this computer, owner-only.
@@ -954,7 +974,7 @@ Changes to tenant settings, sources, users and access items, by who made them.
 
 - **Where:** Health > What changed > Who changed what
 - **Run it:** press **Read admin activity**
-- **Example:** “Carl Diaz (terminated) · 6 changes to sources · last 2026-11-18”.
+- **Example:** "Carl Diaz (terminated) · 6 changes to sources · last 2026-11-18".
 - **How to read it:**
   - Changes ISC made itself are left out.
   - "Not an identity in ISC" is an API client, a token or a deleted identity.
@@ -969,10 +989,10 @@ What changed in the configuration that touches a control, compared with an earli
 
 - **Where:** Health > What changed > Sensitive changes
 - **Run it:** press **Find sensitive changes**
-- **Example:** “high · Source · Active Directory · deleteThreshold: 10 → 100 · who: ann.admin”.
+- **Example:** "high · Source · Active Directory · deleteThreshold: 10 → 100 · who: ann.admin".
 - **How to read it:**
   - Needs two snapshots: the first run takes one; schedule a daily snapshot for a steady record.
-  - “Who” is the last identity ISC’s audit log names for an object of the same name; it can be empty.
+  - "Who" is the last identity ISC's audit log names for an object of the same name; it can be empty.
   - High: rules, lifecycle states, password and SOD policies, event subscriptions, anything removed, and source safety settings.
 - **What to do next:**
   - Confirm each change was planned and approved; revert what was not.
@@ -1024,7 +1044,7 @@ One zip with the reports auditors ask for, a README and SHA-256 fingerprints of 
   - A part the sign-in cannot read is listed as NOT INCLUDED, with the reason.
 - **What to do next:**
   - Build it at the start of the audit and hand the zip over as is.
-  - Keep a copy: rebuilding later gives today’s data, not the data of that day.
+  - Keep a copy: rebuilding later gives today's data, not the data of that day.
 - **Needs:** Whatever each part reads: search, sources, campaigns and certifications, access requests.
 
 ## Go-Live Readiness
@@ -1035,12 +1055,12 @@ Checks whether the tenant is ready: owners, source connections, Virtual Applianc
 
 - **Where:** Go-Live Readiness > Go-live checklist
 - **Run it:** press **Run the checklist**
-- **Example:** “7 of 10 checks pass; 3 roles have no owner”.
+- **Example:** "7 of 10 checks pass; 3 roles have no owner".
 - **How to read it:**
   - A tick means the tenant passes that check today.
   - A red item is a prompt to look; it may be right for your design.
 - **What to do next:**
-  - Use “Look” to open the page with the detail.
+  - Use "Look" to open the page with the detail.
   - Download the list for the go-live meeting.
 - **Needs:** Reads only. Uses the read scopes in the README; nothing is changed in ISC.
 
@@ -1050,10 +1070,10 @@ Compares this tenant with another one, for example sandbox with production, and 
 
 - **Where:** Go-Live Readiness > Compare and sign off
 - **Run it:** Connect the other tenant, compare, then Make sign-off sheet
-- **Example:** “9 of 11 differences reviewed”.
+- **Example:** "9 of 11 differences reviewed".
 - **How to read it:**
   - Tick a difference when you have reviewed it. The ticks stay in this browser tab only.
-  - “Only in this tenant” has not been promoted yet; “Changed” differs between the two.
+  - "Only in this tenant" has not been promoted yet; "Changed" differs between the two.
 - **What to do next:**
   - Make the sign-off sheet and attach it to the change record.
 - **Needs:** Reads only. Uses the read scopes in the README; nothing is changed in ISC.
@@ -1064,7 +1084,7 @@ Estimates a manager certification before you start it in ISC: identities and acc
 
 - **Where:** Go-Live Readiness > Campaign preview
 - **Run it:** press **Preview**
-- **Example:** “2,604 identities, 41,200 access items, 180 reviewers, 12 identities without a manager”.
+- **Example:** "2,604 identities, 41,200 access items, 180 reviewers, 12 identities without a manager".
 - **How to read it:**
   - The numbers are an estimate from search; ISC builds the real campaign.
   - A reviewer with a very large number of items is a sign to split the campaign.
@@ -1079,13 +1099,13 @@ Finds calls to ISC APIs in your workflows, and in a folder of scripts on this co
 
 - **Where:** Go-Live Readiness > Deprecated APIs
 - **Run it:** press **Check**
-- **Example:** “Workflow Leaver notification calls a deprecated API”.
+- **Example:** "Workflow Leaver notification calls a deprecated API".
 - **How to read it:**
   - The list of deprecated APIs is the one packed with this version; the page shows its date.
   - It reads API addresses written in workflow steps and files. It cannot see calls other programs make to the tenant.
   - A deprecated API still works until SailPoint switches it off.
 - **What to do next:**
-  - Move deprecated calls to the replacement named in SailPoint’s deprecation notice.
+  - Move deprecated calls to the replacement named in SailPoint's deprecation notice.
   - Check again after installing a newer IdentityScope.
 - **Needs:** Reads only. Uses the read scopes in the README; nothing is changed in ISC.
 
@@ -1093,7 +1113,7 @@ Finds calls to ISC APIs in your workflows, and in a folder of scripts on this co
 
 ### Architecture document
 
-Writes a document about how this tenant handles joiners, movers and leavers, from the tenant’s own configuration: gaps and risks, a chapter for each identity profile, a page for each source, each workflow as a flow chart and each transform in words. As PDF or Word, short for leadership or full for the team.
+Writes a document about how this tenant handles joiners, movers and leavers, from the tenant's own configuration: gaps and risks, a chapter for each identity profile, a page for each source, each workflow as a flow chart and each transform in words. As PDF or Word, short for leadership or full for the team.
 
 - **Where:** Tenant > Architecture document
 - **Run it:** press **Create document**
@@ -1114,7 +1134,7 @@ The size and health of the setup: counts, Virtual Appliances, workflows, transfo
 
 - **Where:** Tenant (Overview, Virtual Appliances, Workflows, Transforms, API credentials, Compare tenants)
 - **Run it:** Open a tab
-- **Example:** Virtual appliance cluster “prod-va”: 2 of 2 healthy; 3 workflows failed this week; 12 transforms not used anywhere.
+- **Example:** Virtual appliance cluster "prod-va": 2 of 2 healthy; 3 workflows failed this week; 12 transforms not used anywhere.
 - **How to read it:**
   - A dash in the overview means the sign-in or token cannot read that number.
   - Virtual Appliances: anything not NORMAL is listed first. A VA in error stops aggregation and provisioning for its sources.
@@ -1176,7 +1196,7 @@ Every connector and cloud rule and where it is used.
 
 - **Where:** Tenant > Overview > Rule usage
 - **Run it:** press **Find where rules are used**
-- **Example:** “BP Rule · connector rule · used by Active Directory”; “Old Rule · not used anywhere”.
+- **Example:** "BP Rule · connector rule · used by Active Directory"; "Old Rule · not used anywhere".
 - **How to read it:**
   - Cloud rules can only be listed with the opt-in SP-Config export.
   - Rules called from other rules or workflows are not seen.
@@ -1185,6 +1205,10 @@ Every connector and cloud rule and where it is used.
 - **Needs:** Read access to sources, transforms, identity profiles and connector rules; sp:config:read for the export.
 
 ## Developer toolkit
+
+![A real workflow run, step by step](images/workflow-run.jpg)
+
+*A real workflow run, step by step (demo tenant, made-up data)*
 
 ### Transform lab
 
@@ -1227,6 +1251,8 @@ Walk a workflow step by step on this computer with a trigger you give it. Nothin
   - Replay reads the history of real runs (kept 90 days by ISC). "Same path" means the simulator took the branches ISC took.
   - Secrets in steps show as "(hidden)".
   - Loops run their first five items.
+  - "A real run, step by step" shows one real run with each step's input, output, time and error, beside the lab's walk through the same trigger. Blank means ISC recorded nothing for that step.
+  - The lab never starts a workflow, so it leaves no run in ISC. Test in ISC's workflow builder, then press Latest runs from ISC.
 - **What to do next:**
   - "Replay with my edits" shows which real runs would take a different path before you publish a change.
 - **Needs:** sp:workflow:read, sp:workflow-execution:read.
@@ -1248,7 +1274,7 @@ Helps build a Web Services connector from a sample response: the root path, the 
 
 - **Where:** Developer > Web Services helper
 - **Run it:** Paste a sample response
-- **Example:** Root path $.data and the mapping line “profileEmail = profile.email”.
+- **Example:** Root path $.data and the mapping line "profileEmail = profile.email".
 - **How to read it:**
   - The root path points at the list that holds one item per account. Attribute paths are then written from one item of that list.
   - Check the paging steps against the paging page of your connector version before relying on them.
@@ -1259,7 +1285,7 @@ Reads one source and lists what is set up and what is missing: owner, connection
 
 - **Where:** Developer > Connector review
 - **Run it:** press **Review**
-- **Example:** “No matching rule is set, so every account stays unlinked.”
+- **Example:** "No matching rule is set, so every account stays unlinked."
 - **How to read it:**
   - Fix: something will not work as it is. Look: worth a check. OK: in place.
   - Addresses are shown with secrets hidden. Passwords and tokens are never read.
@@ -1270,7 +1296,7 @@ Reads the JSON of a transform or a workflow and writes it in plain words, with n
 
 - **Where:** Developer > Explain this
 - **Run it:** press **Explain**
-- **Example:** “Writes mail from HR in lower case.”
+- **Example:** "Writes mail from HR in lower case."
 - **How to read it:**
   - Worked out on this computer.
 
@@ -1280,7 +1306,7 @@ Try a regular expression, a date pattern or a search query before you use it.
 
 - **Where:** Developer > Testers
 - **Run it:** Type a pattern, or press **Count** for a search query
-- **Example:** “2,601 found”.
+- **Example:** "2,601 found".
 - **How to read it:**
   - The regular expression runs in the browser; Java reads nearly all patterns the same way.
   - The search query runs in your tenant as a read and shows the count only.
@@ -1310,13 +1336,13 @@ Answers two questions about one role or access profile: why an identity is in it
 
 - **Where:** Access Model > Role or access lookup
 - **Run it:** Pick a role, then a question
-- **Example:** “Dana does not meet the rules: lifecycle state is inactive”.
+- **Example:** "Dana does not meet the rules: lifecycle state is inactive".
 - **How to read it:**
-  - “Why” checks the identity against every rule of the role and shows the value the identity has.
-  - “What depends on it” counts the identities who have it and lists the roles, lifecycle states, policies and open requests that mention it.
+  - "Why" checks the identity against every rule of the role and shows the value the identity has.
+  - "What depends on it" counts the identities who have it and lists the roles, lifecycle states, policies and open requests that mention it.
   - Nothing is removed or changed.
 - **What to do next:**
-  - A rule shows “No”: fix the attribute at its source, then let ISC refresh the identity.
+  - A rule shows "No": fix the attribute at its source, then let ISC refresh the identity.
   - Before removing a role, hand the list to its owner.
 - **Needs:** Reads only. Uses the read scopes in the README; nothing is changed in ISC.
 
@@ -1326,7 +1352,7 @@ One row per role, access profile and entitlement.
 
 - **Where:** Access Model > What is in every role
 - **Run it:** press **Read every role**
-- **Example:** “Sales · Olga · by criteria · VPN · vpn-users · Active Directory”.
+- **Example:** "Sales · Olga · by criteria · VPN · vpn-users · Active Directory".
 - **How to read it:**
   - Entitlements put straight into a role have no access profile.
   - Empty roles grant nothing.
@@ -1340,7 +1366,7 @@ Entitlements active identities hold directly instead of through a role or access
 
 - **Where:** Access Model > Access outside roles
 - **Run it:** press **Find direct access**
-- **Example:** “Domain Admins · 6 holders · 5 directly (83%)”, then the identities behind it.
+- **Example:** "Domain Admins · 6 holders · 5 directly (83%)", then the identities behind it.
 - **How to read it:**
   - Directly = by request, by an admin, or found on the source by aggregation.
   - "Never given by a role" entitlements are not in any role or access profile that someone has.
@@ -1354,7 +1380,7 @@ Who would gain or lose a role if its membership criteria changed.
 
 - **Where:** Access Model > Role change preview
 - **Run it:** press **Preview**
-- **Example:** “Changing the criteria adds 12 identities and removes 3”.
+- **Example:** "Changing the criteria adds 12 identities and removes 3".
 - **How to read it:**
   - "Keeps it" are identities who hold the role another way (request or assignment).
 - **What to do next:**
@@ -1379,7 +1405,7 @@ Entitlements most identities with the same attribute value (for example the same
 
 ### Monthly report
 
-How every daily check moved during a month, with highlights and the tenant’s size, for management.
+How every daily check moved during a month, with highlights and the tenant's size, for management.
 
 - **Where:** Reports > Insights > Monthly report
 - **Run it:** press **Build**
@@ -1390,7 +1416,7 @@ How every daily check moved during a month, with highlights and the tenant’s s
 - **What to do next:**
   - Download it and open it in a browser, then print to PDF to send.
   - Schedule the instant check daily so every month has data.
-- **Needs:** None beyond the checks themselves; built from this computer’s history.
+- **Needs:** None beyond the checks themselves; built from this computer's history.
 
 ### License reclaim
 
@@ -1422,7 +1448,7 @@ How fast access requests are approved and fulfilled, who approves slowly, and wh
 - **What to do next:**
   - Remind or replace slow approvers; add a backup approver.
   - Make often-approved items part of a role so nobody has to request them.
-- **Needs:** Access request status read; an admin sees everyone’s requests.
+- **Needs:** Access request status read; an admin sees everyone's requests.
 
 ### Owner statements
 
@@ -1430,7 +1456,7 @@ One page for one owner about what they own: the size of each source, role and ac
 
 - **Where:** Reports > Owner statements
 - **Run it:** press **Read owners, then Make statement**
-- **Example:** “Frank Ito owns 3 roles and 2 sources; 31 accounts are not linked to an identity”.
+- **Example:** "Frank Ito owns 3 roles and 2 sources; 31 accounts are not linked to an identity".
 - **How to read it:**
   - Sizes are accounts for a source and identities for a role or access profile.
   - Entitlements are listed without a size.
@@ -1447,7 +1473,7 @@ Active non-employees past or near their end date, and sponsor problems.
 
 - **Where:** Tenant > Non-employees > End dates and sponsors
 - **Run it:** press **Check non-employees**
-- **Example:** “Vera Vendor · end date 2026-11-01 · 26 days ago · still active”; “Tom Temp · sponsor Carl Diaz has left”.
+- **Example:** "Vera Vendor · end date 2026-11-01 · 26 days ago · still active"; "Tom Temp · sponsor Carl Diaz has left".
 - **How to read it:**
   - The end date comes from a date attribute with end, expiry or termination in its name, unless you name one.
   - Sponsors are owner attributes, matched to ISC by email.
@@ -1461,7 +1487,7 @@ Profiles whose NERM status and ISC identity state differ.
 
 - **Where:** Tenant > Non-employees > NERM vs ISC
 - **Run it:** press **Compare with ISC**
-- **Example:** “Gone Identity · Terminated in NERM but active in ISC”.
+- **Example:** "Gone Identity · Terminated in NERM but active in ISC".
 - **How to read it:**
   - Matched through the accounts on the NERM source in ISC.
   - Only profile types marked as synced to ISC are compared.
@@ -1475,7 +1501,7 @@ NERM workflow sessions still waiting on a step.
 
 - **Where:** Tenant > Non-employees > Waiting workflows
 - **Run it:** press **Find waiting sessions**
-- **Example:** “Onboard contractor · pending approval · 12 days”.
+- **Example:** "Onboard contractor · pending approval · 12 days".
 - **How to read it:**
   - Age shows only when NERM returns the start date.
 - **What to do next:**
@@ -1501,7 +1527,7 @@ NERM users who can still sign in although their ISC identity has left.
 
 - **Where:** Tenant > Non-employees > Portal users who left
 - **Run it:** press **Check portal users**
-- **Example:** “Carl Diaz · active in NERM · terminated in ISC”.
+- **Example:** "Carl Diaz · active in NERM · terminated in ISC".
 - **How to read it:**
   - Users not linked to an ISC identity are counted in a note.
 - **What to do next:**
@@ -1556,7 +1582,7 @@ NERM users who can still sign in although their ISC identity has left.
 | All sources (ID, connector, owner, status) | Every source with its ID, connector, owner and health status. Use the IDs to narrow other reports. | none |
 | Disabled accounts of active identities | Accounts that are disabled although the identity is active. Often a missed re-hire, a leave of absence that ended, or a manual change in the application. | Sources (leave empty for all) |
 | Last logon of accounts on a source | Every account on the sources you pick with the date it last signed in, how many days ago that was, and the lifecycle state of its identity. The date comes from the account attribute lastLogonTimestamp, which Active Directory sources send when it is in the source's account schema; Active Directory itself only updates it about every two weeks, so read it as "around that date". Accounts without a date never signed in, or the source does not send the attribute. Pick lifecycle states (for example disabled or terminated) and a number of days to see who in those states signed in recently. | Sources (for example your Active Directory sources); Lifecycle states of the identity (leave empty for all); Only accounts that signed in within the last how many days (leave empty for all) |
-| Number of accounts per source (with uncorrelated) | For every source, how many accounts it has and how many are not linked to any identity. Uses ISC's own totals, so it takes seconds even on tenants with millions of accounts. | none |
+| Number of accounts per source (correlated, uncorrelated, active, disabled) | For every source: how many accounts it has, how many are linked to an identity and how many are not, how many are active or disabled, and how many of the unlinked ones are still active. Totals and uncorrelated come from ISC's own counts. Active and disabled do too where ISC gives them; otherwise the accounts of that source are read, which takes longer on large sources. | none |
 | Service and machine accounts | Accounts ISC classifies as machine accounts, linked or not, on the sources you pick. Picking sources makes this much faster on large tenants. | Sources (leave empty for all) |
 | Sources without an owner or in error | Sources that have no owner, or whose health status is an error or failure. Sources ISC has not checked yet are not counted as errors. | none |
 | Uncorrelated accounts (not linked to an identity) | Accounts that ISC could not correlate to an identity. They are not covered by certifications or leaver processing until someone links or removes them. Pick one or more sources to read only those (much faster on large tenants). | Sources (leave empty for all) |

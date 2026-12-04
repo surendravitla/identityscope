@@ -529,6 +529,67 @@ export function readHistory(h: unknown, stepNames: string[]): RecordedRun {
   return { trigger, outputs, executed, status: typeof doc['status'] === 'string' ? (doc['status'] as string) : undefined, definition: doc['definition'] as Definition | undefined };
 }
 
+/** One step of a real run, as ISC recorded it. Fields ISC did not record stay undefined. */
+export interface RecordedStep {
+  step: string;
+  kind?: string;
+  input?: unknown;
+  output?: unknown;
+  error?: string;
+  at?: string;
+  seconds?: number;
+  attempts?: number;
+}
+
+function errorText(o: unknown, depth = 0): string | undefined {
+  if (typeof o === 'string') return o || undefined;
+  if (depth > 3 || !o || typeof o !== 'object') return undefined;
+  const entries = Object.entries(o as Record<string, unknown>);
+  for (const [k, v] of entries) if (typeof v === 'string' && v.trim() && /error|failure|reason|message|cause|detail/i.test(k)) return v;
+  for (const [, v] of entries) {
+    const r = errorText(v, depth + 1);
+    if (r && typeof v === 'object') return r;
+  }
+  return undefined;
+}
+
+/**
+ * The steps of a real run in the order they ran, each with what it received and wrote.
+ * Reads the events leniently, like readHistory: a step is any event that names one.
+ */
+export function recordedSteps(h: unknown): { trigger: unknown; status?: string; steps: RecordedStep[] } {
+  const doc = (h && typeof h === 'object' && !Array.isArray(h) ? h : {}) as Record<string, unknown>;
+  const events = (Array.isArray(h) ? h : Array.isArray(doc['history']) ? doc['history'] : []) as Record<string, unknown>[];
+  let trigger: unknown = (doc['trigger'] as Record<string, unknown> | undefined)?.['input'] ?? doc['input'];
+  const steps: RecordedStep[] = [];
+  let open: RecordedStep | undefined;
+  const stamp = (e: Record<string, unknown>) => (typeof e['timestamp'] === 'string' ? e['timestamp'] : typeof e['eventTime'] === 'string' ? e['eventTime'] : undefined);
+  for (const e of events) {
+    const at = (e['attributes'] ?? {}) as Record<string, unknown>;
+    const type = String(e['type'] ?? '');
+    if (trigger === undefined && /ExecutionStarted/.test(type)) trigger = at['input'] ?? at['trigger'];
+    const name = [at['displayName'], at['stepName'], at['technicalName'], at['name']].find((x) => typeof x === 'string' && x) as string | undefined;
+    if (!name) continue;
+    if (!open || open.step !== name || open.output !== undefined || open.error !== undefined) {
+      open = { step: name, at: stamp(e) };
+      steps.push(open);
+    }
+    const kind = [at['actionId'], at['activityType'], at['type']].find((x) => typeof x === 'string' && x) as string | undefined;
+    if (kind && !open.kind) open.kind = kind;
+    if (/Scheduled|Started/.test(type) && open.input === undefined) open.input = at['input'] ?? at['attributes'] ?? at['arguments'];
+    if (typeof at['attempt'] === 'number') open.attempts = Math.max(open.attempts ?? 0, at['attempt'] as number);
+    const done = /Completed|Failed|TimedOut|Canceled/.test(type);
+    if (/Completed/.test(type)) open.output = at['result'] ?? at['output'] ?? null;
+    if (/Failed|TimedOut/.test(type)) open.error = errorText(at) ?? type;
+    if (done) {
+      const from = Date.parse(open.at ?? '');
+      const to = Date.parse(stamp(e) ?? '');
+      if (Number.isFinite(from) && Number.isFinite(to) && to >= from) open.seconds = Math.round((to - from) / 100) / 10;
+    }
+  }
+  return { trigger, status: typeof doc['status'] === 'string' ? (doc['status'] as string) : undefined, steps };
+}
+
 /** Steps of a definition, including those inside loops. */
 export function allStepNames(def: Definition | undefined): string[] {
   const out: string[] = [];

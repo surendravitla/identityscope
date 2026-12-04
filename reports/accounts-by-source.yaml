@@ -1,19 +1,29 @@
 id: accounts-by-source
-name: Number of accounts per source (with uncorrelated)
+name: Number of accounts per source (correlated, uncorrelated, active, disabled)
 description: >-
-  For every source, how many accounts it has and how many are not linked to any identity. Uses ISC's
-  own totals, so it takes seconds even on tenants with millions of accounts.
+  For every source: how many accounts it has, how many are linked to an identity and how many are
+  not, how many are active or disabled, and how many of the unlinked ones are still active. Totals
+  and uncorrelated come from ISC's own counts. Active and disabled do too where ISC gives them;
+  otherwise the accounts of that source are read, which takes longer on large sources.
 category: Hygiene
 tags: [orphan, inventory, data-quality]
 from:
   dataset: sourceAccountCounts
+  options:
+    split: true
 columns:
   - { field: source.name, label: Source }
   - { field: source.id, label: Source ID }
   - { field: source.connectorName, label: Connector }
   - { field: source.authoritative, label: Authoritative, format: boolean }
   - { field: source.accountCount, label: Accounts, format: number }
+  - { field: source.correlatedCount, label: Correlated, format: number }
   - { field: source.uncorrelatedCount, label: Uncorrelated, format: number }
   - { field: source.uncorrelatedPercent, label: Uncorrelated %, format: number }
+  - { field: source.activeCount, label: Active, format: number }
+  - { field: source.disabledCount, label: Disabled, format: number }
+  - { field: source.uncorrelatedActiveCount, label: Uncorrelated and active, format: number }
+  - { field: source.uncorrelatedDisabledCount, label: Uncorrelated and disabled, format: number }
   - { field: source.owner.name, label: Owner, default: None }
-sort: [-source.uncorrelatedCount, source.name]
+  - { field: source.countedBy, label: Counted by }
+sort: [-source.uncorrelatedActiveCount, -source.uncorrelatedCount, source.name]

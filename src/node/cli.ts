@@ -10,6 +10,7 @@ import { builtinReports, builtinSource } from '../reports/library.js';
 import { loadConfig } from './config.js';
 import { mergedEnv } from './secrets.js';
 import { runDoctor } from './doctor.js';
+import { forgetSaved, whatIsSaved } from './forget.js';
 import { redact } from './support.js';
 import { startUiServer } from './ui-server.js';
 import { spawn } from 'node:child_process';
@@ -22,7 +23,7 @@ import { getHeapStatistics } from 'node:v8';
  * IdentityScope starts itself once more with a higher ceiling: 70% of the computer's memory,
  * always leaving 1.5 GB free. IDENTITYSCOPE_MEMORY_MB sets the ceiling by hand; a
  * --max-old-space-size the person passed is left alone. Returns the ceiling to ask for, or
- * undefined when the program should simply run as it is.
+ * undefined when the program should run as it is.
  */
 function memoryToAskFor(env: NodeJS.ProcessEnv, args: string[]): number | undefined {
   if (env['IDENTITYSCOPE_MEMORY_SET'] === '1') return undefined;
@@ -78,6 +79,7 @@ Usage:
       --once                 Run the jobs now and exit (for cron, CI, Task Scheduler)
       --job <name>           Only this job (repeatable, with --once)
   identityscope check <config.yaml>              Check a scheduler configuration
+  identityscope forget [--yes]                   Show what this computer has saved about tenants; with --yes, remove it
 
 Credentials (environment): ISC_BASE_URL (https://<tenant>.api.identitynow.com or the tenant name),
 ISC_CLIENT_ID, ISC_CLIENT_SECRET. Use a personal access token of a read-only reporting identity.
@@ -100,6 +102,7 @@ async function main(argv: string[]): Promise<number> {
       port: { type: 'string' },
       'no-open': { type: 'boolean' },
       demo: { type: 'boolean' },
+      yes: { type: 'boolean' },
       job: { type: 'string', multiple: true },
       help: { type: 'boolean', short: 'h' },
       version: { type: 'boolean', short: 'v' },
@@ -244,6 +247,24 @@ async function main(argv: string[]): Promise<number> {
       const files = writeOutputs(result, formats, values.out ?? '.');
       process.stderr.write(`${result.stats.rows} rows in ${(result.stats.durationMs / 1000).toFixed(1)}s\n`);
       for (const f of files) console.log(f);
+      return 0;
+    }
+    case 'forget': {
+      const saved = whatIsSaved();
+      console.log(`Folder: ${saved.home}`);
+      if (!saved.secrets && !saved.tenants && !saved.signIn) {
+        console.log('Nothing about a tenant is saved here.');
+        return 0;
+      }
+      if (!values.yes) {
+        if (saved.secrets) console.log('- saved secrets (tokens, mail password, chat addresses)');
+        if (saved.tenants) console.log(`- ${saved.tenants} saved tenant${saved.tenants === 1 ? '' : 's'}`);
+        if (saved.signIn) console.log('- tenant and client ID remembered for Sign in with SailPoint');
+        console.log('Run "identityscope forget --yes" to remove these. Close IdentityScope first. Scheduled runs stop working until a token is saved again.');
+        return 0;
+      }
+      for (const line of forgetSaved()) console.log(`removed: ${line}`);
+      if (process.env['ISC_CLIENT_SECRET'] || process.env['SAIL_CLIENT_SECRET']) console.log('Note: a client secret is also set as an environment variable on this computer. This command does not change environment variables.');
       return 0;
     }
     case 'check': {
