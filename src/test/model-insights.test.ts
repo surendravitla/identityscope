@@ -109,7 +109,8 @@ describe('accounts', () => {
     assert.equal(by['svc-left'], 'Owner has left (terminated) | Not used for 200 days');
     assert.deepEqual(o.totals, { accounts: 3, noOwner: 1, ownerLeft: 1, unused: 1, enabledNoOwner: 1 });
     const t2 = fake({ '/machine-accounts/v1': () => Object.assign(new Error('forbidden'), { status: 403 }), '/accounts/v1': (r) => (assert.equal(r.query?.['filters'], undefined), [{ name: 'svc-x', sourceName: 'AD', isMachine: true }, { name: 'ann', sourceName: 'AD' }]), '/search/v1': search({ identities: () => [] }) });
-    const f = await serviceAccounts(t2, { now: NOW });
+    const f = await serviceAccounts(t2, { now: NOW, readAll: true });
+    assert.equal((await serviceAccounts(fake({ '/machine-accounts/v1': () => Object.assign(new Error('gone'), { status: 404 }) }), { now: NOW })).rows.length, 0, 'without sources nothing is read');
     assert.equal(f.from, 'accounts');
     assert.deepEqual(f.rows.map((r) => r.account), ['svc-x'], 'only accounts ISC marks as machine accounts');
     assert.equal(f.rows[0]!.findings[0], 'No owner');

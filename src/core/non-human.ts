@@ -96,6 +96,8 @@ export interface CompareRow {
   differ: string[];
   suggested: number | null;
   named: number;
+  /** Accounts of this source that were read. */
+  read: number;
 }
 
 export interface Unclassified {
@@ -107,18 +109,35 @@ export interface Unclassified {
   asked: number;
   couldAsk: number;
   discovery: 'on' | 'off' | 'not asked';
+  mode: MatchMode;
+  /** Accounts ISC flags as machine accounts on the chosen sources. */
+  flagged: Omit<FoundAccount, 'how' | 'why'>[];
   notes: string[];
 }
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
 
-/** The words as a separate part of a name: svc_backup and bot-ticketing match, "bottle" and "isabel" do not. */
-export function nameMatcher(words: string[]): (name: string) => string | undefined {
+/**
+ * How a word has to sit in a name:
+ * - part: a separate part (svc_backup, bot-ticketing, svcBackup); "bottle" and "isabel" do not match;
+ * - edge: also the start or end of a name without a separator (svcbackup, backupsvc);
+ * - any: anywhere in the name.
+ * The looser two apply to words of three letters or more; a two-letter word such as "sa" always needs to be a separate part.
+ */
+export type MatchMode = 'part' | 'edge' | 'any';
+
+export function nameMatcher(words: string[], mode: MatchMode = 'part'): (name: string) => string | undefined {
   const list = words.filter((w) => WORD.test(w)).map((w) => w.toLowerCase());
   if (!list.length) return () => undefined;
-  const re = new RegExp(`(?:^|[^a-z])(${list.join('|')})(?:[^a-z]|$)`, 'i');
-  return (name) => re.exec(name)?.[1]?.toLowerCase();
+  const part = new RegExp(`(?:^|[^a-z])(${list.join('|')})(?:[^a-z]|$)`, 'i');
+  const long = list.filter((w) => w.length >= 3).sort((a, b) => b.length - a.length);
+  const loose = !long.length || mode === 'part' ? undefined : new RegExp(mode === 'edge' ? `^(?:${long.join('|')})|(?:${long.join('|')})$` : long.join('|'), 'i');
+  return (name) => {
+    // svcBackup: a capital after a small letter starts a new part.
+    const split = name.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
+    return part.exec(split)?.[1]?.toLowerCase() ?? loose?.exec(name)?.[0]?.toLowerCase();
+  };
 }
 
 /** The reasons in one recommendation, as text. The catalog turns reason IDs into sentences. */
@@ -146,10 +165,12 @@ function reasonsOf(rec: Record<string, unknown>, catalog: Map<string, string>): 
  */
 export async function unclassifiedAccounts(
   t: Transport,
-  o: { sourceIds: string[]; words?: string[]; askLimit?: number; machineBySource?: Map<string, string[]>; onProgress?: (m: string) => void },
+  o: { sourceIds: string[]; words?: string[]; mode?: MatchMode; askLimit?: number; machineBySource?: Map<string, string[]>; onProgress?: (m: string) => void },
 ): Promise<Unclassified> {
   const words = (o.words?.length ? o.words : DEFAULT_MACHINE_WORDS).filter((w) => WORD.test(w)).map((w) => w.toLowerCase());
-  const match = nameMatcher(words);
+  const mode: MatchMode = o.mode === 'edge' || o.mode === 'any' ? o.mode : 'part';
+  const match = nameMatcher(words, mode);
+  const flaggedRows: Unclassified['flagged'] = [];
   const askLimit = Math.max(0, Math.min(o.askLimit ?? 300, 2000));
   const notes: string[] = [];
   const found: FoundAccount[] = [];
@@ -161,16 +182,19 @@ export async function unclassifiedAccounts(
     let sourceName = sourceId;
     const flagged: string[] = [];
     let named = 0;
+    let read = 0;
     for await (const a of pageList(t, '/accounts/v1', { filters: `sourceId eq "${sourceId}"` }, { max: 1_000_000 })) {
       accountsRead++;
+      read++;
       if (accountsRead % 5000 === 0) o.onProgress?.(`Reading accounts... ${accountsRead.toLocaleString('en-US')}`);
       sourceName = str(a['sourceName']) ?? str(obj(a['source'])['name']) ?? sourceName;
       const name = String(a['name'] ?? a['nativeIdentity'] ?? a['id']);
+      const person = str(obj(a['identity'])['name']);
       if (a['isMachine'] === true) {
         flagged.push(name);
+        flaggedRows.push({ account: name, source: sourceName, identity: a['uncorrelated'] === true || !(person ?? a['identityId']) ? 'not linked' : `linked to ${person ?? 'an identity'}`, disabled: a['disabled'] === true, hasAccess: typeof a['hasEntitlements'] === 'boolean' ? (a['hasEntitlements'] as boolean) : null });
         continue;
       }
-      const person = str(obj(a['identity'])['name']);
       const base = { account: name, source: sourceName, identity: a['uncorrelated'] === true || !(person ?? a['identityId']) ? 'not linked' : `linked to ${person ?? 'an identity'}`, disabled: a['disabled'] === true, hasAccess: typeof a['hasEntitlements'] === 'boolean' ? (a['hasEntitlements'] as boolean) : null };
       const word = match(name);
       if (word) {
@@ -185,7 +209,7 @@ export async function unclassifiedAccounts(
     const a = new Set(flagged.map((x) => x.toLowerCase()));
     const b = new Set((list ?? []).map((x) => x.toLowerCase()));
     const differ = o.machineBySource ? [...flagged.filter((x) => !b.has(x.toLowerCase())).map((x) => `${x} (flagged, not on the list)`), ...(list ?? []).filter((x) => !a.has(x.toLowerCase())).map((x) => `${x} (on the list, not flagged)`)] : [];
-    compare.push({ source: sourceName, inList, flagged: flagged.length, differ: differ.slice(0, 50), suggested: null, named });
+    compare.push({ source: sourceName, inList, flagged: flagged.length, differ: differ.slice(0, 50), suggested: null, named, read });
   }
 
   // ISC answers for one account at a time, so only so many are asked: named ones first, then unlinked ones.
@@ -205,7 +229,7 @@ export async function unclassifiedAccounts(
     } catch (e) {
       const st = (e as { status?: number }).status;
       discovery = 'off';
-      notes.push(st === 404 ? 'Machine account discovery is not turned on for this tenant, so there are no suggestions from ISC.' : st === 403 ? 'ISC did not allow reading machine account discovery with these credentials.' : `Machine account discovery could not be read (${(e as Error).message.split('\n')[0]}).`);
+      if (st !== 404) notes.push( st === 403 ? 'ISC did not allow reading machine account discovery with these credentials.' : `Machine account discovery could not be read (${(e as Error).message.split('\n')[0]}).`);
     }
     if (discovery === 'on') {
       toAsk.sort((x, y) => x.rank - y.rank);
@@ -239,14 +263,24 @@ export async function unclassifiedAccounts(
       }
     }
   }
-  if (!o.machineBySource) notes.push('This tenant has no machine account list in ISC (it comes with Machine Identity Security), so there is nothing to compare the machine flag with. Accounts found by name are the main list here.');
-  notes.push('A name match is a guess: it can catch a person\'s initials and it misses a service account with an ordinary name.');
+
   const rank = { 'Suggested by ISC': 0, 'Named like one': 1 } as const;
   found.sort((x, y) => rank[x.how] - rank[y.how] || x.source.localeCompare(y.source) || x.account.localeCompare(y.account));
-  return { words, accountsRead, compare, found, asked, couldAsk: toAsk.length, discovery, notes };
+  return { words, accountsRead, compare, found, asked, couldAsk: toAsk.length, discovery, mode, flagged: flaggedRows, notes };
 }
 
 export const unclassifiedTable = (u: Unclassified): { columns: string[]; rows: Cell[][] } => ({
   columns: ['How it was found', 'Account', 'Source', 'Identity', 'State', 'Has access', 'Why'],
   rows: u.found.map((r) => [r.how, r.account, r.source, r.identity, r.disabled ? 'disabled' : 'active', r.hasAccess, r.why]),
 });
+
+/**
+ * On a tenant without a machine account list, the accounts ISC flags as machine on the chosen sources
+ * are the classified ones: they join the main list. With a list, they are in it already.
+ */
+export function addFlagged(n: NonHuman, u: Unclassified): void {
+  if (n.from === 'machine-accounts') return;
+  for (const f of u.flagged) n.rows.push({ kind: 'Service account', name: f.account, where: f.source, ownerStatus: 'unknown', enabled: !f.disabled, standsOut: [f.identity], attention: false });
+  n.totals.accounts += u.flagged.length;
+  n.totals.all += u.flagged.length;
+}

@@ -583,6 +583,8 @@ export interface MockOptions {
   discovery?: boolean;
   /** More accounts than the usual ones (the demo adds a few named like service accounts). */
   extraAccounts?: Record<string, unknown>[];
+  /** The tenant has no Machine Identity Security: the machine account list answers 404. */
+  noMachineList?: boolean;
   /** Refuse "disabled" in an account filter, as a server that cannot count by it would. */
   noDisabledFilter?: boolean;
   /** false: do not keep a record of every request (the demo runs for hours). */
@@ -1032,6 +1034,7 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
       // Like ISC: roles and access profiles cannot be sorted by ID.
       if ((url.pathname === '/roles/v1' || url.pathname === '/access-profiles/v1') && !/^-?(name|created|modified)$/.test(url.searchParams.get('sorters') ?? 'name'))
         return reply(400, { messages: [{ text: `Invalid sort properties: "${url.searchParams.get('sorters')}". Supported properties are "[name, created, modified]"..` }] });
+      if (opts.noMachineList && url.pathname === '/machine-accounts/v1') return reply(404, { messages: [{ text: 'The server did not find a current representation for the target resource.' }] });
       if (CONFIG_LISTS[url.pathname]) return list(CONFIG_LISTS[url.pathname]!);
       // Machine account discovery: 404 on a tenant without it, as ISC documents.
       if (url.pathname === '/ai-recommendations/v1/reasons/machine-account-discovery')

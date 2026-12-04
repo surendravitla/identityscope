@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { HttpTransport } from '../core/http-transport.js';
 import { recordedSteps } from '../core/lab/workflows.js';
-import { nameMatcher, nonHumanIdentities, unclassifiedAccounts } from '../core/non-human.js';
+import { addFlagged, nameMatcher, nonHumanIdentities, unclassifiedAccounts } from '../core/non-human.js';
 import { provisioningRetries, subjectOf, workflowRetries } from '../core/retries.js';
 import type { Request, Response, Transport } from '../core/transport.js';
 import { forgetSaved, whatIsSaved } from '../node/forget.js';
@@ -76,6 +76,14 @@ describe('accounts ISC has not classified', () => {
     assert.equal(m('SA.finance'), 'sa');
     assert.equal(m('bottle'), undefined);
     assert.equal(m('isabel'), undefined);
+    assert.equal(m('svcBackup'), 'svc', 'a capital letter starts a new part');
+    assert.equal(m('svcbackup'), undefined);
+    const edge = nameMatcher(['svc', 'bot', 'sa'], 'edge');
+    assert.equal(edge('svcbackup'), 'svc');
+    assert.equal(edge('ticketbot'), 'bot');
+    assert.equal(edge('mysvcacct'), undefined);
+    assert.equal(edge('sam'), undefined, 'a two-letter word still has to be a separate part');
+    assert.equal(nameMatcher(['svc'], 'any')('mysvcacct'), 'svc');
   });
 
   it('lists accounts named like a service account and what ISC suggests, and compares the two ISC numbers', async () => {
@@ -109,9 +117,35 @@ describe('accounts ISC has not classified', () => {
       assert.equal(u.discovery, 'off');
       assert.equal(u.compare[0]!.inList, null);
       assert.equal(u.compare[0]!.suggested, null);
-      assert.match(u.notes.join(' '), /not turned on for this tenant/);
-      assert.match(u.notes.join(' '), /no machine account list/);
+      assert.deepEqual(u.notes, [], 'a tenant without discovery gets no warning about it');
+      assert.equal(u.compare[0]!.read, 3);
       assert.deepEqual(u.found.map((f) => f.account), ['api.reports', 'bot-ticketing']);
+    } finally {
+      plain.close();
+    }
+  });
+});
+
+describe('a tenant without Machine Identity Security', () => {
+  it('reads only the chosen sources, and lists the accounts ISC flags there', async () => {
+    const plain = await startMockIsc({ noMachineList: true, extraAccounts: DEMO_EXTRA_ACCOUNTS });
+    try {
+      const tx = new HttpTransport({ baseUrl: plain.url, clientId: 'test-client', clientSecret: 'test-secret' });
+      const before = plain.log.length;
+      const n = await nonHumanIdentities(tx, { now: NOW });
+      assert.equal(plain.log.slice(before).filter((l) => l.path === '/accounts/v1').length, 0, 'no account is read before a source is chosen');
+      assert.equal(n.from, 'accounts');
+      assert.equal(n.totals.accounts, 0);
+      assert.ok(n.notes.some((x) => /Choose sources/.test(x)) && n.notes.every((x) => !/HTTP 404|GET \//.test(x)), 'plain words, no raw error');
+      const at = plain.log.length;
+      const u = await unclassifiedAccounts(tx, { sourceIds: ['src-sf'], mode: 'edge' });
+      const reads = plain.log.slice(at).filter((l) => l.path === '/accounts/v1');
+      assert.ok(reads.length > 0 && reads.every((l) => l.query['filters'] === 'sourceId eq "src-sf"'), 'only the chosen source');
+      const all = await unclassifiedAccounts(tx, { sourceIds: ['src-ad'] });
+      addFlagged(n, all);
+      assert.deepEqual(n.rows.filter((r) => r.kind === 'Service account').map((r) => r.name), ['svc-backup', 'svc-reports']);
+      assert.equal(n.totals.accounts, 2);
+      assert.equal(u.mode, 'edge');
     } finally {
       plain.close();
     }

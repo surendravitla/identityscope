@@ -127,7 +127,9 @@ What the newer pages do:
   reasons. ISC answers for one account at a time, so you set how many to ask about. A table per
   source shows whether ISC's machine account list and the machine flag on accounts give the same
   number. On a tenant without Machine Identity Security the name group is the main list. A name
-  match is a guess.
+  match is a guess. Only the accounts of the chosen sources are read. A word can be required as a
+  separate part of the name (svc_backup, svcBackup), accepted at the start or end too (svcbackup,
+  the default), or anywhere in the name.
 - **Role or access** (Investigate): why an identity is in a role or not, rule by rule; and what
   depends on a role or access profile (identities, roles, lifecycle states, separation-of-duties
   policies, open requests) before you change or remove it.

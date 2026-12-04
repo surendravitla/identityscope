@@ -1,6 +1,6 @@
 # IdentityScope user guide
 
-Version 0.29.0. This guide lists every screen and report, where to find it, how to run it, an
+Version 0.29.1. This guide lists every screen and report, where to find it, how to run it, an
 example of what you get, how to read it and what to do next. It is built from the same help text
 the tool shows under **? Help**, so it matches what you see.
 
@@ -278,6 +278,8 @@ Service accounts, machine accounts, API clients and personal access tokens in on
   - Last-used dates and owners of machine accounts come from ISC where the tenant has them.
   - Choose sources to add two groups ISC has not classified: accounts named like a service account (the word must be a separate part of the name) and accounts ISC's machine account discovery suggests.
   - "Compared with ISC" shows, per source, ISC's machine account list beside the accounts ISC flags as machine. They should be the same.
+  - Only the accounts of the sources you choose are read.
+  - "A word counts when it is" sets how strict the name match is: a separate part (svc_backup, svcBackup), also the start or end (svcbackup), or anywhere.
   - A name match is a guess; treat that group as a list to review.
 - **What to do next:**
   - Classify the accounts that are machine accounts in ISC, so they get an owner there.

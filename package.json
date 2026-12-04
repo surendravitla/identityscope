@@ -1,13 +1,18 @@
 {
   "name": "identityscope",
-  "version": "0.29.0",
+  "version": "0.29.1",
   "description": "IdentityScope: daily checks, investigations, reports, certifications and configuration insight for SailPoint Identity Security Cloud. Read-only.",
   "type": "module",
   "license": "MIT",
   "author": "Surendra Vitla <surendravitla@gmail.com>",
-  "repository": { "type": "git", "url": "git+https://github.com/surendravitla/identityscope.git" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/surendravitla/identityscope.git"
+  },
   "homepage": "https://github.com/surendravitla/identityscope#readme",
-  "bugs": { "url": "https://github.com/surendravitla/identityscope/issues" },
+  "bugs": {
+    "url": "https://github.com/surendravitla/identityscope/issues"
+  },
   "main": "dist/core/index.js",
   "types": "dist/core/index.d.ts",
   "exports": {

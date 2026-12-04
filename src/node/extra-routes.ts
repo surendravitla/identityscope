@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { entitlementMap, findEntitlements, identityMap, sourceMap } from '../core/access-map.js';
-import { nonHumanIdentities, nonHumanTable, unclassifiedAccounts, unclassifiedTable, type Unclassified } from '../core/non-human.js';
+import { addFlagged, nonHumanIdentities, nonHumanTable, unclassifiedAccounts, unclassifiedTable, type Unclassified } from '../core/non-human.js';
 import { auditSample, campaignPreview, goLiveChecklist, POPULATIONS, sampleTable, type Population } from '../core/auditkit.js';
 import { collectArchitecture, type Architecture } from '../core/architecture.js';
 import { checkRule, explain, reviewSource, RULE_STARTERS, trySearch, workflowLibrary } from '../core/devkit.js';
@@ -89,6 +89,7 @@ export async function extraRoutes(c: ExtraCtx): Promise<boolean> {
     const sourceIds = (Array.isArray(b['sourceIds']) ? b['sourceIds'] : []).map(String).filter((x) => /^[A-Za-z0-9-]+$/.test(x)).slice(0, 25);
     const words = (Array.isArray(b['words']) ? b['words'] : []).map(String).filter((x) => /^[A-Za-z0-9]{1,20}$/.test(x)).slice(0, 40);
     const askLimit = Number.isFinite(Number(b['askLimit'])) ? Number(b['askLimit']) : undefined;
+    const mode = b['mode'] === 'edge' || b['mode'] === 'any' ? b['mode'] : 'part';
     const job = c.background('Non-human identities', async (progress) => {
       const o = await nonHumanIdentities(t, { now: c.now(), onProgress: progress });
       const tb = nonHumanTable(o);
@@ -99,7 +100,13 @@ export async function extraRoutes(c: ExtraCtx): Promise<boolean> {
           bySource = new Map();
           for (const r of o.rows) if (r.kind === 'Machine account') bySource.set(r.where.toLowerCase(), [...(bySource.get(r.where.toLowerCase()) ?? []), r.name]);
         }
-        more = await unclassifiedAccounts(t, { sourceIds, words, askLimit, machineBySource: bySource, onProgress: progress });
+        more = await unclassifiedAccounts(t, { sourceIds, words, mode, askLimit, machineBySource: bySource, onProgress: progress });
+        addFlagged(o, more);
+        // Sources were chosen, so the advice to choose some no longer applies.
+        o.notes = o.notes.map((x) => x.replace(' Choose sources on "All in one list" to look for service accounts on them.', ''));
+        const again = nonHumanTable(o);
+        tb.rows.length = 0;
+        tb.rows.push(...again.rows);
         const ut = unclassifiedTable(more);
         for (const r of ut.rows) tb.rows.push([r[0], r[1], r[2], null, r[3], null, r[4] === 'active', r[6]]);
       }

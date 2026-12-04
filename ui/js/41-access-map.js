@@ -1,6 +1,6 @@
   // ---------- Investigate: access map and non-human identities ----------
   state.x.map = { start: 'identity', id: '', open: {}, onlyPriv: false, sel: null };
-  state.x.nh = { kind: 'all', view: 'attention', filter: '', sourceIds: [], words: ['svc', 'service', 'bot', 'app', 'api', 'batch', 'sa', 'sys', 'shared', 'generic'], askLimit: 300, showDiffer: {} };
+  state.x.nh = { kind: 'all', view: 'attention', filter: '', sourceIds: [], words: ['svc', 'service', 'bot', 'app', 'api', 'batch', 'sa', 'sys', 'shared', 'generic'], askLimit: 300, mode: 'edge', showDiffer: {} };
   var MAP_START = [['identity', 'Start from an identity'], ['entitlement', 'Start from an entitlement'], ['source', 'Start from a source']];
   function openMap(start, id, from, name) { var M = X.map; if (state.page === 'amap' && M.data) M.prev = { start: M.start, id: M.id, title: M.data.title, q: M.q }; else { M.prev = null; if (from) leaving(from); } M.start = start; M.id = id; M.q = name || ''; M.open = {}; M.sel = null; M.data = null; showPage('amap'); xRun(M, '/api/x/map/run', { start: start, id: id, name: name }); }
 
@@ -142,7 +142,7 @@
   // ---------- Non-human identities: one page for accounts, API clients and tokens ----------
   XPAGES.nonhuman = function (w) {
     var N = X.nh;
-    var run = function () { xRun(N, '/api/x/nonhuman/run', { sourceIds: N.sourceIds, words: N.words, askLimit: N.askLimit }); };
+    var run = function () { xRun(N, '/api/x/nonhuman/run', { sourceIds: N.sourceIds, words: N.words, mode: N.mode, askLimit: N.askLimit }); };
     xHead(w, 'code', 'Non-human identities', 'Service and machine accounts, API clients and personal access tokens in one place. Three ways an account gets here are kept apart: classified in ISC, suggested by ISC, and found by its name.',
       el('button', { className: 'btn primary', disabled: !!N.busy, onclick: run }, icon('play'), N.data ? 'Read again' : 'Read them'));
     var tab = xTabs(w, 'nonhuman', [['all', 'All in one list'], ['svc', 'Service accounts in detail'], ['credentials', 'API clients and tokens in detail']]);
@@ -167,8 +167,14 @@
           el('div', { className: 'bar', style: 'gap:6px;flex-wrap:wrap;margin-top:4px' }, N.words.map(function (x) {
             return el('button', { className: 'tagc mis', title: 'Remove ' + x, 'aria-label': 'Remove the word ' + x, style: 'cursor:pointer;border:0', onclick: function () { N.words = N.words.filter(function (y) { return y !== x; }); renderXPage(); } }, x + ' ×');
           }), word, el('button', { className: 'btn sm', onclick: addWord }, 'Add')),
+          el('label', { className: 'muted small', style: 'display:flex;gap:8px;align-items:center;margin-top:10px' }, 'A word counts when it is',
+            (function () {
+              var sel = el('select', { className: 'input', style: 'width:auto', 'aria-label': 'How a word has to sit in a name' }, [['part', 'a separate part of the name (svc_backup, svcBackup)'], ['edge', 'also at the start or end of the name (svcbackup, backupsvc)'], ['any', 'anywhere in the name']].map(function (k) { return el('option', { value: k[0], text: k[1], selected: N.mode === k[0] }); }));
+              sel.addEventListener('change', function () { N.mode = sel.value; });
+              return sel;
+            })()),
           el('label', { className: 'muted small', style: 'display:flex;gap:8px;align-items:center;margin-top:10px' }, 'Ask ISC what it suggests for up to', ask, 'accounts (ISC answers one account at a time; 0 skips it)'))),
-      el('p', { className: 'muted small', style: 'margin:10px 0 0', text: N.sourceIds.length ? 'Every account on the chosen sources is read, so large sources take a while.' : 'With no source chosen, only what ISC has classified is listed. Choose sources to also find accounts ISC has not classified.' })));
+      el('p', { className: 'muted small', style: 'margin:10px 0 0', text: N.sourceIds.length ? 'Only the accounts of the chosen sources are read. Large sources take a while.' : 'With no source chosen, no accounts are read: only ISC’s own machine account list, API clients and tokens are listed. Choose sources to find service accounts on them.' })));
     if (xWait(w, N)) return;
     var d = N.data, t = d.totals, u = d.unclassified;
     var found = u ? u.found : [];
@@ -179,12 +185,12 @@
     w.appendChild(xStats(stats));
     if (u && u.compare.length) {
       var cmp = el('section', { className: 'card' }, el('h3', { style: 'margin-top:0', text: 'Compared with ISC' }),
-        simpleTable(['Source', 'On ISC’s machine account list', 'Accounts ISC flags as machine', 'Match', 'Suggested by ISC', 'Named like one'], u.compare.map(function (c) {
+        simpleTable(['Source', 'Accounts read', 'On ISC’s machine account list', 'Accounts ISC flags as machine', 'Match', 'Suggested by ISC', 'Named like one'], u.compare.map(function (c) {
           var same = c.inList !== null && !c.differ.length && c.inList === c.flagged;
-          var match = c.inList === null ? el('span', { className: 'muted', text: 'no list to compare' }) : same ? el('span', { className: 'chg gain', text: 'same' })
+          var match = c.inList === null ? el('span', { className: 'muted', text: 'ISC has no list here' }) : same ? el('span', { className: 'chg gain', text: 'same' })
             : el('span', {}, el('span', { className: 'chg lose', text: (c.differ.length || Math.abs(c.inList - c.flagged)) + ' differ' }), ' ', c.differ.length ? el('button', { className: 'btn link', style: 'padding:0', text: N.showDiffer[c.source] ? 'hide' : 'show them', onclick: function () { N.showDiffer[c.source] = !N.showDiffer[c.source]; renderXPage(); } }) : null,
               N.showDiffer[c.source] ? el('div', { className: 'muted small', text: c.differ.join('; ') }) : null);
-          return [el('b', { text: c.source }), c.inList === null ? '—' : c.inList, c.flagged, match, c.suggested === null ? '—' : c.suggested, c.named];
+          return [el('b', { text: c.source }), fmtNum(c.read), c.inList === null ? '—' : c.inList, c.flagged, match, c.suggested === null ? '—' : c.suggested, c.named];
         })));
       w.appendChild(cmp);
     }
@@ -216,7 +222,14 @@
           el('span', { className: 'muted', text: r.why + (r.hasAccess ? ' · has access' : '') }), '']);
       });
       box.textContent = '';
-      if (!out.length) { box.appendChild(el('p', { className: 'muted', style: 'padding:14px', text: N.view === 'attention' && N.kind !== 'Suggested by ISC' && N.kind !== 'Named like one' ? 'Nothing needs attention with this filter.' : 'Nothing matches.' })); return; }
+      if (!out.length) {
+        var read = u ? u.compare.reduce(function (n, c) { return n + c.read; }, 0) : 0;
+        var none = N.kind === 'Named like one' && !q ? 'None of the ' + fmtNum(read) + ' accounts read on the chosen sources has one of these words in its name. Add a word, or loosen how a word has to sit in a name, and read again.'
+          : N.kind === 'Suggested by ISC' && !q ? (u && u.discovery === 'on' ? 'ISC suggests none of the accounts it was asked about.' : 'This tenant has no machine account discovery, so ISC makes no suggestions.')
+          : N.view === 'attention' ? 'Nothing needs attention with this filter.' : 'Nothing matches.';
+        box.appendChild(el('p', { className: 'muted', style: 'padding:14px', text: none }));
+        return;
+      }
       box.appendChild(simpleTable(['How it was found', 'Name', 'Where', 'Owner or identity', 'Owner status', 'State', 'Last used', 'What stands out', ''], out.slice(0, 500)));
       if (out.length > 500) box.appendChild(el('p', { className: 'muted small', style: 'padding:0 14px', text: 'The first 500 of ' + fmtNum(out.length) + ' are shown; the download has all.' }));
     };
@@ -228,7 +241,9 @@
     w.appendChild(el('section', { className: 'card', style: 'padding:0;overflow:auto' }, box));
     draw();
     if (d.more) w.appendChild(el('div', { className: 'note', text: fmtNum(d.more) + ' more are in the download only.' }));
-    if (u) { d = { notes: (d.notes || []).concat(u.notes) }; }
-    xNotes(w, d);
+    // Quiet lines, not warnings: none of this is a problem to fix.
+    var lines = (d.notes || []).concat(u ? u.notes : []);
+    if (u && found.some(function (r) { return r.how === 'Named like one'; })) lines.push('A name match is a guess: it can catch a person’s initials and it misses a service account with an ordinary name.');
+    if (lines.length) w.appendChild(el('div', { className: 'muted small', style: 'margin-top:12px' }, lines.map(function (x) { return el('p', { style: 'margin:0 0 4px', text: x }); })));
   };
 

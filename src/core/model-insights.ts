@@ -202,7 +202,7 @@ export interface ServiceAccountRow {
   findings: string[];
 }
 
-export async function serviceAccounts(t: Transport, o: { now?: Date; unusedDays?: number; onProgress?: (m: string) => void } = {}): Promise<{ from: 'machine-accounts' | 'accounts'; rows: ServiceAccountRow[]; byOwner: { owner: string; ownerState: string; accounts: number }[]; totals: { accounts: number; noOwner: number; ownerLeft: number; unused: number; enabledNoOwner: number }; notes: string[] }> {
+export async function serviceAccounts(t: Transport, o: { now?: Date; unusedDays?: number; sourceIds?: string[]; readAll?: boolean; onProgress?: (m: string) => void } = {}): Promise<{ from: 'machine-accounts' | 'accounts'; rows: ServiceAccountRow[]; byOwner: { owner: string; ownerState: string; accounts: number }[]; totals: { accounts: number; noOwner: number; ownerLeft: number; unused: number; enabledNoOwner: number }; notes: string[] }> {
   const now = o.now ?? new Date();
   const unusedDays = o.unusedDays ?? 90;
   const notes: string[] = [];
@@ -221,13 +221,23 @@ export async function serviceAccounts(t: Transport, o: { now?: Date; unusedDays?
     if (st !== 403 && st !== 404 && st !== 400) throw e;
     from = 'accounts';
     raw.length = 0;
-    notes.push(`The machine account list is not available (${st === 403 ? 'needs idn:mis-account:read, or the tenant has no Machine Identity Security' : reason(e)}), so every account was read and the ones ISC marks as machine accounts are listed. Last-used dates are not known this way.`);
-    let seen = 0;
-    for await (const a of pageList(t, '/accounts/v1', {}, { max: 1_000_000 })) {
-      if (++seen % 5000 === 0) o.onProgress?.(`Reading accounts... ${seen.toLocaleString('en-US')}`);
-      if (a['isMachine'] !== true) continue;
-      const ow = obj(a['ownerIdentity']);
-      raw.push({ account: String(a['name'] ?? a['nativeIdentity'] ?? a['id']), source: str(a['sourceName']) ?? refName(a['source']) ?? '?', owner: refName(ow), ownerId: str(ow['id']), enabled: a['disabled'] !== true, hasAccess: typeof a['hasEntitlements'] === 'boolean' ? (a['hasEntitlements'] as boolean) : null });
+    // No machine account list (it comes with Machine Identity Security). The machine flag on accounts is
+    // the other place ISC keeps this, and reading it means reading accounts: only of the sources asked for,
+    // or of every source when the caller says so.
+    const sources = (o.sourceIds ?? []).filter((x) => /^[A-Za-z0-9-]+$/.test(x));
+    if (!sources.length && !o.readAll) {
+      notes.push(`This tenant has no machine account list in ISC${st === 403 ? ' that these credentials can read (it needs idn:mis-account:read and Machine Identity Security)' : ' (it comes with Machine Identity Security)'}. Choose sources on "All in one list" to look for service accounts on them.`);
+    } else {
+      notes.push(`This tenant has no machine account list in ISC, so the accounts of ${sources.length ? 'the chosen sources' : 'every source'} were read and the ones ISC flags as machine accounts are listed. Last-used dates are not known this way.`);
+      let seen = 0;
+      for (const filters of sources.length ? sources.map((x) => `sourceId eq ${JSON.stringify(x)}`) : [undefined]) {
+        for await (const a of pageList(t, '/accounts/v1', filters ? { filters } : {}, { max: 1_000_000 })) {
+          if (++seen % 5000 === 0) o.onProgress?.(`Reading accounts... ${seen.toLocaleString('en-US')}`);
+          if (a['isMachine'] !== true) continue;
+          const ow = obj(a['ownerIdentity']);
+          raw.push({ account: String(a['name'] ?? a['nativeIdentity'] ?? a['id']), source: str(a['sourceName']) ?? refName(a['source']) ?? '?', owner: refName(ow), ownerId: str(ow['id']), enabled: a['disabled'] !== true, hasAccess: typeof a['hasEntitlements'] === 'boolean' ? (a['hasEntitlements'] as boolean) : null });
+        }
+      }
     }
   }
   const people = await peopleById(t, raw.map((r) => r.ownerId ?? '').filter(Boolean), o.onProgress);
@@ -249,7 +259,7 @@ export async function serviceAccounts(t: Transport, o: { now?: Date; unusedDays?
     }
   }
   rows.sort((a, b) => b.findings.length - a.findings.length || Number(b.enabled) - Number(a.enabled) || a.account.localeCompare(b.account));
-  if (!rows.length) notes.push('ISC lists no machine accounts. Machine account classification is set per source (Machine Accounts section of the source).');
+  if (!rows.length && from === 'machine-accounts') notes.push('ISC lists no machine accounts. Machine account classification is set per source (Machine Accounts section of the source).');
   return {
     from,
     rows,

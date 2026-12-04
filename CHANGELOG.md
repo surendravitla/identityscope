@@ -2,6 +2,22 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.29.1
+
+Non-human identities on tenants without Machine Identity Security.
+
+- **Only the chosen sources are read.** On a tenant without ISC's machine account list, the page
+  read the accounts of every source to find the ones ISC flags as machine accounts, even when one
+  source was chosen. It now reads the chosen sources only, and nothing when none is chosen. The
+  accounts ISC flags on those sources join the list as classified.
+- **How a word has to sit in a name is a choice**: a separate part of the name (svc_backup, and
+  now also svcBackup), also at the start or end (svcbackup, backupsvc; the default), or anywhere.
+  The looser two apply to words of three letters or more.
+- **The table per source shows how many accounts were read**, and an empty "Named like one" list
+  says how many were read and what to change.
+- **Notes are plain lines, not yellow boxes**, and say what the tenant has in plain words; the
+  raw error text is gone and a tenant without machine account discovery gets no note about it.
+
 ## 0.29.0
 
 A new layout, a set of new pages and a Developer toolkit. Still read-only. One read scope is new
