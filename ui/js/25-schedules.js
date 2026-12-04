@@ -23,7 +23,7 @@
     if (state.editing) {
       box.appendChild(jobForm(state.editing));
       if (!sd.email) {
-        box.appendChild(el('div', { className: 'note', text: 'To send this report by email, fill in the email server once (below). For Teams or Slack only, you can skip it.' }));
+        box.appendChild(note('To send this report by email, fill in the email server once (below). For Teams or Slack only, you can skip it.'));
         box.appendChild(emailCard(true));
       }
       return;

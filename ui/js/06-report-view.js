@@ -155,14 +155,26 @@
       el('span', { className: 'spacer', style: 'flex:1' }),
       r.total ? quick : null,
       dl('xlsx', 'Excel', true), dl('csv', 'CSV'), dl('html', 'HTML')));
-    r.warnings.forEach(function (x) { card.appendChild(el('div', { className: 'note', text: x })); });
-    if (r.total > r.shown) card.appendChild(el('div', { className: 'note', text: 'Showing the first ' + fmtNum(r.shown) + ' rows here. Downloads contain all ' + fmtNum(r.total) + '.' }));
+    r.warnings.forEach(function (x) { card.appendChild(note(x)); });
+    if (r.total > r.shown) card.appendChild(note('Showing the first ' + fmtNum(r.shown) + ' rows here. Downloads contain all ' + fmtNum(r.total) + '.'));
     out.appendChild(card);
     if (!r.total) { card.appendChild(el('div', { className: 'empty' }, el('b', { text: 'No rows' }), 'Nothing in the tenant matches this report. That can be good news.')); return; }
     var chart = accountSplitChart(r);
-    if (chart) card.appendChild(chart);
+    // Accounts per source: this run as bars, or the runs kept on this computer as a trend.
+    if (chart) {
+      state.splitView = state.splitView || 'now';
+      card.appendChild(el('div', { className: 'bar', style: 'margin-top:12px' }, el('div', { className: 'sgs' }, [['now', 'This run'], ['time', 'Over time']].map(function (k) {
+        return el('button', { className: 'sg' + (state.splitView === k[0] ? ' on' : ''), onclick: function () { state.splitView = k[0]; if (k[0] === 'time' && state.trend) state.trend.loaded = false; renderResult(); } }, k[1]);
+      })), state.splitView === 'now' ? el('span', { className: 'muted small', text: 'Click a number in the table to see the accounts behind it.' }) : null));
+      if (state.splitView === 'time') { card.appendChild(sourceTrend(state, renderResult)); return; }
+      card.appendChild(chart);
+    }
     var tableBox = el('div', { className: 'table-wrap' });
     card.appendChild(tableBox);
+    // Which accounts stand behind each number of the accounts-per-source report.
+    var BEHIND = { Accounts: {}, Correlated: { uncorrelated: false }, Uncorrelated: { uncorrelated: true }, Active: { disabled: false }, Disabled: { disabled: true }, 'Uncorrelated and active': { uncorrelated: true, disabled: false }, 'Uncorrelated and disabled': { uncorrelated: true, disabled: true } };
+    var srcIdCol = -1, srcNameCol = -1;
+    r.columns.forEach(function (c, i) { if (c.label === 'Source ID') srcIdCol = i; if (c.label === 'Source') srcNameCol = i; });
     function drawTable() {
       var q = (state.quick || '').toLowerCase();
       var rows = r.rows.filter(function (row) { return !q || row.some(function (v) { return cellText(v).toLowerCase().indexOf(q) >= 0; }); });
@@ -182,7 +194,9 @@
             col.label, state.sortCol === i ? el('span', { className: 'arrow', text: state.sortDir > 0 ? '▲' : '▼' }) : null);
         }))),
         el('tbody', {}, rows.map(function (row) {
-          return el('tr', {}, row.map(function (v) {
+          return el('tr', {}, row.map(function (v, ci) {
+            var behind = chart && typeof v === 'number' && v > 0 ? BEHIND[r.columns[ci].label] : null;
+            if (behind && srcIdCol >= 0) return el('td', { className: 'num' }, el('button', { className: 'btn link', style: 'padding:0', title: 'Show these accounts', text: fmtNum(v), onclick: function () { openAccounts(String(row[srcIdCol]), String(row[srcNameCol]), behind, r.columns[ci].label.toLowerCase() + (r.columns[ci].label === 'Accounts' ? '' : ' accounts')); } }));
             if (typeof v === 'boolean') return el('td', {}, el('span', { className: v ? 'yes' : 'no', text: v ? 'Yes' : 'No' }));
             return el('td', { className: typeof v === 'number' ? 'num' : v === null || v === '' ? 'empty-cell' : '', text: v === null || v === '' ? '—' : cellText(v) });
           }));

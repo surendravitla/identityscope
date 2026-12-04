@@ -68,7 +68,7 @@
     about.appendChild(el('div', { className: 'grid', style: 'grid-template-columns:1fr 2fr' },
       el('label', { className: 'field' }, el('span', { className: 'lbl', text: 'Name' }), nameIn),
       el('label', { className: 'field' }, el('span', { className: 'lbl', text: 'Description' }), descIn)));
-    if (!c.custom) about.appendChild(el('div', { className: 'note', text: 'This is a ready-made report. Your changes are saved as your own copy under "My reports".' }));
+    if (!c.custom) about.appendChild(note('This is a ready-made report. Your changes are saved as your own copy under "My reports".'));
     w.appendChild(about);
 
     // 1. data
@@ -81,10 +81,10 @@
         applyTemplate(d, t); changed(); renderMain();
       } }, catIcon({ people: 'Identities', apps: 'Application owners', layers: 'Access model', db: 'Hygiene', pulse: 'Operations', inbox: 'Requests', cert: 'Certifications' }[t.icon]), el('div', {}, el('b', { text: t.label }), el('span', { text: t.desc })));
     })));
-    if (!tpl) data.appendChild(el('div', { className: 'note', text: 'This report reads ' + ds.label.toLowerCase() + (d.expand ? ', one row per item of ' + d.expand.path : '') + '. Pick a tile to start over with another kind of row.' }));
-    if (disc.error) data.appendChild(el('div', { className: 'note', text: 'Could not read a sample from your tenant, so only the standard fields are offered. ' + disc.error }));
+    if (!tpl) data.appendChild(note('This report reads ' + ds.label.toLowerCase() + (d.expand ? ', one row per item of ' + d.expand.path : '') + '. Pick a tile to start over with another kind of row.'));
+    if (disc.error) data.appendChild(note('Could not read a sample from your tenant, so only the standard fields are offered. ' + disc.error));
     if (d.where || (d.expand && d.expand.where) || (d.joins && d.joins.length)) {
-      data.appendChild(el('div', { className: 'note', text: 'This report also has built-in rules and lookups. They are kept as they are; see the YAML tab.' }));
+      data.appendChild(note('This report also has built-in rules and lookups. They are kept as they are; see the YAML tab.'));
     }
     w.appendChild(data);
 
@@ -324,7 +324,7 @@
           el('button', { className: 'btn icon ghost', title: 'Move down', disabled: i === d.columns.length - 1, onclick: function () { move(1); } }, icon('down')),
           el('button', { className: 'btn icon ghost', title: 'Remove', onclick: function () { d.columns.splice(i, 1); changed(); renderMain(); } }, icon('x')))));
     });
-    if (!d.columns.length) cc.appendChild(el('div', { className: 'note', text: 'Add at least one column.' }));
+    if (!d.columns.length) cc.appendChild(note('Add at least one column.'));
     var addSel = fieldSelect(d, '', function (v) {
       if (!v) return;
       var inf = fieldInfo(d, v);

@@ -37,7 +37,7 @@
   function lgFilter(H) { return { level: H.level, source: H.source || undefined, text: H.text || undefined, from: H.from || undefined, to: H.to || undefined }; }
   function lgCcg(w, H, desc) {
     w.appendChild(el('p', { className: 'muted', style: 'margin:0 0 10px', text: desc }));
-    w.appendChild(el('div', { className: 'note', text: 'ISC has no way to hand out ccg.log, so IdentityScope reads a copy: copy the file from the Virtual Appliance (/home/sailpoint/log/ccg.log) to this computer or a shared folder once, then give its path here or choose the file. A folder reads every log file in it, rotated and .gz files included.' }));
+    w.appendChild(note('ISC has no way to hand out ccg.log, so IdentityScope reads a copy: copy the file from the Virtual Appliance (/home/sailpoint/log/ccg.log) to this computer or a shared folder once, then give its path here or choose the file. A folder reads every log file in it, rotated and .gz files included.'));
     var path = el('input', { className: 'input', value: H.path || '', placeholder: 'C:\\logs\\ccg.log   or   /home/me/va-logs', style: 'min-width:320px;flex:1', 'aria-label': 'Path of ccg.log or its folder on this computer' });
     path.addEventListener('input', function () { H.path = path.value; });
     var picker = el('input', { type: 'file', className: 'hidden', 'aria-label': 'Choose a log file', accept: '.log,.txt,.json,.jsonl,.gz,*/*' });
@@ -79,7 +79,7 @@
     if (H.error) { w.appendChild(el('div', { className: 'error', text: H.error })); return; }
     if (!H.data) return;
     var d = H.data, T = d.totals;
-    (d.notes || []).forEach(function (n) { w.appendChild(el('div', { className: 'note', text: n })); });
+    (d.notes || []).forEach(function (n) { w.appendChild(note(n)); });
     w.appendChild(el('div', { className: 'bigstats' }, stat(T.lines, 'lines in the file'), stat(T.matched, 'lines kept by the filter'), stat(T.errors, 'errors', 'lose'), stat(T.warnings, 'warnings', 'lose'), stat(T.groups, 'different errors and warnings'), stat(d.bySource.length, 'sources')));
     if (T.first) w.appendChild(el('p', { className: 'muted small', style: 'margin:-4px 0 12px', text: 'From ' + when16(T.first) + ' to ' + when16(T.last) + ' (times as written in the log, UTC). ' + (d.files || []).length + ' file' + ((d.files || []).length === 1 ? '' : 's') + ' read.' }));
     if (d.byHour.length > 1) {

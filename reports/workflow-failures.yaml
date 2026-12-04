@@ -1,0 +1,33 @@
+id: workflow-failures
+name: Failed workflow runs (daily)
+description: >-
+  Runs of enabled workflows that failed in the last days, with the step that failed. A failed run
+  is left out when a later run of the same workflow for the same identity (or the same input)
+  completed; choose "everything" to list those too. "No later run" means nothing has retried it.
+  ISC does not mark retries, so the match is IdentityScope's own.
+category: Operations
+tags: [operations, daily, workflows]
+params:
+  days:
+    type: number
+    description: In the last how many days
+    default: 1
+  show:
+    type: string
+    description: What to list
+    default: not yet succeeded
+    options: [not yet succeeded, everything]
+from:
+  dataset: workflowFailures
+  filter:
+    - "created ge ${daysAgo:days}"
+    - "show eq ${show}"
+columns:
+  - { field: run.workflow, label: Workflow }
+  - { field: run.started, label: Started, format: datetime }
+  - { field: run.subject, label: For }
+  - { field: run.step, label: Failed step }
+  - { field: run.result, label: Result }
+  - { field: run.later, label: Later run }
+  - { field: run.id, label: Run ID }
+sort: [run.workflow, -run.started]

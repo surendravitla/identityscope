@@ -9,7 +9,7 @@
     if (H.error) { w.appendChild(el('div', { className: 'error', text: H.error })); return true; }
     return !H.data;
   }
-  function xNotes(w, d) { (d.notes || []).forEach(function (n) { w.appendChild(el('div', { className: 'note', text: n })); }); }
+  function xNotes(w, d) { (d.notes || []).forEach(function (n) { w.appendChild(note(n)); }); }
   function xStats(list) {
     return el('div', { className: 'bigstats' }, list.map(function (s) { return el('div', { className: 'bigstat' + (s[2] ? ' ' + s[2] : '') }, el('b', { text: typeof s[0] === 'number' ? fmtNum(s[0]) : String(s[0]) }), el('span', { text: s[1] })); }));
   }
@@ -312,6 +312,7 @@
         return [l.type, l.name, l.source || '', l.size === null ? '' : fmtNum(l.size) + ' ' + l.sizeUnit, l.attention.length ? el('span', { className: 'neg', text: l.attention.join('; ') }) : ''];
       }))));
     }
+    draw();
     w.appendChild(section('Owners', owners.length, el('div', {}, f, box)));
     draw();
   };

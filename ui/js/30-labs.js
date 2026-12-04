@@ -35,7 +35,7 @@
   function renderTransformLab(w) {
     var L = labState().t, rr = renderBuild;
     labLoadTenant(L, '/api/lab/transforms', rr);
-    w.appendChild(el('div', { className: 'note', text: 'Runs the transform on this computer, nothing is saved to ISC. Pick one of your transforms or identity profile mappings, or paste a draft. Velocity, dates and lookups work the way SailPoint documents them; anything only ISC can know (custom rules, uniqueness) is marked.' }));
+    w.appendChild(note('Runs the transform on this computer, nothing is saved to ISC. Pick one of your transforms or identity profile mappings, or paste a draft. Velocity, dates and lookups work the way SailPoint documents them; anything only ISC can know (custom rules, uniqueness) is marked.'));
     var pick = el('select', { className: 'input', style: 'max-width:420px', 'aria-label': 'Start from' }, el('option', { value: '', text: L.listError ? 'Could not read transforms' : L.list ? 'Start from one of yours...' : 'Reading your transforms...' }));
     if (L.list) {
       var g1 = el('optgroup', { label: 'Identity profile mappings' });
@@ -172,7 +172,7 @@
     if (H.error) body.appendChild(el('div', { className: 'error', text: H.error }));
     if (H.data) {
       var d = H.data, S = d.summary;
-      (d.notes || []).forEach(function (n) { body.appendChild(el('div', { className: 'note', text: n })); });
+      (d.notes || []).forEach(function (n) { body.appendChild(note(n)); });
       body.appendChild(el('div', { className: 'bigstats' }, d.attribute ? stat(S.same, 'same as ISC') : null, d.attribute ? stat(S.different, 'different from ISC', 'lose') : null, stat(S.empty, 'no value'), stat(S.errors, 'errors', 'lose'), stat(S.iscOnly + S.random, 'only ISC can say'), stat(d.people, 'identities')));
       if (d.distinct.length) body.appendChild(el('p', { className: 'muted small', text: 'Most common results: ' + d.distinct.slice(0, 8).map(function (x) { return (x.value || '(empty)') + ' × ' + x.people; }).join(', ') }));
       var show = d.attribute ? d.rows.slice().sort(function (a, b) { return (a.same === false ? 0 : 1) - (b.same === false ? 0 : 1); }) : d.rows;
@@ -187,8 +187,8 @@
   function renderWorkflowLab(w) {
     var L = labState().w, rr = renderBuild;
     labLoadTenant(L, '/api/lab/workflows', rr);
-    w.appendChild(el('div', { className: 'note', text: 'Walks a workflow step by step on this computer with a trigger you give it: which branch each condition takes, what each variable becomes and what each action would send. Nothing is called, so the workflow does not need to be disabled. Secrets are never shown.' }));
-    w.appendChild(el('div', { className: 'note', text: 'The lab never starts a workflow, so it creates no run in ISC and you will not find one there. To see a new real run, press Test in ISC\u2019s workflow builder, then press Latest runs from ISC below.' }));
+    w.appendChild(note('Walks a workflow step by step on this computer with a trigger you give it: which branch each condition takes, what each variable becomes and what each action would send. Nothing is called, so the workflow does not need to be disabled. Secrets are never shown.'));
+    w.appendChild(note('The lab never starts a workflow, so it creates no run in ISC and you will not find one there. To see a new real run, press Test in ISC\u2019s workflow builder, then press Latest runs from ISC below.'));
     var pick = el('select', { className: 'input', style: 'max-width:420px', 'aria-label': 'Workflow' }, el('option', { value: '', text: L.listError ? 'Could not read workflows' : L.list ? 'Pick one of your workflows...' : 'Reading your workflows...' }));
     (L.list || []).forEach(function (x) { pick.appendChild(el('option', { value: x.id, text: x.name + (x.enabled ? '' : ' (disabled)') })); });
     pick.value = L.pick;
@@ -230,7 +230,7 @@
     if (R) {
       var tone = R.outcome === 'success' ? 'ok' : 'bad';
       w.appendChild(el('div', { className: 'banner ' + tone }, el('b', { text: 'Ends in ' + R.outcome + (R.endStep ? ' at "' + R.endStep + '"' : '') }), el('span', { text: R.path.join(' → ') })));
-      R.warnings.forEach(function (x) { w.appendChild(el('div', { className: 'note', text: x })); });
+      R.warnings.forEach(function (x) { w.appendChild(note(x)); });
       if (R.failure) w.appendChild(el('div', { className: 'error', text: R.failure }));
       // Same cards as a real run, so a simulated step and a recorded one read alike.
       w.appendChild(section('Steps', R.steps.length, el('div', {}, R.steps.map(function (st, i) {
@@ -282,7 +282,7 @@
     if (d && !H.busy) {
       var run = d.run;
       if (!d.runs.length) body.appendChild(el('div', { className: 'empty', text: 'ISC lists no runs for this workflow.' }));
-      else if (run.missing) body.appendChild(el('div', { className: 'note', text: run.missing }));
+      else if (run.missing) body.appendChild(note(run.missing));
       else {
         var sim = run.sim, cmp = run.compared;
         var failedAt = -1; run.steps.forEach(function (s, i) { if (s.error && failedAt < 0) failedAt = i; });
@@ -301,7 +301,7 @@
         });
         if (H.view === 'real' || !sim) {
           body.appendChild(realCol);
-          if (!sim && H.view !== 'real') body.appendChild(el('div', { className: 'note', text: run.noDefinition ? 'The history holds no definition for this run, so there is nothing to walk through here. Pick the workflow above and choose With my edits to use its current definition.' : 'ISC recorded no trigger input for this run, so the lab cannot walk through it.' }));
+          if (!sim && H.view !== 'real') body.appendChild(note(run.noDefinition ? 'The history holds no definition for this run, so there is nothing to walk through here. Pick the workflow above and choose With my edits to use its current definition.' : 'ISC recorded no trigger input for this run, so the lab cannot walk through it.'));
         } else {
           var realBy = {}; run.steps.forEach(function (s) { realBy[s.step] = s; });
           var simCol = el('div', {}, el('h4', { style: 'margin:0 0 8px', text: run.usedDraft ? 'The lab’s walk with your edits' : 'The lab’s walk, same trigger input' }));
@@ -319,7 +319,7 @@
               mark ? el('div', { style: 'margin-top:6px' }, pill(mark[0], mark[1] === 'warn' ? 'keep-other' : mark[1])) : null,
               s.warning ? el('div', { style: 'margin-top:6px' }, pill(s.warning, 'lose')) : null]));
           });
-          (sim.warnings || []).forEach(function (x) { simCol.appendChild(el('div', { className: 'note', text: x })); });
+          (sim.warnings || []).forEach(function (x) { simCol.appendChild(note(x)); });
           body.appendChild(el('div', { className: 'wfcols' }, realCol, simCol));
         }
       }
@@ -344,7 +344,7 @@
     if (H.error) body.appendChild(el('div', { className: 'error', text: H.error }));
     if (H.data) {
       var d = H.data;
-      (d.notes || []).forEach(function (n) { body.appendChild(el('div', { className: 'note', text: n })); });
+      (d.notes || []).forEach(function (n) { body.appendChild(note(n)); });
       body.appendChild(el('div', { className: 'bigstats' }, stat(d.same, d.draft ? 'would take the same path' : 'same path as ISC'), stat(d.total - d.same, d.draft ? 'would take a different path' : 'different from ISC', 'lose'), stat(d.total, 'runs replayed')));
       body.appendChild(filteredTable(H, d.results, ['Started', 'Status in ISC', 'Path in ISC', d.draft ? 'Path with your edits' : 'Simulated path', 'Result'], function (x) {
         return [x.started ? x.started.slice(0, 16).replace('T', ' ') : null, x.status || null, x.realPath.join(' → '), x.simPath.join(' → '), x.same ? pill('same', 'gain') : pill(x.noTrigger ? 'no trigger recorded' : 'different at step ' + ((x.divergence && x.divergence.index + 1) || '?'), 'lose')];
@@ -362,7 +362,7 @@
     if (H.error) { w.appendChild(el('div', { className: 'error', text: H.error })); return; }
     if (!H.data) return;
     var d = H.data, T = d.totals;
-    (d.notes || []).forEach(function (n) { w.appendChild(el('div', { className: 'note', text: n })); });
+    (d.notes || []).forEach(function (n) { w.appendChild(note(n)); });
     w.appendChild(el('div', { className: 'bigstats' }, stat(T.inline, 'secrets typed into a step or source', 'lose'), stat(T.otherTenant, 'calls to another ISC tenant', T.otherTenant ? 'lose' : undefined), stat(T.thisTenantByName, 'call this tenant by its name (break when promoted)', T.thisTenantByName ? 'lose' : undefined), stat(T.parameterStorage, 'use Parameter Storage'), stat(T.workflowSteps, 'workflow steps with a connection'), stat(T.sources, 'sources with a connection')));
     w.appendChild(section('By credential', d.groups.length, simpleTable(['Target', 'Client ID or user', 'Uses', 'Workflows', 'Sources', 'Secret typed in'], d.groups.map(function (g) {
       return [g.target || '—', g.clientId || g.user || '—', g.uses, g.workflows, g.sources, g.inline ? pill(String(g.inline), 'lose') : 0];

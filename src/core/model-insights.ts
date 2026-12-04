@@ -12,6 +12,7 @@
  */
 import { peopleById } from './operations-watch.js';
 import { pageList, pageSearch, type Transport } from './transport.js';
+import { plainReason } from './plain.js';
 
 const DAY = 86_400_000;
 const str = (v: unknown) => (typeof v === 'string' && v.trim() !== '' ? v : undefined);
@@ -20,7 +21,7 @@ const arr = (v: unknown) => (Array.isArray(v) ? (v as unknown[]) : []);
 const refName = (v: unknown) => str(obj(v)['displayName']) ?? str(obj(v)['name']);
 const ymd = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const LEFT = /inactive|terminat|disabled|leaver|deleted/i;
-const reason = (e: unknown) => ((e as { status?: number }).status === 403 ? 'no permission' : String((e as Error).message ?? e).split('\n')[0]);
+const reason = plainReason;
 const isActive = (d: Record<string, unknown>) => d['inactive'] !== true && !LEFT.test(String(obj(d['attributes'])['cloudLifecycleState'] ?? ''));
 
 // ------------------------------------------------------------ access outside the model

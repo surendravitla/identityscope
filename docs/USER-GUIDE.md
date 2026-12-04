@@ -280,6 +280,8 @@ Service accounts, machine accounts, API clients and personal access tokens in on
   - "Compared with ISC" shows, per source, ISC's machine account list beside the accounts ISC flags as machine. They should be the same.
   - Only the accounts of the sources you choose are read.
   - "A word counts when it is" sets how strict the name match is: a separate part (svc_backup, svcBackup), also the start or end (svcbackup), or anywhere.
+  - For accounts found by name, the last sign-in comes from an attribute of the account (per source, under "Where the last sign-in comes from"). Active Directory updates it only every 9 to 14 days.
+  - Your words and settings are remembered on this computer, per tenant.
   - A name match is a guess; treat that group as a list to review.
 - **What to do next:**
   - Classify the accounts that are machine accounts in ISC, so they get an owner there.
@@ -1538,7 +1540,7 @@ NERM users who can still sign in although their ISC identity has left.
 
 ## Ready-made reports
 
-48 reports under **Reports**. To run one: pick it in the list, fill in its options, press **Preview** (first 500 records) or **Run report** (everything), then download. Any of them can be scheduled under **Schedules** and sent to active ISC identities. You can also build your own with **New report**.
+49 reports under **Reports**. To run one: pick it in the list, fill in its options, press **Preview** (first 500 records) or **Run report** (everything), then download. Any of them can be scheduled under **Schedules** and sent to active ISC identities. You can also build your own with **New report**.
 
 ### Access model
 
@@ -1622,7 +1624,8 @@ NERM users who can still sign in although their ISC identity has left.
 | All audit events in the last days | Everything ISC recorded in the last few days. Use "Count by" to see the busiest event types, or narrow it to identities or event names. | In the last how many days (default 1); Only events about this identity or object (name, optional) |
 | Failed aggregations (daily) | Account and entitlement aggregations that failed in the last days, by source, with the details ISC recorded. A failed aggregation means ISC is working with old data for that source. | In the last how many days (default 1) |
 | Failed audit events in the last days | Audit events that failed in the last few days (provisioning, access, source operations), with who or what they were about. A daily look at this catches stuck joiners and leavers early. | In the last how many days (default 1) |
-| Provisioning errors (daily) | Account changes ISC tried to make in the last days that ended with an error (create, modify, enable, disable, delete), with the error text. Run it every morning or schedule it. | In the last how many days (default 1) |
+| Failed workflow runs (daily) | Runs of enabled workflows that failed in the last days, with the step that failed. A failed run is left out when a later run of the same workflow for the same identity (or the same input) completed; choose "everything" to list those too. "No later run" means nothing has retried it. ISC does not mark retries, so the match is IdentityScope's own. | In the last how many days (default 1); What to list (default not yet succeeded) |
+| Provisioning errors (daily) | Account changes ISC tried to make in the last days that ended with an error, one row per item (an attribute change, or the account itself), with the error text. A failure is left out when the same change for the same identity, source and item went through on a later try; choose "everything" to list those too. ISC does not mark retries, so the match is IdentityScope's own. Run it every morning or schedule it. | In the last how many days (default 1); What to list (default not yet succeeded) |
 | Provisioning errors grouped by cause | The provisioning errors of the last days collapsed into their causes: names, emails, IDs and numbers are removed from each message, so 200 errors about 200 identities show as the few problems behind them. Fix the top line first. | In the last how many days (default 1) |
 
 ### Requests

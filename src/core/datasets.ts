@@ -1,6 +1,8 @@
 import { errorItems } from './patterns.js';
 import { pageList, pageSearch, type Transport } from './transport.js';
 import type { DatasetName, SourceSpec } from './types.js';
+import { provisioningRetries, workflowRetries } from './retries.js';
+import { workflowsOverview } from './tenant.js';
 
 export interface FieldInfo {
   path: string;
@@ -417,6 +419,48 @@ export const DATASETS: Record<DatasetName, DatasetInfo> = {
       f('countedBy', 'How active and disabled were counted'),
     ],
   },
+  provisioningRetries: {
+    name: 'provisioningRetries',
+    label: 'Provisioning errors with retries',
+    description:
+      'Account changes that ended with an error, one row per item, and whether the same change for the same identity, ' +
+      'source and item went through on a later try. Filter: created ge <date>, and show eq everything to include the ones that succeeded later.',
+    alias: 'change',
+    kind: 'composite',
+    scopes: ['sp:search:read'],
+    hint: 'created ge ${daysAgo:1}',
+    fields: [
+      f('first', 'First failed', 'date'),
+      f('action', 'Action'),
+      f('person', 'For'),
+      f('source', 'Source'),
+      f('item', 'Item'),
+      f('error', 'Error'),
+      f('result', 'Result (Still failing, Part succeeded, Succeeded later)'),
+      f('tries', 'Tries', 'number'),
+      f('note', 'Tries in words'),
+    ],
+  },
+  workflowFailures: {
+    name: 'workflowFailures',
+    label: 'Failed workflow runs with retries',
+    description:
+      'Failed runs of enabled workflows, and whether a later run of the same workflow for the same identity (or the same input) completed. ' +
+      'Filter: created ge <date>, and show eq everything to include the ones that succeeded later.',
+    alias: 'run',
+    kind: 'composite',
+    scopes: ['sp:workflow:read', 'sp:workflow-execution:read'],
+    hint: 'created ge ${daysAgo:1}',
+    fields: [
+      f('workflow', 'Workflow'),
+      f('started', 'Started', 'date'),
+      f('subject', 'For'),
+      f('step', 'Failed step'),
+      f('result', 'Result (Still failing, Succeeded later, No later run, Not checked)'),
+      f('later', 'Later run'),
+      f('id', 'Run ID'),
+    ],
+  },
   accessRequests: {
     name: 'accessRequests',
     label: 'Access requests',
@@ -554,6 +598,37 @@ export async function* fetchDataset(spec: SourceSpec, ctx: FetchContext): AsyncG
       count++;
       tick();
       yield name === 'identityProfiles' ? { ...doc, mappings: profileMappings(doc) } : doc;
+    }
+    done();
+    return;
+  }
+  if (name === 'provisioningRetries' || name === 'workflowFailures') {
+    // The query carries the start date and whether to include what succeeded later.
+    const q = asText(spec.filter) ?? '';
+    const since = new Date(/created\)?\s*ge\s*\(?"?(\d{4}-\d{2}-\d{2})/.exec(q)?.[1] ?? Date.now() - 86_400_000);
+    const everything = /show\s+eq\s+"?everything/i.test(q);
+    const now = new Date();
+    if (name === 'provisioningRetries') {
+      const r = await provisioningRetries(ctx.transport, { now, since });
+      for (const row of r.rows) {
+        if (!everything && row.result === 'Succeeded later') continue;
+        count++;
+        tick();
+        yield { ...row };
+      }
+      if (!everything && r.totals.later) ctx.onWarning?.(`${r.totals.later} more failed and succeeded on a later try; they are left out. Choose "everything" to list them.`);
+    } else {
+      const days = Math.max(1, Math.ceil((now.getTime() - since.getTime()) / 86_400_000));
+      const w = await workflowsOverview(ctx.transport, now, days);
+      const r = await workflowRetries(ctx.transport, w.failed, w.runs);
+      for (const row of r.rows) {
+        if (!everything && row.result === 'Succeeded later') continue;
+        count++;
+        tick();
+        yield { ...row };
+      }
+      if (!everything && r.totals.later) ctx.onWarning?.(`${r.totals.later} more failed and succeeded on a later run; they are left out. Choose "everything" to list them.`);
+      for (const n of [...w.notes, ...r.notes.filter((x) => /not checked/.test(x))]) ctx.onWarning?.(n);
     }
     done();
     return;

@@ -20,6 +20,8 @@ export type DatasetName =
   | 'campaigns'
   | 'certificationItems'
   | 'sourceAccountCounts'
+  | 'provisioningRetries'
+  | 'workflowFailures'
   | 'accessRequests';
 
 export type Operator =

@@ -156,9 +156,16 @@ describe('built-in reports against a simulated tenant', () => {
 
   it('daily provisioning and aggregation failures', async () => {
     const p = await run('provisioning-errors', { days: 1 });
-    assert.deepEqual(col(p, 'For'), ['Eve Ward', 'Alice Ng', 'Bob Stone'], 'newest first');
-    assert.deepEqual(col(p, 'Errors'), ['Duplicate username eve@sf.example.com', 'Duplicate username alice@sf.example.com', 'Connection timed out']);
-    assert.equal((await run('provisioning-errors', { days: 7 })).rows.length, 4);
+    // One row per item, without the item that went through on a later try.
+    assert.deepEqual(col(p, 'For'), ['Bob Stone', 'Eve Ward', 'Alice Ng']);
+    assert.deepEqual(col(p, 'Result'), ['Part succeeded', 'Still failing', 'Still failing']);
+    assert.deepEqual(col(p, 'Error'), ['Connection timed out', 'Duplicate username eve@sf.example.com', 'Duplicate username alice@sf.example.com']);
+    assert.match(p.warnings.join(' '), /1 more failed and succeeded on a later try/);
+    const all = await run('provisioning-errors', { days: 1, show: 'everything' });
+    assert.deepEqual(col(all, 'Result'), ['Part succeeded', 'Still failing', 'Still failing', 'Succeeded later']);
+    assert.equal((await run('provisioning-errors', { days: 7 })).rows.length, 4, 'the failure of four days ago was never retried');
+    const wf = await run('workflow-failures', { days: 1 });
+    assert.deepEqual(wf.rows.map((x) => [x[0], x[2], x[3], x[4]]), [['Leaver notification', 'dana', 'HTTP Request', 'No later run']]);
     const causes = await run('provisioning-error-causes', { days: 7 });
     assert.deepEqual(causes.rows, [
       ['Duplicate username <email>', 'Salesforce', 'Create Account', 2],

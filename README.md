@@ -30,7 +30,7 @@ It has four parts that share one engine:
 | Part | For | What it does |
 | --- | --- | --- |
 | Report screen (`identityscope ui`, or double-click `launcher/IdentityScope.cmd` on Windows) | Everyone | Connect, pick a report, run it, see the table, download Excel/CSV/HTML, design your own, health check |
-| Report library | Everyone | 48 ready-made reports |
+| Report library | Everyone | 49 ready-made reports |
 | `identityscope` command line and scheduler | Admins, ops | Run reports, save files, email them or post to Teams or Slack on a schedule (Docker, cron, GitHub Actions) |
 | Report Builder in the SailPoint UI Development Kit | Admins, auditors | Pick or design a report on screen, preview it, export it |
 
@@ -129,7 +129,12 @@ What the newer pages do:
   number. On a tenant without Machine Identity Security the name group is the main list. A name
   match is a guess. Only the accounts of the chosen sources are read. A word can be required as a
   separate part of the name (svc_backup, svcBackup), accepted at the start or end too (svcbackup,
-  the default), or anywhere in the name.
+  the default), or anywhere in the name. For accounts found by name the **last sign-in** is read
+  from an attribute of the account itself (for Active Directory, lastLogonTimestamp); the page
+  proposes the attribute most accounts have a date in, per source, and marks enabled accounts with
+  no sign-in for 90 days (changeable) or none at all. Active Directory updates that attribute only
+  every 9 to 14 days. The words, the match setting and the chosen attributes are remembered on
+  this computer, per tenant.
 - **Role or access** (Investigate): why an identity is in a role or not, rule by rule; and what
   depends on a role or access profile (identities, roles, lifecycle states, separation-of-duties
   policies, open requests) before you change or remove it.
@@ -659,7 +664,7 @@ several); on the command line give IDs, for example `--param sources=2c91...,2c9
 | | `recent-leavers` | Who became a leaver in the last N days, and how much access is left? |
 | | `logon-after-leaving` | Which accounts signed in within the last N days although their identity is inactive (left, terminated or on long leave)? |
 | Hygiene | `uncorrelated-accounts` | Which accounts are not linked to any identity? (pick sources to read only those) |
-| | `accounts-by-source` | Per source: accounts, correlated, uncorrelated, active, disabled, and uncorrelated accounts that are still active, with a bar chart. Totals come from ISC; active and disabled too where ISC gives them, otherwise the source's accounts are read |
+| | `accounts-by-source` | Per source: accounts, correlated, uncorrelated, active, disabled, and uncorrelated accounts that are still active, with a bar chart. Click a number on the screen to list the accounts behind it. "Over time" shows the trend from earlier runs: each full run keeps its counts (numbers only) on this computer for 400 days. Totals come from ISC; active and disabled too where ISC gives them, otherwise the source's accounts are read |
 | | `machine-accounts` | Service and machine accounts, linked or not |
 | | `old-passwords` | Accounts of active identities with a password older than N days |
 | | `last-logon-by-source` | Every account on the sources you pick with its last logon date (Active Directory `lastLogonTimestamp`), days since, and the identity's lifecycle state |
@@ -673,7 +678,8 @@ several); on the command line give IDs, for example `--param sources=2c91...,2c9
 | Application owners | `application-accounts`, `application-entitlements` | Everyone with an account / entitlement on the sources you pick |
 | Certifications | `certification-decisions`, `campaign-progress`, `pending-reviews-by-reviewer` | Decisions, progress against deadlines, and open items per reviewer |
 | Requests | `stuck-access-requests`, `recent-access-requests` | Requests still running after N days; everything requested in the last N days |
-| Operations | `provisioning-errors` | Account changes that failed today (or in the last N days), with the error text |
+| Operations | `provisioning-errors` | Account changes that failed today (or in the last N days), one row per item, with the error text. Failures where the same change went through on a later try are left out unless you choose "everything" |
+| | `workflow-failures` | Failed runs of enabled workflows, with the step that failed; runs followed by a completed run for the same identity are left out unless you choose "everything" |
 | | `aggregation-failures`, `aggregation-history` | Failed aggregations today; aggregations per source and their outcome |
 | | `provisioning-error-causes` | The same errors grouped by cause, with names and IDs removed |
 | | `provisioning-failures`, `recent-activity` | Failed audit events and all audit events in the last N days |

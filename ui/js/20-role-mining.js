@@ -21,7 +21,7 @@
     if (M.error) { w.appendChild(el('div', { className: 'error', text: M.error })); return; }
     var d = M.data;
     if (!d) return;
-    d.notes.forEach(function (n) { w.appendChild(el('div', { className: 'note', text: n })); });
+    d.notes.forEach(function (n) { w.appendChild(note(n)); });
     var fresh = d.candidates.filter(function (c) { return c.newItems > 0; }).length;
     w.appendChild(el('div', { className: 'banner ' + (fresh ? 'warn' : 'ok') }, el('b', { text: fresh ? fresh + ' group' + (fresh > 1 ? 's have' : ' has') + ' common access no role gives yet' : 'No new candidate roles' }), el('span', { className: 'muted', text: fmtNum(d.peopleChecked) + ' active identities in ' + fmtNum(d.groups) + ' groups' }), el('span', { style: 'flex:1' }), downloads(M.job)));
     d.candidates.slice(0, 60).forEach(function (c) {

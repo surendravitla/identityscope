@@ -63,7 +63,7 @@
     if (H.busy) { w.appendChild(busyBox(H.busy)); return false; }
     if (H.error) { w.appendChild(el('div', { className: 'error', text: H.error })); return false; }
     if (!H.data) return false;
-    (H.data.notes || []).forEach(function (n) { w.appendChild(el('div', { className: 'note', text: n })); });
+    (H.data.notes || []).forEach(function (n) { w.appendChild(note(n)); });
     return true;
   }
   function daysSelect(H, options, label) {
@@ -217,7 +217,7 @@
       var used = cur === null ? 0 : Math.round((cur * 100) / d.licensed);
       var when = d.monthsToLicensed === null ? (pace && pace > 0 ? null : 'not growing at the current pace') : d.monthsToLicensed === 0 ? 'already reached' : 'in about ' + d.monthsToLicensed + ' months (' + new Date(Date.now() + d.monthsToLicensed * 30.4 * 86400000).toISOString().slice(0, 7) + ')';
       w.appendChild(el('div', { className: 'banner ' + (used >= 100 ? 'bad' : d.monthsToLicensed !== null && d.monthsToLicensed <= 6 ? 'warn' : 'ok') }, el('b', { text: used + '% of your license used' }), when ? el('span', { text: 'Licensed number reached ' + when }) : null));
-    } else w.appendChild(el('div', { className: 'note', text: 'Enter your licensed number above to see when you reach it.' }));
+    } else w.appendChild(note('Enter your licensed number above to see when you reach it.'));
     var max = Math.max.apply(null, d.monthly.map(function (m) { return m.added || 0; }).concat([1]));
     w.appendChild(section('New identities per month', d.monthly.length, el('div', {}, el('div', { className: 'bar', style: 'justify-content:flex-end;margin-bottom:8px' }, downloads(H.job)),
       simpleTable(['Month', 'New identities', 'Compared'], d.monthly.map(function (m) { return [m.month, m.added, m.added === null ? null : el('div', { className: 'meter', style: 'width:240px;margin:4px 0' }, el('span', { style: 'width:' + Math.round(((m.added || 0) * 100) / max) + '%' }))]; })))));

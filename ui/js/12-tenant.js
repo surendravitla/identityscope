@@ -32,7 +32,7 @@
     }
     if (d.loading) { w.appendChild(el('div', { className: 'progress' }, el('span', { className: 'spinner' }), 'Reading from your tenant...')); return; }
     if (d.error) { w.appendChild(el('div', { className: 'error', text: d.error })); w.appendChild(reload); return; }
-    (d.notes || []).forEach(function (n) { w.appendChild(el('div', { className: 'note', text: n })); });
+    (d.notes || []).forEach(function (n) { w.appendChild(note(n)); });
     if (T.tab === 'overview') {
       w.appendChild(el('div', { className: 'bigstats' }, d.counts.map(function (c) { return el('div', { className: 'bigstat' }, el('b', { text: c.count === null ? '—' : fmtNum(c.count) }), el('span', { text: c.label })); })));
       w.appendChild(el('div', { className: 'bar' }, reload, el('span', { className: 'muted small', text: 'A dash means the current sign-in or token cannot read that number.' })));
@@ -70,7 +70,7 @@
     if (C.error) { w.appendChild(el('div', { className: 'error', text: C.error })); return; }
     var d = C.data;
     if (!d) return;
-    d.notes.forEach(function (n) { w.appendChild(el('div', { className: 'note', text: n })); });
+    d.notes.forEach(function (n) { w.appendChild(note(n)); });
     if (d.thisConnection) {
       var dd = d.thisConnection.daysToExpiry;
       w.appendChild(el('div', { className: 'banner ' + (dd !== null && dd <= 14 ? 'bad' : 'ok') }, el('b', { text: 'The token IdentityScope uses (' + d.thisConnection.name + ')' }),

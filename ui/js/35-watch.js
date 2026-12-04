@@ -13,21 +13,23 @@
     if (H.busy) { w.appendChild(busyBox(H.busy)); return false; }
     if (H.error) { w.appendChild(el('div', { className: 'error', text: H.error })); return false; }
     if (!H.data) return false;
-    (H.data.notes || []).forEach(function (n) { w.appendChild(el('div', { className: 'note', text: n })); });
+    (H.data.notes || []).forEach(function (n) { w.appendChild(note(n)); });
     return true;
   }
-  /** Source picker (one or several), loaded once per page visit. */
+  /**
+   * Source picker (one or several): the same search-and-tick box as in report parameters, on every page.
+   * H.sourceIds holds the choice; H.sources the list, for callers that propose a default.
+   */
   function sourcePick(H, multiple, rerender, label) {
     if (!H.sources) {
       H.sources = 'loading';
       api('/api/sources').then(function (r) { H.sources = (r.sources || []).slice().sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); }); }, function () { H.sources = []; }).then(rerender);
     }
     var list = Array.isArray(H.sources) ? H.sources : [];
-    var pick = el('select', { className: 'input', multiple: multiple, size: multiple ? 4 : null, style: 'min-width:220px;width:auto', 'aria-label': label }, (multiple ? [] : [el('option', { value: '', text: list.length ? 'Pick a source' : 'Loading sources...' })]).concat(list.map(function (s) {
-      return el('option', { value: s.id, text: s.name, selected: H.sourceIds.indexOf(s.id) >= 0 });
-    })));
-    pick.addEventListener('change', function () { H.sourceIds = Array.prototype.filter.call(pick.options, function (o) { return o.selected && o.value; }).map(function (o) { return o.value; }); });
-    return el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: label + (multiple ? ' (Ctrl+click for more)' : '') }), pick);
+    var box = picker({ options: list.map(function (s) { return { value: s.id, label: s.name }; }), multiple: multiple, value: multiple ? H.sourceIds : (H.sourceIds[0] || ''),
+      placeholder: list.length ? (multiple ? 'Pick one or more sources' : 'Pick a source') : 'Loading sources...',
+      onChange: function (v) { H.sourceIds = multiple ? v : (v ? [v] : []); if (H.onSources) H.onSources(); } });
+    return el('label', { className: 'field', style: 'margin:0;min-width:300px' }, el('span', { className: 'lbl', text: label }), box);
   }
   function hrs(h) { return h === null || h === undefined ? '—' : h < 48 ? h + ' h' : Math.round(h / 24 * 10) / 10 + ' days'; }
   function when16(s) { return s ? String(s).slice(0, 16).replace('T', ' ') : ''; }

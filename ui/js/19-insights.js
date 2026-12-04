@@ -55,7 +55,7 @@
     if (R.error) { w.appendChild(el('div', { className: 'error', text: R.error })); return; }
     var d = R.data;
     if (!d) return;
-    d.notes.forEach(function (n) { w.appendChild(el('div', { className: 'note', text: n })); });
+    d.notes.forEach(function (n) { w.appendChild(note(n)); });
     var T = d.totals;
     w.appendChild(el('div', { className: 'bigstats' },
       el('div', { className: 'bigstat' + (T.accounts ? ' lose' : '') }, el('b', { text: fmtNum(T.accounts) }), el('span', { text: 'accounts to reclaim' })),
@@ -86,7 +86,7 @@
     if (Q.error) { w.appendChild(el('div', { className: 'error', text: Q.error })); return; }
     var d = Q.data;
     if (!d) return;
-    d.notes.forEach(function (n) { w.appendChild(el('div', { className: 'note', text: n })); });
+    d.notes.forEach(function (n) { w.appendChild(note(n)); });
     var T = d.totals;
     var hrs = function (h) { return h === null ? '—' : h < 48 ? h + ' h' : Math.round(h / 24 * 10) / 10 + ' days'; };
     w.appendChild(el('div', { className: 'bigstats' },

@@ -142,7 +142,7 @@
           api('/api/roles/' + v).then(function (r) { im.loaded = r; im.criteria = normalizeCriteria(r.criteria); renderRoles(); }).catch(function (e) { im.error = errorText(e); renderRoles(); });
         } })),
       im.loaded ? el('div', { className: 'field' }, el('span', { className: 'lbl', text: 'Current criteria' }), el('div', { className: 'crit', style: 'font:12.5px/1.5 ui-monospace,Consolas,monospace;background:var(--sunken);border-radius:8px;padding:9px 11px', text: im.loaded.criteriaText })) : el('div')));
-    if (im.loaded && im.loaded.membershipType === 'IDENTITY_LIST') card.appendChild(el('div', { className: 'note', text: 'This role is given to a fixed list of identities today. You can still try criteria to see who they would cover.' }));
+    if (im.loaded && im.loaded.membershipType === 'IDENTITY_LIST') card.appendChild(note('This role is given to a fixed list of identities today. You can still try criteria to see who they would cover.'));
     w.appendChild(card);
 
     var ed = el('section', { className: 'card' }, el('div', { className: 'card-h' }, el('h3', { text: 'New criteria' }), el('span', { className: 'muted small', text: 'compared without case, like ISC' })));
@@ -184,7 +184,7 @@
       el('div', { className: 'bigstat' }, el('b', { text: fmtNum(d.matchNew) }), el('span', { text: 'match the new criteria' })),
       d.keepOther ? el('div', { className: 'bigstat' }, el('b', { text: fmtNum(d.keepOther) }), el('span', { text: 'keep it (given another way)' })) : null,
       el('div', { className: 'bigstat' }, el('b', { text: fmtNum(d.identitiesChecked) }), el('span', { text: 'identities checked' }))));
-    d.warnings.forEach(function (x) { res.appendChild(el('div', { className: 'note', text: x })); });
+    d.warnings.forEach(function (x) { res.appendChild(note(x)); });
     if (d.conditions && d.conditions.length) {
       res.appendChild(el('div', { className: 'muted small', style: 'margin:14px 0 6px;font-weight:600', text: 'Each condition on its own (of ' + fmtNum(d.identitiesChecked) + ' identities)' }));
       res.appendChild(el('div', { className: 'table-wrap', style: 'margin-bottom:14px' }, el('table', {},
@@ -208,7 +208,7 @@
         el('tbody', {}, people.slice(0, 1000).map(function (p) {
           return el('tr', {}, el('td', {}, el('span', { className: 'chg ' + p.change, text: label[p.change] })), el('td', { text: p.name }), el('td', { text: p.email || '—' }), el('td', { text: p.department || '—' }), el('td', { text: p.lifecycleState || '—' }), el('td', { text: p.manager || '—' }));
         })))));
-      if (people.length > 1000) res.appendChild(el('div', { className: 'note', text: 'Showing 1,000 of ' + fmtNum(people.length) + '. Downloads contain everyone.' }));
+      if (people.length > 1000) res.appendChild(note('Showing 1,000 of ' + fmtNum(people.length) + '. Downloads contain everyone.'));
     } else res.appendChild(el('div', { className: 'empty', text: d.gain + d.lose === 0 ? 'Nobody would gain or lose the role.' : 'Nobody in this view.' }));
     w.appendChild(res);
   }

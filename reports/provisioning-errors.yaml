@@ -1,8 +1,11 @@
 id: provisioning-errors
 name: Provisioning errors (daily)
 description: >-
-  Account changes ISC tried to make in the last days that ended with an error (create, modify,
-  enable, disable, delete), with the error text. Run it every morning or schedule it.
+  Account changes ISC tried to make in the last days that ended with an error, one row per item
+  (an attribute change, or the account itself), with the error text. A failure is left out when
+  the same change for the same identity, source and item went through on a later try; choose
+  "everything" to list those too. ISC does not mark retries, so the match is IdentityScope's own.
+  Run it every morning or schedule it.
 category: Operations
 tags: [operations, daily, provisioning]
 params:
@@ -10,23 +13,23 @@ params:
     type: number
     description: In the last how many days
     default: 1
+  show:
+    type: string
+    description: What to list
+    default: not yet succeeded
+    options: [not yet succeeded, everything]
 from:
-  dataset: accountActivities
-  query: "created:>=${daysAgo:days}"
-where:
-  all:
-    - { field: activity.created, op: newerThanDays, value: "${days}" }
-    - any:
-        - { field: activity.errors, op: exists }
-        - { field: activity.status, op: in, value: [FAILED, ERROR] }
+  dataset: provisioningRetries
+  filter:
+    - "created ge ${daysAgo:days}"
+    - "show eq ${show}"
 columns:
-  - { field: activity.created, label: Time, format: datetime }
-  - { field: activity.action, label: Action }
-  - { field: activity.recipient.name, label: For }
-  - { field: activity.sources, label: Sources }
-  - { field: activity.status, label: Status }
-  - { field: activity.stage, label: Stage }
-  - { field: activity.errors, label: Errors, format: list }
-  - { field: activity.requester.name, label: Requested by }
-  - { field: activity.trackingNumber, label: Tracking number }
-sort: [-activity.created]
+  - { field: change.first, label: First failed, format: datetime }
+  - { field: change.action, label: Action }
+  - { field: change.person, label: For }
+  - { field: change.source, label: Source }
+  - { field: change.item, label: Item }
+  - { field: change.error, label: Error }
+  - { field: change.result, label: Result }
+  - { field: change.note, label: Tries }
+sort: [change.result, -change.first]

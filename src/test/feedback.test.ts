@@ -9,6 +9,11 @@ import { addFlagged, nameMatcher, nonHumanIdentities, unclassifiedAccounts } fro
 import { provisioningRetries, subjectOf, workflowRetries } from '../core/retries.js';
 import type { Request, Response, Transport } from '../core/transport.js';
 import { forgetSaved, whatIsSaved } from '../node/forget.js';
+import { cleanNonHumanSettings, readNonHumanSettings, rememberSourceCounts, saveNonHumanSettings, sourceCountHistory } from '../node/page-store.js';
+import { accountsBehind } from '../core/accounts-behind.js';
+import { plainReason } from '../core/plain.js';
+import { runReport } from '../core/engine.js';
+import { findBuiltin } from '../reports/library.js';
 import { DEMO_EXTRA_ACCOUNTS } from '../demo/tenant.js';
 import { NOW, startMockIsc, type MockIsc } from './mock-isc.js';
 
@@ -196,5 +201,85 @@ describe('identityscope forget', () => {
     assert.ok(!existsSync(join(home, 'secrets.json')) && !existsSync(join(home, 'secrets.key')) && !existsSync(join(home, 'tenants.json')));
     assert.deepEqual(JSON.parse(readFileSync(join(home, 'settings.json'), 'utf8')), { checks: { 'stale-sources': { days: 3 } } });
     assert.deepEqual(whatIsSaved(home), { home, secrets: false, tenants: 0, signIn: false });
+  });
+});
+
+describe('last sign-in of accounts found by name', () => {
+  it('reads it from the attribute most accounts have a date in, and marks enabled accounts that are unused', async () => {
+    const day = (n: number) => new Date(NOW.getTime() - n * 86_400_000).toISOString();
+    const accounts = [
+      { id: 's1', name: 'svcOld', sourceId: 'src-x', sourceName: 'App', uncorrelated: true, disabled: false, attributes: { lastLogonTimestamp: day(200), whenCreated: day(900) } },
+      { id: 's2', name: 'svc_new', sourceId: 'src-x', sourceName: 'App', uncorrelated: true, disabled: false, attributes: { lastLogonTimestamp: day(3) } },
+      { id: 's3', name: 'svc-never', sourceId: 'src-x', sourceName: 'App', uncorrelated: true, disabled: false, attributes: { lastLogonTimestamp: '0' } },
+      { id: 's4', name: 'svc-off', sourceId: 'src-x', sourceName: 'App', uncorrelated: true, disabled: true, attributes: { lastLogonTimestamp: day(400) } },
+      { id: 's5', name: 'jane', sourceId: 'src-x', sourceName: 'App', uncorrelated: false, disabled: false, attributes: { lastLogonTimestamp: day(1) } },
+    ];
+    const plain = await startMockIsc({ noMachineList: true, extraAccounts: accounts });
+    try {
+      const tx = new HttpTransport({ baseUrl: plain.url, clientId: 'test-client', clientSecret: 'test-secret' });
+      const u = await unclassifiedAccounts(tx, { sourceIds: ['src-x'], now: NOW, unusedDays: 90 });
+      const c = u.compare[0]!;
+      assert.deepEqual([c.signIn.attribute, c.signIn.withValue, c.read], ['lastLogonTimestamp', 4, 5]);
+      assert.deepEqual(u.found.map((f) => [f.account, f.unused ?? '', f.lastSignIn === null ? 'never' : f.lastSignIn ? 'date' : 'unknown']), [
+        ['svc_new', '', 'date'],
+        ['svc-never', 'never signed in', 'never'],
+        ['svc-off', '', 'date'],
+        ['svcOld', 'not used for 200 days', 'date'],
+      ]);
+      const none = await unclassifiedAccounts(tx, { sourceIds: ['src-x'], now: NOW, signIn: { 'src-x': '' } });
+      assert.ok(none.found.every((f) => f.lastSignIn === undefined && !f.unused), 'no attribute chosen: nothing is called unused');
+    } finally {
+      plain.close();
+    }
+  });
+});
+
+describe('what the pages keep on this computer', () => {
+  it('keeps the Non-human identities settings per tenant, and only in the shapes the page sends', () => {
+    const home = mkdtempSync(join(tmpdir(), 'store-'));
+    const clean = cleanNonHumanSettings({ words: ['svc', 'bad word!', 'bot'], mode: 'any', askLimit: 99999, unusedDays: 1, signIn: { 'src-1': 'lastLogon', 'bad id!': 'x', 'src-2': 5 }, other: 'ignored' });
+    assert.deepEqual(clean, { words: ['svc', 'bot'], mode: 'any', askLimit: 2000, unusedDays: 7, signIn: { 'src-1': 'lastLogon' } });
+    saveNonHumanSettings(home, 'acme-sb', clean);
+    assert.deepEqual(readNonHumanSettings(home, 'acme-sb'), clean);
+    assert.deepEqual(readNonHumanSettings(home, 'acme-prod'), {});
+  });
+
+  it('keeps one point per full run of accounts per source, and nothing for other reports', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'counts-'));
+    const r = await runReport(findBuiltin('accounts-by-source')!, { transport: t, now: NOW });
+    assert.equal(rememberSourceCounts(home, 'acme-sb', await runReport(findBuiltin('all-sources')!, { transport: t, now: NOW }), NOW), false);
+    assert.equal(rememberSourceCounts(home, 'acme-sb', r, new Date(NOW.getTime() - 500 * 86_400_000)), true);
+    assert.equal(rememberSourceCounts(home, 'acme-sb', r, new Date(NOW.getTime() - 10 * 86_400_000)), true);
+    assert.equal(rememberSourceCounts(home, 'acme-sb', r, NOW), true);
+    const h = sourceCountHistory(home, 'acme-sb', 60, NOW);
+    assert.equal(h.length, 2, 'the run of 500 days ago is no longer kept');
+    assert.deepEqual(Object.keys(h[1]!.sources['src-ad']!).sort(), ['accounts', 'disabled', 'name', 'uncorrelated', 'uncorrelatedActive']);
+    assert.equal(h[1]!.sources['src-ad']!.name, 'Active Directory');
+    assert.deepEqual(sourceCountHistory(home, 'acme-prod', 60, NOW), []);
+    assert.ok(!readFileSync(join(home, 'source-counts.json'), 'utf8').includes('svc-backup'), 'numbers only, no account names');
+  });
+});
+
+describe('the accounts behind a number', () => {
+  it('lists the accounts of a source, narrowed to linked or not and active or disabled', async () => {
+    const all = await accountsBehind(t, { sourceId: 'src-sf' });
+    const un = await accountsBehind(t, { sourceId: 'src-ad', uncorrelated: true, disabled: false });
+    const off = await accountsBehind(t, { sourceId: 'src-ad', uncorrelated: true, disabled: true });
+    assert.equal(all.what, 'all accounts');
+    assert.equal(un.what, 'uncorrelated and active accounts');
+    assert.ok(un.rows.length > 0 && un.rows.every((r) => r.uncorrelated && !r.disabled));
+    assert.ok(off.rows.every((r) => r.uncorrelated && r.disabled));
+    assert.equal(un.rows.length + off.rows.length, un.read, 'ISC narrowed to uncorrelated; active and disabled are split here');
+    assert.equal(un.source, 'Active Directory');
+  });
+});
+
+describe('error notes in plain words', () => {
+  it('never shows the method, path or status of a failed call', () => {
+    const e = (status: number) => Object.assign(new Error(`GET /machine-accounts/v1 failed with HTTP ${status}: something`), { status });
+    assert.equal(plainReason(e(403)), 'no permission');
+    assert.equal(plainReason(e(404)), 'this tenant does not have it');
+    for (const s of [400, 401, 404, 429, 500, 503]) assert.doesNotMatch(plainReason(e(s)), /GET|HTTP|\/v1/);
+    assert.equal(plainReason(new Error('fetch failed')), 'ISC could not be reached');
   });
 });

@@ -16,13 +16,14 @@
  */
 import type { PersonDetail } from './lookup.js';
 import { pageList, pageSearch, type Transport } from './transport.js';
+import { plainReason } from './plain.js';
 
 const DAY = 86_400_000;
 const str = (v: unknown) => (typeof v === 'string' && v.trim() !== '' ? v : undefined);
 const obj = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const arr = (v: unknown) => (Array.isArray(v) ? (v as unknown[]) : []);
 const refName = (v: unknown) => str(obj(v)['name']) ?? str(obj(v)['displayName']);
-const reason = (e: unknown) => ((e as { status?: number }).status === 403 ? 'no permission' : String((e as Error).message ?? e).split('\n')[0]);
+const reason = plainReason;
 const isoSecond = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z');
 
 /** Error messages come as strings, {text} or {message} objects, possibly nested in lists. */

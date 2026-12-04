@@ -9,7 +9,7 @@
     if (H.busy) { w.appendChild(busyBox(H.busy)); return false; }
     if (H.error) { w.appendChild(el('div', { className: 'error', text: H.error })); return false; }
     if (!H.data) return false;
-    (H.data.notes || []).forEach(function (n) { w.appendChild(el('div', { className: 'note', text: n })); });
+    (H.data.notes || []).forEach(function (n) { w.appendChild(note(n)); });
     return true;
   }
   function filteredTable(H, rows, headers, toCells, label, extraBar) {

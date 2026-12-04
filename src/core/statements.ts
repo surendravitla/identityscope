@@ -5,6 +5,7 @@
 import type { OwnedObject, OwnerRow, OwnershipOverview } from './ownership.js';
 import type { Transport } from './transport.js';
 import type { Cell } from './types.js';
+import { plainReason } from './plain.js';
 
 const quote = (x: string) => JSON.stringify(x);
 
@@ -66,7 +67,7 @@ export async function ownerStatement(t: Transport, overview: OwnershipOverview, 
           if (line.size === 0) line.attention.push('Nobody has it');
         }
       } catch (e) {
-        line.attention.push(`Could not be counted (${(e as { status?: number }).status === 403 ? 'no permission' : (e as Error).message.split('\n')[0]})`);
+        line.attention.push(`Could not be counted (${plainReason(e)})`);
       }
     }
     lines.push(line);

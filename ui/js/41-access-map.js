@@ -1,6 +1,6 @@
   // ---------- Investigate: access map and non-human identities ----------
   state.x.map = { start: 'identity', id: '', open: {}, onlyPriv: false, sel: null };
-  state.x.nh = { kind: 'all', view: 'attention', filter: '', sourceIds: [], words: ['svc', 'service', 'bot', 'app', 'api', 'batch', 'sa', 'sys', 'shared', 'generic'], askLimit: 300, mode: 'edge', showDiffer: {} };
+  state.x.nh = { kind: 'all', view: 'attention', filter: '', sourceIds: [], words: ['svc', 'service', 'bot', 'app', 'api', 'batch', 'sa', 'sys', 'shared', 'generic'], askLimit: 300, mode: 'edge', unusedDays: 90, signIn: {}, showDiffer: {} };
   var MAP_START = [['identity', 'Start from an identity'], ['entitlement', 'Start from an entitlement'], ['source', 'Start from a source']];
   function openMap(start, id, from, name) { var M = X.map; if (state.page === 'amap' && M.data) M.prev = { start: M.start, id: M.id, title: M.data.title, q: M.q }; else { M.prev = null; if (from) leaving(from); } M.start = start; M.id = id; M.q = name || ''; M.open = {}; M.sel = null; M.data = null; showPage('amap'); xRun(M, '/api/x/map/run', { start: start, id: id, name: name }); }
 
@@ -142,7 +142,23 @@
   // ---------- Non-human identities: one page for accounts, API clients and tokens ----------
   XPAGES.nonhuman = function (w) {
     var N = X.nh;
-    var run = function () { xRun(N, '/api/x/nonhuman/run', { sourceIds: N.sourceIds, words: N.words, mode: N.mode, askLimit: N.askLimit }); };
+    // What the person chose here is kept on this computer, per tenant: words and settings only.
+    var chosen = function () { return { words: N.words, mode: N.mode, askLimit: N.askLimit, unusedDays: N.unusedDays, signIn: N.signIn }; };
+    if (!N.loaded) {
+      N.loaded = 'loading';
+      api('/api/x/nonhuman/settings').then(function (r) {
+        if (r.words && r.words.length) N.words = r.words;
+        if (r.mode) N.mode = r.mode;
+        if (typeof r.askLimit === 'number') N.askLimit = r.askLimit;
+        if (typeof r.unusedDays === 'number') N.unusedDays = r.unusedDays;
+        if (r.signIn) N.signIn = r.signIn;
+      }, function () { /* first use: the defaults stay */ }).then(function () { N.loaded = true; if (onXPage()) renderXPage(); });
+    }
+    var run = function () {
+      api('/api/x/nonhuman/settings', 'PUT', chosen()).catch(function () { /* the read goes ahead; only remembering failed */ });
+      var body = chosen(); body.sourceIds = N.sourceIds;
+      xRun(N, '/api/x/nonhuman/run', body);
+    };
     xHead(w, 'code', 'Non-human identities', 'Service and machine accounts, API clients and personal access tokens in one place. Three ways an account gets here are kept apart: classified in ISC, suggested by ISC, and found by its name.',
       el('button', { className: 'btn primary', disabled: !!N.busy, onclick: run }, icon('play'), N.data ? 'Read again' : 'Read them'));
     var tab = xTabs(w, 'nonhuman', [['all', 'All in one list'], ['svc', 'Service accounts in detail'], ['credentials', 'API clients and tokens in detail']]);
@@ -173,14 +189,17 @@
               sel.addEventListener('change', function () { N.mode = sel.value; });
               return sel;
             })()),
-          el('label', { className: 'muted small', style: 'display:flex;gap:8px;align-items:center;margin-top:10px' }, 'Ask ISC what it suggests for up to', ask, 'accounts (ISC answers one account at a time; 0 skips it)'))),
+          el('label', { className: 'muted small', style: 'display:flex;gap:8px;align-items:center;margin-top:10px' }, 'Ask ISC what it suggests for up to', ask, 'accounts (ISC answers one account at a time; 0 skips it)'),
+          el('label', { className: 'muted small', style: 'display:flex;gap:8px;align-items:center;margin-top:10px' }, 'An enabled account counts as unused after', numSelect(N, 'unusedDays', [[30, '30 days'], [90, '90 days'], [180, '180 days'], [365, '365 days']], 'Unused after'), 'without a sign-in'))),
       el('p', { className: 'muted small', style: 'margin:10px 0 0', text: N.sourceIds.length ? 'Only the accounts of the chosen sources are read. Large sources take a while.' : 'With no source chosen, no accounts are read: only ISC’s own machine account list, API clients and tokens are listed. Choose sources to find service accounts on them.' })));
     if (xWait(w, N)) return;
     var d = N.data, t = d.totals, u = d.unclassified;
     var found = u ? u.found : [];
     var nSuggested = found.filter(function (r) { return r.how === 'Suggested by ISC'; }).length, nNamed = found.filter(function (r) { return r.how === 'Named like one'; }).length;
+    var nUnused = found.filter(function (r) { return r.unused && r.unused !== 'never signed in'; }).length, nNever = found.filter(function (r) { return r.unused === 'never signed in'; }).length;
     var stats = [[t.accounts + t.machine, 'classified in ISC']];
     if (u) stats.push([u.discovery === 'on' ? nSuggested : '—', 'suggested by ISC, not classified'], [nNamed, 'named like one, not classified']);
+    if (u && u.compare.some(function (c) { return c.signIn && c.signIn.attribute; })) stats.push([nUnused, 'named, enabled, not used for ' + u.unusedDays + ' days', nUnused ? 'lose' : ''], [nNever, 'named, enabled, never signed in', nNever ? 'lose' : '']);
     stats.push([t.credentials, 'API clients and tokens'], [t.ownerProblem, 'no owner or owner left', t.ownerProblem ? 'lose' : ''], [t.attention, 'need attention', t.attention ? 'lose' : 'gain']);
     w.appendChild(xStats(stats));
     if (u && u.compare.length) {
@@ -193,6 +212,21 @@
           return [el('b', { text: c.source }), fmtNum(c.read), c.inList === null ? '—' : c.inList, c.flagged, match, c.suggested === null ? '—' : c.suggested, c.named];
         })));
       w.appendChild(cmp);
+      // Without Machine Identity Security, the last sign-in is read from an attribute of the account itself.
+      w.appendChild(el('section', { className: 'card' }, el('h3', { style: 'margin-top:0', text: 'Where the last sign-in comes from' }),
+        el('p', { className: 'muted small', style: 'margin-top:0', text: 'One account attribute per source, for the accounts found by name. The one most accounts have a date in is proposed; choose another and read again if your source uses a different one.' }),
+        simpleTable(['Source', 'Account attribute with the last sign-in', 'Accounts with a date'], u.compare.map(function (c) {
+          var si = c.signIn || { attribute: '', candidates: [], withValue: 0 };
+          var names = si.candidates.map(function (x) { return x.name; });
+          if (si.attribute && names.indexOf(si.attribute) < 0) names.unshift(si.attribute);
+          var sel = el('select', { className: 'input', style: 'width:auto;min-width:220px', 'aria-label': 'Sign-in attribute of ' + c.source }, [el('option', { value: '', text: names.length ? '(none)' : '(this source sends no sign-in date)', selected: !si.attribute })].concat(names.map(function (n) {
+            var cand = si.candidates.filter(function (x) { return x.name === n; })[0];
+            return el('option', { value: n, text: n + (cand ? ' (' + fmtNum(cand.withValue) + ' accounts)' : ''), selected: si.attribute === n });
+          })));
+          sel.addEventListener('change', function () { N.signIn[c.sourceId] = sel.value; toast('Press Read again to use it.'); });
+          return [el('b', { text: c.source }), sel, si.attribute ? fmtNum(si.withValue) + ' of ' + fmtNum(c.read) : '—'];
+        })),
+        el('p', { className: 'muted small', style: 'margin-bottom:0', text: 'The date is what the source reported at its last aggregation. Active Directory updates lastLogonTimestamp only every 9 to 14 days, so a recent sign-in can be missing.' })));
     }
     var kinds = [['all', 'All'], ['isc', 'Classified in ISC']];
     if (u) kinds.push(['Suggested by ISC', 'Suggested by ISC'], ['Named like one', 'Named like one']);
@@ -214,12 +248,13 @@
           r.standsOut.length ? el('span', { className: r.attention ? 'neg' : 'muted', text: r.standsOut.join('; ') }) : '',
           r.ownerId ? el('button', { className: 'btn link', style: 'padding:0;white-space:nowrap', text: "Owner's access map →", onclick: function () { openMap('identity', r.ownerId, 'Non-human identities'); } }) : '']);
       });
-      // Unclassified accounts have no owner in ISC, so every one of them is something to look at.
+      // An unclassified account needs attention when it is enabled and unused, or when nothing is known about its use.
       if (N.kind === 'all' || N.kind === 'Suggested by ISC' || N.kind === 'Named like one') found.forEach(function (r) {
         if (N.kind !== 'all' && r.how !== N.kind) return;
+        if (N.view === 'attention' && !(r.unused || (r.lastSignIn === undefined && !r.disabled))) return;
         if (!hit(r.account + ' ' + r.source + ' ' + r.identity)) return;
-        out.push([el('span', { className: 'tagc ' + (r.how === 'Suggested by ISC' ? 'sug' : 'add'), text: r.how }), el('b', { text: r.account }), r.source, r.identity, el('span', { className: 'muted', text: 'not classified' }), r.disabled ? 'disabled' : 'active', '—',
-          el('span', { className: 'muted', text: r.why + (r.hasAccess ? ' · has access' : '') }), '']);
+        out.push([el('span', { className: 'tagc ' + (r.how === 'Suggested by ISC' ? 'sug' : 'add'), text: r.how }), el('b', { text: r.account }), r.source, r.identity, el('span', { className: 'muted', text: 'not classified' }), r.disabled ? 'disabled' : 'active', r.lastSignIn ? ago(r.lastSignIn) : r.lastSignIn === null ? 'never' : '—',
+          el('span', {}, r.unused ? el('span', { className: 'neg', text: r.unused + '; ' }) : null, el('span', { className: 'muted', text: r.why + (r.hasAccess ? ' · has access' : '') })), '']);
       });
       box.textContent = '';
       if (!out.length) {
@@ -240,7 +275,7 @@
       f, el('span', { style: 'flex:1' }), downloads(N.job))));
     w.appendChild(el('section', { className: 'card', style: 'padding:0;overflow:auto' }, box));
     draw();
-    if (d.more) w.appendChild(el('div', { className: 'note', text: fmtNum(d.more) + ' more are in the download only.' }));
+    if (d.more) w.appendChild(note(fmtNum(d.more) + ' more are in the download only.'));
     // Quiet lines, not warnings: none of this is a problem to fix.
     var lines = (d.notes || []).concat(u ? u.notes : []);
     if (u && found.some(function (r) { return r.how === 'Named like one'; })) lines.push('A name match is a guess: it can catch a person’s initials and it misses a service account with an ordinary name.');

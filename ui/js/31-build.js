@@ -42,7 +42,7 @@
     if (H.error) { w.appendChild(el('div', { className: 'error', text: H.error })); return; }
     if (!H.data) return;
     var d = H.data;
-    (d.notes || []).forEach(function (n) { w.appendChild(el('div', { className: 'note', text: n })); });
+    (d.notes || []).forEach(function (n) { w.appendChild(note(n)); });
     w.appendChild(el('div', { className: 'bigstats' }, stat(d.transforms.length, 'transforms'), stat(d.unused.length, 'used by nothing', d.unused.length ? 'lose' : undefined), stat(d.profiles.length, 'identity profiles'), stat(d.policiesRead, 'provisioning policies read')));
     var pick = el('select', { className: 'input', style: 'max-width:420px', 'aria-label': 'Transform' }, el('option', { value: '', text: 'Pick a transform to see where it is used...' }));
     d.transforms.forEach(function (t) { pick.appendChild(el('option', { value: t.name, text: t.name + ' (' + t.uses.length + ' use' + (t.uses.length === 1 ? '' : 's') + ')' })); });
@@ -71,7 +71,7 @@
       P.loading = true;
       api('/api/build/sources').then(function (r) { P.sources = r; }, function (e) { P.sourcesError = errorText(e); }).then(function () { P.loading = false; if (state.bt.tab === 'policy') renderBuild(); });
     }
-    w.appendChild(el('div', { className: 'note', text: 'What a source\'s create policy would produce for one identity, worked out on this computer with the Transform lab engine. Nothing is created. Use it to check a new or changed policy before the next joiner, or why a create failed.' }));
+    w.appendChild(note('What a source\'s create policy would produce for one identity, worked out on this computer with the Transform lab engine. Nothing is created. Use it to check a new or changed policy before the next joiner, or why a create failed.'));
     var src = el('select', { className: 'input', style: 'max-width:320px', 'aria-label': 'Source' }, el('option', { value: '', text: P.sourcesError ? 'Could not read sources' : P.sources ? 'Pick a source...' : 'Reading sources...' }));
     (P.sources || []).forEach(function (s) { src.appendChild(el('option', { value: s.id, text: s.name })); });
     src.value = P.sourceId || '';
@@ -126,11 +126,14 @@
     if (H.error) { w.appendChild(el('div', { className: 'error', text: H.error })); return; }
     if (!H.data) return;
     var d = H.data, T = d.totals;
-    (d.notes || []).forEach(function (n) { w.appendChild(el('div', { className: 'note', text: n })); });
+    (d.notes || []).forEach(function (n) { w.appendChild(note(n)); });
     var rate = T.runs ? Math.round(1000 * T.failed / T.runs) / 10 : null;
     w.appendChild(el('div', { className: 'bigstats' }, stat(T.runs, 'runs'), stat(T.failed, 'failed', T.failed ? 'lose' : undefined), stat(rate, 'failure rate (%)'), stat(T.failingEveryRun, 'fail every run', T.failingEveryRun ? 'lose' : undefined), stat(T.worse, 'failing more this week', T.worse ? 'lose' : undefined), stat(T.quiet, 'enabled, never ran')));
-    w.appendChild(section('Workflows', d.workflows.length, filteredTable(H, d.workflows, ['Workflow', 'Runs', 'Failed', 'Failure rate', 'Per week (grey: runs, red: failed)', 'Last run', 'Flags', 'Most common cause'], function (x) {
-      return [el('span', {}, x.name, el('div', { className: 'muted small', text: [x.enabled ? null : 'disabled', x.trigger, x.owner ? 'owner ' + x.owner : null].filter(Boolean).join(' · ') })), x.failedOnly ? '—' : x.runs, x.failed, x.rate === null ? null : x.rate + '%', weekBars(x.weeks), x.lastRun ? x.lastRun.slice(0, 16).replace('T', ' ') + (x.lastStatus ? ' · ' + x.lastStatus : '') : null,
+    var rt = d.retry;
+    if (rt && rt.failed) w.appendChild(el('p', { className: 'muted', style: 'margin:0 0 12px' }, 'In the last ' + rt.days + ' days: ', el('b', { text: fmtNum(rt.failed) + ' failed' }), ', ', el('b', { text: fmtNum(rt.later) + ' of them succeeded on a later run' }), ' for the same identity or input, ', el('b', { className: rt.failed - rt.later ? 'neg' : '', text: fmtNum(rt.failed - rt.later) + ' have not' }), rt.unchecked ? ' (' + fmtNum(rt.unchecked) + ' could not be checked)' : '', '. The Instant check lists them one by one.'));
+    var per = (rt && rt.perWorkflow) || {};
+    w.appendChild(section('Workflows', d.workflows.length, filteredTable(H, d.workflows, ['Workflow', 'Runs', 'Failed', 'Failure rate', 'Not yet succeeded, 7 days', 'Per week (grey: runs, red: failed)', 'Last run', 'Flags', 'Most common cause'], function (x) {
+      return [el('span', {}, x.name, el('div', { className: 'muted small', text: [x.enabled ? null : 'disabled', x.trigger, x.owner ? 'owner ' + x.owner : null].filter(Boolean).join(' · ') })), x.failedOnly ? '—' : x.runs, x.failed, x.rate === null ? null : x.rate + '%', per[x.name] ? (per[x.name].failed - per[x.name].later) + ' of ' + per[x.name].failed : '—', weekBars(x.weeks), x.lastRun ? x.lastRun.slice(0, 16).replace('T', ' ') + (x.lastStatus ? ' · ' + x.lastStatus : '') : null,
         x.flags.length ? el('span', {}, x.flags.map(function (f) { return el('div', {}, pill(f, /Enabled/.test(f) ? 'keep-other' : 'lose')); })) : null, x.topCause || null];
     }, 'Workflow health')));
     if (d.causes.length) w.appendChild(section('Why runs failed', d.causes.length, simpleTable(['Workflow', 'Step', 'Cause', 'Runs', 'Last'], d.causes.map(function (c) {
@@ -145,7 +148,7 @@
       D.loading = true;
       api('/api/build/drift').then(function (r) { D.info = r; }, function (e) { D.infoError = errorText(e); }).then(function () { D.loading = false; if (state.bt.tab === 'drift') rerenderHost(); });
     }
-    w.appendChild(el('div', { className: 'note', text: 'Approve a configuration snapshot as the baseline (for example the day a release went live), then check at any time what changed since: sources, transforms, identity profiles, roles, access profiles and workflows added, removed or changed outside a release. The baseline is kept on this computer.' }));
+    w.appendChild(note('Approve a configuration snapshot as the baseline (for example the day a release went live), then check at any time what changed since: sources, transforms, identity profiles, roles, access profiles and workflows added, removed or changed outside a release. The baseline is kept on this computer.'));
     if (D.infoError) { w.appendChild(el('div', { className: 'error', text: D.infoError })); return; }
     if (!D.info) { w.appendChild(busyBox('Reading saved snapshots...')); return; }
     var I = D.info;
@@ -164,10 +167,10 @@
       } else {
         var day = el('select', { className: 'input', style: 'max-width:200px', 'aria-label': 'Snapshot day' });
         I.days.forEach(function (x) { day.appendChild(el('option', { value: x, text: x })); });
-        var note = el('input', { className: 'input', placeholder: 'Note, e.g. Release 2026.12 to production', style: 'max-width:360px', 'aria-label': 'Note' });
-        card.appendChild(el('div', { className: 'bar' }, day, note,
+        var noteIn = el('input', { className: 'input', placeholder: 'Note, e.g. Release 2026.12 to production', style: 'max-width:360px', 'aria-label': 'Note' });
+        card.appendChild(el('div', { className: 'bar' }, day, noteIn,
           el('button', { className: 'btn primary', onclick: function () {
-            api('/api/build/drift/baseline', 'POST', { day: day.value, note: note.value }).then(function () { D.changing = false; D.data = null; toast('Baseline approved'); reload(); }, function (e) { toast(errorText(e)); });
+            api('/api/build/drift/baseline', 'POST', { day: day.value, note: noteIn.value }).then(function () { D.changing = false; D.data = null; toast('Baseline approved'); reload(); }, function (e) { toast(errorText(e)); });
           } }, icon('save'), 'Approve as baseline'), takeSnap,
           D.changing ? el('button', { className: 'btn', onclick: function () { D.changing = false; rerenderHost(); } }, 'Cancel') : null));
       }
@@ -188,7 +191,7 @@
     w.appendChild(el('div', { className: 'banner ' + (any ? 'bad' : 'ok') }, el('b', { text: any ? any + ' change' + (any === 1 ? '' : 's') + ' since the baseline' : 'No drift: the configuration matches the baseline' })));
     w.appendChild(el('div', { className: 'bigstats' }, stat(T.added, 'added', T.added ? 'lose' : undefined), stat(T.removed, 'removed', T.removed ? 'lose' : undefined), stat(T.changed, 'changed', T.changed ? 'lose' : undefined), stat(T.same, 'unchanged')));
     d.kinds.forEach(function (k) {
-      if (k.error) { w.appendChild(el('div', { className: 'note', text: k.label + ': ' + k.error })); return; }
+      if (k.error) { w.appendChild(note(k.label + ': ' + k.error)); return; }
       var n = k.onlyA.length + k.onlyB.length + k.different.length;
       if (!n) return;
       var body = el('div', {});

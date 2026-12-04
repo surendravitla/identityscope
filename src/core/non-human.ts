@@ -4,9 +4,11 @@
  * the Service accounts and API credentials pages already use.
  */
 import { credentialsOverview } from './credentials.js';
+import { parseLoginDate } from './insights.js';
 import { serviceAccounts } from './model-insights.js';
 import { pageList, type Transport } from './transport.js';
 import type { Cell } from './types.js';
+import { plainReason } from './plain.js';
 
 export type NonHumanKind = 'Service account' | 'Machine account' | 'API client' | 'Personal access token';
 export interface NonHumanRow {
@@ -45,7 +47,7 @@ export async function nonHumanIdentities(t: Transport, o: { now?: Date; unusedDa
     notes.push(...s.notes);
     from = s.from;
   } catch (e) {
-    notes.push(`Service and machine accounts could not be read (${(e as { status?: number }).status === 403 ? 'no permission' : (e as Error).message.split('\n')[0]}).`);
+    notes.push(`Service and machine accounts could not be read (${plainReason(e)}).`);
   }
   try {
     const c = await credentialsOverview(t, { now, unusedDays, clientId: o.clientId, onProgress: o.onProgress });
@@ -54,7 +56,7 @@ export async function nonHumanIdentities(t: Transport, o: { now?: Date; unusedDa
     }
     notes.push(...c.notes);
   } catch (e) {
-    notes.push(`API clients and personal access tokens could not be read (${(e as { status?: number }).status === 403 ? 'no permission' : (e as Error).message.split('\n')[0]}).`);
+    notes.push(`API clients and personal access tokens could not be read (${plainReason(e)}).`);
   }
   const ownerProblem = (r: NonHumanRow) => r.ownerStatus !== 'active' && r.ownerStatus !== 'unknown';
   rows.sort((a, b) => Number(b.attention) - Number(a.attention) || Number(ownerProblem(b)) - Number(ownerProblem(a)) || a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name));
@@ -77,6 +79,8 @@ export const nonHumanTable = (n: NonHuman): { columns: string[]; rows: Cell[][] 
 
 export const DEFAULT_MACHINE_WORDS = ['svc', 'service', 'bot', 'app', 'api', 'batch', 'sa', 'sys', 'shared', 'generic'];
 const WORD = /^[A-Za-z0-9]{1,20}$/;
+/** Account attributes that hold a last sign-in: lastLogonTimestamp, lastLogon, last_login, lastSignInDateTime and the like. */
+const SIGN_IN = /last[ _-]?(log[ _-]?on|log[ _-]?in|sign[ _-]?in|access|activity|used)/i;
 
 export interface FoundAccount {
   how: 'Named like one' | 'Suggested by ISC';
@@ -86,6 +90,19 @@ export interface FoundAccount {
   disabled: boolean;
   hasAccess: boolean | null;
   why: string;
+  /** The last sign-in the source reported, null for none, undefined when the source has no sign-in attribute. */
+  lastSignIn?: string | null;
+  /** "not used for N days" or "never signed in", for an enabled account. */
+  unused?: string;
+}
+
+/** Where the last sign-in of a source's accounts comes from. */
+export interface SignInSource {
+  /** The account attribute used ("" when the source has none). */
+  attribute: string;
+  /** Attributes on this source that look like a last sign-in, with how many accounts have a value. */
+  candidates: { name: string; withValue: number }[];
+  withValue: number;
 }
 
 export interface CompareRow {
@@ -98,6 +115,8 @@ export interface CompareRow {
   named: number;
   /** Accounts of this source that were read. */
   read: number;
+  sourceId: string;
+  signIn: SignInSource;
 }
 
 export interface Unclassified {
@@ -110,6 +129,7 @@ export interface Unclassified {
   couldAsk: number;
   discovery: 'on' | 'off' | 'not asked';
   mode: MatchMode;
+  unusedDays: number;
   /** Accounts ISC flags as machine accounts on the chosen sources. */
   flagged: Omit<FoundAccount, 'how' | 'why'>[];
   notes: string[];
@@ -165,12 +185,14 @@ function reasonsOf(rec: Record<string, unknown>, catalog: Map<string, string>): 
  */
 export async function unclassifiedAccounts(
   t: Transport,
-  o: { sourceIds: string[]; words?: string[]; mode?: MatchMode; askLimit?: number; machineBySource?: Map<string, string[]>; onProgress?: (m: string) => void },
+  o: { sourceIds: string[]; words?: string[]; mode?: MatchMode; askLimit?: number; signIn?: Record<string, string>; unusedDays?: number; now?: Date; machineBySource?: Map<string, string[]>; onProgress?: (m: string) => void },
 ): Promise<Unclassified> {
   const words = (o.words?.length ? o.words : DEFAULT_MACHINE_WORDS).filter((w) => WORD.test(w)).map((w) => w.toLowerCase());
   const mode: MatchMode = o.mode === 'edge' || o.mode === 'any' ? o.mode : 'part';
   const match = nameMatcher(words, mode);
   const flaggedRows: Unclassified['flagged'] = [];
+  const now = o.now ?? new Date();
+  const unusedDays = Math.max(7, Math.min(o.unusedDays ?? 90, 730));
   const askLimit = Math.max(0, Math.min(o.askLimit ?? 300, 2000));
   const notes: string[] = [];
   const found: FoundAccount[] = [];
@@ -183,6 +205,9 @@ export async function unclassifiedAccounts(
     const flagged: string[] = [];
     let named = 0;
     let read = 0;
+    // Attributes that look like a last sign-in, and how many accounts carry a readable date in each.
+    const seen = new Map<string, number>();
+    const namedHere: { row: FoundAccount; dates: Record<string, string | null> }[] = [];
     for await (const a of pageList(t, '/accounts/v1', { filters: `sourceId eq "${sourceId}"` }, { max: 1_000_000 })) {
       accountsRead++;
       read++;
@@ -190,6 +215,13 @@ export async function unclassifiedAccounts(
       sourceName = str(a['sourceName']) ?? str(obj(a['source'])['name']) ?? sourceName;
       const name = String(a['name'] ?? a['nativeIdentity'] ?? a['id']);
       const person = str(obj(a['identity'])['name']);
+      const dates: Record<string, string | null> = {};
+      for (const [k, v] of Object.entries(obj(a['attributes']))) {
+        if (!SIGN_IN.test(k)) continue;
+        const d = parseLoginDate(v);
+        dates[k] = d ? d.toISOString() : null;
+        seen.set(k, (seen.get(k) ?? 0) + (d ? 1 : 0));
+      }
       if (a['isMachine'] === true) {
         flagged.push(name);
         flaggedRows.push({ account: name, source: sourceName, identity: a['uncorrelated'] === true || !(person ?? a['identityId']) ? 'not linked' : `linked to ${person ?? 'an identity'}`, disabled: a['disabled'] === true, hasAccess: typeof a['hasEntitlements'] === 'boolean' ? (a['hasEntitlements'] as boolean) : null });
@@ -199,7 +231,9 @@ export async function unclassifiedAccounts(
       const word = match(name);
       if (word) {
         named++;
-        found.push({ how: 'Named like one', ...base, why: `name contains "${word}"` });
+        const row: FoundAccount = { how: 'Named like one', ...base, why: `name contains "${word}"` };
+        found.push(row);
+        namedHere.push({ row, dates });
       }
       const id = str(a['id']);
       if (id && /^[A-Za-z0-9-]+$/.test(id)) toAsk.push({ id, rank: word ? 0 : a['uncorrelated'] === true ? 1 : 2, base });
@@ -209,7 +243,22 @@ export async function unclassifiedAccounts(
     const a = new Set(flagged.map((x) => x.toLowerCase()));
     const b = new Set((list ?? []).map((x) => x.toLowerCase()));
     const differ = o.machineBySource ? [...flagged.filter((x) => !b.has(x.toLowerCase())).map((x) => `${x} (flagged, not on the list)`), ...(list ?? []).filter((x) => !a.has(x.toLowerCase())).map((x) => `${x} (on the list, not flagged)`)] : [];
-    compare.push({ source: sourceName, inList, flagged: flagged.length, differ: differ.slice(0, 50), suggested: null, named, read });
+    // The attribute the person chose for this source, or the one most accounts have a date in.
+    const candidates = [...seen.entries()].map(([name, withValue]) => ({ name, withValue })).sort((x, y) => y.withValue - x.withValue || x.name.localeCompare(y.name));
+    const chosen = o.signIn?.[sourceId];
+    const attribute = chosen !== undefined ? chosen : candidates[0]?.withValue ? candidates[0].name : '';
+    if (attribute) {
+      for (const n of namedHere) {
+        n.row.lastSignIn = n.dates[attribute] ?? null;
+        if (n.row.disabled) continue;
+        if (!n.row.lastSignIn) n.row.unused = 'never signed in';
+        else {
+          const age = Math.floor((now.getTime() - Date.parse(n.row.lastSignIn)) / 86_400_000);
+          if (age > unusedDays) n.row.unused = `not used for ${age} days`;
+        }
+      }
+    }
+    compare.push({ source: sourceName, inList, flagged: flagged.length, differ: differ.slice(0, 50), suggested: null, named, read, sourceId, signIn: { attribute, candidates: candidates.slice(0, 12), withValue: seen.get(attribute) ?? 0 } });
   }
 
   // ISC answers for one account at a time, so only so many are asked: named ones first, then unlinked ones.
@@ -229,7 +278,7 @@ export async function unclassifiedAccounts(
     } catch (e) {
       const st = (e as { status?: number }).status;
       discovery = 'off';
-      if (st !== 404) notes.push( st === 403 ? 'ISC did not allow reading machine account discovery with these credentials.' : `Machine account discovery could not be read (${(e as Error).message.split('\n')[0]}).`);
+      if (st !== 404) notes.push( st === 403 ? 'ISC did not allow reading machine account discovery with these credentials.' : `Machine account discovery could not be read (${plainReason(e)}).`);
     }
     if (discovery === 'on') {
       toAsk.sort((x, y) => x.rank - y.rank);
@@ -266,12 +315,12 @@ export async function unclassifiedAccounts(
 
   const rank = { 'Suggested by ISC': 0, 'Named like one': 1 } as const;
   found.sort((x, y) => rank[x.how] - rank[y.how] || x.source.localeCompare(y.source) || x.account.localeCompare(y.account));
-  return { words, accountsRead, compare, found, asked, couldAsk: toAsk.length, discovery, mode, flagged: flaggedRows, notes };
+  return { words, accountsRead, compare, found, asked, couldAsk: toAsk.length, discovery, mode, unusedDays, flagged: flaggedRows, notes };
 }
 
 export const unclassifiedTable = (u: Unclassified): { columns: string[]; rows: Cell[][] } => ({
-  columns: ['How it was found', 'Account', 'Source', 'Identity', 'State', 'Has access', 'Why'],
-  rows: u.found.map((r) => [r.how, r.account, r.source, r.identity, r.disabled ? 'disabled' : 'active', r.hasAccess, r.why]),
+  columns: ['How it was found', 'Account', 'Source', 'Identity', 'State', 'Has access', 'Why', 'Last sign-in', 'Unused'],
+  rows: u.found.map((r) => [r.how, r.account, r.source, r.identity, r.disabled ? 'disabled' : 'active', r.hasAccess, r.why, r.lastSignIn ? `${r.lastSignIn.replace('T', ' ').slice(0, 19)}Z` : r.lastSignIn === null ? 'never' : null, r.unused ?? null]),
 });
 
 /**

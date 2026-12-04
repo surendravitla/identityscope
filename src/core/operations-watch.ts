@@ -6,6 +6,7 @@
 import { exportCloudRules } from './cloud-rules.js';
 import { snapshot } from './compare.js';
 import { pageList, pageSearch, type Transport } from './transport.js';
+import { plainReason } from './plain.js';
 
 const DAY = 86_400_000;
 const str = (v: unknown) => (typeof v === 'string' && v.trim() !== '' ? v : undefined);
@@ -15,7 +16,7 @@ const refName = (v: unknown) => str(obj(v)['displayName']) ?? str(obj(v)['name']
 const ymd = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const quoteList = (xs: string[]) => xs.map((x) => JSON.stringify(x)).join(' OR ');
 const LEFT = /inactive|terminat|disabled|leaver|deleted/i;
-const reason = (e: unknown) => ((e as { status?: number }).status === 403 ? 'no permission' : String((e as Error).message ?? e).split('\n')[0]);
+const reason = plainReason;
 export const median = (xs: number[]) => {
   if (!xs.length) return 0;
   const s = [...xs].sort((a, b) => a - b);

@@ -89,7 +89,7 @@
     if (S.error) { w.appendChild(el('div', { className: 'error', text: S.error })); return; }
     var d = S.data;
     if (!d) return;
-    d.notes.forEach(function (n) { w.appendChild(el('div', { className: 'note', text: n })); });
+    d.notes.forEach(function (n) { w.appendChild(note(n)); });
     w.appendChild(el('div', { className: 'banner ' + (d.violations.length ? 'bad' : 'ok') }, el('b', { text: d.violations.length ? fmtNum(d.violations.length) + ' violation' + (d.violations.length > 1 ? 's' : '') : 'No violations' }), el('span', { className: 'muted', text: fmtNum(d.peopleChecked) + ' identities checked' }), el('span', { style: 'flex:1' }), downloads(S.job)));
     w.appendChild(section('Per rule', null, simpleTable(['Rule', 'Reason', 'Identities'], d.rules.map(function (r) { return [r.name, r.description, r.violations ? el('span', { className: 'chg lose', text: String(r.violations) }) : 0]; }))));
     if (d.violations.length) w.appendChild(section('Identities who break a rule', d.violations.length, simpleTable(['Rule', 'Identity', 'Username', 'Lifecycle state', 'Holds (side A)', 'Holds (side B)'], d.violations.slice(0, 2000).map(function (v) {

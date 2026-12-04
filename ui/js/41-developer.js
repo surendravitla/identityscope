@@ -267,7 +267,7 @@
     var d = el('div', { style: 'margin-top:10px' });
     if (r.kind === 'transform') d.appendChild(el('ol', { style: 'margin:0;padding-left:22px' }, r.steps.map(function (s) { return el('li', { style: 'margin:4px 0', text: s }); })));
     else d.appendChild(el('div', { style: 'display:flex;flex-direction:column;gap:6px;max-width:560px' }, r.nodes.map(function (n) { return el('div', { className: 'stepbox' + (n.kind === 'start' ? ' done' : n.kind === 'decision' ? ' stuck' : ''), style: n.kind === 'decision' ? 'background:var(--warn-soft);color:var(--warn);outline:0' : '' }, el('b', { text: n.title }), el('span', { text: n.text })); })));
-    (r.notes || []).forEach(function (n) { d.appendChild(el('div', { className: 'note', text: n })); });
+    (r.notes || []).forEach(function (n) { d.appendChild(note(n)); });
     return d;
   }
   function makeTransform(w) {
@@ -324,7 +324,7 @@
     var of = function (k) { return M.lib.items.filter(function (i) { return i.kind === k; }); };
     var triggers = of('trigger'), actions = of('action').concat(of('operator'));
     xNotes(w, M.lib);
-    if (!triggers.length && !actions.length) { w.appendChild(el('div', { className: 'note', text: 'ISC returned no triggers or actions, so a workflow cannot be put together here.' })); return; }
+    if (!triggers.length && !actions.length) { w.appendChild(note('ISC returned no triggers or actions, so a workflow cannot be put together here.')); return; }
     if (!F.trigger && triggers.length) F.trigger = triggers[0].id;
     var find = function (re) { return actions.filter(function (a) { return re.test(a.id); })[0]; };
     // Starters: each is offered only if this tenant has the trigger and actions it needs.
@@ -459,7 +459,7 @@
       var r = good ? javaDate(when, T.pattern) : null;
       w.appendChild(el('section', { className: 'card' }, el('div', { className: 'grid', style: 'align-items:end' }, field('Date pattern (as in dateFormat)', textIn(T, 'pattern', "yyyy-MM-dd'T'HH:mm:ss", again)), field('A date to try (empty = now)', textIn(T, 'date', '2026-03-09T14:05:00Z', again)))));
       w.appendChild(section('Result', null, el('div', {}, good ? el('div', { style: 'font-size:20px;font-weight:700', text: r.text }) : el('div', { className: 'error', text: 'That date could not be read. Write it like 2026-03-09T14:05:00Z.' }),
-        r && r.unknown.length ? el('div', { className: 'note', text: 'Not worked out here: the letter' + (r.unknown.length > 1 ? 's ' : ' ') + r.unknown.join(', ') + '. Java knows more pattern letters than this tester.' }) : null,
+        r && r.unknown.length ? note('Not worked out here: the letter' + (r.unknown.length > 1 ? 's ' : ' ') + r.unknown.join(', ') + '. Java knows more pattern letters than this tester.') : null,
         simpleTable(['Letters', 'Meaning', 'Example'], [['yyyy', 'year', '2026'], ['MM', 'month as a number', '03'], ['MMM / MMMM', 'month as a word', 'Mar / March'], ['dd', 'day of the month', '09'], ['HH', 'hour, 0 to 23', '14'], ['hh a', 'hour, 1 to 12, with AM or PM', '02 PM'], ['mm', 'minute (lower case; MM is the month)', '05'], ['ss', 'second', '00'], ['SSS', 'milliseconds', '000'], ["'T'", 'text in single quotes is copied as it is', 'T'], ['ISO8601', 'in dateFormat: the whole ISO form, not a pattern', '2026-03-09T14:05:00.000Z']]),
         el('p', { className: 'muted small', style: 'margin:10px 0 0', text: 'Shown in UTC. A frequent mistake: "mm" means minutes and "MM" months; "YYYY" (upper case) is the week-based year and gives the wrong year around New Year.' }))));
     } else {

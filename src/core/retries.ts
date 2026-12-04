@@ -71,13 +71,13 @@ interface Attempt {
 }
 
 export const RETRY_COLUMNS = ['First failed', 'Action', 'For', 'Source', 'Item', 'Error', 'Result', 'Tries'];
-export const retryCells = (r: RetryRow): Cell[] => [r.first.replace('T', ' ').slice(0, 16), r.action, r.person, r.source, r.item, r.error || null, r.result, r.note];
+export const retryCells = (r: RetryRow): Cell[] => [`${r.first.replace('T', ' ').slice(0, 19)}Z`, r.action, r.person, r.source, r.item, r.error || null, r.result, r.note];
 
-export async function provisioningRetries(t: Transport, o: { now?: Date; days?: number; max?: number; onProgress?: (m: string) => void } = {}): Promise<Retries> {
+export async function provisioningRetries(t: Transport, o: { now?: Date; days?: number; since?: Date; max?: number; onProgress?: (m: string) => void } = {}): Promise<Retries> {
   const now = o.now ?? new Date();
   const days = o.days ?? 1;
   const max = o.max ?? 100_000;
-  const from = now.getTime() - days * DAY;
+  const from = o.since ? o.since.getTime() : now.getTime() - days * DAY;
   const notes: string[] = [];
   const groups = new Map<string, { person: string; source: string; op: string; item: string; attempts: Attempt[] }>();
   let read = 0;

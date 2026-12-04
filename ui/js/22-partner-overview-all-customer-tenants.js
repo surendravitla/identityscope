@@ -76,7 +76,7 @@
     var known = {};
     d.lastKnown.forEach(function (k) { known[k.id] = k; });
     if (run) w.appendChild(el('div', { className: 'banner ' + (/problem/.test(run.headline) ? 'bad' : /look at/.test(run.headline) ? 'warn' : 'ok') }, el('b', { text: run.headline }), el('span', { className: 'muted', text: 'checked ' + fmtWhen(run.at) }), el('span', { style: 'flex:1' }), R.job && R.data ? downloads(R.job) : null));
-    else w.appendChild(el('div', { className: 'note', text: 'Showing the last results kept on this computer. Check all tenants for fresh numbers.' }));
+    else w.appendChild(note('Showing the last results kept on this computer. Check all tenants for fresh numbers.'));
     var order = { error: 0, bad: 1, warn: 2, ok: 3, off: 4, none: 5 };
     var rows = d.tenants.map(function (t) {
       var r = byId[t.id];

@@ -4,7 +4,38 @@ IdentityScope is read-only: no version can create, change or delete anything in 
 
 ## 0.29.1
 
-Non-human identities on tenants without Machine Identity Security.
+Twelve improvements from the first weeks of use on real tenants. Still read-only; no new scope and
+no new call to ISC.
+
+- **Last sign-in for service accounts found by name.** On a tenant without Machine Identity
+  Security the date is read from an attribute of the account (per source; the one most accounts
+  have a date in is proposed and can be changed). Enabled accounts with no sign-in for 90 days,
+  or none at all, are marked.
+- **Click a number in "Number of accounts per source"** to open the accounts behind it on their
+  own page, with a filter, downloads and a bar back to the report.
+- **Accounts per source over time.** Each full run of that report, by hand or scheduled, keeps
+  its counts on this computer (numbers only, 400 days). "Over time" draws one source's line and
+  lists the change since the run before and over the period.
+- **Every table can be downloaded.** Cards that showed a table without a download (identity and
+  source lookup, owners, Virtual Appliances, lab results and others) now have Excel, CSV and HTML
+  buttons for what is on screen. The download of a check on the Instant check holds every row,
+  not the first 200.
+- **The daily Provisioning errors report knows about retries.** It lists one row per item and
+  leaves out what went through on a later try, unless you choose "everything". A new report,
+  Failed workflow runs (daily), does the same for workflows (49 reports now). The Workflow health
+  page says how many of the last 7 days' failed runs succeeded on a later run.
+- **Error notes in plain words.** A note no longer shows the method, path and status of a failed
+  call; it says what is missing ("this tenant does not have it", "no permission").
+- **Yellow only for what needs attention.** Plain information is a quiet grey line; yellow is
+  left for results that are incomplete or could not be read.
+- **One source picker**: the search-and-tick box of the report parameters replaces the
+  "Ctrl+click" list on every page.
+- **One date format on screen**: a moment in time shows as 2026-12-04 14:52 on your computer's
+  clock, with the exact UTC value on hover. Files keep UTC.
+- **Non-human identities remembers** your words, the match setting, the unused limit and the
+  sign-in attributes, per tenant, on this computer.
+
+Non-human identities on tenants without Machine Identity Security:
 
 - **Only the chosen sources are read.** On a tenant without ISC's machine account list, the page
   read the accounts of every source to find the ones ISC flags as machine accounts, even when one

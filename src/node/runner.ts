@@ -1,3 +1,4 @@
+import { rememberSourceCounts } from './page-store.js';
 import { appendFileSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { Cron } from 'croner';
@@ -176,6 +177,7 @@ export async function runJob(config: RunnerConfig, job: Job, deps: RunnerDeps = 
         onProgress: (m) => log(`[${job.name}] ${m}`),
       });
       outcome.rows = result.stats.rows;
+      if (!job.scope) rememberSourceCounts(dirname(config.file), tenantKey, result, deps.now?.() ?? new Date());
       for (const w of result.warnings) log(`[${job.name}] note: ${w}`);
       const keys = result.rows.map((r) => r.slice(0, 3).map((c) => (c === null ? '' : String(c))).join(' | '));
       const before = history.jobMemory(tenantKey, job.name);

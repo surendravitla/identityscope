@@ -8,7 +8,7 @@
     if (O.error) { w.appendChild(el('div', { className: 'error', text: O.error })); return; }
     var d = O.data;
     if (!d) return;
-    d.notes.forEach(function (n) { w.appendChild(el('div', { className: 'note', text: n })); });
+    d.notes.forEach(function (n) { w.appendChild(note(n)); });
     var types = ['Source', 'Role', 'Access profile', 'Entitlement', 'Workflow', 'Identity profile'];
     w.appendChild(el('div', { className: 'bigstats' }, types.map(function (ty) {
       var total = d.totals[ty] || 0, un = d.unowned[ty] || 0;

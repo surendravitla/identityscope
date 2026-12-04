@@ -21,6 +21,8 @@ import type { Cell, ReportResult } from '../core/types.js';
 import { scanFolder } from './api-scan.js';
 import { architectureDocx } from './doc-docx.js';
 import { architecturePdf } from './doc-pdf.js';
+import { cleanNonHumanSettings, readNonHumanSettings, saveNonHumanSettings, sourceCountHistory } from './page-store.js';
+import { accountsBehind } from '../core/accounts-behind.js';
 
 export interface ExtraCtx {
   route: string;
@@ -83,16 +85,22 @@ export async function extraRoutes(c: ExtraCtx): Promise<boolean> {
     c.send(200, { entitlements: await findEntitlements(c.need(), c.url.searchParams.get('q') ?? '') });
     return true;
   }
+  if (route === 'GET /api/x/nonhuman/settings') {
+    c.send(200, readNonHumanSettings(c.home, c.tenantKey));
+    return true;
+  }
+  if (route === 'PUT /api/x/nonhuman/settings') {
+    saveNonHumanSettings(c.home, c.tenantKey, cleanNonHumanSettings(await c.readJson()));
+    c.send(200, { saved: true });
+    return true;
+  }
   if (route === 'POST /api/x/nonhuman/run') {
     const t = c.need();
     const b = await c.readJson();
     const sourceIds = (Array.isArray(b['sourceIds']) ? b['sourceIds'] : []).map(String).filter((x) => /^[A-Za-z0-9-]+$/.test(x)).slice(0, 25);
-    const words = (Array.isArray(b['words']) ? b['words'] : []).map(String).filter((x) => /^[A-Za-z0-9]{1,20}$/.test(x)).slice(0, 40);
-    const askLimit = Number.isFinite(Number(b['askLimit'])) ? Number(b['askLimit']) : undefined;
-    const mode = b['mode'] === 'edge' || b['mode'] === 'any' ? b['mode'] : 'part';
+    const set = cleanNonHumanSettings(b);
     const job = c.background('Non-human identities', async (progress) => {
-      const o = await nonHumanIdentities(t, { now: c.now(), onProgress: progress });
-      const tb = nonHumanTable(o);
+      const o = await nonHumanIdentities(t, { now: c.now(), unusedDays: set.unusedDays, onProgress: progress });
       let more: Unclassified | undefined;
       if (sourceIds.length) {
         let bySource: Map<string, string[]> | undefined;
@@ -100,22 +108,40 @@ export async function extraRoutes(c: ExtraCtx): Promise<boolean> {
           bySource = new Map();
           for (const r of o.rows) if (r.kind === 'Machine account') bySource.set(r.where.toLowerCase(), [...(bySource.get(r.where.toLowerCase()) ?? []), r.name]);
         }
-        more = await unclassifiedAccounts(t, { sourceIds, words, mode, askLimit, machineBySource: bySource, onProgress: progress });
+        more = await unclassifiedAccounts(t, { sourceIds, words: set.words, mode: set.mode, askLimit: set.askLimit, signIn: set.signIn, unusedDays: set.unusedDays, now: c.now(), machineBySource: bySource, onProgress: progress });
         addFlagged(o, more);
         // Sources were chosen, so the advice to choose some no longer applies.
         o.notes = o.notes.map((x) => x.replace(' Choose sources on "All in one list" to look for service accounts on them.', ''));
-        const again = nonHumanTable(o);
-        tb.rows.length = 0;
-        tb.rows.push(...again.rows);
-        const ut = unclassifiedTable(more);
-        for (const r of ut.rows) tb.rows.push([r[0], r[1], r[2], null, r[3], null, r[4] === 'active', r[6]]);
       }
+      const tb = nonHumanTable(o);
+      if (more) for (const r of unclassifiedTable(more).rows) tb.rows.push([r[0]!, r[1]!, r[2]!, null, r[3]!, r[7] ?? null, r[4] === 'active', [r[6], r[8]].filter(Boolean).join('; ')]);
       return {
         extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000), unclassified: more ? { ...more, found: more.found.slice(0, 5000), moreFound: Math.max(0, more.found.length - 5000) } : undefined },
         table: tableResult('Non-human identities', tb.columns, tb.rows, Date.now(), [...o.notes, ...(more?.notes ?? [])]),
       };
     });
     return c.send(200, { job }), true;
+  }
+  if (route === 'POST /api/x/accounts/run') {
+    // The accounts behind one number of the accounts-per-source report.
+    const t = c.need();
+    const b = await c.readJson();
+    const sourceId = text(b['sourceId']);
+    if (!/^[A-Za-z0-9-]+$/.test(sourceId)) return c.send(400, { error: 'Pick a source.' }), true;
+    const want = (v: unknown) => (v === true || v === false ? v : undefined);
+    const uncorrelated = want(b['uncorrelated']);
+    const disabled = want(b['disabled']);
+    const job = c.background('Listing accounts', async (progress) => {
+      const o = await accountsBehind(t, { sourceId, uncorrelated, disabled, onProgress: progress });
+      const rows = o.rows.map((r) => [r.account, r.nativeIdentity ?? null, r.identity ?? null, r.disabled ? 'disabled' : 'active', r.uncorrelated ? 'no' : 'yes', r.hasAccess, r.created ?? null] as Cell[]);
+      return { extra: { ...o, rows: o.rows.slice(0, 2000), more: Math.max(0, o.rows.length - 2000) }, table: tableResult(`${o.source}: ${o.what}`, ['Account', 'Native identity', 'Identity', 'State', 'Linked to an identity', 'Has entitlements', 'First seen'], rows, Date.now(), o.notes) };
+    });
+    return c.send(200, { job }), true;
+  }
+  if (route === 'GET /api/x/source-counts') {
+    const days = Math.max(1, Math.min(Number(c.url.searchParams.get('days')) || 60, 400));
+    c.send(200, { days, points: sourceCountHistory(c.home, c.tenantKey, days, c.now()) });
+    return true;
   }
 
   if (route === 'POST /api/x/why-role/run') {

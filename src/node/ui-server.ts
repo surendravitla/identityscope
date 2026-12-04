@@ -1,3 +1,4 @@
+import { rememberSourceCounts } from './page-store.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -48,7 +49,8 @@ import { acceptedFor, addException, endException, readExceptions, stateOf, valid
 import { accessOutliers, identityDataQuality, provisioningSpeed, reviewCoverage } from '../core/audit-readiness.js';
 import { checkAllTenants, lastKnown, overviewHeadline, overviewTable, TenantRegistry, type TenantCheck } from './tenants.js';
 import { monthlyData, monthlyHtml } from './monthly.js';
-import { clusterHealth, consoleUrl, sourceConfiguration, sourceDiagnostic, tenantOverview, type DiagnosticAction, type TenantCounts } from '../core/tenant.js';
+import { clusterHealth, consoleUrl, sourceConfiguration, sourceDiagnostic, tenantOverview, workflowsOverview, type DiagnosticAction, type TenantCounts } from '../core/tenant.js';
+import { workflowRetries } from '../core/retries.js';
 import { History } from './history.js';
 import { compareRoles, criteriaProblems, getRole, roleImpact, sourceNameMap, tableResult, type Criteria } from '../core/roles.js';
 import { DefinitionError, parseDefinition, toYaml, validateDefinition } from '../core/definition.js';
@@ -131,6 +133,8 @@ interface Job {
   error?: string;
   /** Structured output of the role tools, next to the table in `result`. */
   extra?: unknown;
+  /** An instant check's results with every row, for the download of one check. Never sent to the page. */
+  checks?: CheckResult[];
   /** Set by the Stop button: the job ends at its next request to ISC. */
   stopped?: boolean;
   /** Stopped by the memory guard, not by the person. */
@@ -652,6 +656,14 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         (result) => {
           job.result = result;
           job.state = 'done';
+          // A full run of accounts per source becomes one point of its trend.
+          if (!preview && !(groupBy && groupBy.length) && !job.stopped) {
+            try {
+              rememberSourceCounts(home, tenant ?? 'tenant', result, opts.now?.() ?? new Date());
+            } catch {
+              /* the trend is a convenience; the report itself is done */
+            }
+          }
         },
         (e: Error & { problems?: string[] }) => {
           job.error = e.problems ? `${e.message.split('\n')[0]}\n${e.problems.join('\n')}` : e.message;
@@ -714,7 +726,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         previous: history.previousChecks(tenantKey),
         only,
         onProgress: (m) => (job.progress = m),
-        onResult: ({ keys: _k, ...r }) => (job.partial ??= []).push(r),
+        onResult: ({ keys: _k, allRows: _all, allLaterRows: _later, ...r }) => (job.partial ??= []).push(r),
       })).then(
         (results) => {
           if (job.stopped) {
@@ -724,7 +736,8 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
           }
           history.recordChecks(tenantKey, results);
           job.result = checksTable(results, job.started, tenantKey) as ReportResult;
-          job.extra = { results: results.map(({ keys: _k, ...r }) => r), headline: checksHeadline(results) };
+          job.extra = { results: results.map(({ keys: _k, allRows: _all, allLaterRows: _later, ...r }) => r), headline: checksHeadline(results) };
+          job.checks = results;
           job.state = 'done';
         },
         (e: Error) => {
@@ -1954,6 +1967,17 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       return send(res, 202, {
         job: background('reading workflow health', async (progress) => {
           const o = await workflowHealth(t, { days: Number(b['days']) || 30, now: opts.now?.() ?? new Date(), onProgress: progress });
+          // Of the runs that failed in the last 7 days: which were followed by a completed run for the same subject.
+          progress('Checking which failed runs succeeded later...');
+          const recent = await workflowsOverview(t, opts.now?.() ?? new Date(), 7);
+          const tried = await workflowRetries(t, recent.failed, recent.runs, { onProgress: progress });
+          const perWorkflow: Record<string, { failed: number; later: number }> = {};
+          for (const x of tried.rows) {
+            const w = (perWorkflow[x.workflow] ??= { failed: 0, later: 0 });
+            w.failed++;
+            if (x.result === 'Succeeded later') w.later++;
+          }
+          (o as typeof o & { retry?: unknown }).retry = { ...tried.totals, days: 7, perWorkflow };
           const rows = o.workflows.map((w) => [w.name, w.enabled ? 'yes' : 'no', w.trigger ?? null, w.owner ?? null, w.failedOnly ? null : w.runs, w.failed, w.rate, w.weeks.map((x) => `${x.failed}/${x.runs}`).join(' '), w.lastRun ?? null, w.flags.join('; ') || null, w.topCause ?? null] as Cell[]);
           return { extra: o, table: tableResult(`Workflow health, last ${o.days} days`, ['Workflow', 'Enabled', 'Trigger', 'Owner', 'Runs', 'Failed', 'Failure %', 'Failed/runs per week', 'Last run', 'Flags', 'Most common cause'], rows, Date.now(), o.notes) };
         }),
@@ -2306,6 +2330,20 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         },
       });
     }
+    if (route === 'POST /api/table/download') {
+      // A table the page already shows, as a file. Nothing is read from ISC for it.
+      const b = await readJson(req);
+      const format = String(b['format'] ?? 'xlsx') as Format;
+      if (!['xlsx', 'csv', 'html'].includes(format)) throw new HttpProblem(400, 'Unknown format');
+      const columns = (Array.isArray(b['columns']) ? b['columns'] : []).map((x) => String(x).slice(0, 200)).slice(0, 60);
+      const cell = (v: unknown): Cell => (typeof v === 'number' || typeof v === 'boolean' || v === null ? v : v === undefined ? null : String(v).slice(0, 4000));
+      const rows = (Array.isArray(b['rows']) ? b['rows'] : []).slice(0, 100_000).map((r) => (Array.isArray(r) ? r.slice(0, columns.length).map(cell) : []));
+      if (!columns.length) throw new HttpProblem(400, 'The table has no columns.');
+      const table = tableResult(String(b['title'] ?? 'Table').slice(0, 120), columns, rows, Date.now(), []);
+      res.writeHead(200, { 'content-type': MIME[format], 'content-disposition': `attachment; filename="${fileName(table.definition.id, table.generatedAt, format)}"`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+      res.end(Buffer.from(render(table, format)));
+      return;
+    }
     const dl = /^GET \/api\/jobs\/([a-f0-9]+)\/download$/.exec(route);
     if (dl) {
       const job = jobs.get(dl[1]!);
@@ -2316,12 +2354,11 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
       let table = job.result;
       const checkId = url.searchParams.get('check');
       if (checkId) {
-        const one = ((job.extra as { results?: CheckResult[] } | undefined)?.results ?? []).find((r) => r.id === checkId);
+        const one = (job.checks ?? []).find((r) => r.id === checkId);
         if (!one) throw new HttpProblem(404, 'That check is not in this run.');
-        const rows = [...one.rows, ...(one.retry?.laterRows ?? [])];
+        const rows = [...(one.allRows ?? one.rows), ...(one.allLaterRows ?? one.retry?.laterRows ?? [])];
         const notes = [one.summary];
         if (one.retry) notes.push(`${one.retry.failed} failed in all, ${one.retry.later} succeeded on a later try, ${one.retry.failed - one.retry.later} not yet succeeded. The column Result says which.`);
-        if (one.value !== null && one.value > one.rows.length) notes.push(`The first ${one.rows.length} of ${one.value} are listed.`);
         table = tableResult(one.label, one.columns, rows, job.started, notes);
       }
       const bytes = render(table, format);

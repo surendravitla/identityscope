@@ -9,7 +9,7 @@
     if (H.busy) { w.appendChild(busyBox(H.busy)); return false; }
     if (H.error) { w.appendChild(el('div', { className: 'error', text: H.error })); return false; }
     if (!H.data) return false;
-    (H.data.notes || []).forEach(function (n) { w.appendChild(el('div', { className: 'note', text: n })); });
+    (H.data.notes || []).forEach(function (n) { w.appendChild(note(n)); });
     return true;
   }
   function gvText(H, key, label, placeholder) {
@@ -69,20 +69,13 @@
   // Warnings > Accounts expiring
   function wnExpiry(w, _H, desc) {
     var H = gvState().expiry;
-    if (!H.sources) {
-      H.sources = 'loading';
-      api('/api/sources').then(function (r) { H.sources = (r.sources || []).slice().sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); }); }, function () { H.sources = []; }).then(function () { if (state.page === 'warnings') renderWarnings(); });
-    }
-    var pick = el('select', { className: 'input', multiple: true, size: 4, style: 'min-width:220px', 'aria-label': 'Sources to check' }, (Array.isArray(H.sources) ? H.sources : []).map(function (s) {
-      return el('option', { value: s.id, text: s.name, selected: H.sourceIds.indexOf(s.id) >= 0 });
-    }));
+    // Propose Active Directory once the list is known; the person can change it.
     if (!H.sourceIds.length && Array.isArray(H.sources)) {
       var ad = H.sources.filter(function (s) { return /active directory|\bad\b/i.test(s.name + ' ' + (s.type || '')); })[0];
-      if (ad) { H.sourceIds = [ad.id]; Array.prototype.forEach.call(pick.options, function (o) { o.selected = o.value === ad.id; }); }
+      if (ad) H.sourceIds = [ad.id];
     }
-    pick.addEventListener('change', function () { H.sourceIds = Array.prototype.filter.call(pick.options, function (o) { return o.selected; }).map(function (o) { return o.value; }); });
     var extras = el('div', { className: 'bar' },
-      el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'Sources (Ctrl+click for more)' }), pick),
+      sourcePick(H, true, function () { if (state.page === 'warnings' || onXPage()) renderWarnings(); }, 'Sources'),
       attrInput(H, 'attribute', 'Expiry attribute', 'accountExpires'),
       el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'Expiring within' }), numSelect(H, 'days', [[7, '7 days'], [14, '14 days'], [30, '30 days'], [60, '60 days'], [90, '90 days']], 'Expiring within')));
     if (!gvRunBar(w, H, 'account-expiry', 'Find expiring accounts', desc, extras, function () { return { days: H.days, attribute: H.attribute || 'accountExpires', sourceIds: H.sourceIds }; }, renderWarnings)) return;

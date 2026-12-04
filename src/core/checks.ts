@@ -85,6 +85,8 @@ export const CHECKS: CheckSpec[] = [
     label: 'Failed workflow runs',
     description: 'Runs of enabled workflows that failed.',
     unit: 'failed runs',
+    report: 'workflow-failures',
+    daysParam: 'days',
     defaults: { warn: 1, bad: 10, days: 1 },
     keyColumns: [0, 1],
   },
@@ -228,6 +230,9 @@ export interface CheckResult {
   top: { label: string; count: number }[];
   columns: string[];
   rows: Cell[][];
+  /** Every row the check found, for the download. `rows` is the first part of it, for the screen. */
+  allRows?: Cell[][];
+  allLaterRows?: Cell[][];
   keys: string[];
   /** Key of each shown row (same order as rows), to accept one as an exception. */
   rowKeys: string[];
@@ -272,6 +277,8 @@ interface Measured {
   rows: Cell[][];
   top?: { label: string; count: number }[];
   retry?: RetryInfo;
+  /** Every failure that succeeded later; retry.laterRows holds the first 500 for the screen. */
+  laterAll?: Cell[][];
 }
 
 const MAX_ROWS = 200;
@@ -316,7 +323,7 @@ async function measure(spec: CheckSpec, s: CheckSetting, o: RunChecksOptions, no
         causes.set(k, (causes.get(k) ?? 0) + 1);
       }
       const top = [...causes.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([label, count]) => ({ label, count }));
-      return { value: open.length, columns: RETRY_COLUMNS, rows: open.map(retryCells), top, retry: { ...p.totals, laterRows: p.rows.filter((r) => r.result === 'Succeeded later').slice(0, 500).map(retryCells) } };
+      return { value: open.length, columns: RETRY_COLUMNS, rows: open.map(retryCells), top, retry: { ...p.totals, laterRows: p.rows.filter((r) => r.result === 'Succeeded later').slice(0, 500).map(retryCells) }, laterAll: p.rows.filter((r) => r.result === 'Succeeded later').map(retryCells) };
     }
     case 'aggregation-failures': {
       const r = await run('aggregation-failures', { days });
@@ -353,7 +360,7 @@ async function measure(spec: CheckSpec, s: CheckSetting, o: RunChecksOptions, no
     case 'workflow-failures': {
       const w = await workflowsOverview(t, now, days ?? 1);
       const r = await workflowRetries(t, w.failed, w.runs);
-      const cells = (x: (typeof r.rows)[number]): Cell[] => [x.workflow, x.started ? x.started.replace('T', ' ').slice(0, 19) : null, x.subject || null, x.step || null, x.result, x.later || null, x.id];
+      const cells = (x: (typeof r.rows)[number]): Cell[] => [x.workflow, x.started ? `${x.started.replace('T', ' ').slice(0, 19)}Z` : null, x.subject || null, x.step || null, x.result, x.later || null, x.id];
       const open = r.rows.filter((x) => x.result !== 'Succeeded later');
       const rows = open.map(cells);
       return { value: rows.length, columns: ['Workflow', 'Started', 'For', 'Failed step', 'Result', 'Later run', 'Run ID'], rows, top: topBy(rows, 0), retry: { failed: r.totals.failed, later: r.totals.later, part: 0, still: rows.length, laterRows: r.rows.filter((x) => x.result === 'Succeeded later').map(cells) } };
@@ -558,7 +565,7 @@ export async function runChecks(o: RunChecksOptions): Promise<CheckResult[]> {
         if (m.retry?.later) summary += ` (${fmt(m.retry.later)} more succeeded on a later try)`;
         if (accepted) summary += ` (${fmt(accepted)} accepted as exception${accepted === 1 ? '' : 's'})`;
         const shown = m.rows.slice(0, MAX_ROWS);
-        out[i] = { ...base, status, value: m.value, newCount, newItems: fresh.slice(0, 10), summary, top: accepted ? topAgain(spec, measured, m) : m.top ?? [], columns: m.columns, rows: shown, retry: m.retry, keys, rowKeys: shown.map(keyOf), accepted, durationMs: Date.now() - started };
+        out[i] = { ...base, status, value: m.value, newCount, newItems: fresh.slice(0, 10), summary, top: accepted ? topAgain(spec, measured, m) : m.top ?? [], columns: m.columns, rows: shown, allRows: m.rows, allLaterRows: m.laterAll, retry: m.retry, keys, rowKeys: shown.map(keyOf), accepted, durationMs: Date.now() - started };
       } catch (e) {
         const err = e as Error & { status?: number };
         const msg = err.status === 403 ? 'No permission for this check with the current sign-in or token.' : err.message;

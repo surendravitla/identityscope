@@ -52,8 +52,41 @@
     L.loading = true; L.personError = null; renderLookup();
     api('/api/people/' + id).then(function (p) { L.person = p; L.loading = false; L.matches = null; renderLookup(); }).catch(function (e) { L.loading = false; L.personError = errorText(e); renderLookup(); });
   }
+  /** The cells of a table on the page as plain values, for a download of what is shown. */
+  function tableCells(table) {
+    var text = function (c) { var t = (c.textContent || '').replace(/\s+/g, ' ').trim(); return t === '—' ? null : c.title && /In UTC: /.test(c.title) ? c.title.replace(/^.*In UTC: /, '') + 'Z' : t; };
+    // A column without a heading holds buttons, not data: it is left out.
+    var heads = Array.prototype.map.call(table.querySelectorAll('thead th'), function (h) { return (h.textContent || '').replace(/[▲▼]/g, '').trim(); });
+    var keep = heads.map(function (h, i) { return h ? i : -1; }).filter(function (i) { return i >= 0; });
+    return {
+      columns: keep.map(function (i) { return heads[i]; }),
+      rows: Array.prototype.map.call(table.querySelectorAll('tbody tr'), function (tr) { return keep.map(function (i) { return tr.children[i] ? text(tr.children[i]) : null; }); })
+    };
+  }
+  /** Excel, CSV and HTML buttons that download a table as it stands on the page when pressed. */
+  function domExport(name, getTable) {
+    return el('div', { className: 'bar tblx' }, ['xlsx', 'csv', 'html'].map(function (f, i) {
+      return el('button', { className: 'btn sm' + (i === 0 ? ' primary' : ''), title: 'Download this table', onclick: function () {
+        var table = getTable();
+        if (!table) { toast('There is no table to download yet.'); return; }
+        var t = tableCells(table);
+        tableExport(name, t.columns.map(function (c, k) { return c || 'Column ' + (k + 1); }), function () { return t.rows; }).children[i].click();
+      } }, icon('download'), ['Excel', 'CSV', 'HTML'][i]);
+    }));
+  }
+  /**
+   * A titled card. When its body holds one table and no download of its own, the card gets
+   * Excel, CSV and HTML buttons for that table, so every list on a page can be taken along.
+   */
   function section(title, count, body) {
-    return el('section', { className: 'card' }, el('div', { className: 'card-h' }, el('h3', {}, title, count !== null && count !== undefined ? el('span', { className: 'pill off', text: String(count) }) : null)), body);
+    var head = el('div', { className: 'card-h' }, el('h3', {}, title, count !== null && count !== undefined ? el('span', { className: 'pill off', text: String(count) }) : null));
+    var card = el('section', { className: 'card' }, head, body);
+    var tables = body && body.querySelectorAll ? body.querySelectorAll('table') : [];
+    if (tables.length === 1 && !body.querySelector('a[href*="/download"], .tblx') && tables[0].querySelector('tbody tr')) {
+      var bar = domExport(typeof title === 'string' ? title : (head.textContent || 'Table'), function () { return card.querySelector('table'); });
+      head.appendChild(bar);
+    }
+    return card;
   }
   function simpleTable(headers, rows, label) {
     if (!rows.length) return el('div', { className: 'muted', text: 'None.' });
@@ -75,7 +108,7 @@
           el('div', { className: 'kv', style: 'margin-top:4px' }, el('span', { text: p.username || '' }), el('span', { text: p.email || 'no email' }), el('span', { text: 'Manager: ' + (p.manager || 'none') }), el('span', { text: 'Profile: ' + (p.identityProfile || '?') }))),
         el('span', { className: 'pill ' + (lcBad ? 'off' : 'on'), text: p.lifecycleState || 'no lifecycle state' }), openInIsc('/ui/a/admin/identities/' + encodeURIComponent(p.id) + '/details/attributes', true)),
       el('div', { className: 'flags' }, p.flags.map(function (f) { return el('div', { className: 'flag ' + f.level, text: f.text }); }))));
-    p.notes.forEach(function (n) { box.appendChild(el('div', { className: 'note', text: n })); });
+    p.notes.forEach(function (n) { box.appendChild(note(n)); });
     var byType = {}, srcs = {}, priv = 0, direct = 0;
     p.access.forEach(function (a) { byType[a.type] = (byType[a.type] || 0) + 1; if (a.source) srcs[a.source] = 1; if (a.privileged) priv++; if (a.type === 'ENTITLEMENT' && a.direct) direct++; });
     box.appendChild(el('div', { className: 'bigstats' },
@@ -124,8 +157,8 @@
     }
     f.addEventListener('input', function () { L.filter = f.value; draw(); });
     var bad = L.sources.sources.filter(function (s) { return !s.healthy; }).length;
-    w.appendChild(el('section', { className: 'card' }, el('div', { className: 'card-h' }, el('h3', { text: 'Sources' }), el('span', { className: 'muted small', text: L.sources.sources.length + ' sources, ' + bad + ' with a connection problem' }), f), tableBox));
-    L.sources.notes.forEach(function (n) { w.appendChild(el('div', { className: 'note', text: n })); });
+    w.appendChild(el('section', { className: 'card' }, el('div', { className: 'card-h' }, el('h3', { text: 'Sources' }), el('span', { className: 'muted small', text: L.sources.sources.length + ' sources, ' + bad + ' with a connection problem' }), f, domExport('Sources', function () { return tableBox.querySelector('table'); })), tableBox));
+    L.sources.notes.forEach(function (n) { w.appendChild(note(n)); });
     draw();
   }
   function openSource(id) {
@@ -148,7 +181,7 @@
     } }, icon('file'), 'Open report'); };
     box.appendChild(el('div', { className: 'bar', style: 'margin-bottom:16px' }, el('span', { className: 'muted', text: 'Reports for this source:' }),
       el('span', {}, 'Unlinked accounts ', open('uncorrelated-accounts', { sources: [s.id] })), el('span', {}, 'Everyone with an account ', open('application-accounts', { sources: [s.id] })), el('span', {}, 'Entitlements without owner ', open('entitlements-without-owner', { sources: [s.id] }))));
-    d.notes.forEach(function (n) { box.appendChild(el('div', { className: 'note', text: n })); });
+    d.notes.forEach(function (n) { box.appendChild(note(n)); });
     if (d.usedBy) box.appendChild(section('Used by', null, el('div', {},
       d.usedBy.identityProfiles.length ? simpleTable(['Identity profile', 'How it uses this source'], d.usedBy.identityProfiles.map(function (x) { return [x.name, x.how]; })) : el('div', { className: 'muted', text: 'No identity profile reads this source.' }),
       el('div', { className: 'kv', style: 'margin-top:10px' }, el('span', {}, el('b', { text: d.usedBy.accessProfiles === null ? '\u2014' : fmtNum(d.usedBy.accessProfiles) }), ' access profiles on this source'), el('span', {}, el('b', { text: fmtNum(d.usedBy.mappedAttributes) }), ' identity attribute mappings read it')))));

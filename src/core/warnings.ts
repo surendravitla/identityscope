@@ -7,13 +7,14 @@
  */
 import { parseLoginDate } from './insights.js';
 import { pageList, pageSearch, type Transport } from './transport.js';
+import { plainReason } from './plain.js';
 
 const DAY = 86_400_000;
 const str = (v: unknown) => (typeof v === 'string' && v.trim() !== '' ? v : undefined);
 const obj = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const arr = (v: unknown) => (Array.isArray(v) ? (v as unknown[]) : []);
 const LEFT = /inactive|terminat|disabled|leaver|deleted/i;
-const reason = (e: unknown) => ((e as { status?: number }).status === 403 ? 'no permission' : (e as Error).message.split('\n')[0]);
+const reason = plainReason;
 
 export type PersonStatus = 'active' | 'left' | 'no longer in ISC';
 

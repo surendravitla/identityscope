@@ -5,7 +5,12 @@
     if (attrs) for (var k in attrs) {
       var v = attrs[k];
       if (v === undefined || v === null || v === false) continue;
-      if (k === 'text') e.textContent = v;
+      if (k === 'text') {
+        // One way to show a moment in time in every table: the person's own clock, the exact value on hover.
+        var w = tag === 'td' && typeof v === 'string' ? whenText(v) : null;
+        if (w) { e.textContent = w.text; e.title = w.title; e.style.whiteSpace = 'nowrap'; }
+        else e.textContent = v;
+      }
       else if (k === 'className') e.className = v;
       else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v);
       else if (k === 'value') e.value = v;
@@ -14,6 +19,35 @@
     }
     for (var i = 2; i < arguments.length; i++) add(e, arguments[i]);
     return e;
+  }
+  var MOMENT = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z$/;
+  function two(n) { return n < 10 ? '0' + n : String(n); }
+  /** "2026-12-04T19:52:07Z" as "2026-12-04 14:52" on this computer's clock; null for anything else. */
+  function whenText(v) {
+    if (!MOMENT.test(v)) return null;
+    var d = new Date(v.replace(' ', 'T'));
+    if (isNaN(d.getTime())) return null;
+    return { text: d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()) + ' ' + two(d.getHours()) + ':' + two(d.getMinutes()), title: 'Your computer\u2019s time. In UTC: ' + d.toISOString().replace('T', ' ').slice(0, 19) };
+  }
+  /** A note under a result. Yellow only when something is missing or cut short; plain information is a quiet line. */
+  function note(text) {
+    return el('div', { className: 'note' + (/could not|not allowed|no permission|stopped after|only the first|the first [\d,]+ |refused|failed|missing|not checked|cut short|too many|try again|expired/i.test(String(text)) ? ' warn' : ''), text: text });
+  }
+  /**
+   * Excel, CSV and HTML buttons for a table that is already on the page. rows() gives the cells as
+   * plain values at the moment of the click, so a filtered table downloads what is shown.
+   */
+  function tableExport(title, columns, rows) {
+    var get = function (format) {
+      return function () {
+        fetch('/api/table/download', { method: 'POST', headers: { 'x-isc-reports-key': KEY, 'content-type': 'application/json' }, body: JSON.stringify({ title: title, columns: columns, rows: rows(), format: format }) })
+          .then(function (res) { if (!res.ok) throw new Error(res.status === 413 ? 'This table is too large to download from here.' : 'The download failed (' + res.status + ').'); return res.blob().then(function (b) { return { blob: b, name: (/filename="([^"]+)"/.exec(res.headers.get('content-disposition') || '') || [])[1] || 'table.' + format }; }); })
+          .then(function (f) { var a = el('a', { href: URL.createObjectURL(f.blob), download: f.name }); document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000); })
+          .catch(function (e) { toast(e.message); });
+      };
+    };
+    var b = function (f, label, primary) { return el('button', { className: 'btn sm' + (primary ? ' primary' : ''), onclick: get(f) }, icon('download'), label); };
+    return el('div', { className: 'bar' }, b('xlsx', 'Excel', true), b('csv', 'CSV'), b('html', 'HTML'));
   }
   function add(e, c) {
     if (c === null || c === undefined || c === false) return;

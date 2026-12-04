@@ -7,13 +7,14 @@ import { personDetail, type PersonDetail } from './lookup.js';
 import { accountIndexFor, describeCriteria, evaluateCriteria, getRole, sourceNameMap, type Criteria } from './roles.js';
 import { pageList, pageSearch, type Transport } from './transport.js';
 import type { Cell } from './types.js';
+import { plainReason } from './plain.js';
 
 const str = (v: unknown) => (typeof v === 'string' && v.trim() !== '' ? v : undefined);
 const obj = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const arr = (v: unknown) => (Array.isArray(v) ? (v as unknown[]) : []);
 const ID = /^[A-Za-z0-9-]{1,64}$/;
 const quote = (x: string) => JSON.stringify(x);
-const reason = (e: unknown) => ((e as { status?: number }).status === 403 ? 'no permission' : (e as Error).message.split('\n')[0]!);
+const reason = plainReason;
 
 async function searchCount(t: Transport, index: string, query: string): Promise<number | null> {
   const r = await t.request({ method: 'POST', path: '/search/v1', query: { limit: 1, count: true }, body: { indices: [index], query: { query }, includeNested: false } });

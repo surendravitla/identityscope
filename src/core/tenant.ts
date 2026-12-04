@@ -6,6 +6,7 @@
  */
 import { listExecutions, TooMuchData } from './lab/workflow-health.js';
 import { pageList, type Transport } from './transport.js';
+import { plainReason } from './plain.js';
 
 const str = (v: unknown) => (typeof v === 'string' && v !== '' ? v : undefined);
 const obj = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
@@ -15,7 +16,7 @@ async function optional<T>(work: () => Promise<T>, fallback: T, notes: string[],
   try {
     return await work();
   } catch (e) {
-    notes.push((e as { status?: number }).status === 403 ? `${what}: no permission with the current sign-in or token.` : `${what}: ${(e as Error).message}`);
+    notes.push((e as { status?: number }).status === 403 ? `${what}: no permission with the current sign-in or token.` : `${what}: ${plainReason(e)}.`);
     return fallback;
   }
 }

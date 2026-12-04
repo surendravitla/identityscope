@@ -196,7 +196,7 @@ export interface TenantCheck {
   tenant: string;
   status: CheckStatus;
   headline: string;
-  results: Omit<CheckResult, 'rows' | 'keys' | 'rowKeys' | 'columns' | 'newItems'>[];
+  results: Omit<CheckResult, 'rows' | 'allRows' | 'allLaterRows' | 'retry' | 'keys' | 'rowKeys' | 'columns' | 'newItems'>[];
   /** Checks that are new or worse since this tenant's previous check. */
   worse: string[];
   /** No earlier check of this tenant on this computer. */
@@ -271,7 +271,7 @@ export async function checkAllTenants(o: {
           ...base,
           status: worstStatus(results),
           headline: checksHeadline(results),
-          results: results.map(({ rows: _r, keys: _k, rowKeys: _rk, columns: _c, newItems: _n, ...r }) => r),
+          results: results.map(({ rows: _r, allRows: _a, allLaterRows: _l, retry: _rt, keys: _k, rowKeys: _rk, columns: _c, newItems: _n, ...r }) => r),
           worse: Object.keys(previous).length ? results.filter((r) => gotWorse(r, previous[r.id]?.status)).map((r) => r.id) : [],
           first: Object.keys(previous).length === 0,
           token,

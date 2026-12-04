@@ -44,7 +44,7 @@
     if (C.error) { w.appendChild(el('div', { className: 'error', text: C.error })); return; }
     var d = C.data;
     if (!d) { w.appendChild(el('div', { className: 'empty' }, el('b', { text: 'Are reviews on track?' }), 'Reads campaigns, every reviewer’s progress and their decisions. A certification admin’s token or sign-in sees all reviewers.')); return; }
-    d.notes.forEach(function (n) { w.appendChild(el('div', { className: 'note', text: n })); });
+    d.notes.forEach(function (n) { w.appendChild(note(n)); });
     var T = d.totals;
     w.appendChild(el('div', { className: 'bigstats' },
       el('div', { className: 'bigstat' }, el('b', { text: fmtNum(T.active) }), el('span', { text: 'active campaigns' })),

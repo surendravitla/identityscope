@@ -9,6 +9,7 @@
  * Read-only: search and list calls already on the allow-list.
  */
 import { pageList, pageSearch, type Transport } from './transport.js';
+import { plainReason } from './plain.js';
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
@@ -17,7 +18,7 @@ const obj = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? (
 const arr = (v: unknown) => (Array.isArray(v) ? (v as unknown[]) : []);
 const LEFT = /inactive|terminat|disabled|leaver|deleted/i;
 export const ATTRIBUTE = /^[A-Za-z0-9_]{1,100}$/;
-const reason = (e: unknown) => ((e as { status?: number }).status === 403 ? 'no permission' : (e as Error).message.split('\n')[0]);
+const reason = plainReason;
 const nameOf = (d: Record<string, unknown>) => str(d['displayName']) ?? str(d['name']) ?? String(d['id']);
 const isActive = (d: Record<string, unknown>) => d['inactive'] !== true && !LEFT.test(str(obj(d['attributes'])['cloudLifecycleState']) ?? '');
 

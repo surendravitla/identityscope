@@ -5,6 +5,7 @@
  * dropped from the answer before anything else looks at it.
  */
 import { pageSearch, type Transport } from './transport.js';
+import { plainReason } from './plain.js';
 
 /** Both lists take no limit or offset (SailPoint's spec): one request returns them all. */
 async function readAll(t: Transport, path: string, query: Record<string, string> = {}): Promise<Record<string, unknown>[]> {
@@ -91,7 +92,7 @@ export async function credentialsOverview(t: Transport, o: { now?: Date; expirin
   const unusedDays = o.unusedDays ?? 90;
   const notes: string[] = [];
   const list: Credential[] = [];
-  const reason = (e: unknown) => ((e as { status?: number }).status === 403 ? 'no permission' : (e as Error).message.split('\n')[0]);
+  const reason = plainReason;
 
   o.onProgress?.('Reading personal access tokens...');
   try {

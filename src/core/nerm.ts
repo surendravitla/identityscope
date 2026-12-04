@@ -9,12 +9,13 @@
  * of read endpoints. NERM's own audit query is a POST, so it is not used.
  */
 import { pageList, pageSearch, type Request, type Transport } from './transport.js';
+import { plainReason } from './plain.js';
 
 const DAY = 86_400_000;
 const str = (v: unknown) => (typeof v === 'string' && v.trim() !== '' ? v.trim() : undefined);
 const obj = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const arr = (v: unknown) => (Array.isArray(v) ? (v as unknown[]) : []);
-const reason = (e: unknown) => ((e as { status?: number }).status === 403 ? 'no permission (the API token needs a NERM scope such as nerm:api:read-only)' : String((e as Error).message ?? e).split('\n')[0]);
+const reason = (e: unknown) => ((e as { status?: number }).status === 403 ? 'no permission (the API token needs a NERM scope such as nerm:api:read-only)' : plainReason(e));
 
 const NERM_READ: RegExp[] = [
   /^\/profiles$/,
