@@ -218,7 +218,7 @@
     return el('section', { className: 'card', style: 'margin-bottom:14px' },
       el('h3', { style: 'margin-top:0', text: F.isNew ? 'Add a tenant' : 'Edit ' + F.name }),
       el('div', { className: 'grid', style: 'grid-template-columns:1fr 1fr' },
-        el('label', { className: 'field' }, el('span', { className: 'lbl', text: 'Customer name' }), inp('name', 'e.g. Acme Corp')),
+        el('label', { className: 'field' }, el('span', { className: 'lbl', text: 'Customer name (optional)' }), inp('name', 'e.g. Acme Corp. Left empty, the tenant\u2019s own name is used')),
         el('label', { className: 'field' }, el('span', { className: 'lbl', text: 'Tenant' }), inp('baseUrl', 'acme, or paste the ISC address from your browser')),
         el('label', { className: 'field' }, el('span', { className: 'lbl', text: 'Client ID' }), inp('clientId')),
         el('label', { className: 'field' }, el('span', { className: 'lbl', text: F.isNew ? 'Client secret' : 'Client secret (leave empty to keep the saved one)' }), inp('clientSecret', '', 'password'))),

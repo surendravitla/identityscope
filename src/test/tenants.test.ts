@@ -38,7 +38,10 @@ describe('tenant list', () => {
     if (process.platform !== 'win32') assert.equal(statSync(join(home, 'tenants.json')).mode & 0o777, 0o600);
     assert.deepEqual(r.credentials(a.id), { baseUrl: acme.url, clientId: 'test-client', clientSecret: 'test-secret' });
     assert.throws(() => r.add({ name: 'Acme again', baseUrl: acme.url, clientId: 'x', clientSecret: 'y' }), /already in the list/);
-    assert.throws(() => r.add({ name: '', baseUrl: 'acme', clientId: 'x', clientSecret: 'y' }), /name/);
+    const unnamed = r.add({ name: '', baseUrl: 'acme-sb', clientId: 'x', clientSecret: 'y' });
+    assert.equal(unnamed.name, 'acme-sb', 'no name given: the tenant\'s own name');
+    r.remove(unnamed.id);
+    assert.throws(() => r.add({ name: 'n'.repeat(81), baseUrl: 'acme', clientId: 'x', clientSecret: 'y' }), /80 characters/);
     assert.throws(() => r.add({ name: 'Plain', baseUrl: 'http://evil.example.com', clientId: 'x', clientSecret: 'y' }), /Enter the tenant/, 'only https (or this computer, for tests)');
     const b = r.add({ name: 'Globex', baseUrl: 'globex', clientId: 'c', clientSecret: 's', save: true });
     assert.equal(r.get(b.id)!.baseUrl, 'https://globex.api.identitynow.com');

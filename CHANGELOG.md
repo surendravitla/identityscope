@@ -35,6 +35,9 @@ no new call to ISC.
 - **Non-human identities remembers** your words, the match setting, the unused limit and the
   sign-in attributes, per tenant, on this computer.
 
+- **Adding a tenant no longer needs a customer name.** Left empty, the tenant's own name from its
+  address is used.
+
 Non-human identities on tenants without Machine Identity Security:
 
 - **Only the chosen sources are read.** On a tenant without ISC's machine account list, the page

@@ -171,8 +171,8 @@ function newId(list: TenantEntry[]): string {
 }
 
 function validate(t: TenantEntry & { clientSecret?: string }): TenantEntry {
-  const name = String(t.name ?? '').trim();
-  if (!name || name.length > 80) throw new Error('Give the tenant a name (up to 80 characters).');
+  let name = String(t.name ?? '').trim();
+  if (name.length > 80) throw new Error('The name can be up to 80 characters.');
   const clientId = String(t.clientId ?? '').trim();
   if (!/^[A-Za-z0-9._-]{1,200}$/.test(clientId)) throw new Error('Enter the client ID.');
   let baseUrl: string;
@@ -184,6 +184,8 @@ function validate(t: TenantEntry & { clientSecret?: string }): TenantEntry {
   } catch {
     throw new Error('Enter the tenant, for example acme or https://acme.api.identitynow.com.');
   }
+  // No name given: the tenant's own name from its address (acme-sb for https://acme-sb.api.identitynow.com).
+  if (!name) name = new URL(baseUrl).hostname.split('.')[0] ?? 'tenant';
   const notes = t.notes === undefined ? undefined : String(t.notes).trim().slice(0, 500) || undefined;
   return { id: t.id, name, baseUrl, clientId, notes, added: t.added };
 }
