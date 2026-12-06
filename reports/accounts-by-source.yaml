@@ -4,13 +4,25 @@ description: >-
   For every source: how many accounts it has, how many are linked to an identity and how many are
   not, how many are active or disabled, and how many of the unlinked ones are still active. Totals
   and uncorrelated come from ISC's own counts. Active and disabled do too where ISC gives them;
-  otherwise the accounts of that source are read, which takes longer on large sources.
+  otherwise the accounts of that source are read, which takes longer on large sources. Pick one or
+  more sources to count only those.
 category: Hygiene
 tags: [orphan, inventory, data-quality]
+params:
+  sources:
+    type: list
+    pick: sources
+    description: Sources (leave empty for all)
 from:
   dataset: sourceAccountCounts
+  filter:
+    - id in ${sources|list}
   options:
     split: true
+where:
+  all:
+    # Checked again here, so the report never depends on ISC applying the filter.
+    - { field: source.id, op: in, value: "${sources}" }
 columns:
   - { field: source.name, label: Source }
   - { field: source.id, label: Source ID }

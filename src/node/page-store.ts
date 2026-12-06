@@ -83,6 +83,9 @@ const countsPath = (home: string) => join(home, 'source-counts.json');
 /** A full run of the accounts-per-source report as one point. Returns false for any other result. */
 export function rememberSourceCounts(home: string, tenant: string, result: ReportResult, now = new Date()): boolean {
   if (result.definition.id !== 'accounts-by-source') return false;
+  // A run for chosen sources only is not a point of the trend: it would look as if the others had gone.
+  const chosen = result.params['sources'];
+  if (Array.isArray(chosen) ? chosen.length : chosen) return false;
   const col = (label: string) => result.columns.findIndex((c) => c.label === label);
   const [id, name, all, un, dis, unAct] = ['Source ID', 'Source', 'Accounts', 'Uncorrelated', 'Disabled', 'Uncorrelated and active'].map(col);
   if (id === undefined || id < 0 || all === undefined || all < 0 || !result.rows.length) return false;
