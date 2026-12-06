@@ -74,6 +74,8 @@ export interface SourceCount {
 
 export interface CountPoint {
   at: string;
+  /** The run covered chosen sources only. */
+  partial?: boolean;
   sources: Record<string, SourceCount>;
 }
 
@@ -83,9 +85,9 @@ const countsPath = (home: string) => join(home, 'source-counts.json');
 /** A full run of the accounts-per-source report as one point. Returns false for any other result. */
 export function rememberSourceCounts(home: string, tenant: string, result: ReportResult, now = new Date()): boolean {
   if (result.definition.id !== 'accounts-by-source') return false;
-  // A run for chosen sources only is not a point of the trend: it would look as if the others had gone.
+  // A run for chosen sources holds only those. It counts for their own trend, not for the total of all sources.
   const chosen = result.params['sources'];
-  if (Array.isArray(chosen) ? chosen.length : chosen) return false;
+  const partial = Boolean(Array.isArray(chosen) ? chosen.length : chosen);
   const col = (label: string) => result.columns.findIndex((c) => c.label === label);
   const [id, name, all, un, dis, unAct] = ['Source ID', 'Source', 'Accounts', 'Uncorrelated', 'Disabled', 'Uncorrelated and active'].map(col);
   if (id === undefined || id < 0 || all === undefined || all < 0 || !result.rows.length) return false;
@@ -99,7 +101,7 @@ export function rememberSourceCounts(home: string, tenant: string, result: Repor
   mkdirSync(home, { recursive: true });
   const file = read<Record<string, CountPoint[]>>(countsPath(home), {});
   const oldest = now.getTime() - KEEP_DAYS * 86_400_000;
-  file[tenant] = [...(file[tenant] ?? []).filter((p) => Date.parse(p.at) >= oldest), { at: now.toISOString(), sources }];
+  file[tenant] = [...(file[tenant] ?? []).filter((p) => Date.parse(p.at) >= oldest), { at: now.toISOString(), ...(partial ? { partial: true } : {}), sources }];
   write(countsPath(home), file);
   return true;
 }

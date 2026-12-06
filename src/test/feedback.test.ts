@@ -253,8 +253,10 @@ describe('what the pages keep on this computer', () => {
     assert.equal(rememberSourceCounts(home, 'acme-sb', r, NOW), true);
     const some = await runReport(findBuiltin('accounts-by-source')!, { transport: t, now: NOW, params: { sources: ['src-sf'] } });
     assert.deepEqual(some.rows.map((x) => x[0]), ['Salesforce'], 'only the chosen source is counted');
-    assert.equal(rememberSourceCounts(home, 'acme-sb', some, NOW), false, 'a run for chosen sources is not a trend point');
+    assert.equal(rememberSourceCounts(home, 'acme-sb', some, new Date(NOW.getTime() - 5 * 86_400_000)), true);
     const h = sourceCountHistory(home, 'acme-sb', 60, NOW);
+    assert.deepEqual(h.map((p) => [Boolean(p.partial), Object.keys(p.sources).length]), [[false, 4], [true, 1], [false, 4]], 'a run for chosen sources is a point for those sources only');
+    h.splice(1, 1);
     assert.equal(h.length, 2, 'the run of 500 days ago is no longer kept');
     assert.deepEqual(Object.keys(h[1]!.sources['src-ad']!).sort(), ['accounts', 'disabled', 'name', 'uncorrelated', 'uncorrelatedActive']);
     assert.equal(h[1]!.sources['src-ad']!.name, 'Active Directory');

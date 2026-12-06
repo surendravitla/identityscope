@@ -36,7 +36,8 @@ no new call to ISC.
   sign-in attributes, per tenant, on this computer.
 
 - **"Number of accounts per source" can be run for chosen sources.** Left empty it counts every
-  source, as before. A run for chosen sources is not added to the trend.
+  source, as before. A run for chosen sources adds a point to the trend of those sources; the total of all
+  sources uses runs of all sources only.
 - **Adding a tenant no longer needs a customer name.** Left empty, the tenant's own name from its
   address is used.
 
