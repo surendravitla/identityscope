@@ -57,8 +57,8 @@ There are three ways to run it. Pick the one that fits your controls.
 
 | Form | What runs | How to check it |
 |---|---|---|
-| `IdentityScope.exe` | Node.js with IdentityScope inside, as one file. Not signed, so SmartScreen does not know it | SHA-256 against `SHA256SUMS.txt` of the release. Allow by file hash |
 | Signed edition | `node.exe` exactly as published by the Node.js project, signed by the OpenJS Foundation, plus IdentityScope as one readable script, `identityscope.cjs` | The signature on `node.exe` (Properties → Digital Signatures), and the SHA-256 of the zip against `SHA256SUMS.txt`. Allow by publisher |
+| `IdentityScope.exe` | Node.js with IdentityScope inside, as one file. Not signed, so SmartScreen does not know it | SHA-256 against `SHA256SUMS.txt` of the release. Allow by file hash |
 | npm package `identityscope` | The Node.js you already have | `npm view identityscope dist.integrity`, and the source |
 
 The script in the signed edition is not signed; the signature covers Node.js only. If you want to

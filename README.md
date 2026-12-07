@@ -39,59 +39,83 @@ how to run it, an example and what to do next.
 
 Downloads are on the [releases page](https://github.com/surendravitla/identityscope/releases). [Code signing policy](CODE_SIGNING_POLICY.md) · [For security teams](docs/FOR-SECURITY-TEAMS.md)
 
-## Windows: one file, nothing to install
+## Windows: nothing to install
 
-Download **IdentityScope.exe** and double-click it. It contains Node.js and identityscope, so no
-installation or admin rights are needed. A black window opens (keep it open while you work) and the
-report screen opens in your browser. Windows may say "Windows protected your PC" because the file is
-not code-signed: click **More info** → **Run anyway**, or ask IT to allow or sign it. The same file
-also works from a command prompt with every command below, for example `"IdentityScope.exe" doctor`.
-Automatic schedules created from the screen run this file, so keep it in a permanent folder
-(for example `C:\Tools\IdentityScope`) before turning schedules on.
+There are two Windows downloads. Both are the same program, need no installation and no admin
+rights, and keep everything on your computer.
 
-**"Windows protected your PC" is expected.** It is not a virus warning: SmartScreen shows it for any
-program without a publisher's signature ("Unknown publisher"). Before you run a download, check that
-it is the original. In PowerShell, in the folder with the zip:
-
-```
-Get-FileHash IdentityScope-<version>-windows.zip -Algorithm SHA256
-```
-
-The result must match the line for that file in `SHA256SUMS.txt` from the same release. If it does,
-click **More info** → **Run anyway**. If it does not, delete the file and download it again.
-
-To build it yourself: `npm run build`, then
-`node scripts/build-exe.mjs --target <node.exe> --blob-node <node of the same version> --out "IdentityScope.exe"`
-(the Windows `node.exe` can come from the `node-win-x64` npm package).
-
-### If Windows will not run IdentityScope.exe
-
-Some companies switch off the **Run anyway** button, so an unsigned program cannot be started at
-all. There are three other ways to run the same program, none of which needs that button:
-
-| Download | Use it when | What Windows sees |
+| Download | What is in it | Pick it when |
 |---|---|---|
-| **Signed edition** (`IdentityScope-<version>-windows-signed.zip`) | `IdentityScope.exe` is refused and Node.js is not installed | `node.exe` exactly as published on nodejs.org, signed by the OpenJS Foundation, running IdentityScope as a script beside it. Unzip, double-click `IdentityScope.cmd`. Nothing is installed and no admin rights are needed |
-| **npm** (`npx identityscope ui`) | Node.js 22 or later is already installed and allowed | The Node.js your company already approved. Nothing else is downloaded as a program |
-| **Node.js edition** (`IdentityScope-<version>-node.zip`) | Node.js is installed but npm is closed off | The same, from a zip: double-click `IdentityScope.cmd` (Windows) or run `./identityscope.sh` (macOS, Linux) |
+| **Signed edition** (`IdentityScope-<version>-windows-signed.zip`) | `node.exe` exactly as published on nodejs.org, signed by the OpenJS Foundation, with IdentityScope as a script beside it | You are not sure, or your company restricts what may run. Start here |
+| **Single file** (`IdentityScope-<version>-windows.zip`) | `IdentityScope.exe`: Node.js and IdentityScope in one file. Not signed | You want one file and your computer lets you run unsigned programs |
 
-In the signed edition, right-click `node.exe` → Properties → Digital Signatures to see the
-signature; `START-HERE.txt` in the zip gives its SHA-256. A company that only allows programs from
-an approved list will refuse these too. For that case, [docs/FOR-SECURITY-TEAMS.md](docs/FOR-SECURITY-TEAMS.md)
-is one page written for the team that decides: what the tool reads, what it never does, what it
-stores and how to check a download. Do not work around a block on a client's computer; ask for it
-to be allowed.
+### Signed edition
 
-Build them yourself with `node scripts/build-node-zip.mjs --out <folder>`, adding
-`--with-node <node.exe> --node-license <LICENSE>` for the signed edition.
+Unzip it and double-click **IdentityScope** (the file `IdentityScope.cmd`, not `node`). A black
+window opens (keep it open while you work) and the report screen opens in your browser. Windows
+sees a signed program from a known publisher, so there is no "Windows protected your PC" screen to
+click through. It has been tried on a company computer that refuses the unsigned
+`IdentityScope.exe` and gives no **Run anyway** button, and it started there. That is one computer:
+a company that only allows programs from an approved list will refuse this one too.
+
+To see the signature, right-click `node.exe` → Properties → Digital Signatures. `START-HERE.txt` in
+the zip gives the SHA-256 of `node.exe`. The script `identityscope.cjs` is not signed; the
+signature covers Node.js only.
+
+From a command prompt in that folder every command below works through the same file, for example
+`IdentityScope.cmd doctor`.
+
+### Single file
+
+Download **IdentityScope.exe** and double-click it. Windows may say "Windows protected your PC"
+because the file is not code-signed: click **More info** → **Run anyway**. This is not a virus
+warning: SmartScreen shows it for any program without a publisher's signature ("Unknown
+publisher"). If there is no **Run anyway** button, your company has switched it off; use the signed
+edition. The same file also works from a command prompt, for example `"IdentityScope.exe" doctor`.
+
+### With either download
+
+Automatic schedules created from the screen run the file you started, so keep the folder in a
+permanent place (for example `C:\Tools\IdentityScope`) before turning schedules on.
+
+Before you run a download, check that it is the original. In PowerShell, in the folder with the zip:
+
+```
+Get-FileHash IdentityScope-<version>-windows-signed.zip -Algorithm SHA256
+```
+
+The result must match the line for that file in `SHA256SUMS.txt` from the same release. If it does
+not, delete the file and download it again.
+
+### If Node.js is already on the computer
+
+Then nothing new has to be downloaded as a program:
+
+| Way | Use it when |
+|---|---|
+| **npm** (`npx identityscope ui`) | Node.js 22 or later is installed and allowed |
+| **Node.js edition** (`IdentityScope-<version>-node.zip`) | Node.js is installed but npm is closed off. Double-click `IdentityScope.cmd` (Windows) or run `./identityscope.sh` (macOS, Linux) |
+
+### If your company still refuses it
+
+[docs/FOR-SECURITY-TEAMS.md](docs/FOR-SECURITY-TEAMS.md) is one page written for the team that
+decides: what the tool reads, what it never does, what it stores and how to check a download. Do
+not work around a block on a client's computer; ask for it to be allowed.
+
+### Building and signing it yourself
+
+`npm run build`, then for the signed edition
+`node scripts/build-node-zip.mjs --out <folder> --with-node <node.exe> --node-license <LICENSE>`
+(leave the last two out for the Node.js edition), and for the single file
+`node scripts/build-exe.mjs --target <node.exe> --blob-node <node of the same version> --out "IdentityScope.exe"`.
+The Windows `node.exe` comes from nodejs.org, unchanged.
 
 **Signing the exe with your company's certificate** removes the "Windows protected your PC" warning
 and helps with antivirus tools that distrust unsigned programs. On Windows, with the certificate
 installed: `signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /a IdentityScope.exe`
 (signtool comes with the Windows SDK; use your certificate provider's timestamp server). Sign after
-building and do not change the file afterwards. Publishing the SHA-256 of each download (as the
-releases do in `SHA256SUMS.txt`) lets people check they have the original. The project's own plan
-for a signed `IdentityScope.exe` is in the [code signing policy](CODE_SIGNING_POLICY.md).
+building and do not change the file afterwards. The project's own plan for a signed
+`IdentityScope.exe` is in the [code signing policy](CODE_SIGNING_POLICY.md).
 
 ## Report screen
 

@@ -47,6 +47,8 @@ no new call to ISC.
   anyway" button. Nothing is installed. The README lists the three ways to run the tool without
   that button, `docs/FOR-SECURITY-TEAMS.md` is one page for the team that decides on an exception,
   and `CODE_SIGNING_POLICY.md` says where signing of the exe itself stands.
+- **The signed edition is now the first Windows download in the README.** It was tried on a company
+  computer that refuses the unsigned exe and gives no "Run anyway" button, and it started there.
 - **Releases are built by an automated workflow** from a version tag, into a draft release.
 
 Non-human identities on tenants without Machine Identity Security:

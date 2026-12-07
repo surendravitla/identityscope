@@ -73,7 +73,7 @@ if (values['with-node']) {
     [
       `IdentityScope ${version}, signed edition for Windows`,
       '',
-      'For computers that refuse IdentityScope.exe because it is not signed.',
+      'The Windows download to start with. It also runs on computers that refuse the unsigned IdentityScope.exe.',
       'It is the same program: read-only towards ISC, everything stays on this computer.',
       '',
       'Start:  double-click IdentityScope.cmd',
