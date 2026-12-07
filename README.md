@@ -37,6 +37,8 @@ It has four parts that share one engine:
 **New here?** The [user guide](docs/USER-GUIDE.md) lists every screen and report with where to find it,
 how to run it, an example and what to do next.
 
+Downloads are on the [releases page](https://github.com/surendravitla/identityscope/releases). [Code signing policy](CODE_SIGNING_POLICY.md) · [For security teams](docs/FOR-SECURITY-TEAMS.md)
+
 ## Windows: one file, nothing to install
 
 Download **IdentityScope.exe** and double-click it. It contains Node.js and identityscope, so no
@@ -62,17 +64,34 @@ To build it yourself: `npm run build`, then
 `node scripts/build-exe.mjs --target <node.exe> --blob-node <node of the same version> --out "IdentityScope.exe"`
 (the Windows `node.exe` can come from the `node-win-x64` npm package).
 
-**If your company blocks unknown .exe files**, use the **Node.js edition** instead
-(`IdentityScope-<version>-node.zip`): the same program as one script for an installed Node.js 22 or
-later. Unzip it and double-click `IdentityScope.cmd` (Windows) or run `./identityscope.sh`
-(macOS, Linux). Build it with `node scripts/build-node-zip.mjs --out <folder>`.
+### If Windows will not run IdentityScope.exe
+
+Some companies switch off the **Run anyway** button, so an unsigned program cannot be started at
+all. There are three other ways to run the same program, none of which needs that button:
+
+| Download | Use it when | What Windows sees |
+|---|---|---|
+| **Signed edition** (`IdentityScope-<version>-windows-signed.zip`) | `IdentityScope.exe` is refused and Node.js is not installed | `node.exe` exactly as published on nodejs.org, signed by the OpenJS Foundation, running IdentityScope as a script beside it. Unzip, double-click `IdentityScope.cmd`. Nothing is installed and no admin rights are needed |
+| **npm** (`npx identityscope ui`) | Node.js 22 or later is already installed and allowed | The Node.js your company already approved. Nothing else is downloaded as a program |
+| **Node.js edition** (`IdentityScope-<version>-node.zip`) | Node.js is installed but npm is closed off | The same, from a zip: double-click `IdentityScope.cmd` (Windows) or run `./identityscope.sh` (macOS, Linux) |
+
+In the signed edition, right-click `node.exe` → Properties → Digital Signatures to see the
+signature; `START-HERE.txt` in the zip gives its SHA-256. A company that only allows programs from
+an approved list will refuse these too. For that case, [docs/FOR-SECURITY-TEAMS.md](docs/FOR-SECURITY-TEAMS.md)
+is one page written for the team that decides: what the tool reads, what it never does, what it
+stores and how to check a download. Do not work around a block on a client's computer; ask for it
+to be allowed.
+
+Build them yourself with `node scripts/build-node-zip.mjs --out <folder>`, adding
+`--with-node <node.exe> --node-license <LICENSE>` for the signed edition.
 
 **Signing the exe with your company's certificate** removes the "Windows protected your PC" warning
 and helps with antivirus tools that distrust unsigned programs. On Windows, with the certificate
 installed: `signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /a IdentityScope.exe`
 (signtool comes with the Windows SDK; use your certificate provider's timestamp server). Sign after
 building and do not change the file afterwards. Publishing the SHA-256 of each download (as the
-releases do in `SHA256SUMS.txt`) lets people check they have the original.
+releases do in `SHA256SUMS.txt`) lets people check they have the original. The project's own plan
+for a signed `IdentityScope.exe` is in the [code signing policy](CODE_SIGNING_POLICY.md).
 
 ## Report screen
 

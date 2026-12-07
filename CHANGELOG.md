@@ -41,6 +41,14 @@ no new call to ISC.
 - **Adding a tenant no longer needs a customer name.** Left empty, the tenant's own name from its
   address is used.
 
+- **A signed way to run it on Windows.** A new download, the signed edition, holds `node.exe`
+  exactly as published on nodejs.org (signed by the OpenJS Foundation) and IdentityScope as a
+  script beside it, for computers that refuse the unsigned `IdentityScope.exe` and give no "Run
+  anyway" button. Nothing is installed. The README lists the three ways to run the tool without
+  that button, `docs/FOR-SECURITY-TEAMS.md` is one page for the team that decides on an exception,
+  and `CODE_SIGNING_POLICY.md` says where signing of the exe itself stands.
+- **Releases are built by an automated workflow** from a version tag, into a draft release.
+
 Non-human identities on tenants without Machine Identity Security:
 
 - **Only the chosen sources are read.** On a tenant without ISC's machine account list, the page
