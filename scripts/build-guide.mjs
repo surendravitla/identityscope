@@ -150,6 +150,9 @@ const PICTURES = {
   'Instant check and All tenants': [['instant-check', 'Instant check'], ['retries', 'Provisioning errors: what has not succeeded yet, and what went through on a later try']],
   Investigate: [['access-map', 'Access map of one identity'], ['non-human', 'Non-human identities']],
   'Developer toolkit': [['workflow-run', 'A real workflow run, step by step']],
+  Tenant: [['governance-groups', 'Governance groups: where each one is used'], ['event-triggers', 'Event triggers: deliveries per day and the errors ISC recorded']],
+  'Warnings: requests and reviews': [['manual-tasks', 'Open manual tasks']],
+  'Access Model': [['access-profiles', 'What is in every access profile']],
 };
 
 let out = `# IdentityScope user guide

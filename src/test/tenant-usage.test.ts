@@ -7,6 +7,7 @@ import { groupUsage, groupUsageCells, stepsNaming } from '../core/group-usage.js
 import { eventInWords, goneQuiet, mergeDays, triggerDeliveries } from '../core/trigger-deliveries.js';
 import { accessProfileContents } from '../core/access-profile-contents.js';
 import { manualTasks } from '../core/manual-tasks.js';
+import { unusedAccess } from '../core/unused-access.js';
 import { assertReadOnly } from '../core/transport.js';
 import { runChecks } from '../core/checks.js';
 import { History } from '../node/history.js';
@@ -225,5 +226,31 @@ describe('open manual tasks', () => {
     assert.throws(() => assertReadOnly({ method: 'POST', path: '/work-items/v1/abc-1/forward' }));
     assert.throws(() => assertReadOnly({ method: 'POST', path: '/work-items/v1/bulk-approve/abc-1' }));
     assert.throws(() => assertReadOnly({ method: 'GET', path: '/work-items/v1/completed' }));
+  });
+});
+
+describe('roles and access profiles nobody holds', () => {
+  let isc: MockIsc;
+  before(async () => {
+    isc = await startMockIsc({ tenantExtras: true });
+  });
+  after(() => isc.close());
+
+  it('lists what no identity holds, roles first, and says how many were checked', async () => {
+    const r = await unusedAccess(transportFor(isc));
+    assert.deepEqual(r.rows.map((x) => `${x.kind}: ${x.name}`), ['Role: Finance', 'Access profile: Standard employee', 'Access profile: Finance Apps (read only)', 'Access profile: Old sales portal']);
+    assert.deepEqual(r.checked, { roles: 1, accessProfiles: 5, entitlements: 0 });
+    const old = r.rows.find((x) => x.name === 'Old sales portal')!;
+    assert.equal(old.state, 'disabled');
+    assert.equal(old.contents, 'empty');
+  });
+
+  it('checks one kind only when asked, and entitlements only for chosen sources', async () => {
+    const roles = await unusedAccess(transportFor(isc), { what: 'roles' });
+    assert.ok(roles.rows.every((x) => x.kind === 'Role'));
+    assert.equal(roles.checked.accessProfiles, 0);
+    const withEnts = await unusedAccess(transportFor(isc), { what: 'roles', entitlementSourceIds: ['src-ad', 'not a source id!'] });
+    assert.ok(withEnts.checked.entitlements > 0);
+    assert.ok(withEnts.rows.some((x) => x.kind === 'Entitlement'));
   });
 });

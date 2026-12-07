@@ -2,11 +2,29 @@
 
 *A read-only companion for **SailPoint Identity Security Cloud (ISC)**.*
 
-IdentityScope is free, open source (MIT) and **read-only by design**: it cannot change a tenant. It
-works alongside ISC and is made for:
+Connect it to a tenant, run the first check, and you see what needs attention: provisioning that
+failed and never recovered, approval groups nobody is in, service accounts nobody owns, event
+triggers that stopped delivering. It comes with 50 ready-made reports you can schedule. It only
+reads from ISC: it cannot change a tenant.
+
+| | | |
+|---|---|---|
+| ![Instant check](docs/images/instant-check.jpg) One click, every daily check | ![Governance groups](docs/images/governance-groups.jpg) An approval group nobody is in, and what depends on it | ![Accounts per source](docs/images/accounts-per-source.jpg) Accounts per source, with the list behind every number |
+
+**Get it**
+
+| | How |
+|---|---|
+| Windows, nothing to install | Download the signed edition from the [releases page](https://github.com/surendravitla/identityscope/releases), unzip, double-click **IdentityScope** |
+| Node.js 22 or later, any system | `npx identityscope ui` |
+| Just looking | Start it, click **Try the demo tenant**, then **Take the 2-minute tour**. No sign-in, no token |
+
+Free and open source (MIT). [User guide](docs/USER-GUIDE.md) · [For security teams](docs/FOR-SECURITY-TEAMS.md) · [Code signing policy](CODE_SIGNING_POLICY.md) · [Report a problem or an idea](https://github.com/surendravitla/identityscope/issues/new)
+
+## Who it is for
 
 - **ISC administrators and identity teams.** Build your own reports with point-and-click filters
-  (45 ready-made), export them to Excel, CSV or HTML, deliver them on a schedule by email, Teams or
+  (50 ready-made), export them to Excel, CSV or HTML, deliver them on a schedule by email, Teams or
   Slack, get alerts that explain *why* things fail, preview a role change before saving it, and
   hand auditors an evidence pack.
 - **Anyone with more than one tenant.** Almost every company has at least a sandbox or QA tenant
@@ -30,14 +48,9 @@ It has four parts that share one engine:
 | Part | For | What it does |
 | --- | --- | --- |
 | Report screen (`identityscope ui`, or double-click `launcher/IdentityScope.cmd` on Windows) | Everyone | Connect, pick a report, run it, see the table, download Excel/CSV/HTML, design your own, health check |
-| Report library | Everyone | 49 ready-made reports |
+| Report library | Everyone | 50 ready-made reports |
 | `identityscope` command line and scheduler | Admins, ops | Run reports, save files, email them or post to Teams or Slack on a schedule (Docker, cron, GitHub Actions) |
 | Report Builder in the SailPoint UI Development Kit | Admins, auditors | Pick or design a report on screen, preview it, export it |
-
-**New here?** The [user guide](docs/USER-GUIDE.md) lists every screen and report with where to find it,
-how to run it, an example and what to do next.
-
-Downloads are on the [releases page](https://github.com/surendravitla/identityscope/releases). [Code signing policy](CODE_SIGNING_POLICY.md) · [For security teams](docs/FOR-SECURITY-TEAMS.md)
 
 ## Windows: nothing to install
 
@@ -140,7 +153,8 @@ Pictures from the built-in demo tenant (every name and number in them is made up
 | ![Home](docs/images/home.jpg) Home | ![Instant check](docs/images/instant-check.jpg) Instant check |
 | ![Failures that succeeded later](docs/images/retries.jpg) Provisioning errors, with retries counted apart | ![Access map](docs/images/access-map.jpg) Access map |
 | ![Non-human identities](docs/images/non-human.jpg) Non-human identities | ![Accounts per source](docs/images/accounts-per-source.jpg) Accounts per source |
-| ![A real workflow run](docs/images/workflow-run.jpg) A real workflow run, step by step | |
+| ![A real workflow run](docs/images/workflow-run.jpg) A real workflow run, step by step | ![Event triggers](docs/images/event-triggers.jpg) Event trigger deliveries |
+| ![Manual tasks](docs/images/manual-tasks.jpg) Open manual tasks | ![Access profiles](docs/images/access-profiles.jpg) What is in every access profile |
 
 **All tenants** and a search box (**Ctrl+K**, Cmd+K on a Mac) stay at the top of every page. The
 search finds every page, tab and report by name or by what you need ("rotate secret", "drift", "joiner").
@@ -522,6 +536,10 @@ this computer or only reads ISC: nothing is created, changed, tested or started 
 
 **Tenant > Overview** also has, one home each:
 
+- **Roles and access profiles nobody holds** (report): roles and access profiles that no identity
+  holds today, with owner, state, how they are assigned and what is in them. Pick sources to also
+  list the entitlements of those sources that nobody holds. ISC has no query for this, so each item
+  is counted with one search.
 - **What is in every access profile** (Access Model): one row per access profile and entitlement,
   with the source, the owner and how many identities hold the profile. A second view lists the
   entitlements that sit in more than one access profile; empty access profiles and ones nobody
@@ -766,7 +784,10 @@ attribute name.
 ## Try it without a tenant
 
 Start the program and click **Try the demo tenant** on the sign-in screen, or run
-`identityscope ui --demo`. You get every screen on a made-up tenant of about 2,600 identities with
+`identityscope ui --demo`. The yellow bar has a **Take the 2-minute tour** button: seven steps, each
+opening one page and saying what to press and what to look for.
+
+![The tour of the demo tenant](docs/images/demo-tour.jpg) You get every screen on a made-up tenant of about 2,600 identities with
 sources, roles, requests, certifications and non-employees, dated around today. No sign-in, no
 internet, nothing to set up. A yellow bar says the data is made up for as long as you are in the
 demo; **Disconnect** leaves it. The made-up tenant runs inside the program on this computer only

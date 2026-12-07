@@ -22,6 +22,7 @@ export type DatasetName =
   | 'sourceAccountCounts'
   | 'provisioningRetries'
   | 'workflowFailures'
+  | 'unusedAccess'
   | 'accessRequests';
 
 export type Operator =
@@ -133,6 +134,8 @@ export interface ParamSpec {
   pick?: PickKind;
   /** Offer a fixed drop-down of these values. */
   options?: string[];
+  /** What an empty pick list says. Default: "All (pick to narrow)". */
+  placeholder?: string;
 }
 
 export interface ReportDefinition {

@@ -433,11 +433,11 @@ export const DEMO_GROUP_WORKFLOW = {
 const eref = (id: string, name: string) => ({ id, type: 'ENTITLEMENT', name });
 const owner = (id: string, name: string) => ({ type: 'IDENTITY', id, name });
 export const DEMO_ACCESS_PROFILES = [
-  { id: 'ap-vpn', name: 'VPN', enabled: true, requestable: true, owner: owner('id-alice', 'Alice Ng'), source: { id: 'src-ad', name: 'Active Directory' }, entitlements: [eref('e-vpn', 'VPN Users'), eref('e-du', 'Domain Users')] },
-  { id: 'ap-std', name: 'Standard employee', enabled: true, requestable: false, owner: owner('id-alice', 'Alice Ng'), source: { id: 'src-ad', name: 'Active Directory' }, entitlements: [eref('e-du', 'Domain Users'), eref('e-mail', 'Mailbox Users')] },
-  { id: 'ap-fin', name: 'Finance Apps', enabled: true, requestable: true, owner: owner('id-eve', 'Eve Ward'), source: { id: 'src-sf', name: 'Salesforce' }, entitlements: [eref('e-sfr', 'SF Reports'), eref('e-sfa', 'SF Admin')] },
-  { id: 'ap-fin-ro', name: 'Finance Apps (read only)', enabled: true, requestable: true, owner: null, source: { id: 'src-sf', name: 'Salesforce' }, entitlements: [eref('e-sfr', 'SF Reports')] },
-  { id: 'ap-old', name: 'Old sales portal', enabled: false, requestable: false, owner: owner('id-eve', 'Eve Ward'), source: { id: 'src-sf', name: 'Salesforce' }, entitlements: [] },
+  { id: 'ap-vpn', created: '2023-02-14T09:00:00Z', name: 'VPN', enabled: true, requestable: true, owner: owner('id-alice', 'Alice Ng'), source: { id: 'src-ad', name: 'Active Directory' }, entitlements: [eref('e-vpn', 'VPN Users'), eref('e-du', 'Domain Users')] },
+  { id: 'ap-std', created: '2022-09-01T09:00:00Z', name: 'Standard employee', enabled: true, requestable: false, owner: owner('id-alice', 'Alice Ng'), source: { id: 'src-ad', name: 'Active Directory' }, entitlements: [eref('e-du', 'Domain Users'), eref('e-mail', 'Mailbox Users')] },
+  { id: 'ap-fin', created: '2024-05-20T09:00:00Z', name: 'Finance Apps', enabled: true, requestable: true, owner: owner('id-eve', 'Eve Ward'), source: { id: 'src-sf', name: 'Salesforce' }, entitlements: [eref('e-sfr', 'SF Reports'), eref('e-sfa', 'SF Admin')] },
+  { id: 'ap-fin-ro', created: '2025-01-08T09:00:00Z', name: 'Finance Apps (read only)', enabled: true, requestable: true, owner: null, source: { id: 'src-sf', name: 'Salesforce' }, entitlements: [eref('e-sfr', 'SF Reports')] },
+  { id: 'ap-old', created: '2021-11-30T09:00:00Z', name: 'Old sales portal', enabled: false, requestable: false, owner: owner('id-eve', 'Eve Ward'), source: { id: 'src-sf', name: 'Salesforce' }, entitlements: [] },
 ];
 /** Open manual tasks per holder. One is for a leaver and one is held by someone who left. */
 export function demoWorkItems(ownerId: string, now = Date.now()): Record<string, unknown>[] {

@@ -2,6 +2,7 @@ import { errorItems } from './patterns.js';
 import { pageList, pageSearch, type Transport } from './transport.js';
 import type { DatasetName, SourceSpec } from './types.js';
 import { provisioningRetries, workflowRetries } from './retries.js';
+import { unusedAccess, type UnusedWhat } from './unused-access.js';
 import { workflowsOverview } from './tenant.js';
 
 export interface FieldInfo {
@@ -461,6 +462,27 @@ export const DATASETS: Record<DatasetName, DatasetInfo> = {
       f('id', 'Run ID'),
     ],
   },
+  unusedAccess: {
+    name: 'unusedAccess',
+    label: 'Roles, access profiles and entitlements nobody holds',
+    description:
+      'Roles and access profiles that no identity holds, found with one search per item. Filter: what eq roles (or access profiles) to check one kind only, ' +
+      'and source in (<source IDs>) to also check the entitlements of those sources.',
+    alias: 'item',
+    kind: 'composite',
+    scopes: ['sp:search:read', 'idn:role-unchecked:read', 'idn:access-profile:read', 'idn:entitlement:read'],
+    hint: 'what eq roles',
+    fields: [
+      f('kind', 'Kind (Role, Access profile, Entitlement)'),
+      f('name', 'Name'),
+      f('source', 'Source'),
+      f('owner', 'Owner'),
+      f('state', 'State'),
+      f('assigned', 'How it is assigned'),
+      f('contents', 'What is in it'),
+      f('created', 'Created', 'date'),
+    ],
+  },
   accessRequests: {
     name: 'accessRequests',
     label: 'Access requests',
@@ -599,6 +621,23 @@ export async function* fetchDataset(spec: SourceSpec, ctx: FetchContext): AsyncG
       tick();
       yield name === 'identityProfiles' ? { ...doc, mappings: profileMappings(doc) } : doc;
     }
+    done();
+    return;
+  }
+  if (name === 'unusedAccess') {
+    const q = asText(spec.filter) ?? '';
+    const what = (/what\)?\s*eq\s*\(?"?(roles and access profiles|roles|access profiles)/i.exec(q)?.[1]?.toLowerCase() ?? 'roles and access profiles') as UnusedWhat;
+    const inSources = /source\s+in\s*\(([^)]*)\)/i.exec(q)?.[1] ?? '';
+    const ids = [...inSources.matchAll(/[A-Za-z0-9-]{2,64}/g)].map((m) => m[0]);
+    const r = await unusedAccess(ctx.transport, { what, entitlementSourceIds: ids, onWarning: ctx.onWarning });
+    for (const row of r.rows) {
+      count++;
+      tick();
+      yield { ...row };
+    }
+    const some = (n: number, one: string, many: string) => (n ? `${n.toLocaleString('en-US')} ${n === 1 ? one : many}` : '');
+    const parts = [some(r.checked.roles, 'role', 'roles'), some(r.checked.accessProfiles, 'access profile', 'access profiles'), some(r.checked.entitlements, 'entitlement', 'entitlements')].filter(Boolean);
+    if (parts.length) ctx.onWarning?.(`Checked ${parts.join(', ')}, one search each. An item is listed when no identity holds it now.`);
     done();
     return;
   }

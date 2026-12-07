@@ -169,6 +169,17 @@
     drawer.appendChild(el('div', {}, el('h4', { text: 'Getting help' }),
       el('p', { className: 'small', text: 'A support file lists versions, settings, schedules, recent errors and log lines, with secrets, names, email addresses, tenant addresses and IDs removed. Read it before you send it to whoever helps you.' }),
       el('a', { className: 'btn sm', href: '/api/support/download?k=' + encodeURIComponent(KEY), download: '' }, icon('download'), 'Download a support file')));
+    // Opens a new issue on GitHub in the browser. Only the version is filled in; nothing about the tenant is sent.
+    var issue = function (label, title, body) {
+      var a = el('a', { className: 'btn sm', target: '_blank', rel: 'noopener noreferrer', href: 'https://github.com/surendravitla/identityscope/issues/new' }, label);
+      api('/api/state').then(function (st) {
+        a.href = 'https://github.com/surendravitla/identityscope/issues/new?title=' + encodeURIComponent(title) + '&body=' + encodeURIComponent('IdentityScope version: ' + (st.version || 'unknown') + '\n\n' + body + '\n\nPlease leave out tenant names, identities and secrets.');
+      }, function () { /* the plain link still works */ });
+      return a;
+    };
+    drawer.appendChild(el('div', {}, el('h4', { text: 'Tell the project' }),
+      el('p', { className: 'small', text: 'Found a problem or miss something? This opens a new issue on GitHub in your browser with only the version filled in. Nothing about your tenant is sent.' }),
+      el('div', { className: 'bar', style: 'gap:8px' }, issue('Report a problem', 'Problem: ', 'What I did:\n\nWhat happened:\n\nWhat I expected:'), issue('Suggest an idea', 'Idea: ', 'What I am trying to do:\n\nWhat would help:'))));
     var upd = el('div');
     drawer.appendChild(upd);
     renderUpdates(upd);

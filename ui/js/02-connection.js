@@ -5,6 +5,7 @@
     $('partner').classList.add('hidden');
     $('btn-partner-nav').classList.add('hidden');
     $('demo-bar').classList.add('hidden');
+    if ($('tour-card')) $('tour-card').remove();
     ['btn-doctor', 'btn-disconnect', 'nav', 'secbar', 'xpage', 'btn-find', 'home', 'build', 'schedules', 'roles', 'checks', 'lookup', 'tenant-page', 'certs', 'monthly', 'warnings', 'nerm', 'logs', 'tenant-chip', 'calls-chip', 'token-chip', 'btn-help'].forEach(function (id) { $(id).classList.add('hidden'); });
     if (st && st.signIn) {
       if (st.signIn.baseUrl && !$('si-base').value) $('si-base').value = st.signIn.baseUrl;

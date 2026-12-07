@@ -1,6 +1,6 @@
 # IdentityScope user guide
 
-Version 0.29.1. This guide lists every screen and report, where to find it, how to run it, an
+Version 0.30.0. This guide lists every screen and report, where to find it, how to run it, an
 example of what you get, how to read it and what to do next. It is built from the same help text
 the tool shows under **? Help**, so it matches what you see.
 
@@ -520,6 +520,10 @@ Password changes, resets and syncs that failed.
 - **Needs:** sp:search:read on events.
 
 ## Warnings: requests and reviews
+
+![Open manual tasks](images/manual-tasks.jpg)
+
+*Open manual tasks (demo tenant, made-up data)*
 
 ### Access ending
 
@@ -1131,6 +1135,14 @@ Finds calls to ISC APIs in your workflows, and in a folder of scripts on this co
 
 ## Tenant
 
+![Governance groups: where each one is used](images/governance-groups.jpg)
+
+*Governance groups: where each one is used (demo tenant, made-up data)*
+
+![Event triggers: deliveries per day and the errors ISC recorded](images/event-triggers.jpg)
+
+*Event triggers: deliveries per day and the errors ISC recorded (demo tenant, made-up data)*
+
 ### Architecture document
 
 Writes a document about how this tenant handles joiners, movers and leavers, from the tenant's own configuration: gaps and risks, a chapter for each identity profile, a page for each source, each workflow as a flow chart and each transform in words. As PDF or Word, short for leadership or full for the team.
@@ -1364,6 +1376,10 @@ Try a regular expression, a date pattern or a search query before you use it.
   - The search query runs in your tenant as a read and shows the count only.
 
 ## Access Model
+
+![What is in every access profile](images/access-profiles.jpg)
+
+*What is in every access profile (demo tenant, made-up data)*
 
 ### Role tools
 
@@ -1604,7 +1620,7 @@ NERM users who can still sign in although their ISC identity has left.
 
 ## Ready-made reports
 
-49 reports under **Reports**. To run one: pick it in the list, fill in its options, press **Preview** (first 500 records) or **Run report** (everything), then download. Any of them can be scheduled under **Schedules** and sent to active ISC identities. You can also build your own with **New report**.
+50 reports under **Reports**. To run one: pick it in the list, fill in its options, press **Preview** (first 500 records) or **Run report** (everything), then download. Any of them can be scheduled under **Schedules** and sent to active ISC identities. You can also build your own with **New report**.
 
 ### Access model
 
@@ -1618,6 +1634,7 @@ NERM users who can still sign in although their ISC identity has left.
 | Members of an access profile | Everyone who holds the access profiles you pick, one row per identity and access profile. | Access profiles |
 | Number of members per access profile | How many identities hold each access profile, by source. Access profiles nobody holds do not appear here. | none |
 | Number of members per role | How many identities hold each role. Roles nobody holds do not appear here; compare with the full role list to find them. | none |
+| Roles and access profiles nobody holds | Roles and access profiles that no identity holds today: clean-up candidates, or criteria that match nobody. Pick sources to also list the entitlements of those sources that nobody holds. ISC has no query for this, so every role, access profile and entitlement is counted with one search; on a large tenant this takes a while. | What to check (default roles and access profiles); Also check the entitlements of these sources (leave empty for none) |
 | Roles without an owner | Roles with no owner, so role approvals and reviews have nobody to go to. | none |
 
 ### Application owners

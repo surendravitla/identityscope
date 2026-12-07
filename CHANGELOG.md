@@ -2,12 +2,13 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
-## 0.29.1
+## 0.30.0
 
-Twelve improvements from the first weeks of use on real tenants, four new pages (two under Tenant,
-one under Access Model, one under Warnings) and a signed way to run on Windows. Still read-only.
-The new pages add three read calls to the allow-list,
-and the Event triggers tab needs one more read scope (see the README).
+Four new pages, a 50th report, a signed way to run on Windows, a tour of the demo tenant, and
+twelve improvements from the first weeks of use on real tenants. Still read-only. The new pages add
+three read calls to the allow-list, and the Event triggers tab needs one more read scope (see the
+README). The four new pages and the new report have run on the demo tenant and in the tests, not
+yet against a real tenant.
 
 - **Last sign-in for service accounts found by name.** On a tenant without Machine Identity
   Security the date is read from an attribute of the account (per source; the one most accounts
@@ -43,6 +44,15 @@ and the Event triggers tab needs one more read scope (see the README).
 - **Adding a tenant no longer needs a customer name.** Left empty, the tenant's own name from its
   address is used.
 
+- **Report 50: Roles and access profiles nobody holds.** Roles and access profiles that no identity
+  holds, with owner, state, how they are assigned and what is in them; pick sources to add the
+  entitlements nobody holds. One search per item, no new call or scope. A report option can now
+  say what an empty pick list means (`placeholder`).
+- **A tour of the demo tenant.** "Take the 2-minute tour" in the yellow demo bar walks through
+  seven pages and says what to press on each.
+- **Report a problem or suggest an idea** from the Help panel. It opens a new issue on GitHub in the
+  browser with only the version filled in; nothing about the tenant is sent.
+- **The README starts with what the tool is, three pictures and how to get it.**
 - **Access Model > What is in every access profile.** One row per access profile and entitlement,
   a second view of the entitlements that sit in more than one access profile, and flags for empty
   access profiles and ones nobody holds. No new call to ISC.

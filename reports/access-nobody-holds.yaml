@@ -1,0 +1,35 @@
+id: access-nobody-holds
+name: Roles and access profiles nobody holds
+description: >-
+  Roles and access profiles that no identity holds today: clean-up candidates, or criteria that
+  match nobody. Pick sources to also list the entitlements of those sources that nobody holds.
+  ISC has no query for this, so every role, access profile and entitlement is counted with one
+  search; on a large tenant this takes a while.
+category: Access model
+tags: [roles, cleanup]
+params:
+  what:
+    type: string
+    description: What to check
+    default: roles and access profiles
+    options: [roles and access profiles, roles, access profiles]
+  entitlementSources:
+    type: list
+    pick: sources
+    description: Also check the entitlements of these sources (leave empty for none)
+    placeholder: None (pick sources to add their entitlements)
+from:
+  dataset: unusedAccess
+  filter:
+    - "what eq ${what}"
+    - "source in ${entitlementSources|list}"
+columns:
+  - { field: item.kind, label: Kind }
+  - { field: item.name, label: Name }
+  - { field: item.source, label: Source }
+  - { field: item.owner, label: Owner }
+  - { field: item.state, label: State }
+  - { field: item.assigned, label: How it is assigned }
+  - { field: item.contents, label: What is in it }
+  - { field: item.created, label: Created, format: date }
+sort: [item.kind, item.source, item.name]
