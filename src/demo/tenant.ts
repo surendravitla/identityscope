@@ -395,6 +395,74 @@ export const CONFIG_LISTS: Record<string, Record<string, unknown>[]> = {
   '/notification-templates/v1': [{ id: 'nt-1', key: 'cloud_manual_tasks', medium: 'EMAIL', locale: 'en', name: 'Manual task', subject: 'Task for ${name}', body: '<p>Hello</p>\n<p>Please act.</p>' }],
   '/segments/v1': [{ id: 'sg-1', name: 'Finance only', description: 'Finance access', active: true, owner: { type: 'IDENTITY', id: 'id-bob', name: 'Bob Stone' } }],
 };
+/** Governance groups for the Tenant pages of the built-in demo: one that is used but has nobody left in it, one without an owner, one unused. */
+export const DEMO_GROUPS = [
+  { id: 'wg-1', name: 'IAM Team', description: 'Approves IAM changes', owner: { type: 'IDENTITY', id: 'id-eve', name: 'Eve Ward' }, memberCount: 2, connectionCount: 2 },
+  { id: 'wg-fin', name: 'Finance Approvers', description: 'Approves finance access', owner: { type: 'IDENTITY', id: 'id-alice', name: 'Alice Ng' }, memberCount: 2, connectionCount: 3 },
+  { id: 'wg-hr', name: 'HR Data Owners', description: 'Looks after the HR source', owner: null, memberCount: 2, connectionCount: 1 },
+  { id: 'wg-src', name: 'Source Admins', description: 'Manages application sources', owner: { type: 'IDENTITY', id: 'id-alice', name: 'Alice Ng' }, memberCount: 2, connectionCount: 1 },
+  { id: 'wg-old', name: 'Old Project Team', description: 'From a finished project', owner: { type: 'IDENTITY', id: 'id-alice', name: 'Alice Ng' }, memberCount: 1, connectionCount: 0 },
+];
+const member = (id: string, name: string) => ({ type: 'IDENTITY', id, name });
+export const DEMO_GROUP_MEMBERS: Record<string, { type: string; id: string; name: string }[]> = {
+  'wg-1': [member('id-alice', 'Alice Ng'), member('id-eve', 'Eve Ward')],
+  'wg-fin': [member('id-carl', 'Carl Diaz'), member('id-dana', 'Dana Fox')],
+  'wg-hr': [member('id-alice', 'Alice Ng'), member('id-eve', 'Eve Ward')],
+  'wg-src': [member('id-alice', 'Alice Ng'), member('id-carl', 'Carl Diaz')],
+  'wg-old': [member('id-eve', 'Eve Ward')],
+};
+const connection = (type: string, id: string, name: string, connectionType: string) => ({ object: { type, id, name, description: null }, connectionType });
+export const DEMO_GROUP_CONNECTIONS: Record<string, unknown[]> = {
+  'wg-1': [connection('ACCESS_PROFILE', 'ap-vpn', 'VPN', 'AccessRequestReviewer'), connection('SOURCE', 'src-ad', 'Active Directory', 'ManagementWorkgroup')],
+  'wg-fin': [connection('ACCESS_PROFILE', 'ap-fin', 'Finance Apps', 'AccessRequestReviewer'), connection('ROLE', 'role-fin', 'Finance', 'AccessRequestReviewer'), connection('SOD_POLICY', 'sod-1', 'Payroll vs Finance', 'Owner')],
+  'wg-hr': [connection('SOURCE', 'src-wd', 'Workday', 'ManagementWorkgroup')],
+  'wg-src': [connection('SOURCE', 'src-sf', 'Salesforce', 'ManagementWorkgroup')],
+};
+/** A workflow that sends its approval to a governance group, so the group shows up as used by a workflow. */
+export const DEMO_GROUP_WORKFLOW = {
+  id: 'wf-fin',
+  name: 'Finance access: second approval',
+  enabled: true,
+  owner: { name: 'Alice Ng' },
+  trigger: { type: 'EVENT', attributes: { id: 'idn:access-request-dynamic-approver' } },
+  executionCount: 12,
+  failureCount: 0,
+  definition: { start: 'Ask the finance group', steps: { 'Ask the finance group': { actionId: 'sp:send-email', attributes: { recipientId: 'wg-fin', subject: 'Approval needed' }, nextStep: 'Done', type: 'action' }, Done: { type: 'success' } } },
+};
+export const DEMO_SUBSCRIPTIONS = [
+  { id: 'ts-1', name: 'Leaver webhook', triggerId: 'idn:identity-attributes-changed', triggerName: 'Identity Attributes Changed', type: 'HTTP', enabled: true },
+  { id: 'ts-2', name: 'Access request audit feed', triggerId: 'idn:access-request-post-approval', triggerName: 'Access Request Decision', type: 'EVENTBRIDGE', enabled: true },
+  { id: 'ts-3', name: 'New starter to service desk', triggerId: 'idn:identity-created', triggerName: 'Identity Created', type: 'HTTP', enabled: true },
+  { id: 'ts-4', name: 'VA down alert', triggerId: 'idn:va-cluster-status-change', triggerName: 'VA Cluster Status Change', type: 'WORKFLOW', enabled: true },
+  { id: 'ts-5', name: 'Old pilot hook', triggerId: 'idn:identity-created', triggerName: 'Identity Created', type: 'HTTP', enabled: false },
+];
+/** Delivery results as ISC lists them: the leaver webhook fails every time, the audit feed now and then. */
+export function demoInvocations(now = Date.now()): Record<string, unknown>[] {
+  const out: Record<string, unknown>[] = [];
+  const add = (sub: (typeof DEMO_SUBSCRIPTIONS)[number], minutesAgo: number, error?: string, type = 'REAL_TIME') => {
+    const created = new Date(now - minutesAgo * 60_000).toISOString();
+    out.push({
+      id: `inv-${out.length + 1}`,
+      triggerId: sub.triggerId,
+      subscriptionId: sub.id,
+      subscriptionName: sub.name,
+      type,
+      created,
+      completed: new Date(now - minutesAgo * 60_000 + 4000).toISOString(),
+      startInvocationInput: { triggerId: sub.triggerId, input: { identity: { id: 'id-carl', name: 'Carl Diaz' } }, contentJson: {} },
+      completeInvocationInput: error ? { localizedError: { locale: 'en-US', message: error }, output: null } : { localizedError: null, output: {} },
+    });
+  };
+  const [leaver, audit, , va] = DEMO_SUBSCRIPTIONS;
+  for (let i = 0; i < 14; i++) add(leaver!, 40 + i * 190, i % 5 === 2 ? 'No answer from the subscriber within the time limit' : 'The subscriber answered 503 Service Unavailable');
+  for (let i = 0; i < 30; i++) add(audit!, 6 + i * 45);
+  for (let i = 0; i < 3; i++) add(audit!, 300 + i * 700, 'The event bus refused the event: the partner event source is not active');
+  add(va!, 90);
+  add(va!, 660);
+  add(leaver!, 20, undefined, 'TEST');
+  return out.sort((a, b) => String(b['created']).localeCompare(String(a['created'])));
+}
+
 export const FORM_DEFINITIONS = { count: 1, results: [{ id: 'fd-1', name: 'Manager approval', description: 'Approve leaver', formElements: [{ id: 'e1', elementType: 'TEXT', key: 'reason' }] }] };
 export const WORKFLOWS = [
   { id: 'wf-1', name: 'Leaver notification', enabled: true, owner: { name: 'Bob Stone' }, trigger: { type: 'EVENT', attributes: { id: 'idn:identity-attributes-changed' } }, executionCount: 40, failureCount: 3, definition: LEAVER_DEFINITION },
@@ -581,6 +649,8 @@ export interface MockOptions {
   ignoreAccountFilters?: boolean;
   /** The tenant has machine account discovery: single-account suggestions and the list of reasons are served. */
   discovery?: boolean;
+  /** More governance groups with members and connections, and event trigger subscriptions with delivery results. */
+  tenantExtras?: boolean;
   /** More accounts than the usual ones (the demo adds a few named like service accounts). */
   extraAccounts?: Record<string, unknown>[];
   /** The tenant has no Machine Identity Security: the machine account list answers 404. */
@@ -993,7 +1063,7 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
         case '/managed-clients/v1':
           return list(CLIENTS as Record<string, unknown>[]);
         case '/workflows/v1':
-          return list(WORKFLOWS as Record<string, unknown>[]);
+          return list((opts.tenantExtras ? [...WORKFLOWS, DEMO_GROUP_WORKFLOW] : WORKFLOWS) as Record<string, unknown>[]);
         case '/transforms/v1':
           return list(TRANSFORMS as Record<string, unknown>[]);
         case '/personal-access-tokens/v1':
@@ -1035,6 +1105,13 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
       if ((url.pathname === '/roles/v1' || url.pathname === '/access-profiles/v1') && !/^-?(name|created|modified)$/.test(url.searchParams.get('sorters') ?? 'name'))
         return reply(400, { messages: [{ text: `Invalid sort properties: "${url.searchParams.get('sorters')}". Supported properties are "[name, created, modified]"..` }] });
       if (opts.noMachineList && url.pathname === '/machine-accounts/v1') return reply(404, { messages: [{ text: 'The server did not find a current representation for the target resource.' }] });
+      if (opts.tenantExtras) {
+        if (url.pathname === '/workgroups/v1') return list(DEMO_GROUPS as Record<string, unknown>[]);
+        if (url.pathname === '/trigger-subscriptions/v1') return list(DEMO_SUBSCRIPTIONS as Record<string, unknown>[]);
+        if (url.pathname === '/trigger-invocations/v1/status') return list(demoInvocations());
+        const group = /^\/workgroups\/v1\/([A-Za-z0-9-]+)\/(members|connections)$/.exec(url.pathname);
+        if (group) return list(((group[2] === 'members' ? DEMO_GROUP_MEMBERS : DEMO_GROUP_CONNECTIONS)[group[1]!] ?? []) as Record<string, unknown>[]);
+      }
       if (CONFIG_LISTS[url.pathname]) return list(CONFIG_LISTS[url.pathname]!);
       // Machine account discovery: 404 on a tenant without it, as ISC documents.
       if (url.pathname === '/ai-recommendations/v1/reasons/machine-account-discovery')

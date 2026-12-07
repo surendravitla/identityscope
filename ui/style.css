@@ -614,3 +614,12 @@ header .tenant{flex:0 1 auto;min-width:0}
 .trendline text{fill:var(--muted)}
 
 .card-h .tblx{margin-left:auto}
+
+/* Deliveries per day on Tenant > Event triggers */
+.daybars{display:flex;align-items:flex-end;gap:4px;height:96px;margin-top:6px;padding-bottom:16px}
+.daybar{position:relative;width:26px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;background:var(--line);border-radius:3px}
+.daybar i{display:block;min-height:0}.daybar i.ok{background:#2f9e6b}.daybar i.bad{background:#d64545;border-radius:3px 3px 0 0}
+.daybar span{position:absolute;bottom:-16px;left:0;right:0;text-align:center;font-size:10.5px;color:var(--muted)}
+.daykey{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:-1px}.daykey.ok{background:#2f9e6b}.daykey.bad{background:#d64545}
+.linklike{background:none;border:0;padding:0;color:var(--accent);font:inherit;font-weight:600;cursor:pointer;text-align:left}
+.linklike:hover{text-decoration:underline}

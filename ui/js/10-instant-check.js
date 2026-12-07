@@ -108,7 +108,7 @@
       var value = r ? r.value : (tr.points && tr.points.length ? tr.points[tr.points.length - 1].value : null);
       tile.appendChild(el('div', { className: 'chk-mid' }, el('b', { text: value === null || value === undefined ? '—' : fmtNum(value) }), el('span', { className: 'muted', text: value === 1 ? (m.unit === 'people' ? 'person' : m.unit.replace(/ies$/, 'y').replace(/s$/, '')) : m.unit }),
         el('span', { style: 'flex:1' }), sparkline(tr.points, 92, 30)));
-      tile.appendChild(el('div', { className: 'chk-sum', text: off ? (m.optIn && !(m.settings && m.settings.enabled === false) ? 'Needs setting up: save the end-date attribute on Warnings > End dates.' : 'Switched off in Limits.') : r ? r.summary : (tr.summary || m.description) }));
+      tile.appendChild(el('div', { className: 'chk-sum', text: off ? (m.optIn && !(m.settings && m.settings.enabled === false) ? (m.id === 'event-triggers' ? 'Off. Switch it on in Limits to check deliveries and keep the counts per day.' : 'Needs setting up: save the end-date attribute on Warnings > End dates.') : 'Switched off in Limits.') : r ? r.summary : (tr.summary || m.description) }));
       if (r && r.newCount && !m.growth) tile.appendChild(el('span', { className: 'pill blue', text: r.newCount + ' new' }));
       if (r && r.top && r.top.length) tile.appendChild(el('div', { className: 'chk-top3' }, r.top.map(function (x) { return el('div', {}, el('span', { text: x.label }), el('b', { text: fmtNum(x.count) })); })));
       grid.appendChild(tile);

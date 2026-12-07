@@ -522,6 +522,20 @@ this computer or only reads ISC: nothing is created, changed, tested or started 
 
 **Tenant > Overview** also has, one home each:
 
+- **Governance groups**: every group with its owner, its members and everything that depends on
+  it. "Used in" is the list ISC keeps for each group (access profiles, roles, sources and SoD
+  policies, as request reviewer, owner or managing group) plus the workflows whose steps name the
+  group. A group that is still used but has nobody active in it is flagged: whatever is sent to it
+  reaches no one. Certification campaigns and forms are not searched.
+- **Event triggers**: every event trigger subscription with the deliveries that worked and that
+  went wrong. ISC keeps the result of a delivery for 24 hours (48 when it went wrong) and returns
+  the latest 2,000 at most, so each read keeps the number per subscription and day on this
+  computer: a subscription that broke last week still shows, and one that used to fire and has
+  stopped is flagged as gone quiet after two weeks of counts. Only counts and error texts are
+  kept, never the content of an event. The opt-in check "Event trigger deliveries" does the same
+  read with the daily check. This tab needs the right to read trigger invocation status (ISC names
+  the scope `sp:trigger-service-invocation-status:read`); without it the subscriptions are listed
+  without counts.
 - **Rule usage**: every connector rule (and, with the opt-in SP-Config export, every cloud rule) with
   the sources, provisioning policies, transforms, identity profiles and identity attributes that use
   it. Unused rules are cleanup candidates; rules used but missing fail when they are called.
@@ -936,10 +950,11 @@ says which permission is missing, and everything else keeps working.
 
 ### Scopes outside the list
 
-These three are left out of the list on purpose. Add one only in the case named.
+These four are left out of the list on purpose. Add one only in the case named.
 
 | Scope | When |
 | --- | --- |
+| `sp:trigger-service-invocation-status:read` | Only for **Tenant > Event triggers** and the check "Event trigger deliveries": the delivery results of event trigger subscriptions. Without it the subscriptions are listed without counts. The scope name is taken from ISC's documentation and has not been tried on a real tenant yet. |
 | `nerm:api:read-only` | Only if you use SailPoint Non-Employee Risk Management and want the **Non-employees** page. NERM accepts the same token, so no second secret is needed. |
 | `idn:notification-templates:read` | ISC does not offer this scope when you create a personal access token, so it is not in the list. Only one thing depends on it: notification templates in **Compare tenants**. Without it that one comparison says "No permission" and every other comparison works. |
 | `idn:source-connector:manage` | **Connector diagnostics** (test connection, peek). Off by default, and the only scope here that is not a read scope: ISC offers no read scope for these calls. Nothing is changed in ISC or the application. |

@@ -1208,6 +1208,38 @@ Every connector and cloud rule and where it is used.
   - Remove unused rules after a check; deploy missing ones before they are called.
 - **Needs:** Read access to sources, transforms, identity profiles and connector rules; sp:config:read for the export.
 
+### Governance groups: where each one is used
+
+Every governance group with its owner, its members and everything that depends on it: access profiles, roles, sources, SoD policies and workflows.
+
+- **Where:** Tenant > Overview > Governance groups
+- **Run it:** press **Read governance groups**
+- **Example:** "Finance Approvers · 0 of 2 active · used in 4 places · Access profile Finance Apps: reviews access requests".
+- **How to read it:**
+  - "Used in" comes from the list ISC keeps for each group, plus the workflows whose steps name the group.
+  - Red means the group is still used but nobody in it is active, so whatever is sent to it reaches no one.
+  - Certification campaigns and forms are not searched.
+- **What to do next:**
+  - Add active members or point the access at another approver before requests pile up.
+  - A group that is not used anywhere can be deleted in ISC after a check with its owner.
+- **Needs:** Read access to governance groups, workflows and identities (search).
+
+### Event triggers: are the deliveries arriving?
+
+Every event trigger subscription with the deliveries that worked and that went wrong, and the number per day kept on this computer.
+
+- **Where:** Tenant > Overview > Event triggers
+- **Run it:** press **Read deliveries**
+- **Example:** "Leaver webhook · Identity attributes changed · web address · 0 delivered, 14 failed · every delivery failed".
+- **How to read it:**
+  - ISC keeps the result of a delivery for 24 hours, 48 when it went wrong, and returns the latest 2,000 at most.
+  - Counts per day are kept from the first read. "Gone quiet" needs two weeks of them.
+  - Only the time, the event and the error are shown. The content of an event is not kept.
+- **What to do next:**
+  - Fix the receiving system or its address and credentials, then watch the next deliveries here.
+  - Switch on the check "Event trigger deliveries" and schedule the daily check to keep the counts without opening this page.
+- **Needs:** Read access to event trigger subscriptions and to their invocation status (ISC names the scope sp:trigger-service-invocation-status:read).
+
 ## Developer toolkit
 
 ![A real workflow run, step by step](images/workflow-run.jpg)

@@ -166,6 +166,7 @@
     'stuck-on-leavers': ['warnings', 'stuck', 'Warnings > Waiting on leavers'],
     'admins-left': ['warnings', 'admins', 'Warnings > ISC admins'],
     'past-end-date': ['warnings', 'people', 'Warnings > End dates'],
+    'event-triggers': ['tenant', 'triggers', 'Tenant > Event triggers'],
     'lifecycle-gaps': ['warnings', 'joiners', 'Warnings > Missed joiners'],
     'slow-removals': ['certs', 'speed', 'Audit > Provisioning speed'],
   };

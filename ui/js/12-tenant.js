@@ -8,9 +8,9 @@
     var w = el('div', { className: 'wrap', style: 'max-width:1240px' });
     outer.appendChild(w);
     w.appendChild(el('div', { className: 'rhead', style: 'margin-bottom:4px' }, el('span', { className: 'cat-ico', style: 'color:#0f766e;background:#e0f4f1' }, icon('db')),
-      el('div', {}, el('h2', { text: 'Tenant' }), el('p', { className: 'desc', text: 'The size and health of the setup behind the identities: Virtual Appliances, workflows, transforms and API credentials. Read-only.' }))));
+      el('div', {}, el('h2', { text: 'Tenant' }), el('p', { className: 'desc', text: 'The size and health of the setup behind the identities: Virtual Appliances, workflows, transforms, API credentials, governance groups and event triggers. Read-only.' }))));
     var tabs = el('div', { className: 'tabs' });
-    [['overview', 'Overview', 'grid'], ['clusters', 'Virtual Appliances', 'db'], ['workflows', 'Workflows', 'lifecycle'], ['transforms', 'Transforms', 'code'], ['cmap', 'Credential map', 'eye'], ['rules', 'Rule usage', 'code']].forEach(function (t) {
+    [['overview', 'Overview', 'grid'], ['clusters', 'Virtual Appliances', 'db'], ['workflows', 'Workflows', 'lifecycle'], ['transforms', 'Transforms', 'code'], ['cmap', 'Credential map', 'eye'], ['rules', 'Rule usage', 'code'], ['groups', 'Governance groups', 'people'], ['triggers', 'Event triggers', 'lifecycle']].forEach(function (t) {
       tabs.appendChild(el('button', { className: 'tab' + (T.tab === t[0] ? ' active' : ''), onclick: function () { T.tab = t[0]; renderTenant(); } }, icon(t[2]), t[1]));
     });
     w.appendChild(tabs);
@@ -21,6 +21,8 @@
     if (T.tab === 'transforms') { renderImpactMap(w); return; }
     if (T.tab === 'cmap') { renderCredentialMap(w); return; }
     if (T.tab === 'rules') { renderRuleUsage(w); return; }
+    if (T.tab === 'groups') { renderGroupUsage(w); return; }
+    if (T.tab === 'triggers') { renderTriggerDeliveries(w); return; }
     var key = T.tab;
     var d = T.data[key];
     var reload = el('button', { className: 'btn sm', onclick: function () { delete T.data[key]; renderTenant(); } }, icon('lifecycle'), 'Reload');

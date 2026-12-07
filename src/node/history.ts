@@ -1,3 +1,4 @@
+import { mergeDays, type DeliveryDays } from '../core/trigger-deliveries.js';
 import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { CheckPrevious, CheckResult, CheckStatus } from '../core/checks.js';
@@ -22,6 +23,8 @@ interface CheckMemory {
 
 interface TenantMemory {
   checks: Record<string, CheckMemory>;
+  /** Event trigger deliveries per subscription and day, and the first day anything was kept. */
+  deliveries?: { first: string; days: DeliveryDays };
   jobs: Record<string, { at: string; keys: string[]; status?: CheckStatus; statuses?: Record<string, CheckStatus> }>;
 }
 
@@ -84,8 +87,26 @@ export class History {
       if (r.status !== 'error') m.keys = r.keys;
       m.status = r.status;
       m.summary = r.summary;
+      if (r.deliveries) this.mergeDeliveries(tenant, r.deliveries, new Date(at));
     }
     this.save();
+  }
+
+  private mergeDeliveries(tenant: string, seen: DeliveryDays, now: Date): void {
+    const t = this.tenant(tenant);
+    const kept = t.deliveries ?? { first: now.toISOString().slice(0, 10), days: {} };
+    t.deliveries = { first: kept.first, days: mergeDays(kept.days, seen, now) };
+  }
+
+  /** Keeps what one read of the delivery results saw. Counts only: no event content. */
+  recordDeliveries(tenant: string, seen: DeliveryDays, now = new Date()): void {
+    this.mergeDeliveries(tenant, seen, now);
+    this.save();
+  }
+
+  deliveries(tenant: string): { first?: string; days: DeliveryDays } {
+    const d = this.tenant(tenant).deliveries;
+    return { first: d?.first, days: d?.days ?? {} };
   }
 
   trends(tenant: string): Record<string, { points: TrendPoint[]; status?: CheckStatus; summary?: string }> {

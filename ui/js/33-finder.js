@@ -18,7 +18,8 @@
       ['overview', 'Overview', 'counts sources identities size'], ['clusters', 'Virtual Appliances', 'va cluster health'],
       ['workflows', 'Workflows', 'workflow health runs failures failed causes errors trends'], ['transforms', 'Transforms', 'transform impact where used unused references provisioning policies'],
       ['cmap', 'Credential map', 'client id secret rotate promote parameter storage servicenow http'],
-      ['compare', 'Compare tenants', 'sandbox production diff rules cloud rules connector rules promote'], ['rules', 'Rule usage', 'unused rules cleanup connector rule cloud rule where used missing']]);
+      ['compare', 'Compare tenants', 'sandbox production diff rules cloud rules connector rules promote'], ['rules', 'Rule usage', 'unused rules cleanup connector rule cloud rule where used missing'],
+      ['groups', 'Governance groups', 'governance group where used delete approver members left owner workgroup depends'], ['triggers', 'Event triggers', 'event trigger subscription delivery failed webhook eventbridge invocation silent quiet']]);
     add('logs', 'Logs', lgState, 'tab', LG_TABS.map(function (t) { return [t[0], t[1], t[3] + ' log ccg virtual appliance va connector error aggregation']; }));
     add('nerm', 'Non-employees', nmState, 'tab', NM_TABS.map(function (t) { return [t[0], t[1], t[3] + ' nerm contractor vendor sponsor non-employee risk management']; }));
     add('build', 'Test lab', function () { return state.bt; }, 'tab', BUILD_TABS.map(function (t) {

@@ -8,6 +8,8 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { OPERATORS } from '../core/conditions.js';
 import { DATASETS } from '../core/datasets.js';
+import { GROUP_USAGE_COLUMNS, groupUsage, groupUsageCells } from '../core/group-usage.js';
+import { DELIVERY_COLUMNS, deliveryCells, triggerDeliveries } from '../core/trigger-deliveries.js';
 import { CHECKS, OVERVIEW_DEFAULT, checksHeadline, checksTable, runChecks, type CheckResult, type CheckSetting } from '../core/checks.js';
 import { discoverFields, pickOptions } from '../core/discover.js';
 import { findPeople, personDetail, sourceDetail, sourcesOverview } from '../core/lookup.js';
@@ -438,7 +440,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     // The made-up data is dated relative to this moment (see demo/tenant.ts).
     if (!process.env['IDENTITYSCOPE_DEMO_NOW']) process.env['IDENTITYSCOPE_DEMO_NOW'] = new Date().toISOString();
     const { startMockIsc, DEMO_EXTRA_ACCOUNTS } = await import('../demo/tenant.js');
-    const d = await startMockIsc({ keepLog: false, discovery: true, extraAccounts: DEMO_EXTRA_ACCOUNTS });
+    const d = await startMockIsc({ keepLog: false, discovery: true, tenantExtras: true, extraAccounts: DEMO_EXTRA_ACCOUNTS });
     try {
       await connect({ baseUrl: d.url, clientId: 'test-client', clientSecret: 'test-secret' }, true);
     } catch (e) {
@@ -1343,7 +1345,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     }
 
     // ---------- 0.23.0: drift, incidents and cleanup ----------
-    const ow = /^POST \/api\/watch\/(mass-change|loops|outside|leaver-times|rules|sync-drift|group-approvals|owners|manager-left|attr-history|lifecycle-settings|gov-groups|signins|self-approvals|admin-activity|access-spikes|outside-model|composition|agg-safety|service-accounts|multi-accounts|password-failures|reassigned|priv-gained|outside-accounts|sensitive|risk|jml-preview|stuck-requests|source-log)\/run$/.exec(route);
+    const ow = /^POST \/api\/watch\/(mass-change|loops|outside|leaver-times|rules|sync-drift|group-approvals|owners|manager-left|attr-history|lifecycle-settings|gov-groups|group-usage|trigger-deliveries|signins|self-approvals|admin-activity|access-spikes|outside-model|composition|agg-safety|service-accounts|multi-accounts|password-failures|reassigned|priv-gained|outside-accounts|sensitive|risk|jml-preview|stuck-requests|source-log)\/run$/.exec(route);
     if (ow) {
       const t = need();
       const b = await readJson(req);
@@ -1486,6 +1488,19 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
             const o = await governanceGroups(t, { onProgress: progress });
             const rows = o.rows.map((x) => [x.group, x.owner || null, x.ownerState, x.members, x.activeMembers, x.left.join(', ') || null, x.usedIn, x.findings.join('; ') || null] as Cell[]);
             return { extra: o, table: tableResult('Governance groups', ['Group', 'Owner', 'Owner state', 'Members', 'Active members', 'Members who left', 'Used in', 'Findings'], rows, Date.now(), o.notes) };
+          }
+          case 'group-usage': {
+            const o = await groupUsage(t, { onProgress: progress });
+            return { extra: o, table: tableResult('Where governance groups are used', GROUP_USAGE_COLUMNS, groupUsageCells(o) as Cell[][], Date.now(), o.notes) };
+          }
+          case 'trigger-deliveries': {
+            const hist = new History(join(home, 'history.json'));
+            const kept = hist.deliveries(key);
+            const o = await triggerDeliveries(t, { now, history: kept.days, firstKept: kept.first, onProgress: progress });
+            if (Object.keys(o.days).length) hist.recordDeliveries(key, o.days, now);
+            const after = hist.deliveries(key);
+            const since = after.first ? Math.max(0, Math.round((Date.parse(now.toISOString().slice(0, 10)) - Date.parse(after.first)) / 86_400_000)) + 1 : 0;
+            return { extra: { ...o, failures: o.failures.slice(0, 2000), kept: after.days, keptDays: since }, table: tableResult('Event trigger deliveries', DELIVERY_COLUMNS, deliveryCells(o) as Cell[][], Date.now(), o.notes) };
           }
           case 'outside-model': {
             const o = await accessOutsideModel(t, { query, onProgress: progress });

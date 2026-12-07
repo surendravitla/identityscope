@@ -146,7 +146,7 @@ describe('partner screen', () => {
     // 0.27.1: the overview runs the quick checks unless others are picked.
     const shown = (await call('/api/tenants')).data;
     assert.equal((shown['checks'] as unknown[]).length, 9);
-    assert.equal((shown['allChecks'] as { quick: boolean }[]).filter((c) => !c.quick).length, 9);
+    assert.equal((shown['allChecks'] as { quick: boolean }[]).filter((c) => !c.quick).length, 10);
     assert.ok(!(shown['checks'] as { id: string }[]).some((c) => c.id === 'lifecycle-gaps' || c.id === 'leavers-with-access'));
     assert.equal((await call('/api/tenants/checks', 'PUT', { ids: ['nope'] })).status, 400);
     assert.deepEqual((await call('/api/tenants/checks', 'PUT', { ids: ['leavers-with-access', 'va-clusters', 'nope'] })).data['checks'], ['va-clusters', 'leavers-with-access']);

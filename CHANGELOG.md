@@ -4,8 +4,9 @@ IdentityScope is read-only: no version can create, change or delete anything in 
 
 ## 0.29.1
 
-Twelve improvements from the first weeks of use on real tenants. Still read-only; no new scope and
-no new call to ISC.
+Twelve improvements from the first weeks of use on real tenants, two new tabs under Tenant and a
+signed way to run on Windows. Still read-only. The two tabs add two read calls to the allow-list,
+and the Event triggers tab needs one more read scope (see the README).
 
 - **Last sign-in for service accounts found by name.** On a tenant without Machine Identity
   Security the date is read from an attribute of the account (per source; the one most accounts
@@ -41,6 +42,17 @@ no new call to ISC.
 - **Adding a tenant no longer needs a customer name.** Left empty, the tenant's own name from its
   address is used.
 
+- **Tenant > Governance groups.** Every group with its owner, members and everything that depends
+  on it: what ISC lists as connected to the group (access profiles, roles, sources, SoD policies)
+  and the workflows whose steps name it. Groups that are still used but have nobody active in them
+  come first. Not searched: certification campaigns and forms. One new read:
+  `GET /workgroups/v1/{id}/connections`.
+- **Tenant > Event triggers.** Every event trigger subscription with the deliveries that worked and
+  that went wrong in the one to two days ISC keeps them, the errors ISC recorded, and the number
+  per day kept on this computer so that older failures and a subscription that has gone quiet
+  still show. Counts and error texts only, never the content of an event. A new opt-in check,
+  "Event trigger deliveries", keeps the counts with the daily check. One new read:
+  `GET /trigger-invocations/v1/status`. Neither tab has run against a real tenant yet.
 - **A signed way to run it on Windows.** A new download, the signed edition, holds `node.exe`
   exactly as published on nodejs.org (signed by the OpenJS Foundation) and IdentityScope as a
   script beside it, for computers that refuse the unsigned `IdentityScope.exe` and give no "Run

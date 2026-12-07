@@ -9,6 +9,7 @@ import { eachPerson, joinerWork, leaverWork } from './lifecycle-gaps.js';
 import { runReport } from './engine.js';
 import { accessEnding, iscAdmins, levelLabel, peopleEnding, stuckOnLeavers, type PeopleEndingSettings } from './warnings.js';
 import { clusterHealth, workflowsOverview } from './tenant.js';
+import { DELIVERY_COLUMNS, deliveryCells, triggerDeliveries, type DeliveryDays } from './trigger-deliveries.js';
 import { provisioningRetries, retryCells, RETRY_COLUMNS, workflowRetries } from './retries.js';
 import { normalizeError } from './lab/workflow-health.js';
 import { pageList, pageSearch, type Transport } from './transport.js';
@@ -193,6 +194,15 @@ export const CHECKS: CheckSpec[] = [
     keyColumns: [0, 1],
   },
   {
+    id: 'event-triggers',
+    label: 'Event trigger deliveries',
+    description: 'Event trigger subscriptions with failed deliveries in the last 48 hours. Each run also keeps the number of deliveries per day, because ISC forgets them after one or two days.',
+    unit: 'subscriptions',
+    defaults: { warn: 1, bad: 1 },
+    keyColumns: [0],
+    optIn: true,
+  },
+  {
     id: 'slow-removals',
     label: 'Slow access removals',
     description: 'Account disables and deletes in the last days that took longer than 24 hours, or are still not done after 24 hours.',
@@ -242,6 +252,8 @@ export interface CheckResult {
   params?: Record<string, unknown>;
   /** Failures that went through on a later try: counted, and listed apart from the rows above. */
   retry?: RetryInfo;
+  /** Event trigger deliveries seen by this run, per subscription and day, for the kept counts. */
+  deliveries?: DeliveryDays;
   error?: string;
   durationMs: number;
 }
@@ -279,6 +291,7 @@ interface Measured {
   retry?: RetryInfo;
   /** Every failure that succeeded later; retry.laterRows holds the first 500 for the screen. */
   laterAll?: Cell[][];
+  deliveries?: DeliveryDays;
 }
 
 const MAX_ROWS = 200;
@@ -364,6 +377,12 @@ async function measure(spec: CheckSpec, s: CheckSetting, o: RunChecksOptions, no
       const open = r.rows.filter((x) => x.result !== 'Succeeded later');
       const rows = open.map(cells);
       return { value: rows.length, columns: ['Workflow', 'Started', 'For', 'Failed step', 'Result', 'Later run', 'Run ID'], rows, top: topBy(rows, 0), retry: { failed: r.totals.failed, later: r.totals.later, part: 0, still: rows.length, laterRows: r.rows.filter((x) => x.result === 'Succeeded later').map(cells) } };
+    }
+    case 'event-triggers': {
+      const d = await triggerDeliveries(t, { now });
+      const failing = d.rows.filter((r) => r.enabled && (r.failed ?? 0) > 0);
+      const rows = deliveryCells({ ...d, rows: failing });
+      return { value: rows.length, columns: DELIVERY_COLUMNS, rows, deliveries: d.days };
     }
     case 'sources-in-error': {
       const r = await run('sources-needing-attention');
@@ -565,7 +584,7 @@ export async function runChecks(o: RunChecksOptions): Promise<CheckResult[]> {
         if (m.retry?.later) summary += ` (${fmt(m.retry.later)} more succeeded on a later try)`;
         if (accepted) summary += ` (${fmt(accepted)} accepted as exception${accepted === 1 ? '' : 's'})`;
         const shown = m.rows.slice(0, MAX_ROWS);
-        out[i] = { ...base, status, value: m.value, newCount, newItems: fresh.slice(0, 10), summary, top: accepted ? topAgain(spec, measured, m) : m.top ?? [], columns: m.columns, rows: shown, allRows: m.rows, allLaterRows: m.laterAll, retry: m.retry, keys, rowKeys: shown.map(keyOf), accepted, durationMs: Date.now() - started };
+        out[i] = { ...base, status, value: m.value, newCount, newItems: fresh.slice(0, 10), summary, top: accepted ? topAgain(spec, measured, m) : m.top ?? [], columns: m.columns, rows: shown, allRows: m.rows, allLaterRows: m.laterAll, retry: m.retry, deliveries: m.deliveries, keys, rowKeys: shown.map(keyOf), accepted, durationMs: Date.now() - started };
       } catch (e) {
         const err = e as Error & { status?: number };
         const msg = err.status === 403 ? 'No permission for this check with the current sign-in or token.' : err.message;
