@@ -28,18 +28,18 @@
     ['Joiners, movers, leavers', ['upcoming', 'joiners', 'movers', 'leavers', 'mgrleft', 'people', 'expiry']],
     ['Accounts', ['outside', 'syncdrift', 'multi', 'svc', 'admins']],
     ['Provisioning', ['massch', 'loops', 'aggsafe', 'pwfail']],
-    ['Requests and reviews', ['ending', 'stuckreq', 'stuck', 'groupappr', 'reminders', 'revokes']],
+    ['Requests and reviews', ['ending', 'stuckreq', 'stuck', 'groupappr', 'tasks', 'reminders', 'revokes']],
     ['Threat signals', ['risk', 'privgain', 'outacct', 'sensitive', 'signins', 'selfappr', 'adminact', 'spikes']],
     ['Tenant health', ['lcset', 'govgroups', 'catalog', 'growth', 'quality']]
   ];
   var AU_TABS = [['certs', 'Certifications', 'cert'], ['sod', 'Separation of duties', 'shield'], ['coverage', 'Review coverage', 'eye'], ['reassigned', 'Reassigned reviews', 'people'], ['exceptions', 'Exceptions', 'file'],
-    ['outliers', 'Access outliers', 'people'], ['outmodel', 'Outside roles', 'eye'], ['composition', 'What is in every role', 'cols'], ['adminaccts', 'Admin accounts', 'shield'], ['owners', 'Entitlement owners', 'people'],
+    ['outliers', 'Access outliers', 'people'], ['outmodel', 'Outside roles', 'eye'], ['composition', 'What is in every role', 'cols'], ['apcontents', 'What is in every access profile', 'cols'], ['adminaccts', 'Admin accounts', 'shield'], ['owners', 'Entitlement owners', 'people'],
     ['trail', 'Request trail', 'file'], ['chain', 'Approver chain', 'people'],
     ['speed', 'Provisioning speed', 'pulse'], ['leavertimes', 'Leaver removal times', 'clock'], ['attrhist', 'Attribute changes', 'lifecycle'],
     ['changes', 'Change history', 'clock'], ['evidence', 'Evidence pack', 'download']];
   var AU_GROUPS = [
     ['Reviews', ['certs', 'coverage', 'reassigned', 'sod', 'exceptions']],
-    ['Who has what', ['outliers', 'outmodel', 'composition', 'adminaccts', 'owners']],
+    ['Who has what', ['outliers', 'outmodel', 'composition', 'apcontents', 'adminaccts', 'owners']],
     ['Requests', ['trail', 'chain']],
     ['Speed and history', ['speed', 'leavertimes', 'attrhist']],
     ['Changes and evidence', ['changes', 'evidence']]

@@ -563,6 +563,22 @@ Pending approvals assigned to a governance group, with how many members are stil
   - Add active members to the group or forward the approval.
 - **Needs:** An org admin token; idn:workgroup:read.
 
+### Manual tasks
+
+Open manual tasks of source owners, governance group members and the identities you add, with who each is for and how long it has been open.
+
+- **Where:** Health > Warnings > Requests and reviews > Manual tasks
+- **Run it:** press **Read tasks**
+- **Example:** "Create account on HR Extract · for Eve Ward · waiting on Alice Ng · open 41 days".
+- **How to read it:**
+  - ISC lists tasks one holder at a time, so a task held by someone who was not asked is not found.
+  - "For" comes from the task itself and is empty where ISC does not record it.
+  - Red: open 7 days or longer, for an identity who left, or held by someone who left.
+- **What to do next:**
+  - Chase the holder, or forward the task in ISC to someone who can do it.
+  - For a leaver, do the removal on the application first.
+- **Needs:** An org admin sign-in or token (ISC only lets an admin read other people's tasks); read access to sources, governance groups and identities (search).
+
 ### Review deadlines
 
 Open certifications due within the period you choose, grouped by reviewer.
@@ -1395,6 +1411,22 @@ One row per role, access profile and entitlement.
 - **What to do next:**
   - Give the download to role owners for review; remove or fill empty roles.
 - **Needs:** idn:role-unchecked:read and idn:access-profile:read.
+
+### What is in every access profile
+
+One row per access profile and entitlement, and a second view of the entitlements that sit in more than one access profile.
+
+- **Where:** Access Model > What is in every access profile
+- **Run it:** press **Read access profiles**
+- **Example:** "VPN · Active Directory · Domain Users · also in Standard employee"; "Old sales portal · empty: grants nothing".
+- **How to read it:**
+  - "Nobody holds it" comes from one search per access profile; untick the count on a very large tenant.
+  - An entitlement in more than one access profile is listed, not marked as wrong.
+  - Empty access profiles grant nothing.
+- **What to do next:**
+  - Remove or fill empty access profiles; give the ones without an owner an owner.
+  - Where the same entitlement sits in several access profiles, decide which one should grant it.
+- **Needs:** Read access to access profiles and identities (search).
 
 ### Outside roles
 

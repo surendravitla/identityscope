@@ -35,6 +35,7 @@
     else if (state.au.tab === 'owners') renderOwners(w);
     else if (state.au.tab === 'outmodel') renderOutsideModel(w);
     else if (state.au.tab === 'composition') renderComposition(w);
+    else if (state.au.tab === 'apcontents') renderProfileContents(w);
     else if (state.au.tab === 'reassigned') renderReassigned(w);
     else certsTab(w);
   }

@@ -16,7 +16,7 @@ component, no account to create and no vendor cloud.
 Nothing. It reads.
 
 - Every call to ISC passes one function, `assertReadOnly` in `src/core/transport.ts`. It holds a
-  list of 46 allowed calls: 45 `GET`s and `POST /search/v1`, which is ISC's search and is a read.
+  list of 47 allowed calls: 46 `GET`s and `POST /search/v1`, which is ISC's search and is a read.
   Any other call is refused before it is sent.
 - Three more calls exist for connector diagnostics (test connection, ping cluster, peek). They
   change nothing in the tenant but make a Virtual Appliance contact the application. They are off

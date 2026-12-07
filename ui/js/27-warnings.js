@@ -14,6 +14,7 @@
     ['outside', 'Changed outside ISC', 'eye', 'Accounts disabled on the application although ISC never disabled them, and accounts enabled again after ISC disabled them.'],
     ['syncdrift', 'Attribute sync drift', 'cols', 'Synced attributes whose value on the account differs from ISC, and attribute syncs that failed.'],
     ['groupappr', 'Group approvals', 'people', 'Access approvals waiting on a governance group, with how many members can still approve.'],
+    ['tasks', 'Manual tasks', 'clock', 'Manual tasks that are still open. Where a source has no connector, ISC hands the change to a person as a task; until someone does it, the access is not given or not removed.'],
     ['mgrleft', 'Manager left', 'people', 'Active identities (contractors included) whose manager or sponsor has left: their approvals and reviews reach nobody.'],
     ['aggsafe', 'Aggregation safety', 'pulse', 'Per source: the delete threshold, failed aggregations, and sources that did not aggregate at all.'],
     ['svc', 'Service accounts', 'code', 'Service and machine accounts without an owner, with an owner who left, or not used for a long time, and who owns which.'],
@@ -55,7 +56,7 @@
       W.settings = 'loading';
       api('/api/warnings/settings').then(function (s) { W.settings = s; }, function () { W.settings = {}; }).then(function () { if (state.page === 'warnings') renderWarnings(); });
     }
-    ({ ending: wnEnding, stuck: wnStuck, reminders: wnReminders, people: wnPeople, admins: wnAdmins, catalog: wnCatalog, growth: wnGrowth, quality: wnQuality, joiners: wnJoiners, leavers: wnLeavers, expiry: wnExpiry, revokes: wnRevokes, massch: wnMassChange, signins: wnSignIns, selfappr: wnSelfApprovals, adminact: wnAdminActivity, spikes: wnAccessSpikes, lcset: wnLifecycleSettings, govgroups: wnGovGroups, aggsafe: wnAggSafety, svc: wnServiceAccounts, multi: wnMultiAccounts, pwfail: wnPasswordFailures, loops: wnLoops, outside: wnOutside, syncdrift: wnSyncDrift, groupappr: wnGroupApprovals, mgrleft: wnManagerLeft, privgain: wnPrivGained, outacct: wnOutsideAccounts, sensitive: wnSensitive, risk: wnRisk, upcoming: wnUpcoming, stuckreq: wnStuckReq, movers: function (w) { renderMovers(w); } })[W.tab](w, W[W.tab] || {}, spec[3]);
+    ({ ending: wnEnding, stuck: wnStuck, reminders: wnReminders, people: wnPeople, admins: wnAdmins, catalog: wnCatalog, growth: wnGrowth, quality: wnQuality, joiners: wnJoiners, leavers: wnLeavers, expiry: wnExpiry, revokes: wnRevokes, massch: wnMassChange, signins: wnSignIns, selfappr: wnSelfApprovals, adminact: wnAdminActivity, spikes: wnAccessSpikes, lcset: wnLifecycleSettings, govgroups: wnGovGroups, aggsafe: wnAggSafety, svc: wnServiceAccounts, multi: wnMultiAccounts, pwfail: wnPasswordFailures, loops: wnLoops, outside: wnOutside, syncdrift: wnSyncDrift, groupappr: wnGroupApprovals, tasks: wnManualTasks, mgrleft: wnManagerLeft, privgain: wnPrivGained, outacct: wnOutsideAccounts, sensitive: wnSensitive, risk: wnRisk, upcoming: wnUpcoming, stuckreq: wnStuckReq, movers: function (w) { renderMovers(w); } })[W.tab](w, W[W.tab] || {}, spec[3]);
   }
   function wnRunBar(w, H, path, label, desc, extras, body) {
     w.appendChild(el('div', { className: 'bar', style: 'margin-bottom:14px' }, el('span', { className: 'muted', style: 'flex:1;min-width:260px', text: desc }), extras || null,

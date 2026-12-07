@@ -79,6 +79,8 @@ const READ_ONLY: { method: Request['method']; pattern: RegExp }[] = [
   // Where a governance group is used, and whether event trigger deliveries arrived.
   { method: 'GET', pattern: /^\/workgroups\/v1\/[A-Za-z0-9-]+\/connections$/ },
   { method: 'GET', pattern: /^\/trigger-invocations\/v1\/status$/ },
+  // Open manual tasks of one owner. Listing only: the calls that complete or forward a task are not here.
+  { method: 'GET', pattern: /^\/work-items\/v1$/ },
   { method: 'GET', pattern: /^\/sources\/v1\/[A-Za-z0-9-]+\/attribute-sync-config$/ },
   { method: 'GET', pattern: /^\/sod-policies\/v1$/ },
   { method: 'GET', pattern: /^\/password-policies\/v1$/ },

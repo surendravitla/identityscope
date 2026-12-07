@@ -4,8 +4,9 @@ IdentityScope is read-only: no version can create, change or delete anything in 
 
 ## 0.29.1
 
-Twelve improvements from the first weeks of use on real tenants, two new tabs under Tenant and a
-signed way to run on Windows. Still read-only. The two tabs add two read calls to the allow-list,
+Twelve improvements from the first weeks of use on real tenants, four new pages (two under Tenant,
+one under Access Model, one under Warnings) and a signed way to run on Windows. Still read-only.
+The new pages add three read calls to the allow-list,
 and the Event triggers tab needs one more read scope (see the README).
 
 - **Last sign-in for service accounts found by name.** On a tenant without Machine Identity
@@ -42,6 +43,14 @@ and the Event triggers tab needs one more read scope (see the README).
 - **Adding a tenant no longer needs a customer name.** Left empty, the tenant's own name from its
   address is used.
 
+- **Access Model > What is in every access profile.** One row per access profile and entitlement,
+  a second view of the entitlements that sit in more than one access profile, and flags for empty
+  access profiles and ones nobody holds. No new call to ISC.
+- **Warnings > Manual tasks.** Open manual tasks with who each is for, who holds it and for how
+  long; tasks for a leaver or held by someone who left come out in red. ISC lists tasks one holder
+  at a time, so the page asks for source owners, governance group members and the identities you
+  add, and says at the top what it cannot see. Needs an org admin. One new read:
+  `GET /work-items/v1`. Not yet run against a real tenant.
 - **Tenant > Governance groups.** Every group with its owner, members and everything that depends
   on it: what ISC lists as connected to the group (access profiles, roles, sources, SoD policies)
   and the workflows whose steps name it. Groups that are still used but have nobody active in them

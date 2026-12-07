@@ -429,6 +429,43 @@ export const DEMO_GROUP_WORKFLOW = {
   failureCount: 0,
   definition: { start: 'Ask the finance group', steps: { 'Ask the finance group': { actionId: 'sp:send-email', attributes: { recipientId: 'wg-fin', subject: 'Approval needed' }, nextStep: 'Done', type: 'action' }, Done: { type: 'success' } } },
 };
+/** Access profiles with entitlements for the demo: two share an entitlement, one is empty, one has no owner. */
+const eref = (id: string, name: string) => ({ id, type: 'ENTITLEMENT', name });
+const owner = (id: string, name: string) => ({ type: 'IDENTITY', id, name });
+export const DEMO_ACCESS_PROFILES = [
+  { id: 'ap-vpn', name: 'VPN', enabled: true, requestable: true, owner: owner('id-alice', 'Alice Ng'), source: { id: 'src-ad', name: 'Active Directory' }, entitlements: [eref('e-vpn', 'VPN Users'), eref('e-du', 'Domain Users')] },
+  { id: 'ap-std', name: 'Standard employee', enabled: true, requestable: false, owner: owner('id-alice', 'Alice Ng'), source: { id: 'src-ad', name: 'Active Directory' }, entitlements: [eref('e-du', 'Domain Users'), eref('e-mail', 'Mailbox Users')] },
+  { id: 'ap-fin', name: 'Finance Apps', enabled: true, requestable: true, owner: owner('id-eve', 'Eve Ward'), source: { id: 'src-sf', name: 'Salesforce' }, entitlements: [eref('e-sfr', 'SF Reports'), eref('e-sfa', 'SF Admin')] },
+  { id: 'ap-fin-ro', name: 'Finance Apps (read only)', enabled: true, requestable: true, owner: null, source: { id: 'src-sf', name: 'Salesforce' }, entitlements: [eref('e-sfr', 'SF Reports')] },
+  { id: 'ap-old', name: 'Old sales portal', enabled: false, requestable: false, owner: owner('id-eve', 'Eve Ward'), source: { id: 'src-sf', name: 'Salesforce' }, entitlements: [] },
+];
+/** Open manual tasks per holder. One is for a leaver and one is held by someone who left. */
+export function demoWorkItems(ownerId: string, now = Date.now()): Record<string, unknown>[] {
+  const item = (id: string, days: number, description: string, target: [string, string], requester: string, holder: [string, string]) => ({
+    id,
+    requesterId: 'id-alice',
+    requesterDisplayName: requester,
+    ownerId: holder[0],
+    ownerName: holder[1],
+    created: new Date(now - days * 86_400_000 - 3_600_000).toISOString(),
+    modified: null,
+    description,
+    state: 'Pending',
+    type: 'Generic',
+    remediationItems: [{ id: `${id}-r`, targetId: target[0], targetName: target[1].toLowerCase().split(' ')[0], targetDisplayName: target[1], applicationName: 'HR Extract', attributeName: null, attributeOperation: null, attributeValue: null, nativeIdentity: target[1].toLowerCase().replace(' ', '.') }],
+    approvalItems: [],
+    name: null,
+    completed: null,
+    numItems: 1,
+  });
+  const all = [
+    item('wi-1', 41, "Create account on source 'HR Extract'", ['id-eve', 'Eve Ward'], 'Alice Ng', ['id-alice', 'Alice Ng']),
+    item('wi-2', 2, "Add entitlement on source 'HR Extract'", ['id-alice', 'Alice Ng'], 'Eve Ward', ['id-alice', 'Alice Ng']),
+    item('wi-3', 23, "Disable account on source 'HR Extract'", ['id-dana', 'Dana Fox'], 'Alice Ng', ['id-eve', 'Eve Ward']),
+    item('wi-4', 6, "Create account on source 'HR Extract'", ['id-eve', 'Eve Ward'], 'Eve Ward', ['id-carl', 'Carl Diaz']),
+  ];
+  return all.filter((w) => w.ownerId === ownerId);
+}
 export const DEMO_SUBSCRIPTIONS = [
   { id: 'ts-1', name: 'Leaver webhook', triggerId: 'idn:identity-attributes-changed', triggerName: 'Identity Attributes Changed', type: 'HTTP', enabled: true },
   { id: 'ts-2', name: 'Access request audit feed', triggerId: 'idn:access-request-post-approval', triggerName: 'Access Request Decision', type: 'EVENTBRIDGE', enabled: true },
@@ -1108,6 +1145,8 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
       if (opts.tenantExtras) {
         if (url.pathname === '/workgroups/v1') return list(DEMO_GROUPS as Record<string, unknown>[]);
         if (url.pathname === '/trigger-subscriptions/v1') return list(DEMO_SUBSCRIPTIONS as Record<string, unknown>[]);
+        if (url.pathname === '/access-profiles/v1') return list(DEMO_ACCESS_PROFILES as Record<string, unknown>[]);
+        if (url.pathname === '/work-items/v1') return url.searchParams.get('ownerId') ? list(demoWorkItems(url.searchParams.get('ownerId')!), { ignoreFilters: true }) : reply(400, { messages: [{ text: 'ownerId is required for another identity' }] });
         if (url.pathname === '/trigger-invocations/v1/status') return list(demoInvocations());
         const group = /^\/workgroups\/v1\/([A-Za-z0-9-]+)\/(members|connections)$/.exec(url.pathname);
         if (group) return list(((group[2] === 'members' ? DEMO_GROUP_MEMBERS : DEMO_GROUP_CONNECTIONS)[group[1]!] ?? []) as Record<string, unknown>[]);

@@ -17,7 +17,7 @@
     auwho: ['Who has what', 'Unusual access compared with peers, admin accounts and who owns each entitlement. Read-only.', ['outliers', 'adminaccts', 'owners']],
     auspeed: ['Speed and history', 'How fast access is given and removed, and how identity attributes changed. Read-only.', ['speed', 'leavertimes', 'attrhist']],
     auevid: ['Evidence pack', 'One download for the auditor, built from the tenant as it is now. Read-only.', ['evidence']],
-    rmcomp: ['What is in every role', 'Every role and access profile with what it contains. Read-only.', ['composition']],
+    rmcomp: ['What is in every role', 'Every role and access profile with what it contains. Read-only.', ['composition', 'apcontents']],
     rmout: ['Access outside roles', 'Entitlements people hold on their own, not through any role or access profile. Read-only.', ['outmodel']]
   };
   var ROLE_PAGE = { roles: ['compare', 'Compare roles'], rolechg: ['impact', 'Role change preview'], rolemine: ['mining', 'Role mining'] };

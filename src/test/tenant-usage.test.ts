@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { groupUsage, groupUsageCells, stepsNaming } from '../core/group-usage.js';
 import { eventInWords, goneQuiet, mergeDays, triggerDeliveries } from '../core/trigger-deliveries.js';
+import { accessProfileContents } from '../core/access-profile-contents.js';
+import { manualTasks } from '../core/manual-tasks.js';
 import { assertReadOnly } from '../core/transport.js';
 import { runChecks } from '../core/checks.js';
 import { History } from '../node/history.js';
@@ -142,5 +144,86 @@ describe('event trigger deliveries', () => {
     const kept = h.deliveries('demo');
     assert.ok(kept.first);
     assert.equal(Object.values(kept.days['ts-1']!).reduce((n, c) => n + c.failed, 0), 14);
+  });
+});
+
+describe('what is in every access profile', () => {
+  let isc: MockIsc;
+  before(async () => {
+    isc = await startMockIsc({ tenantExtras: true });
+  });
+  after(() => isc.close());
+
+  it('gives one row per access profile and entitlement, and one for an empty access profile', async () => {
+    const p = await accessProfileContents(transportFor(isc));
+    assert.equal(p.rows.length, 8);
+    const empty = p.rows.find((r) => r.accessProfile === 'Old sales portal')!;
+    assert.equal(empty.entitlement, '');
+    assert.deepEqual(empty.findings, ['Empty: grants nothing', 'Disabled', 'Nobody holds it']);
+    assert.deepEqual(p.totals, { accessProfiles: 5, entitlements: 5, shared: 2, empty: 1, nobody: 3 });
+  });
+
+  it('lists the entitlements that sit in more than one access profile', async () => {
+    const p = await accessProfileContents(transportFor(isc));
+    assert.deepEqual(p.overlaps, [
+      { entitlement: 'Domain Users', source: 'Active Directory', profiles: ['Standard employee', 'VPN'] },
+      { entitlement: 'SF Reports', source: 'Salesforce', profiles: ['Finance Apps', 'Finance Apps (read only)'] },
+    ]);
+    assert.deepEqual(p.rows.find((r) => r.accessProfile === 'VPN' && r.entitlement === 'Domain Users')!.findings, ['Also in Standard employee']);
+  });
+
+  it('reads only the chosen sources and can leave the counting out', async () => {
+    const p = await accessProfileContents(transportFor(isc), { sourceIds: ['src-sf'], countHolders: false });
+    assert.equal(p.totals.accessProfiles, 3);
+    assert.equal(p.totals.nobody, null);
+    assert.ok(p.rows.every((r) => r.source === 'Salesforce' && r.holders === null));
+  });
+});
+
+describe('open manual tasks', () => {
+  let isc: MockIsc;
+  before(async () => {
+    isc = await startMockIsc({ tenantExtras: true });
+  });
+  after(() => isc.close());
+
+  it('asks source owners and group members once each and lists their open tasks, oldest first', async () => {
+    const m = await manualTasks(transportFor(isc));
+    assert.equal(m.totals.owners, 6);
+    assert.deepEqual(m.rows.map((r) => r.days), [41, 23, 6, 2]);
+    assert.deepEqual(m.rows.map((r) => r.forWhom), ['Eve Ward', 'Dana Fox', 'Eve Ward', 'Alice Ng']);
+    assert.deepEqual(m.totals, { owners: 6, open: 4, old: 2, forLeavers: 1, ownerLeft: 1 });
+  });
+
+  it('flags a task for a leaver, a task held by someone who left and an old task', async () => {
+    const m = await manualTasks(transportFor(isc));
+    assert.deepEqual(m.rows[1]!.findings, ['For an identity who has left', 'Waiting 23 days']);
+    assert.deepEqual(m.rows[2]!.findings, ['Held by someone who has left', 'Waiting 6 days']);
+    assert.equal(m.rows[2]!.level, 'bad');
+    assert.deepEqual(m.rows[3]!.findings, []);
+    assert.deepEqual(m.perOwner[0], { owner: 'Alice Ng', open: 2, oldestDays: 41 });
+  });
+
+  it('asks only for the people named when both boxes are off', async () => {
+    const m = await manualTasks(transportFor(isc), { sourceOwners: false, groupMembers: false, identityIds: ['id-carl', 'not an id'] });
+    assert.deepEqual(m.asked, { sourceOwners: 0, groupMembers: 0, named: 1, skipped: 0 });
+    assert.equal(m.rows.length, 1);
+  });
+
+  it('says so when ISC returns nobody\'s tasks', async () => {
+    const plain = await startMockIsc({});
+    try {
+      await assert.rejects(() => manualTasks(transportFor(plain)), /org admin/);
+    } finally {
+      await plain.close();
+    }
+  });
+
+  it('can list tasks but not complete, forward or approve one', () => {
+    assertReadOnly({ method: 'GET', path: '/work-items/v1' });
+    assert.throws(() => assertReadOnly({ method: 'POST', path: '/work-items/v1/abc-1' }));
+    assert.throws(() => assertReadOnly({ method: 'POST', path: '/work-items/v1/abc-1/forward' }));
+    assert.throws(() => assertReadOnly({ method: 'POST', path: '/work-items/v1/bulk-approve/abc-1' }));
+    assert.throws(() => assertReadOnly({ method: 'GET', path: '/work-items/v1/completed' }));
   });
 });

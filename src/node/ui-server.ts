@@ -8,6 +8,8 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { OPERATORS } from '../core/conditions.js';
 import { DATASETS } from '../core/datasets.js';
+import { accessProfileContents, PROFILE_COLUMNS, profileCells } from '../core/access-profile-contents.js';
+import { manualTasks, TASK_COLUMNS, taskCells } from '../core/manual-tasks.js';
 import { GROUP_USAGE_COLUMNS, groupUsage, groupUsageCells } from '../core/group-usage.js';
 import { DELIVERY_COLUMNS, deliveryCells, triggerDeliveries } from '../core/trigger-deliveries.js';
 import { CHECKS, OVERVIEW_DEFAULT, checksHeadline, checksTable, runChecks, type CheckResult, type CheckSetting } from '../core/checks.js';
@@ -1345,7 +1347,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     }
 
     // ---------- 0.23.0: drift, incidents and cleanup ----------
-    const ow = /^POST \/api\/watch\/(mass-change|loops|outside|leaver-times|rules|sync-drift|group-approvals|owners|manager-left|attr-history|lifecycle-settings|gov-groups|group-usage|trigger-deliveries|signins|self-approvals|admin-activity|access-spikes|outside-model|composition|agg-safety|service-accounts|multi-accounts|password-failures|reassigned|priv-gained|outside-accounts|sensitive|risk|jml-preview|stuck-requests|source-log)\/run$/.exec(route);
+    const ow = /^POST \/api\/watch\/(mass-change|loops|outside|leaver-times|rules|sync-drift|group-approvals|owners|manager-left|attr-history|lifecycle-settings|gov-groups|group-usage|trigger-deliveries|ap-contents|manual-tasks|signins|self-approvals|admin-activity|access-spikes|outside-model|composition|agg-safety|service-accounts|multi-accounts|password-failures|reassigned|priv-gained|outside-accounts|sensitive|risk|jml-preview|stuck-requests|source-log)\/run$/.exec(route);
     if (ow) {
       const t = need();
       const b = await readJson(req);
@@ -1488,6 +1490,15 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
             const o = await governanceGroups(t, { onProgress: progress });
             const rows = o.rows.map((x) => [x.group, x.owner || null, x.ownerState, x.members, x.activeMembers, x.left.join(', ') || null, x.usedIn, x.findings.join('; ') || null] as Cell[]);
             return { extra: o, table: tableResult('Governance groups', ['Group', 'Owner', 'Owner state', 'Members', 'Active members', 'Members who left', 'Used in', 'Findings'], rows, Date.now(), o.notes) };
+          }
+          case 'ap-contents': {
+            const o = await accessProfileContents(t, { sourceIds: ids, countHolders: b['countHolders'] !== false, onProgress: progress });
+            return { extra: { ...o, rows: o.rows.slice(0, 5000), overlaps: o.overlaps.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('What is in every access profile', PROFILE_COLUMNS, profileCells(o) as Cell[][], Date.now(), o.notes) };
+          }
+          case 'manual-tasks': {
+            const people = (Array.isArray(b['identityIds']) ? (b['identityIds'] as unknown[]) : []).map(String).filter((x) => /^[A-Za-z0-9-]{1,64}$/.test(x)).slice(0, 200);
+            const o = await manualTasks(t, { now, olderDays: num('days', 0, 365, 3), sourceOwners: b['sourceOwners'] !== false, groupMembers: b['groupMembers'] !== false, identityIds: people, onProgress: progress });
+            return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('Open manual tasks', TASK_COLUMNS, taskCells(o) as Cell[][], Date.now(), o.notes) };
           }
           case 'group-usage': {
             const o = await groupUsage(t, { onProgress: progress });

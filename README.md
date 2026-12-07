@@ -522,6 +522,16 @@ this computer or only reads ISC: nothing is created, changed, tested or started 
 
 **Tenant > Overview** also has, one home each:
 
+- **What is in every access profile** (Access Model): one row per access profile and entitlement,
+  with the source, the owner and how many identities hold the profile. A second view lists the
+  entitlements that sit in more than one access profile; empty access profiles and ones nobody
+  holds are flagged. Counting who holds each profile is one search per access profile and can be
+  switched off.
+- **Manual tasks** (Health > Warnings): manual tasks that are still open, with who each is for, who
+  holds it and for how long. ISC has no list of all open tasks in a tenant, only the tasks of one
+  holder at a time, so the page asks for source owners, governance group members and any identity
+  you add; a task held by someone else is not found, and the page says so at the top. It needs an
+  org admin's sign-in or token and only reads: no task is completed, forwarded or approved.
 - **Governance groups**: every group with its owner, its members and everything that depends on
   it. "Used in" is the list ISC keeps for each group (access profiles, roles, sources and SoD
   policies, as request reviewer, owner or managing group) plus the workflows whose steps name the
