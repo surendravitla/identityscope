@@ -56,11 +56,12 @@ export function stepsNaming(definition: unknown, value: string): string[] {
   return out;
 }
 
-export async function groupUsage(t: Transport, o: { maxGroups?: number; onProgress?: (m: string) => void } = {}): Promise<GroupUsage> {
+export async function groupUsage(t: Transport, o: { maxGroups?: number; nameContains?: string; onProgress?: (m: string) => void } = {}): Promise<GroupUsage> {
   const notes: string[] = [];
   const groups: Record<string, unknown>[] = [];
   o.onProgress?.('Reading governance groups...');
-  for await (const g of pageList(t, '/workgroups/v1', {})) groups.push(g);
+  const part = o.nameContains?.trim().toLowerCase();
+  for await (const g of pageList(t, '/workgroups/v1', {})) if (!part || String(g['name'] ?? '').toLowerCase().includes(part)) groups.push(g);
   const max = o.maxGroups ?? 500;
   const read = groups.slice(0, max);
   if (groups.length > max) notes.push(`${groups.length} groups; members and usage were read for the first ${max}.`);

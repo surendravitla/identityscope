@@ -63,7 +63,8 @@
     var H = arState().speed;
     var extras = el('div', { className: 'bar' }, numSelect(H, 'days', [[7, 'Last 7 days'], [30, 'Last 30 days'], [90, 'Last 90 days']], 'Period'),
       el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'Removals should take at most' }), numSelect(H, 'limit', [[4, '4 hours'], [24, '24 hours'], [48, '48 hours'], [72, '3 days']], 'Removal limit')));
-    if (!arRunBar(w, H, 'speed', 'Measure', 'How long account changes take per source, and access removals (disable, delete) that were slow or are still not done.', extras, function () { return { days: H.days, removalLimitHours: H.limit }; }, renderAudit)) return;
+    extras.appendChild(srcFilter(H, renderAudit));
+    if (!arRunBar(w, H, 'speed', 'Measure', 'How long account changes take per source, and access removals (disable, delete) that were slow or are still not done.', extras, function () { return { days: H.days, removalLimitHours: H.limit, sourceIds: H.sourceIds }; }, renderAudit)) return;
     var d = H.data, T = d.totals;
     w.appendChild(el('div', { className: 'bigstats' }, stat(T.changes, 'account changes'), stat(T.removals, 'removals'), stat(T.openRemovals, 'removals still not done after ' + d.removalLimitHours + ' h', 'lose'), stat(T.slowRemovals, 'removals that took longer', 'lose')));
     if (d.slow.length) w.appendChild(section('Slow or open removals', d.slow.length, el('div', {}, el('div', { className: 'bar', style: 'justify-content:flex-end;margin-bottom:8px' }, downloads(H.job)),

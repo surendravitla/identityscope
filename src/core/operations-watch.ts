@@ -143,7 +143,7 @@ export interface LoopRow {
   lastStatus?: string;
 }
 
-export async function provisioningLoops(t: Transport, o: { now?: Date; days?: number; min?: number; max?: number; onProgress?: (m: string) => void } = {}): Promise<{ days: number; min: number; read: number; rows: LoopRow[]; notes: string[] }> {
+export async function provisioningLoops(t: Transport, o: { now?: Date; days?: number; min?: number; max?: number; sourceNames?: string[]; onProgress?: (m: string) => void } = {}): Promise<{ days: number; min: number; read: number; rows: LoopRow[]; notes: string[] }> {
   const now = o.now ?? new Date();
   const days = o.days ?? 7;
   const min = o.min ?? 5;
@@ -159,6 +159,7 @@ export async function provisioningLoops(t: Transport, o: { now?: Date; days?: nu
     const created = String(a['created'] ?? '');
     for (const r of arr(a['accountRequests']).map(obj)) {
       const c = changeOf(r);
+      if (o.sourceNames?.length && !o.sourceNames.includes(c.source)) continue;
       const key = `${who['id']}|${c.source}|${c.op}|${c.detail}`;
       const g = groups.get(key) ?? { person: String(who['name'] ?? who['id'] ?? '?'), source: c.source, op: c.op, change: c.detail || '(account only)', times: 0, first: created, last: created };
       g.times++;
@@ -263,7 +264,7 @@ export interface LeaverRow {
   late: boolean;
 }
 
-export async function leaverRemovalTimes(t: Transport, o: { now?: Date; days?: number; limitHours?: number; max?: number; onProgress?: (m: string) => void } = {}): Promise<{ days: number; limitHours: number; rows: LeaverRow[]; totals: { leavers: number; late: number; stillEnabled: number; medianHours: number | null }; notes: string[] }> {
+export async function leaverRemovalTimes(t: Transport, o: { now?: Date; days?: number; limitHours?: number; max?: number; sourceNames?: string[]; onProgress?: (m: string) => void } = {}): Promise<{ days: number; limitHours: number; rows: LeaverRow[]; totals: { leavers: number; late: number; stillEnabled: number; medianHours: number | null }; notes: string[] }> {
   const now = o.now ?? new Date();
   const days = o.days ?? 30;
   const limitHours = o.limitHours ?? 24;
@@ -275,7 +276,7 @@ export async function leaverRemovalTimes(t: Transport, o: { now?: Date; days?: n
     const p = personOf(d);
     if (p.active) continue;
     const accts = arr(d['accounts']).map(obj).filter((a) => !/^(true)$/i.test(String(obj(a['source'])['authoritative'] ?? '')));
-    leavers.push({ p, accounts: accts.map((a) => ({ source: refName(a['source']) ?? '?', disabled: a['disabled'] === true })) });
+    leavers.push({ p, accounts: accts.map((a) => ({ source: refName(a['source']) ?? '?', disabled: a['disabled'] === true })).filter((a) => !o.sourceNames?.length || o.sourceNames.includes(a.source)) });
   }
   const max = o.max ?? 500;
   if (leavers.length > max) notes.push(`${leavers.length} leavers changed in the period; the first ${max} were checked.`);
@@ -299,6 +300,7 @@ export async function leaverRemovalTimes(t: Transport, o: { now?: Date; days?: n
       for (const r of arr(a['accountRequests']).map(obj)) {
         const c = changeOf(r);
         if (!/^(disable|delete)$/i.test(c.op)) continue;
+        if (o.sourceNames?.length && !o.sourceNames.includes(c.source)) continue;
         const at = String(a['created'] ?? '');
         if (!firstDisable || at < firstDisable) firstDisable = at;
         const ok = !/fail|error/i.test(String(obj(r['result'])['status'] ?? a['status'] ?? ''));
@@ -475,11 +477,13 @@ export async function groupApprovals(t: Transport, o: { now?: Date; onProgress?:
 
 // ------------------------------------------------------------ entitlement owners
 
-export async function entitlementOwners(t: Transport, o: { maxCount?: number; onProgress?: (m: string) => void } = {}): Promise<{ owners: { owner: string; ownerState: string; entitlements: number; holders: number }[]; rows: { owner: string; entitlement: string; source: string; privileged: boolean; holders: number | null }[]; notes: string[] }> {
+export async function entitlementOwners(t: Transport, o: { maxCount?: number; sourceIds?: string[]; onProgress?: (m: string) => void } = {}): Promise<{ owners: { owner: string; ownerState: string; entitlements: number; holders: number }[]; rows: { owner: string; entitlement: string; source: string; privileged: boolean; holders: number | null }[]; notes: string[] }> {
   const notes: string[] = [];
   o.onProgress?.('Reading entitlements with an owner...');
   const owned: { id: string; owner: string; ownerId?: string; entitlement: string; source: string; privileged: boolean }[] = [];
-  for await (const e of pageList(t, '/entitlements/v1', {}, { max: 500_000 })) {
+  const onlySources = (o.sourceIds ?? []).filter((x) => /^[A-Za-z0-9-]+$/.test(x));
+  for await (const e of pageList(t, '/entitlements/v1', onlySources.length ? { filters: `source.id in (${onlySources.map((x) => JSON.stringify(x)).join(',')})` } : {}, { max: 500_000 })) {
+    if (onlySources.length && str(obj(e['source'])['id']) && !onlySources.includes(String(obj(e['source'])['id']))) continue;
     const ow = obj(e['owner']);
     if (!ow['id'] && !ow['name']) continue;
     owned.push({ id: String(e['id']), owner: String(ow['name'] ?? ow['id']), ownerId: str(ow['id']), entitlement: String(e['name'] ?? e['value'] ?? e['id']), source: refName(e['source']) ?? '?', privileged: e['privileged'] === true });
@@ -525,4 +529,13 @@ export async function managerLeft(t: Transport, o: { query?: string; onProgress?
   }
   rows.sort((a, b) => a.manager.localeCompare(b.manager) || a.person.localeCompare(b.person));
   return { rows, totals: { people: people.filter((p) => p.active).length, managerLeft: rows.length }, notes: ['Approvals and reviews that go to the manager reach nobody for these identities. Contractors without a working sponsor show here too; narrow with a search such as attributes.employeeType:contractor.'] };
+}
+
+/** The names of the sources with these IDs, for data that only carries the source's name. */
+export async function sourceNamesById(t: Transport, ids: string[]): Promise<string[]> {
+  if (!ids.length) return [];
+  const want = new Set(ids);
+  const names: string[] = [];
+  for await (const s of pageList(t, '/sources/v1', {})) if (want.has(String(s['id']))) names.push(String(s['name'] ?? s['id']));
+  return names;
 }

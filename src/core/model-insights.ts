@@ -34,15 +34,19 @@ export interface OutsideModel {
   notes: string[];
 }
 
-export async function accessOutsideModel(t: Transport, o: { query?: string; maxRows?: number; onProgress?: (m: string) => void } = {}): Promise<OutsideModel> {
+export async function accessOutsideModel(t: Transport, o: { query?: string; sourceIds?: string[]; maxRows?: number; onProgress?: (m: string) => void } = {}): Promise<OutsideModel> {
   const notes: string[] = [];
   const ents = new Map<string, OutsideModel['entitlements'][number]>();
   const people: OutsideModel['people'] = [];
   const maxRows = o.maxRows ?? 50_000;
   const totals = { people: 0, assignments: 0, direct: 0, peopleWithDirect: 0, entitlementsOnlyDirect: 0 };
   let more = 0;
+  // Chosen sources narrow both what is read (identities with access on them) and what is counted.
+  const onlySources = new Set(o.sourceIds ?? []);
+  const bySource = onlySources.size ? `@access(source.id:(${[...onlySources].map((x) => JSON.stringify(x)).join(' OR ')}))` : '';
+  const query = [o.query?.trim() ? `(${o.query.trim()})` : '', bySource].filter(Boolean).join(' AND ') || '*';
   o.onProgress?.('Reading everyone’s access...');
-  for await (const d of pageSearch(t, ['identities'], o.query?.trim() || '*', { includeNested: true, fields: ['id', 'displayName', 'name', 'inactive', 'attributes.cloudLifecycleState', 'access'], max: 1_000_000 })) {
+  for await (const d of pageSearch(t, ['identities'], query, { includeNested: true, fields: ['id', 'displayName', 'name', 'inactive', 'attributes.cloudLifecycleState', 'access'], max: 1_000_000 })) {
     if (!isActive(d)) continue;
     totals.people++;
     if (totals.people % 2000 === 0) o.onProgress?.(`Reading everyone’s access... ${totals.people.toLocaleString('en-US')} identities`);
@@ -50,6 +54,8 @@ export async function accessOutsideModel(t: Transport, o: { query?: string; maxR
     let any = false;
     for (const a of arr(d['access']).map(obj)) {
       if (a['type'] !== 'ENTITLEMENT') continue;
+      const sourceId = str(obj(a['source'])['id']);
+      if (onlySources.size && sourceId && !onlySources.has(sourceId)) continue;
       totals.assignments++;
       const source = refName(a['source']) ?? '?';
       const name = String(a['displayName'] ?? a['name'] ?? a['value'] ?? a['id']);
@@ -87,7 +93,7 @@ export interface CompositionRow {
   note?: string;
 }
 
-export async function roleComposition(t: Transport, o: { onProgress?: (m: string) => void } = {}): Promise<{ rows: CompositionRow[]; totals: { roles: number; accessProfiles: number; emptyRoles: number; emptyProfiles: number; profilesNotInARole: number; disabledRoles: number }; notes: string[] }> {
+export async function roleComposition(t: Transport, o: { roleIds?: string[]; onProgress?: (m: string) => void } = {}): Promise<{ rows: CompositionRow[]; totals: { roles: number; accessProfiles: number; emptyRoles: number; emptyProfiles: number; profilesNotInARole: number; disabledRoles: number }; notes: string[] }> {
   const notes: string[] = [];
   o.onProgress?.('Reading access profiles...');
   const aps = new Map<string, { name: string; source?: string; enabled: boolean; ents: { name: string }[] }>();
@@ -100,7 +106,13 @@ export async function roleComposition(t: Transport, o: { onProgress?: (m: string
   let roles = 0;
   let emptyRoles = 0;
   let disabledRoles = 0;
+  const onlyRoles = new Set(o.roleIds ?? []);
   for await (const r of pageList(t, '/roles/v1', {}, { max: 100_000 })) {
+    if (onlyRoles.size && !onlyRoles.has(String(r['id']))) {
+      // Not chosen: still remember which access profiles it uses, for "not in any role".
+      for (const ref of arr(r['accessProfiles']).map(obj)) used.add(String(ref['id']));
+      continue;
+    }
     roles++;
     const enabled = r['enabled'] !== false;
     if (!enabled) disabledRoles++;
@@ -272,7 +284,7 @@ export async function serviceAccounts(t: Transport, o: { now?: Date; unusedDays?
 
 // ------------------------------------------------------------ multiple accounts on one source
 
-export async function multipleAccounts(t: Transport, o: { activeOnly?: boolean; onProgress?: (m: string) => void } = {}): Promise<{ rows: { person: string; personState: string; source: string; authoritative: boolean; accounts: number; enabled: number; names: string }[]; bySource: { source: string; people: number }[]; totals: { people: number; withDuplicates: number; onAuthoritative: number }; notes: string[] }> {
+export async function multipleAccounts(t: Transport, o: { activeOnly?: boolean; sourceIds?: string[]; onProgress?: (m: string) => void } = {}): Promise<{ rows: { person: string; personState: string; source: string; authoritative: boolean; accounts: number; enabled: number; names: string }[]; bySource: { source: string; people: number }[]; totals: { people: number; withDuplicates: number; onAuthoritative: number }; notes: string[] }> {
   const auth = new Set<string>();
   for await (const s of pageList(t, '/sources/v1', {})) if (s['authoritative'] === true) auth.add(String(s['name']));
   const rows = [];
@@ -280,7 +292,9 @@ export async function multipleAccounts(t: Transport, o: { activeOnly?: boolean; 
   let people = 0;
   const dup = new Set<string>();
   o.onProgress?.('Reading everyone’s accounts...');
-  for await (const d of pageSearch(t, ['identities'], '*', { includeNested: true, fields: ['id', 'displayName', 'name', 'inactive', 'attributes.cloudLifecycleState', 'accounts'], max: 1_000_000 })) {
+  const onlySources = new Set(o.sourceIds ?? []);
+  const query = onlySources.size ? `@accounts(source.id:(${[...onlySources].map((x) => JSON.stringify(x)).join(' OR ')}))` : '*';
+  for await (const d of pageSearch(t, ['identities'], query, { includeNested: true, fields: ['id', 'displayName', 'name', 'inactive', 'attributes.cloudLifecycleState', 'accounts'], max: 1_000_000 })) {
     const active = isActive(d);
     if (o.activeOnly !== false && !active) continue;
     people++;
@@ -289,6 +303,8 @@ export async function multipleAccounts(t: Transport, o: { activeOnly?: boolean; 
     for (const a of arr(d['accounts']).map(obj)) {
       const src = refName(a['source']) ?? '?';
       if (/^(identitynow|identity security cloud)$/i.test(src)) continue;
+      const sourceId = str(obj(a['source'])['id']);
+      if (onlySources.size && sourceId && !onlySources.has(sourceId)) continue;
       groups.set(src, [...(groups.get(src) ?? []), a]);
     }
     for (const [source, list] of groups) {
@@ -309,7 +325,7 @@ export async function multipleAccounts(t: Transport, o: { activeOnly?: boolean; 
 
 // ------------------------------------------------------------ password failures
 
-export async function passwordFailures(t: Transport, o: { now?: Date; days?: number; onProgress?: (m: string) => void } = {}): Promise<{ days: number; rows: { when: string; person: string; source: string; event: string; by: string; error: string }[]; bySource: { source: string; passed: number; failed: number }[]; totals: { events: number; passed: number; failed: number; people: number }; notes: string[] }> {
+export async function passwordFailures(t: Transport, o: { now?: Date; days?: number; sourceNames?: string[]; onProgress?: (m: string) => void } = {}): Promise<{ days: number; rows: { when: string; person: string; source: string; event: string; by: string; error: string }[]; bySource: { source: string; passed: number; failed: number }[]; totals: { events: number; passed: number; failed: number; people: number }; notes: string[] }> {
   const now = o.now ?? new Date();
   const days = o.days ?? 14;
   const rows = [];
@@ -319,9 +335,10 @@ export async function passwordFailures(t: Transport, o: { now?: Date; days?: num
   const who = new Set<string>();
   o.onProgress?.('Reading password events...');
   for await (const e of pageSearch(t, ['events'], `type:PASSWORD_ACTIVITY AND created:>=${ymd(now.getTime() - days * DAY)}`, { fields: ['created', 'name', 'technicalName', 'status', 'target', 'actor', 'attributes'], max: 100_000 })) {
-    events++;
     const at = obj(e['attributes']);
     const source = str(at['sourceName']) ?? str(at['source']) ?? str(at['appName']) ?? 'ISC';
+    if (o.sourceNames?.length && !o.sourceNames.includes(source)) continue;
+    events++;
     const g = bySource.get(source) ?? { source, passed: 0, failed: 0 };
     const failed = /fail|error/i.test(`${e['status'] ?? ''} ${e['name'] ?? ''}`);
     if (failed) {
@@ -453,11 +470,12 @@ export async function lifecycleSettings(t: Transport, o: { onProgress?: (m: stri
 
 // ------------------------------------------------------------ governance groups
 
-export async function governanceGroups(t: Transport, o: { maxGroups?: number; onProgress?: (m: string) => void } = {}): Promise<{ rows: { group: string; owner: string; ownerState: string; members: number; activeMembers: number; left: string[]; usedIn: number | null; findings: string[] }[]; totals: { groups: number; empty: number; nobodyActive: number; ownerLeft: number; unused: number }; notes: string[] }> {
+export async function governanceGroups(t: Transport, o: { maxGroups?: number; nameContains?: string; onProgress?: (m: string) => void } = {}): Promise<{ rows: { group: string; owner: string; ownerState: string; members: number; activeMembers: number; left: string[]; usedIn: number | null; findings: string[] }[]; totals: { groups: number; empty: number; nobodyActive: number; ownerLeft: number; unused: number }; notes: string[] }> {
   const notes: string[] = [];
   const groups: Record<string, unknown>[] = [];
   o.onProgress?.('Reading governance groups...');
-  for await (const g of pageList(t, '/workgroups/v1', {})) groups.push(g);
+  const part = o.nameContains?.trim().toLowerCase();
+  for await (const g of pageList(t, '/workgroups/v1', {})) if (!part || String(g['name'] ?? '').toLowerCase().includes(part)) groups.push(g);
   const max = o.maxGroups ?? 500;
   if (groups.length > max) notes.push(`${groups.length} groups; members were read for the first ${max}.`);
   const members = new Map<string, { id: string; name: string }[]>();

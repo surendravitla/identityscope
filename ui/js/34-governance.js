@@ -52,7 +52,8 @@
   // Audit > Approver chain
   function renderApproverChain(w) {
     var H = gvState().chain;
-    if (!gvRunBar(w, H, 'approver-chain', 'Read approval settings', 'Who approves a request, in what order, and who approves a revoke, for every access profile, role and requestable entitlement. Flags requestable access that needs no approval or whose approver cannot be reached.', null, null, renderAudit)) return;
+    var chainSources = srcFilter(H, renderAudit);
+    if (!gvRunBar(w, H, 'approver-chain', 'Read approval settings', 'Who approves a request, in what order, and who approves a revoke, for every access profile, role and requestable entitlement. Flags requestable access that needs no approval or whose approver cannot be reached.', chainSources, function () { return { sourceIds: H.sourceIds }; }, renderAudit)) return;
     var d = H.data, T = d.totals;
     w.appendChild(el('div', { className: 'bigstats' }, stat(T.accessProfiles, 'access profiles'), stat(T.roles, 'roles'), stat(T.entitlements, 'requestable entitlements'), stat(T.noApproval, 'requestable without approval', 'lose'), stat(T.flagged, 'with a problem', 'lose')));
     var list = function (xs) { return xs.length ? el('div', {}, xs.map(function (x) { return el('div', { text: x }); })) : el('span', { className: 'muted', text: 'none' }); };

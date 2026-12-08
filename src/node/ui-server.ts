@@ -11,6 +11,7 @@ import { DATASETS } from '../core/datasets.js';
 import { correlationDiagnosis, DIAGNOSIS_COLUMNS, diagnosisCells, REASON_TEXT } from '../core/correlation-diagnosis.js';
 import { accessProfileContents, PROFILE_COLUMNS, profileCells } from '../core/access-profile-contents.js';
 import { manualTasks, TASK_COLUMNS, taskCells } from '../core/manual-tasks.js';
+import { sourceNamesById } from '../core/operations-watch.js';
 import { GROUP_USAGE_COLUMNS, groupUsage, groupUsageCells } from '../core/group-usage.js';
 import { DELIVERY_COLUMNS, deliveryCells, triggerDeliveries } from '../core/trigger-deliveries.js';
 import { CHECKS, OVERVIEW_DEFAULT, checksHeadline, checksTable, runChecks, type CheckResult, type CheckSetting } from '../core/checks.js';
@@ -165,6 +166,11 @@ class Stopped extends Error {
   }
 }
 /** True when version a is newer than b (both x.y.z). */
+/** The source IDs a page sent with its request, checked and capped. */
+function sourceIdsOf(b: Record<string, unknown>): string[] {
+  return (Array.isArray(b['sourceIds']) ? (b['sourceIds'] as unknown[]) : []).map(String).filter((x) => /^[A-Za-z0-9-]{1,64}$/.test(x)).slice(0, 20);
+}
+
 export function newerVersion(a: string, b: string): boolean {
   const pa = a.split('.').map(Number);
   const pb = b.split('.').map(Number);
@@ -1265,7 +1271,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
             return { extra: { ...o, rows, since: seen.since }, table: tableResult('ISC user levels', ['Identity', 'Email', 'User levels', 'Status', 'Lifecycle state', 'New since last look'], table, Date.now(), o.notes) };
           }
           case 'catalog': {
-            const o = await catalogQuality(t, { onProgress: progress });
+            const o = await catalogQuality(t, { sourceIds: sourceIdsOf(b), onProgress: progress });
             const rows = [...o.rows.map((x) => [x.type, x.name, x.source ?? null, x.owner ?? null, x.issues.join(', ')] as Cell[]), ...(o.unused ?? []).map((x) => [x.type, x.name, x.source ?? null, x.owner ?? null, 'Nobody has it'] as Cell[])];
             return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('Access catalog gaps', ['Type', 'Name', 'Source', 'Owner', 'Missing'], rows, Date.now(), o.notes) };
           }
@@ -1291,7 +1297,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
             return { extra: { ...o, requests: o.requests.slice(0, 3000), more: Math.max(0, o.requests.length - 3000) }, table: tableResult('Access request audit trail', TRAIL_HEADERS, trailRows(o) as Cell[][], Date.now(), o.notes) };
           }
           case 'approver-chain': {
-            const o = await approverChain(t, { onProgress: progress });
+            const o = await approverChain(t, { sourceIds: sourceIdsOf(b), onProgress: progress });
             const rows = o.rows.map((x) => [x.type, x.name, x.source ?? null, x.owner ?? null, x.requestable ? 'yes' : 'no', x.request.join(' → ') || null, x.revoke.join(' → ') || null, x.commentsRequired ? 'yes' : 'no', x.flags.join('; ') || null] as Cell[]);
             return { extra: o, table: tableResult('Approver chain', ['Type', 'Name', 'Source', 'Owner', 'Requestable', 'Request approvals', 'Revoke approvals', 'Comment required', 'Problems'], rows, Date.now(), o.notes) };
           }
@@ -1488,7 +1494,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
             return { extra: o, table: tableResult('What each lifecycle state does', ['Identity profile', 'Lifecycle state', 'Kind', 'State is', 'Identities', 'Accounts', 'Removes all access', 'Access profiles granted', 'Findings'], rows, Date.now(), o.notes) };
           }
           case 'gov-groups': {
-            const o = await governanceGroups(t, { onProgress: progress });
+            const o = await governanceGroups(t, { nameContains: typeof b['group'] === 'string' ? b['group'].slice(0, 200) : undefined, onProgress: progress });
             const rows = o.rows.map((x) => [x.group, x.owner || null, x.ownerState, x.members, x.activeMembers, x.left.join(', ') || null, x.usedIn, x.findings.join('; ') || null] as Cell[]);
             return { extra: o, table: tableResult('Governance groups', ['Group', 'Owner', 'Owner state', 'Members', 'Active members', 'Members who left', 'Used in', 'Findings'], rows, Date.now(), o.notes) };
           }
@@ -1507,7 +1513,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
             return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('Open manual tasks', TASK_COLUMNS, taskCells(o) as Cell[][], Date.now(), o.notes) };
           }
           case 'group-usage': {
-            const o = await groupUsage(t, { onProgress: progress });
+            const o = await groupUsage(t, { nameContains: typeof b['group'] === 'string' ? b['group'].slice(0, 200) : undefined, onProgress: progress });
             return { extra: o, table: tableResult('Where governance groups are used', GROUP_USAGE_COLUMNS, groupUsageCells(o) as Cell[][], Date.now(), o.notes) };
           }
           case 'trigger-deliveries': {
@@ -1520,12 +1526,12 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
             return { extra: { ...o, failures: o.failures.slice(0, 2000), kept: after.days, keptDays: since }, table: tableResult('Event trigger deliveries', DELIVERY_COLUMNS, deliveryCells(o) as Cell[][], Date.now(), o.notes) };
           }
           case 'outside-model': {
-            const o = await accessOutsideModel(t, { query, onProgress: progress });
+            const o = await accessOutsideModel(t, { query, sourceIds: ids, onProgress: progress });
             const rows = o.people.map((x) => [x.person, x.entitlement, x.source, x.privileged ? 'yes' : null] as Cell[]);
             return { extra: { ...o, people: o.people.slice(0, 5000), entitlements: o.entitlements.slice(0, 5000), morePeople: Math.max(0, o.people.length - 5000) + o.more }, table: tableResult('Access held directly (outside roles and access profiles)', ['Identity', 'Entitlement', 'Source', 'Privileged'], rows, Date.now(), o.notes) };
           }
           case 'composition': {
-            const o = await roleComposition(t, { onProgress: progress });
+            const o = await roleComposition(t, { roleIds: (Array.isArray(b['roleIds']) ? (b['roleIds'] as unknown[]) : []).map(String).filter((x) => /^[A-Za-z0-9-]{1,64}$/.test(x)).slice(0, 500), onProgress: progress });
             const rows = o.rows.map((x) => [x.role, x.roleOwner ?? null, x.roleState, x.assignment, x.accessProfile ?? null, x.entitlement ?? null, x.source ?? null, x.note ?? null] as Cell[]);
             return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('What is in every role', ['Role', 'Role owner', 'Role state', 'Assigned', 'Access profile', 'Entitlement', 'Source', 'Note'], rows, Date.now(), o.notes) };
           }
@@ -1540,12 +1546,12 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
             return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('Service and machine accounts: ownership', ['Account', 'Source', 'Kind', 'Owner', 'Owner state', 'Account', 'Has access', 'Last used', 'Findings'], rows, Date.now(), o.notes) };
           }
           case 'multi-accounts': {
-            const o = await multipleAccounts(t, { activeOnly: b['activeOnly'] !== false, onProgress: progress });
+            const o = await multipleAccounts(t, { activeOnly: b['activeOnly'] !== false, sourceIds: ids, onProgress: progress });
             const rows = o.rows.map((x) => [x.person, x.personState, x.source, x.authoritative ? 'yes' : null, x.accounts, x.enabled, x.names] as Cell[]);
             return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('Identities with several accounts on one source', ['Identity', 'Lifecycle state', 'Source', 'Authoritative source', 'Accounts', 'Enabled', 'Account names'], rows, Date.now(), o.notes) };
           }
           case 'password-failures': {
-            const o = await passwordFailures(t, { now, days: num('days', 1, 90, 14), onProgress: progress });
+            const o = await passwordFailures(t, { now, days: num('days', 1, 90, 14), sourceNames: await sourceNamesById(t, ids), onProgress: progress });
             const rows = o.rows.map((x) => [x.when.slice(0, 16).replace('T', ' '), x.person, x.source, x.event, x.by || null, x.error || null] as Cell[]);
             return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('Password changes and syncs that failed', ['When', 'Identity', 'Source', 'Event', 'Started by', 'Error'], rows, Date.now(), o.notes) };
           }
@@ -1560,7 +1566,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
             return { extra: o, table: tableResult('Provisioning per day', ['Kind', 'Day', 'Changes'], rows, Date.now(), o.notes) };
           }
           case 'loops': {
-            const o = await provisioningLoops(t, { now, days: num('days', 1, 30, 7), min: num('min', 3, 1000, 5), onProgress: progress });
+            const o = await provisioningLoops(t, { now, days: num('days', 1, 30, 7), min: num('min', 3, 1000, 5), sourceNames: await sourceNamesById(t, ids), onProgress: progress });
             const rows = o.rows.map((x) => [x.person, x.source, x.op, x.change, x.times, x.first.slice(0, 16).replace('T', ' '), x.last.slice(0, 16).replace('T', ' '), x.lastStatus ?? null] as Cell[]);
             return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('Provisioning loops', ['Identity', 'Source', 'Operation', 'Change', 'Times', 'First', 'Last', 'Last result'], rows, Date.now(), o.notes) };
           }
@@ -1570,7 +1576,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
             return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('Changes made outside ISC', ['Identity', 'Identity state', 'Account', 'Source', 'Finding', 'Last disable or enable ISC sent'], rows, Date.now(), o.notes) };
           }
           case 'leaver-times': {
-            const o = await leaverRemovalTimes(t, { now, days: num('days', 1, 90, 30), limitHours: num('limitHours', 1, 720, 24), onProgress: progress });
+            const o = await leaverRemovalTimes(t, { now, days: num('days', 1, 90, 30), limitHours: num('limitHours', 1, 720, 24), sourceNames: await sourceNamesById(t, ids), onProgress: progress });
             const rows = o.rows.map((x) => [x.person, x.lifecycle ?? null, x.started ? x.started.slice(0, 16).replace('T', ' ') : null, x.startedBy, x.accounts, x.slowestHours, x.stillEnabled.join(', ') || null, x.late ? 'late' : 'on time'] as Cell[]);
             return { extra: o, table: tableResult('Leaver removal times', ['Identity', 'Lifecycle state', 'Started', 'Started by', 'Accounts', 'Slowest removal (hours)', 'Still enabled on', 'Result'], rows, Date.now(), o.notes) };
           }
@@ -1590,7 +1596,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
             return { extra: o, table: tableResult('Approvals waiting on governance groups', ['Group', 'Access', 'Requested for', 'Waiting (days)', 'Members', 'Active members', 'Members who left'], rows, Date.now(), o.notes) };
           }
           case 'owners': {
-            const o = await entitlementOwners(t, { onProgress: progress });
+            const o = await entitlementOwners(t, { sourceIds: ids, onProgress: progress });
             const rows = o.rows.map((x) => [x.owner, x.entitlement, x.source, x.privileged ? 'yes' : null, x.holders] as Cell[]);
             return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('Entitlements by owner', ['Owner', 'Entitlement', 'Source', 'Privileged', 'Holders'], rows, Date.now(), o.notes) };
           }
@@ -1801,7 +1807,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
             return { extra: o, table: tableResult('Certification coverage', ['Finding', 'Name', 'Source / items reviewed', 'Latest review'], rows, Date.now(), o.notes) };
           }
           case 'speed': {
-            const o = await provisioningSpeed(t, { now, days: num('days', 1, 90, 30), removalLimitHours: num('removalLimitHours', 1, 720, 24), otherLimitHours: num('otherLimitHours', 1, 720, 72), onProgress: progress });
+            const o = await provisioningSpeed(t, { now, days: num('days', 1, 90, 30), removalLimitHours: num('removalLimitHours', 1, 720, 24), otherLimitHours: num('otherLimitHours', 1, 720, 72), sourceNames: await sourceNamesById(t, sourceIdsOf(b)), onProgress: progress });
             const rows = o.slow.map((x) => [x.person, x.source, x.op, x.started.slice(0, 16).replace('T', ' '), x.state, x.hours, x.status ?? null] as Cell[]);
             return { extra: o, table: tableResult('Slow or open access removals', ['Identity', 'Source', 'Change', 'Started (UTC)', 'State', 'Hours', 'Status'], rows, Date.now(), o.notes) };
           }

@@ -169,7 +169,7 @@
   }
 
   function wnCatalog(w, H, desc) {
-    if (!wnRunBar(w, H, 'catalog', 'Check the catalog', desc)) return;
+    if (!wnRunBar(w, H, 'catalog', 'Check the catalog', desc, srcFilter(H, renderWarnings), function () { return { sourceIds: H.sourceIds }; })) return;
     var d = H.data, T = d.totals;
     w.appendChild(el('div', { className: 'bigstats' }, stat(T.score === null ? null : T.score, 'quality score (% complete)'), stat(T.items, 'requestable items'), stat(T.noDescription, 'without a description', 'lose'), stat(T.noOwner, 'without an owner', 'lose'), stat(T.ownerLeft, 'owner has left', 'lose')));
     w.appendChild(section('By source', d.bySource.length, simpleTable(['Source', 'Requestable items', 'Complete', 'Score'], d.bySource.map(function (s) { return [s.source, s.items, s.complete, progressBar(s.score, s.score < 60)]; }))));

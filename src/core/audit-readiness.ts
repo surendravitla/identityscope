@@ -292,7 +292,7 @@ export interface ProvisioningSpeed {
  * and kind of change, for the last N days. Removals (disable, delete) slower
  * than `removalLimitHours`, or not done after it, are listed one by one.
  */
-export async function provisioningSpeed(t: Transport, o: { now?: Date; days?: number; removalLimitHours?: number; otherLimitHours?: number; max?: number; onProgress?: (m: string) => void } = {}): Promise<ProvisioningSpeed> {
+export async function provisioningSpeed(t: Transport, o: { now?: Date; days?: number; removalLimitHours?: number; otherLimitHours?: number; max?: number; sourceNames?: string[]; onProgress?: (m: string) => void } = {}): Promise<ProvisioningSpeed> {
   const now = o.now ?? new Date();
   const days = o.days ?? 30;
   const removalLimitHours = o.removalLimitHours ?? 24;
@@ -327,6 +327,7 @@ export async function provisioningSpeed(t: Transport, o: { now?: Date; days?: nu
           return op && source ? [{ op, source, status: str(a['status']) }] : [];
         })();
     for (const p of parts) {
+      if (o.sourceNames?.length && !o.sourceNames.includes(p.source)) continue;
       changes++;
       const removal = REMOVAL.includes(p.op);
       if (removal) removals++;

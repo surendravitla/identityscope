@@ -31,6 +31,11 @@
       onChange: function (v) { H.sourceIds = multiple ? v : (v ? [v] : []); if (H.onSources) H.onSources(); } });
     return el('label', { className: 'field', style: 'margin:0;min-width:300px' }, el('span', { className: 'lbl', text: label }), box);
   }
+  // The optional "only these sources" choice shared by the pages that can be narrowed.
+  function srcFilter(H, rerender) {
+    if (!H.sourceIds) H.sourceIds = [];
+    return sourcePick(H, true, rerender, 'Sources (leave empty for all)');
+  }
   function hrs(h) { return h === null || h === undefined ? '—' : h < 48 ? h + ' h' : Math.round(h / 24 * 10) / 10 + ' days'; }
   function when16(s) { return s ? String(s).slice(0, 16).replace('T', ' ') : ''; }
   function warnRerender() { if (state.page === 'warnings') renderWarnings(); }
@@ -64,7 +69,8 @@
     var extras = el('div', { className: 'bar' },
       el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'In the last' }), numSelect(H, 'days', [[3, '3 days'], [7, '7 days'], [14, '14 days'], [30, '30 days']], 'Period')),
       el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'Sent at least' }), numSelect(H, 'min', [[3, '3 times'], [5, '5 times'], [10, '10 times'], [20, '20 times']], 'Minimum repeats')));
-    if (!owRunBar(w, H, '/api/watch/loops/run', 'Find loops', desc, extras, function () { return { days: H.days, min: H.min }; }, renderWarnings)) return;
+    extras.appendChild(srcFilter(H, renderWarnings));
+    if (!owRunBar(w, H, '/api/watch/loops/run', 'Find loops', desc, extras, function () { return { days: H.days, min: H.min, sourceIds: H.sourceIds }; }, renderWarnings)) return;
     var d = H.data;
     w.appendChild(el('div', { className: 'bigstats' }, stat(d.read, 'activities read'), stat(d.rows.length + (d.more || 0), 'changes sent again and again', 'lose')));
     if (!d.rows.length) { w.appendChild(el('p', { className: 'muted', text: 'No change was sent that often.' })); return; }
@@ -129,7 +135,8 @@
     var extras = el('div', { className: 'bar' },
       el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'Leavers of the last' }), numSelect(H, 'days', [[7, '7 days'], [30, '30 days'], [90, '90 days']], 'Period')),
       el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'Limit' }), numSelect(H, 'limitHours', [[4, '4 hours'], [24, '24 hours'], [48, '48 hours'], [72, '72 hours'], [168, '7 days']], 'Removal limit')));
-    if (!owRunBar(w, H, '/api/watch/leaver-times/run', 'Time the leavers', 'For each leaver: when leaving started (lifecycle change), when each account was disabled, and which accounts are still enabled. The per-person figure auditors ask for.', extras, function () { return { days: H.days, limitHours: H.limitHours }; }, renderAudit)) return;
+    extras.appendChild(srcFilter(H, renderAudit));
+    if (!owRunBar(w, H, '/api/watch/leaver-times/run', 'Time the leavers', 'For each leaver: when leaving started (lifecycle change), when each account was disabled, and which accounts are still enabled. The per-person figure auditors ask for.', extras, function () { return { days: H.days, limitHours: H.limitHours, sourceIds: H.sourceIds }; }, renderAudit)) return;
     var d = H.data, T = d.totals;
     w.appendChild(el('div', { className: 'bigstats' }, stat(T.leavers, 'leavers'), stat(T.late, 'over ' + d.limitHours + ' h or not done', 'lose'), stat(T.stillEnabled, 'with an account still enabled', 'lose'), el('div', { className: 'bigstat' }, el('b', { text: hrs(T.medianHours) }), el('span', { text: 'median removal time' }))));
     if (!d.rows.length) return;
@@ -156,7 +163,7 @@
   // Audit > Entitlement owners
   function renderOwners(w) {
     var H = owState().owners;
-    if (!owRunBar(w, H, '/api/watch/owners/run', 'Read owners', 'Every entitlement owner with what they own and how many identities hold each item, so each owner can review their own access. Owners who left are listed first.', null, null, renderAudit)) return;
+    if (!owRunBar(w, H, '/api/watch/owners/run', 'Read owners', 'Every entitlement owner with what they own and how many identities hold each item, so each owner can review their own access. Owners who left are listed first.', srcFilter(H, renderAudit), function () { return { sourceIds: H.sourceIds }; }, renderAudit)) return;
     var d = H.data;
     w.appendChild(el('div', { className: 'bigstats' }, stat(d.owners.length, 'owners'), stat(d.owners.filter(function (o) { return o.ownerState !== 'active'; }).length, 'owners who left or are not found', 'lose'), stat(d.rows.length + (d.more || 0), 'owned entitlements')));
     w.appendChild(section('Owners', d.owners.length, simpleTable(['Owner', 'State', 'Entitlements', 'Holders'], d.owners.map(function (o) {

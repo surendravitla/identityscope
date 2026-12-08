@@ -308,7 +308,7 @@ function chainRow(type: ChainRow['type'], x: Record<string, unknown>, cfg: Recor
   };
 }
 
-export async function approverChain(t: Transport, o: { maxEntitlements?: number; onProgress?: (m: string) => void } = {}): Promise<ApproverChain> {
+export async function approverChain(t: Transport, o: { maxEntitlements?: number; sourceIds?: string[]; onProgress?: (m: string) => void } = {}): Promise<ApproverChain> {
   const notes: string[] = [];
   const ctx: Ctx = { groups: new Map(), sourceOwners: new Map() };
   o.onProgress?.('Reading governance groups and sources...');
@@ -319,16 +319,20 @@ export async function approverChain(t: Transport, o: { maxEntitlements?: number;
   }
   for await (const s of pageList(t, '/sources/v1', {})) ctx.sourceOwners.set(String(s['id']), refName(s['owner']));
   const rows: ChainRow[] = [];
+  const only = new Set((o.sourceIds ?? []).filter((x) => /^[A-Za-z0-9-]+$/.test(x)));
   o.onProgress?.('Reading access profiles...');
   let aps = 0;
   for await (const ap of pageList(t, '/access-profiles/v1', {}, { max: 50_000 })) {
-    aps++;
     const src = obj(ap['source']);
+    if (only.size && !only.has(String(src['id'] ?? ''))) continue;
+    aps++;
     rows.push(chainRow('Access profile', ap, ap, ctx, ap['requestable'] === true, str(src['id']), refName(src)));
   }
   o.onProgress?.('Reading roles...');
   let roles = 0;
   for await (const r of pageList(t, '/roles/v1', {}, { max: 50_000 })) {
+    // Roles belong to no source, so they are left out when sources are chosen.
+    if (only.size) break;
     roles++;
     rows.push(chainRow('Role', r, r, ctx, r['requestable'] === true));
   }
@@ -338,7 +342,8 @@ export async function approverChain(t: Transport, o: { maxEntitlements?: number;
     o.onProgress?.('Reading requestable entitlements...');
     try {
       const list: Record<string, unknown>[] = [];
-      for await (const e of pageList(t, '/entitlements/v1', { filters: 'requestable eq true' }, { max: maxEnt + 1 })) list.push(e);
+      const filters = only.size ? `requestable eq true and source.id in (${[...only].map((x) => JSON.stringify(x)).join(',')})` : 'requestable eq true';
+      for await (const e of pageList(t, '/entitlements/v1', { filters }, { max: maxEnt + 1 })) if (!only.size || only.has(String(obj(e['source'])['id'] ?? ''))) list.push(e);
       if (list.length > maxEnt) notes.push(`More than ${maxEnt} requestable entitlements: the first ${maxEnt} are shown (each needs its own call).`);
       for (const e of list.slice(0, maxEnt)) {
         o.onProgress?.(`Reading approval settings of entitlements (${ents + 1} of ${Math.min(list.length, maxEnt)})...`);

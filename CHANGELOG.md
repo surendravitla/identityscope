@@ -60,6 +60,14 @@ yet against a real tenant.
   Where ISC's search can take the choice (roles, access profiles, sources of access, lifecycle
   state, manager) less is read; the others are filtered after reading. A pick list can now keep
   names in place of IDs (`pickValue: name`), for data that only carries the name.
+- **Twelve pages can be narrowed,** so they need not read a large tenant whole. Roles on "What is in
+  every role"; sources on Access outside roles, Entitlement owners, Several accounts, Access
+  catalog, Approver chain, Provisioning speed, Leaver removal times, Provisioning loops and
+  Password failures; part of a group name on the two governance group pages. Empty means all, as
+  before. Sources narrow what is read from ISC on Access outside roles, Several accounts,
+  Entitlement owners and Approver chain; on the four provisioning pages and the catalog the choice
+  is applied after reading, because that data only carries the source's name. With sources chosen,
+  the catalog and the approver chain leave roles out: a role belongs to no source.
 - **Member counts are links.** In the two member count reports a click on a count opens the
   identities behind it, with a download.
 - **Clearer downloads behind numbers.** The accounts-per-source report now says that every number

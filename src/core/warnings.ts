@@ -431,7 +431,7 @@ export async function nobodyHolds(t: Transport, notes: string[], onProgress: ((m
   return { rows, checked };
 }
 
-export async function catalogQuality(t: Transport, o: { onProgress?: (m: string) => void; max?: number; unused?: boolean; maxUnused?: number } = {}): Promise<CatalogQuality> {
+export async function catalogQuality(t: Transport, o: { onProgress?: (m: string) => void; max?: number; unused?: boolean; maxUnused?: number; sourceIds?: string[] } = {}): Promise<CatalogQuality> {
   const notes: string[] = [];
   const items: (CatalogIssue & { ownerId?: string; hasDescription: boolean })[] = [];
   const read = async (index: string, type: CatalogIssue['type']) => {
@@ -439,6 +439,8 @@ export async function catalogQuality(t: Transport, o: { onProgress?: (m: string)
     try {
       for await (const d of pageSearch(t, [index], 'requestable:true', { includeNested: false, max: o.max ?? 200_000, fields: ['id', 'name', 'displayName', 'description', 'owner', 'source', 'requestable'] })) {
         if (d['requestable'] !== true) continue;
+        // With sources chosen, only what belongs to them: roles have no source and are left out.
+        if (o.sourceIds?.length && !o.sourceIds.includes(String(obj(d['source'])['id'] ?? ''))) continue;
         const owner = obj(d['owner']);
         items.push({
           type,
@@ -473,7 +475,13 @@ export async function catalogQuality(t: Transport, o: { onProgress?: (m: string)
       if (p && p.status === 'left') i.owner = p.name;
     }
   }
-  const unused = o.unused === false ? undefined : await nobodyHolds(t, notes, o.onProgress, o.maxUnused ?? 3000);
+  let unused = o.unused === false ? undefined : await nobodyHolds(t, notes, o.onProgress, o.maxUnused ?? 3000);
+  if (unused && o.sourceIds?.length) {
+    // Keep the unused items of the chosen sources: the ones whose source name is among the items read above.
+    const names = new Set(items.map((i) => i.source).filter(Boolean));
+    unused = { rows: unused.rows.filter((u) => u.source && names.has(u.source)), checked: unused.checked };
+    notes.push('Sources were chosen, so roles are left out: a role belongs to no source.');
+  }
   const bs = new Map<string, { source: string; items: number; complete: number; score: number }>();
   for (const i of items) {
     const k = i.type === 'Role' ? '(roles)' : i.source ?? '(no source)';

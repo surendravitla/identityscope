@@ -15,7 +15,7 @@
   }
   function renderGroupUsage(w) {
     var H = tuState().groups;
-    if (!owRunBar(w, H, '/api/watch/group-usage/run', 'Read governance groups', 'Before you change or delete a governance group, see everything that depends on it: access profiles, roles, sources, SoD policies and workflows. A group that is still used but has nobody active in it sends its approvals to no one.', null, null, renderTenant)) return;
+    if (!owRunBar(w, H, '/api/watch/group-usage/run', 'Read governance groups', 'Before you change or delete a governance group, see everything that depends on it: access profiles, roles, sources, SoD policies and workflows. A group that is still used but has nobody active in it sends its approvals to no one.', groupFilter(H), function () { return { group: H.group || undefined }; }, renderTenant)) return;
     var d = H.data, T = d.totals;
     w.appendChild(el('div', { className: 'bigstats' }, stat(T.groups, 'governance groups'), stat(T.used, 'used somewhere'), stat(T.unused, 'not used anywhere'), stat(T.nobodyActive, 'used, but nobody active in it', 'lose'), stat(T.noOwner, 'without an active owner', 'lose')));
     var sets = {

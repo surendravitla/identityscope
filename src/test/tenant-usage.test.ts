@@ -17,6 +17,11 @@ import { History } from '../node/history.js';
 import { HttpTransport } from '../core/http-transport.js';
 import { DEMO_DIAGNOSIS_ACCOUNTS } from '../demo/tenant.js';
 import { runReport } from '../core/engine.js';
+import { accessOutsideModel, governanceGroups, multipleAccounts, roleComposition } from '../core/model-insights.js';
+import { entitlementOwners, provisioningLoops, sourceNamesById } from '../core/operations-watch.js';
+import { provisioningSpeed } from '../core/audit-readiness.js';
+import { approverChain } from '../core/governance-trail.js';
+import { catalogQuality } from '../core/warnings.js';
 import { findBuiltin } from '../reports/library.js';
 import { startMockIsc, type MockIsc } from './mock-isc.js';
 
@@ -384,5 +389,61 @@ describe('report options that narrow what is read', () => {
     assert.equal((await rows('direct-reports-per-manager', { manager: 'Bob Stone' })).length, 1);
     assert.equal((await rows('direct-reports-per-manager', { manager: 'Nobody Here' })).length, 0);
     assert.equal((await rows('access-nobody-holds', { accessProfileSources: ['src-sf'] })).filter((r) => r[0] === 'Access profile').every((r) => r[2] === 'Salesforce'), true);
+  });
+});
+
+describe('pages that can be narrowed', () => {
+  let isc: MockIsc;
+  before(async () => {
+    isc = await startMockIsc({ tenantExtras: true });
+  });
+  after(() => isc.close());
+
+  it('what is in every role reads only the chosen roles', async () => {
+    const t = transportFor(isc);
+    assert.equal((await roleComposition(t, { roleIds: ['role-fin'] })).rows.length, (await roleComposition(t)).rows.length);
+    const none = await roleComposition(t, { roleIds: ['no-such-role'] });
+    assert.equal(none.rows.length, 0);
+    assert.equal(none.totals.roles, 0);
+  });
+
+  it('access outside roles and several accounts count only the chosen sources', async () => {
+    const t = transportFor(isc);
+    const all = await accessOutsideModel(t);
+    const sf = await accessOutsideModel(t, { sourceIds: ['src-sf'] });
+    assert.ok(sf.totals.people < all.totals.people);
+    assert.ok(sf.entitlements.every((e) => e.source === 'Salesforce'));
+    assert.equal((await multipleAccounts(t, { sourceIds: ['src-sf'] })).rows.length, 0);
+    assert.ok((await multipleAccounts(t, { sourceIds: ['src-ad'] })).rows.every((r) => r.source === 'Active Directory'));
+  });
+
+  it('governance groups can be limited by part of the name, whatever the case', async () => {
+    const t = transportFor(isc);
+    assert.equal((await governanceGroups(t)).rows.length, 5);
+    assert.deepEqual((await governanceGroups(t, { nameContains: 'FINANCE' })).rows.map((r) => r.group), ['Finance Approvers']);
+    const u = await groupUsage(t, { nameContains: 'finance' });
+    assert.equal(u.rows.length, 1);
+    assert.equal(u.rows[0]!.usedIn, 4);
+  });
+
+  it('provisioning pages take source names, looked up from the IDs the screen sends', async () => {
+    const t = transportFor(isc);
+    const names = await sourceNamesById(t, ['src-ad', 'not-a-source']);
+    assert.deepEqual(names, ['Active Directory']);
+    const loops = await provisioningLoops(t, { days: 30, min: 1, sourceNames: names });
+    assert.ok(loops.rows.length > 0 && loops.rows.every((r) => r.source === 'Active Directory'));
+    assert.ok((await provisioningLoops(t, { days: 30, min: 1 })).rows.length > loops.rows.length);
+    const speed = await provisioningSpeed(t, { days: 90, sourceNames: names });
+    assert.ok(speed.rows.every((r) => r.source === 'Active Directory'));
+  });
+
+  it('with sources chosen, the catalog and the approval settings leave roles out', async () => {
+    const t = transportFor(isc);
+    const chain = await approverChain(t, { sourceIds: ['src-ad'] });
+    assert.ok(chain.rows.length > 0 && chain.rows.every((r) => r.source === 'Active Directory'));
+    const cat = await catalogQuality(t, { sourceIds: ['src-ad'] });
+    assert.ok(cat.totals.items < (await catalogQuality(t)).totals.items);
+    assert.ok(cat.rows.every((r) => r.type !== 'Role'));
+    assert.ok((await entitlementOwners(t, { sourceIds: ['src-ad'], maxCount: 5 })).rows.every((r) => r.source === 'Active Directory'));
   });
 });

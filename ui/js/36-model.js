@@ -50,14 +50,20 @@
   }
   function mdRun(w, H, kind, label, desc, extras, body, rerender) { return owRunBar(w, H, '/api/watch/' + kind + '/run', label, desc, extras, body, rerender); }
   function pct(a, b) { return b ? Math.round(a * 100 / b) : 0; }
+  // Only governance groups whose name contains this text; empty reads all of them.
+  function groupFilter(H) {
+    var g = el('input', { className: 'input', value: H.group || '', placeholder: 'part of a group name', style: 'max-width:240px', 'aria-label': 'Only groups whose name contains' });
+    g.addEventListener('input', function () { H.group = g.value; });
+    return el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'Only groups named (leave empty for all)' }), g);
+  }
 
   // Audit > Outside roles
   function renderOutsideModel(w) {
     var H = mdState().outmodel;
     var q = el('input', { className: 'input', value: H.query || '', placeholder: 'e.g. attributes.department:Finance', style: 'max-width:300px', 'aria-label': 'Only identities matching (search query, optional)' });
     q.addEventListener('input', function () { H.query = q.value; });
-    var extras = el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'Only identities matching (optional)' }), q);
-    if (!mdRun(w, H, 'outside-model', 'Find direct access', 'Entitlements identities hold on their own, not through any role or access profile: the access nobody designed. Shows which entitlements are mostly given directly and who holds them.', extras, function () { return { query: H.query || undefined }; }, renderAudit)) return;
+    var extras = el('div', { className: 'bar', style: 'gap:10px;align-items:flex-end' }, el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'Only identities matching (optional)' }), q), srcFilter(H, renderAudit));
+    if (!mdRun(w, H, 'outside-model', 'Find direct access', 'Entitlements identities hold on their own, not through any role or access profile: the access nobody designed. Shows which entitlements are mostly given directly and who holds them.', extras, function () { return { query: H.query || undefined, sourceIds: H.sourceIds }; }, renderAudit)) return;
     var d = H.data, T = d.totals;
     w.appendChild(el('div', { className: 'bigstats' }, stat(T.people, 'active identities'), stat(T.assignments, 'entitlements held'), stat(T.direct, 'held directly', 'lose'), stat(pct(T.direct, T.assignments), '% held directly'), stat(T.peopleWithDirect, 'identities with direct access'), stat(T.entitlementsOnlyDirect, 'entitlements never given by a role')));
     var sw = el('div', { className: 'seg', style: 'margin:0 0 10px' }, [['ent', 'By entitlement'], ['people', 'By identity']].map(function (v) {
@@ -73,7 +79,9 @@
   // Audit > What is in every role
   function renderComposition(w) {
     var H = mdState().composition;
-    if (!mdRun(w, H, 'composition', 'Read every role', 'Every role with its access profiles and the entitlements inside them, as one table to filter and download. Flags empty roles and access profiles.', null, null, renderAudit)) return;
+    var rolePick = el('label', { className: 'field', style: 'margin:0;min-width:300px' }, el('span', { className: 'lbl', text: 'Roles (leave empty for all)' }),
+      picker({ options: loadPick('roles'), multiple: true, value: H.roleIds || [], placeholder: 'All roles (pick to narrow)', onChange: function (v) { H.roleIds = v; } }));
+    if (!mdRun(w, H, 'composition', 'Read every role', 'Every role with its access profiles and the entitlements inside them, as one table to filter and download. Flags empty roles and access profiles.', rolePick, function () { return { roleIds: H.roleIds || [] }; }, renderAudit)) return;
     var d = H.data, T = d.totals;
     w.appendChild(el('div', { className: 'bigstats' }, stat(T.roles, 'roles'), stat(T.accessProfiles, 'access profiles'), stat(T.emptyRoles, 'empty roles', 'lose'), stat(T.emptyProfiles, 'access profiles without entitlements', 'lose'), stat(T.profilesNotInARole, 'access profiles in no role'), stat(T.disabledRoles, 'disabled roles')));
     if (!d.rows.length) return;
@@ -141,7 +149,7 @@
   // Warnings > Several accounts
   function wnMultiAccounts(w, _H, desc) {
     var H = mdState().multi;
-    if (!mdRun(w, H, 'multi-accounts', 'Find identities with several accounts', desc, null, null, renderWarnings)) return;
+    if (!mdRun(w, H, 'multi-accounts', 'Find identities with several accounts', desc, srcFilter(H, renderWarnings), function () { return { sourceIds: H.sourceIds }; }, renderWarnings)) return;
     var d = H.data, T = d.totals;
     w.appendChild(el('div', { className: 'bigstats' }, stat(T.people, 'active identities'), stat(T.withDuplicates, 'with several accounts on one source'), stat(T.onAuthoritative, 'on the authoritative source', 'lose')));
     if (!d.rows.length) { w.appendChild(el('p', { className: 'muted', text: 'Nobody has more than one account on the same source.' })); return; }
@@ -155,7 +163,8 @@
   function wnPasswordFailures(w, _H, desc) {
     var H = mdState().pwfail;
     var extras = el('label', { className: 'field', style: 'margin:0' }, el('span', { className: 'lbl', text: 'In the last' }), numSelect(H, 'days', [[7, '7 days'], [14, '14 days'], [30, '30 days'], [90, '90 days']], 'Period'));
-    if (!mdRun(w, H, 'password-failures', 'Find failed password changes', desc, extras, function () { return { days: H.days }; }, renderWarnings)) return;
+    extras = el('div', { className: 'bar', style: 'gap:10px;align-items:flex-end' }, extras, srcFilter(H, renderWarnings));
+    if (!mdRun(w, H, 'password-failures', 'Find failed password changes', desc, extras, function () { return { days: H.days, sourceIds: H.sourceIds }; }, renderWarnings)) return;
     var d = H.data, T = d.totals;
     w.appendChild(el('div', { className: 'bigstats' }, stat(T.events, 'password events'), stat(T.passed, 'passed'), stat(T.failed, 'failed', 'lose'), stat(T.people, 'identities affected', 'lose')));
     if (d.bySource.length > 1) w.appendChild(section('By source', d.bySource.length, simpleTable(['Source', 'Passed', 'Failed'], d.bySource.map(function (s) { return [s.source, fmtNum(s.passed), s.failed ? pill(fmtNum(s.failed), 'lose') : '0']; }), 'Password events by source')));
@@ -177,7 +186,7 @@
   // Warnings > Governance groups
   function wnGovGroups(w, _H, desc) {
     var H = mdState().govgroups;
-    if (!mdRun(w, H, 'gov-groups', 'Check governance groups', desc, null, null, renderWarnings)) return;
+    if (!mdRun(w, H, 'gov-groups', 'Check governance groups', desc, groupFilter(H), function () { return { group: H.group || undefined }; }, renderWarnings)) return;
     var d = H.data, T = d.totals;
     w.appendChild(el('div', { className: 'bigstats' }, stat(T.groups, 'governance groups'), stat(T.empty, 'without members', 'lose'), stat(T.nobodyActive, 'where every member left', 'lose'), stat(T.ownerLeft, 'whose owner left', 'lose'), stat(T.unused, 'not used anywhere')));
     if (!d.rows.length) return;
