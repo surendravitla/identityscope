@@ -13,6 +13,7 @@ import { checkRule, explain, reviewSource, RULE_STARTERS, trySearch, workflowLib
 import { DEPRECATED_AS_OF, deprecatedStatus, scanWorkflows, type ApiFinding } from '../core/deprecated.js';
 import { deprecatedSeen } from '../core/http-transport.js';
 import { incidentPack, leaverProof, whatBreaks, whyInRole } from '../core/investigate.js';
+import { MEMBER_COLUMNS, memberCells, membersOf } from '../core/members.js';
 import { ownershipOverview, type OwnershipOverview } from '../core/ownership.js';
 import { tableResult } from '../core/roles.js';
 import { ownerStatement, statementTable } from '../core/statements.js';
@@ -135,6 +136,19 @@ export async function extraRoutes(c: ExtraCtx): Promise<boolean> {
       const o = await accountsBehind(t, { sourceId, uncorrelated, disabled, onProgress: progress });
       const rows = o.rows.map((r) => [r.account, r.nativeIdentity ?? null, r.identity ?? null, r.disabled ? 'disabled' : 'active', r.uncorrelated ? 'no' : 'yes', r.hasAccess, r.created ?? null] as Cell[]);
       return { extra: { ...o, rows: o.rows.slice(0, 2000), more: Math.max(0, o.rows.length - 2000) }, table: tableResult(`${o.source}: ${o.what}`, ['Account', 'Native identity', 'Identity', 'State', 'Linked to an identity', 'Has entitlements', 'First seen'], rows, Date.now(), o.notes) };
+    });
+    return c.send(200, { job }), true;
+  }
+  if (route === 'POST /api/x/members/run') {
+    // The identities behind a number of the member count reports.
+    const t = c.need();
+    const b = await c.readJson();
+    const name = text(b['name']).slice(0, 300);
+    const kind = b['kind'] === 'ACCESS_PROFILE' ? 'ACCESS_PROFILE' : 'ROLE';
+    if (!name) return c.send(400, { error: 'Pick a role or an access profile.' }), true;
+    const job = c.background('Listing members', async (progress) => {
+      const o = await membersOf(t, { kind, name, source: text(b['source']) || undefined, onProgress: progress });
+      return { extra: { ...o, rows: o.rows.slice(0, 2000), total: o.rows.length, more: Math.max(0, o.rows.length - 2000) }, table: tableResult(`Members of ${o.name}`, MEMBER_COLUMNS, memberCells(o) as Cell[][], Date.now(), o.notes) };
     });
     return c.send(200, { job }), true;
   }

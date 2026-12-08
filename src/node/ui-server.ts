@@ -8,6 +8,7 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { OPERATORS } from '../core/conditions.js';
 import { DATASETS } from '../core/datasets.js';
+import { correlationDiagnosis, DIAGNOSIS_COLUMNS, diagnosisCells, REASON_TEXT } from '../core/correlation-diagnosis.js';
 import { accessProfileContents, PROFILE_COLUMNS, profileCells } from '../core/access-profile-contents.js';
 import { manualTasks, TASK_COLUMNS, taskCells } from '../core/manual-tasks.js';
 import { GROUP_USAGE_COLUMNS, groupUsage, groupUsageCells } from '../core/group-usage.js';
@@ -441,8 +442,8 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     await stopDemo();
     // The made-up data is dated relative to this moment (see demo/tenant.ts).
     if (!process.env['IDENTITYSCOPE_DEMO_NOW']) process.env['IDENTITYSCOPE_DEMO_NOW'] = new Date().toISOString();
-    const { startMockIsc, DEMO_EXTRA_ACCOUNTS } = await import('../demo/tenant.js');
-    const d = await startMockIsc({ keepLog: false, discovery: true, tenantExtras: true, extraAccounts: DEMO_EXTRA_ACCOUNTS });
+    const { startMockIsc, DEMO_EXTRA_ACCOUNTS, DEMO_DIAGNOSIS_ACCOUNTS } = await import('../demo/tenant.js');
+    const d = await startMockIsc({ keepLog: false, discovery: true, tenantExtras: true, extraAccounts: [...DEMO_EXTRA_ACCOUNTS, ...DEMO_DIAGNOSIS_ACCOUNTS] });
     try {
       await connect({ baseUrl: d.url, clientId: 'test-client', clientSecret: 'test-secret' }, true);
     } catch (e) {
@@ -1347,7 +1348,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     }
 
     // ---------- 0.23.0: drift, incidents and cleanup ----------
-    const ow = /^POST \/api\/watch\/(mass-change|loops|outside|leaver-times|rules|sync-drift|group-approvals|owners|manager-left|attr-history|lifecycle-settings|gov-groups|group-usage|trigger-deliveries|ap-contents|manual-tasks|signins|self-approvals|admin-activity|access-spikes|outside-model|composition|agg-safety|service-accounts|multi-accounts|password-failures|reassigned|priv-gained|outside-accounts|sensitive|risk|jml-preview|stuck-requests|source-log)\/run$/.exec(route);
+    const ow = /^POST \/api\/watch\/(mass-change|loops|outside|leaver-times|rules|sync-drift|group-approvals|owners|manager-left|attr-history|lifecycle-settings|gov-groups|group-usage|trigger-deliveries|ap-contents|manual-tasks|correlation-diagnosis|signins|self-approvals|admin-activity|access-spikes|outside-model|composition|agg-safety|service-accounts|multi-accounts|password-failures|reassigned|priv-gained|outside-accounts|sensitive|risk|jml-preview|stuck-requests|source-log)\/run$/.exec(route);
     if (ow) {
       const t = need();
       const b = await readJson(req);
@@ -1490,6 +1491,11 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
             const o = await governanceGroups(t, { onProgress: progress });
             const rows = o.rows.map((x) => [x.group, x.owner || null, x.ownerState, x.members, x.activeMembers, x.left.join(', ') || null, x.usedIn, x.findings.join('; ') || null] as Cell[]);
             return { extra: o, table: tableResult('Governance groups', ['Group', 'Owner', 'Owner state', 'Members', 'Active members', 'Members who left', 'Used in', 'Findings'], rows, Date.now(), o.notes) };
+          }
+          case 'correlation-diagnosis': {
+            if (!ids[0]) throw Object.assign(new Error('Pick a source.'), { status: 400 });
+            const o = await correlationDiagnosis(t, { sourceId: ids[0], onProgress: progress });
+            return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000), reasons: REASON_TEXT }, table: tableResult(`Uncorrelated account diagnosis: ${o.source}`, DIAGNOSIS_COLUMNS, diagnosisCells(o) as Cell[][], Date.now(), o.notes) };
           }
           case 'ap-contents': {
             const o = await accessProfileContents(t, { sourceIds: ids, countHolders: b['countHolders'] !== false, onProgress: progress });

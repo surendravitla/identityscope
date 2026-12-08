@@ -406,6 +406,10 @@ Accounts whose expiry attribute is within the period, and accounts that expired 
 
 ## Warnings: accounts
 
+![Uncorrelated account diagnosis](images/account-diagnosis.jpg)
+
+*Uncorrelated account diagnosis (demo tenant, made-up data)*
+
 ### Changed outside ISC
 
 Account states that ISC did not cause: disabled without an ISC disable, or enabled again after ISC disabled them.
@@ -420,6 +424,24 @@ Account states that ISC did not cause: disabled without an ISC disable, or enabl
 - **What to do next:**
   - Ask the application team who changed it; turn on native change detection where the source supports it.
 - **Needs:** Read access to accounts and account activities.
+
+### Uncorrelated account diagnosis
+
+For one source: every account ISC could not link to an identity, the value it tried to match on, and the reason it found nobody.
+
+- **Where:** Health > Warnings > Accounts > Uncorrelated account diagnosis
+- **Run it:** press **Diagnose accounts**
+- **Example:** "ALICE.NG · Email = Alice@Example.com · close, but not equal · Alice Ng · the difference is upper and lower case".
+- **How to read it:**
+  - The box at the top shows how the source matches accounts to identities, from its correlation settings in ISC.
+  - Reasons: nothing to match on, no identity has the value, close but not equal, more than one identity, matches now.
+  - "Matches now" means one identity has the value today; the account should link at the next aggregation.
+  - A correlation rule written in code cannot be run here; the page says when a source has one.
+- **What to do next:**
+  - Empty or wrong values: correct them on the application, or match on another attribute.
+  - More than one identity: find and merge the duplicate identity.
+  - Service accounts will not match a person: give them an owner in ISC.
+- **Needs:** Read access to sources, accounts and identities (search).
 
 ### Attribute sync drift
 
@@ -1632,8 +1654,8 @@ NERM users who can still sign in although their ISC identity has left.
 | Identities with privileged access | Everyone who holds privileged access, one row per privileged item. | Sources (leave empty for all) |
 | Members of a role | Everyone who holds the roles you pick, one row per identity and role. | Roles |
 | Members of an access profile | Everyone who holds the access profiles you pick, one row per identity and access profile. | Access profiles |
-| Number of members per access profile | How many identities hold each access profile, by source. Access profiles nobody holds do not appear here. | none |
-| Number of members per role | How many identities hold each role. Roles nobody holds do not appear here; compare with the full role list to find them. | none |
+| Number of members per access profile | How many identities hold each access profile, by source. Access profiles nobody holds do not appear here. On screen, click a number to open the identities behind it; that list has its own download. | none |
+| Number of members per role | How many identities hold each role. Roles nobody holds do not appear here; compare with the full role list to find them. On screen, click a number to open the identities behind it; that list has its own Excel and CSV download. | none |
 | Roles and access profiles nobody holds | Roles and access profiles that no identity holds today: clean-up candidates, or criteria that match nobody. Pick sources to also list the entitlements of those sources that nobody holds. ISC has no query for this, so every role, access profile and entitlement is counted with one search; on a large tenant this takes a while. | What to check (default roles and access profiles); Also check the entitlements of these sources (leave empty for none) |
 | Roles without an owner | Roles with no owner, so role approvals and reviews have nobody to go to. | none |
 
@@ -1667,10 +1689,10 @@ NERM users who can still sign in although their ISC identity has left.
 | All sources (ID, connector, owner, status) | Every source with its ID, connector, owner and health status. Use the IDs to narrow other reports. | none |
 | Disabled accounts of active identities | Accounts that are disabled although the identity is active. Often a missed re-hire, a leave of absence that ended, or a manual change in the application. | Sources (leave empty for all) |
 | Last logon of accounts on a source | Every account on the sources you pick with the date it last signed in, how many days ago that was, and the lifecycle state of its identity. The date comes from the account attribute lastLogonTimestamp, which Active Directory sources send when it is in the source's account schema; Active Directory itself only updates it about every two weeks, so read it as "around that date". Accounts without a date never signed in, or the source does not send the attribute. Pick lifecycle states (for example disabled or terminated) and a number of days to see who in those states signed in recently. | Sources (for example your Active Directory sources); Lifecycle states of the identity (leave empty for all); Only accounts that signed in within the last how many days (leave empty for all) |
-| Number of accounts per source (correlated, uncorrelated, active, disabled) | For every source: how many accounts it has, how many are linked to an identity and how many are not, how many are active or disabled, and how many of the unlinked ones are still active. Totals and uncorrelated come from ISC's own counts. Active and disabled do too where ISC gives them; otherwise the accounts of that source are read, which takes longer on large sources. Pick one or more sources to count only those. | Sources (leave empty for all) |
+| Number of accounts per source (correlated, uncorrelated, active, disabled) | For every source: how many accounts it has, how many are linked to an identity and how many are not, how many are active or disabled, and how many of the unlinked ones are still active. Totals and uncorrelated come from ISC's own counts. Active and disabled do too where ISC gives them; otherwise the accounts of that source are read, which takes longer on large sources. Pick one or more sources to count only those. On screen, click any number to open the accounts behind it; that list has its own Excel and CSV download. | Sources (leave empty for all) |
 | Service and machine accounts | Accounts ISC classifies as machine accounts, linked or not, on the sources you pick. Picking sources makes this much faster on large tenants. | Sources (leave empty for all) |
 | Sources without an owner or in error | Sources that have no owner, or whose health status is an error or failure. Sources ISC has not checked yet are not counted as errors. | none |
-| Uncorrelated accounts (not linked to an identity) | Accounts that ISC could not correlate to an identity. They are not covered by certifications or leaver processing until someone links or removes them. Pick one or more sources to read only those (much faster on large tenants). | Sources (leave empty for all) |
+| Uncorrelated accounts (not linked to an identity) | Accounts that ISC could not correlate to an identity. They are not covered by certifications or leaver processing until someone links or removes them. Pick one or more sources to read only those (much faster on large tenants). For the reason an account did not link, open Warnings > Accounts > Uncorrelated account diagnosis. | Sources (leave empty for all) |
 
 ### Identities
 

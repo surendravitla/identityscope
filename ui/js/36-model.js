@@ -26,7 +26,7 @@
   }
   var WN_GROUPS = [
     ['Joiners, movers, leavers', ['upcoming', 'joiners', 'movers', 'leavers', 'mgrleft', 'people', 'expiry']],
-    ['Accounts', ['outside', 'syncdrift', 'multi', 'svc', 'admins']],
+    ['Accounts', ['outside', 'corr', 'syncdrift', 'multi', 'svc', 'admins']],
     ['Provisioning', ['massch', 'loops', 'aggsafe', 'pwfail']],
     ['Requests and reviews', ['ending', 'stuckreq', 'stuck', 'groupappr', 'tasks', 'reminders', 'revokes']],
     ['Threat signals', ['risk', 'privgain', 'outacct', 'sensitive', 'signins', 'selfappr', 'adminact', 'spikes']],

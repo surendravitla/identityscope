@@ -466,6 +466,21 @@ export function demoWorkItems(ownerId: string, now = Date.now()): Record<string,
   ];
   return all.filter((w) => w.ownerId === ownerId);
 }
+/** Uncorrelated accounts on Salesforce for the diagnosis page: one for each reason it can give. */
+const sf = (id: string, name: string, email: string | null, days: number, disabled = false) => ({ id, name, nativeIdentity: `005${id}`, sourceId: 'src-sf', sourceName: 'Salesforce', uncorrelated: true, disabled, hasEntitlements: true, isMachine: false, created: new Date(Date.now() - days * 86_400_000).toISOString(), attributes: email === null ? { Username: name } : { Username: name, Email: email } });
+export const DEMO_DIAGNOSIS_ACCOUNTS = [
+  sf('dg1', 'j.temp', null, 200),
+  sf('dg2', 'old.contractor', 'gone.person@example.com', 420, true),
+  sf('dg3', 'ALICE.NG', 'Alice@Example.com', 60),
+  sf('dg4', 'carl.d', ' carl@example.com', 35),
+  sf('dg5', 'dana.fox', 'dana@example.com', 2),
+  sf('dg6', 'svc-integration', null, 300),
+];
+/** Correlation settings per source, the way ISC returns them: the identity attribute in "property", the account attribute in "value". */
+export const DEMO_CORRELATION: Record<string, unknown> = {
+  'src-sf': { id: 'cc-sf', name: 'Salesforce [source] Account Correlation', attributeAssignments: [{ property: 'email', value: 'Email', operation: 'EQ', complex: false, ignoreCase: false, matchMode: null, filterString: null }] },
+  'src-ad': { id: 'cc-ad', name: 'Active Directory [source] Account Correlation', attributeAssignments: [{ property: 'email', value: 'mail', operation: 'EQ', complex: false, ignoreCase: true, matchMode: null, filterString: null }] },
+};
 export const DEMO_SUBSCRIPTIONS = [
   { id: 'ts-1', name: 'Leaver webhook', triggerId: 'idn:identity-attributes-changed', triggerName: 'Identity Attributes Changed', type: 'HTTP', enabled: true },
   { id: 'ts-2', name: 'Access request audit feed', triggerId: 'idn:access-request-post-approval', triggerName: 'Access Request Decision', type: 'EVENTBRIDGE', enabled: true },
@@ -1113,6 +1128,8 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
           return reply(200, FORM_DEFINITIONS);
       }
       if (url.pathname === '/password-policies/v1' && req.headers['x-sailpoint-experimental'] !== 'true') return reply(400, { messages: [{ text: "Experimental Header 'X-SailPoint-Experimental' is missing or invalid." }] });
+      const demoCorr = opts.tenantExtras ? /^\/sources\/v1\/([A-Za-z0-9-]+)\/correlation-config$/.exec(url.pathname) : null;
+      if (demoCorr && DEMO_CORRELATION[demoCorr[1]!]) return reply(200, DEMO_CORRELATION[demoCorr[1]!]);
       if (/^\/sources\/v1\/[A-Za-z0-9-]+\/correlation-config$/.test(url.pathname)) return reply(200, { id: 'corr-1', name: 'Correlation', attributeAssignments: url.pathname.includes('wd') ? [] : [{ property: 'attribute.uid', value: 'sAMAccountName', operation: 'EQ', ignoreCase: true }] });
       if (/^\/sources\/v1\/[A-Za-z0-9-]+\/schemas$/.test(url.pathname))
         return list([
@@ -1146,6 +1163,7 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
         if (url.pathname === '/workgroups/v1') return list(DEMO_GROUPS as Record<string, unknown>[]);
         if (url.pathname === '/trigger-subscriptions/v1') return list(DEMO_SUBSCRIPTIONS as Record<string, unknown>[]);
         if (url.pathname === '/access-profiles/v1') return list(DEMO_ACCESS_PROFILES as Record<string, unknown>[]);
+
         if (url.pathname === '/work-items/v1') return url.searchParams.get('ownerId') ? list(demoWorkItems(url.searchParams.get('ownerId')!), { ignoreFilters: true }) : reply(400, { messages: [{ text: 'ownerId is required for another identity' }] });
         if (url.pathname === '/trigger-invocations/v1/status') return list(demoInvocations());
         const group = /^\/workgroups\/v1\/([A-Za-z0-9-]+)\/(members|connections)$/.exec(url.pathname);
@@ -1182,7 +1200,10 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
       const pol = /^\/sources\/v1\/([^/]+)\/provisioning-policies$/.exec(url.pathname);
       if (pol) return reply(200, PROVISIONING_POLICIES[pol[1]!] ?? []);
       const srcOne = /^\/sources\/v1\/([^/]+)$/.exec(url.pathname);
-      if (srcOne && req.method === 'GET') return SOURCE_DETAILS[srcOne[1]!] ? reply(200, SOURCE_DETAILS[srcOne[1]!]) : reply(404, { messages: [{ text: 'not found' }] });
+      if (srcOne && req.method === 'GET') {
+        const one = SOURCE_DETAILS[srcOne[1]!] ?? (opts.tenantExtras ? SOURCES.find((s) => s.id === srcOne[1]) : undefined);
+        return one ? reply(200, one) : reply(404, { messages: [{ text: 'not found' }] });
+      }
       const role = /^\/roles\/v1\/([^/]+)$/.exec(url.pathname);
       if (role) {
         const one = ROLE_DEFINITIONS[role[1]!] ?? (CONFIG_LISTS['/roles/v1'] ?? []).find((r) => r['id'] === role[1]);

@@ -8,10 +8,14 @@ import { eventInWords, goneQuiet, mergeDays, triggerDeliveries } from '../core/t
 import { accessProfileContents } from '../core/access-profile-contents.js';
 import { manualTasks } from '../core/manual-tasks.js';
 import { unusedAccess } from '../core/unused-access.js';
+import { addToIndex, correlationDiagnosis, emptyIndex, lookUp } from '../core/correlation-diagnosis.js';
+import { membersOf } from '../core/members.js';
+import { describeCriteria, leafValues, normalizeCriteria, type Criteria } from '../core/roles.js';
 import { assertReadOnly } from '../core/transport.js';
 import { runChecks } from '../core/checks.js';
 import { History } from '../node/history.js';
 import { HttpTransport } from '../core/http-transport.js';
+import { DEMO_DIAGNOSIS_ACCOUNTS } from '../demo/tenant.js';
 import { startMockIsc, type MockIsc } from './mock-isc.js';
 
 const transportFor = (m: MockIsc) => new HttpTransport({ baseUrl: m.url, clientId: 'test-client', clientSecret: 'test-secret' });
@@ -252,5 +256,88 @@ describe('roles and access profiles nobody holds', () => {
     const withEnts = await unusedAccess(transportFor(isc), { what: 'roles', entitlementSourceIds: ['src-ad', 'not a source id!'] });
     assert.ok(withEnts.checked.entitlements > 0);
     assert.ok(withEnts.rows.some((x) => x.kind === 'Entitlement'));
+  });
+});
+
+describe('uncorrelated account diagnosis', () => {
+  let isc: MockIsc;
+  before(async () => {
+    isc = await startMockIsc({ tenantExtras: true, extraAccounts: DEMO_DIAGNOSIS_ACCOUNTS });
+  });
+  after(() => isc.close());
+
+  it('reads how the source matches and gives each account one reason', async () => {
+    const d = await correlationDiagnosis(transportFor(isc), { sourceId: 'src-sf' });
+    assert.deepEqual(d.rules, [{ identityAttribute: 'email', accountAttribute: 'Email', operation: 'EQ', ignoreCase: false, evaluated: true }]);
+    const by = (n: string) => d.rows.find((r) => r.account === n)!;
+    assert.equal(by('j.temp').reason, 'empty');
+    assert.equal(by('old.contractor').reason, 'none');
+    assert.equal(by('ALICE.NG').reason, 'close');
+    assert.match(by('ALICE.NG').meaning, /upper and lower case/);
+    assert.equal(by('ALICE.NG').identity, 'Alice Ng');
+    assert.match(by('carl.d').meaning, /spaces at the start or end/);
+    assert.equal(by('dana.fox').reason, 'now');
+    assert.match(by('svc-integration').meaning, /service account/);
+    assert.equal(d.totals.accounts, d.rows.length);
+    assert.equal(d.totals.empty + d.totals.none + d.totals.close + d.totals.several + d.totals.now, d.rows.length);
+  });
+
+  it('with upper and lower case ignored in the settings, a case difference is a match', async () => {
+    const d = await correlationDiagnosis(transportFor(isc), { sourceId: 'src-ad' });
+    assert.equal(d.rules[0]!.ignoreCase, true);
+    assert.equal(d.rules[0]!.accountAttribute, 'mail');
+  });
+
+  it('looks a value up exactly, then loosely, and says what differs', () => {
+    const ix = emptyIndex();
+    addToIndex(ix, '91173', 'Robin');
+    addToIndex(ix, 'Kim@Example.com', 'Kim');
+    addToIndex(ix, '100311', 'Pat');
+    addToIndex(ix, '100311', 'Pat (2)');
+    assert.deepEqual(lookUp(ix, '91173', false), { reason: 'now', identities: ['Robin'] });
+    assert.deepEqual(lookUp(ix, '0091173', false), { reason: 'close', identities: ['Robin'], why: 'leading zeros' });
+    assert.deepEqual(lookUp(ix, 'kim@example.com', false), { reason: 'close', identities: ['Kim'], why: 'upper and lower case' });
+    assert.deepEqual(lookUp(ix, 'kim@example.com', true), { reason: 'now', identities: ['Kim'] });
+    assert.deepEqual(lookUp(ix, '100311', false), { reason: 'several', identities: ['Pat', 'Pat (2)'] });
+    assert.deepEqual(lookUp(ix, '555', false), { reason: 'none', identities: [] });
+  });
+});
+
+describe('members behind a count', () => {
+  let isc: MockIsc;
+  before(async () => {
+    isc = await startMockIsc({ tenantExtras: true });
+  });
+  after(() => isc.close());
+
+  it('lists the identities who hold an access profile, found by its name', async () => {
+    const m = await membersOf(transportFor(isc), { kind: 'ACCESS_PROFILE', name: 'VPN', source: 'Active Directory' });
+    assert.equal(m.kind, 'Access profile');
+    assert.ok(m.rows.length > 0);
+    assert.ok(m.rows.every((r) => r.identity));
+  });
+
+  it('says so when the name is not in ISC any more', async () => {
+    await assert.rejects(() => membersOf(transportFor(isc), { kind: 'ROLE', name: 'No such role' }), /was not found in ISC/);
+  });
+});
+
+describe('role criteria values', () => {
+  const key = { type: 'IDENTITY' as const, property: 'attribute.cloudLifecycleState' };
+
+  it('finds the value under the documented name and under others', () => {
+    assert.deepEqual(leafValues({ operation: 'EQUALS', key, stringValue: 'active' }), ['active']);
+    assert.deepEqual(leafValues({ operation: 'EQUALS', key, stringValue: '', value: 'active' }), ['active']);
+    assert.deepEqual(leafValues({ operation: 'EQUALS', key, values: ['active', 'terminated'] }), ['active', 'terminated']);
+    assert.deepEqual(leafValues({ operation: 'EQUALS', key, somethingNew: 'active' }), ['active']);
+    assert.deepEqual(leafValues({ operation: 'EQUALS', key, stringValue: null }), []);
+  });
+
+  it('turns several values into a group and shows a missing value plainly', () => {
+    const raw = { operation: 'AND', children: [{ operation: 'EQUALS', key, values: ['active', 'terminated'] }, { operation: 'NOT_EQUALS', key, values: ['a', 'b'] }, { operation: 'EQUALS', key }] } as unknown as Criteria;
+    const c = normalizeCriteria(raw)!;
+    assert.equal(c.children![0]!.operation, 'OR');
+    assert.equal(c.children![1]!.operation, 'AND');
+    assert.equal(describeCriteria(c), '(cloudLifecycleState is "active" OR cloudLifecycleState is "terminated") AND (cloudLifecycleState is not "a" AND cloudLifecycleState is not "b") AND cloudLifecycleState is (no value)');
   });
 });

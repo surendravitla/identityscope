@@ -1,6 +1,6 @@
   // ---------- Access Model > What is in every access profile ----------
   function ptState() {
-    if (!state.aptk) state.aptk = { profiles: { show: 'all', sourceIds: [], countHolders: true }, tasks: { days: 3, sourceOwners: true, groupMembers: true, people: [], find: {} } };
+    if (!state.aptk) state.aptk = { profiles: { show: 'all', sourceIds: [], countHolders: true }, tasks: { days: 3, sourceOwners: true, groupMembers: true, people: [], find: {} }, corr: { sourceIds: [], show: 'all' } };
     return state.aptk;
   }
   function ptPills(findings) {
@@ -72,4 +72,33 @@
         r.findings.length ? el('div', {}, r.findings.map(function (f, i) { return el('span', { style: 'margin-right:4px' }, pill(f, r.level === 'bad' && (i === 0 || !/^Waiting/.test(f)) ? 'lose' : 'keep')); })) : ''];
     }, 'Open manual tasks')));
     w.appendChild(section('Per person', d.perOwner.length, simpleTable(['Waiting on', 'Open tasks', 'Oldest'], d.perOwner.map(function (r) { return [r.owner, r.open, r.oldestDays === null ? '' : r.oldestDays + (r.oldestDays === 1 ? ' day' : ' days')]; }), 'Open tasks per person')));
+  }
+
+  // ---------- Warnings > Uncorrelated account diagnosis ----------
+  var CORR_TONE = { empty: 'lose', none: 'lose', close: 'keep', several: 'keep', now: 'off', 'not-evaluated': 'off', 'no-settings': 'lose' };
+  function wnCorrelation(w, _H, desc) {
+    var H = ptState().corr;
+    if (!owRunBar(w, H, '/api/watch/correlation-diagnosis/run', 'Diagnose accounts', desc + ' Pick one source.', sourcePick(H, false, renderWarnings, 'Source'), function () { return { sourceIds: H.sourceIds }; }, renderWarnings)) return;
+    var d = H.data, T = d.totals, R = d.reasons;
+    var rules = el('section', { className: 'card', style: 'border-left:4px solid var(--accent)' }, el('div', { className: 'card-h' }, el('h3', { text: 'How ' + d.source + ' matches accounts to identities' })));
+    if (d.rules.length) d.rules.forEach(function (r, i) {
+      rules.appendChild(el('div', { style: 'margin:4px 0' }, d.rules.length > 1 ? el('span', { className: 'muted small', text: (i + 1) + '. ' }) : null, 'Account attribute ', el('code', { text: r.accountAttribute }), r.operation === 'EQ' ? ' equals identity attribute ' : ' ' + r.operation + ' identity attribute ', el('code', { text: r.identityAttribute }),
+        el('span', { className: 'muted small', text: r.ignoreCase ? '  (upper and lower case do not matter)' : '  (upper and lower case must match)' }), r.evaluated ? null : el('span', { className: 'muted small', text: '  not worked out on this page' })));
+    });
+    else rules.appendChild(el('p', { className: 'muted', style: 'margin:0', text: d.codeRule ? 'This source has no attribute settings; it links accounts with the rule "' + d.codeRule + '".' : 'This source has no correlation settings in ISC.' }));
+    if (d.rules.length > 1) rules.appendChild(el('p', { className: 'muted small', style: 'margin:6px 0 0', text: 'ISC tries them in this order and takes the first that finds an identity.' }));
+    rules.appendChild(el('p', { className: 'muted small', style: 'margin:6px 0 0', text: 'From the source\u2019s correlation settings in ISC.' + (d.codeRule && d.rules.length ? ' It also has the rule "' + d.codeRule + '", which cannot be run here.' : '') }));
+    w.appendChild(rules);
+    w.appendChild(el('div', { className: 'bigstats' }, stat(T.accounts, 'uncorrelated accounts'), stat(T.empty, 'nothing to match on', 'lose'), stat(T.none, 'no identity has the value', 'lose'), stat(T.close, 'close, but not equal'), stat(T.several, 'more than one identity'), stat(T.now, 'match now')));
+    if (!d.rows.length) { w.appendChild(el('p', { className: 'muted', text: 'This source has no uncorrelated accounts.' })); return; }
+    var keys = ['empty', 'none', 'close', 'several', 'now', 'not-evaluated', 'no-settings'].filter(function (k) { return T[k] > 0; });
+    if (H.show !== 'all' && keys.indexOf(H.show) < 0) H.show = 'all';
+    var chips = el('div', { className: 'bar', style: 'gap:6px' }, [['all', 'All', T.accounts]].concat(keys.map(function (k) { return [k, R[k], T[k]]; })).map(function (o) {
+      return el('button', { className: 'chip' + (H.show === o[0] ? ' active' : ''), 'aria-pressed': H.show === o[0] ? 'true' : 'false', onclick: function () { H.show = o[0]; H.q = ''; renderWarnings(); } }, o[1] + ' (' + fmtNum(o[2]) + ')');
+    }));
+    var list = H.show === 'all' ? d.rows : d.rows.filter(function (r) { return r.reason === H.show; });
+    w.appendChild(section('Accounts', list.length, filteredTable(H, list, ['Account', 'What ISC tried to match', 'Reason', 'Identity', 'What it means'], function (r) {
+      return [el('span', {}, el('b', { text: r.account }), r.disabled ? el('span', { className: 'muted small', text: ' (disabled)' }) : null), r.tried ? el('code', { text: r.tried }) : '', pill(R[r.reason], CORR_TONE[r.reason]), r.identity, el('span', { className: 'muted', text: r.meaning })];
+    }, 'Uncorrelated account diagnosis', chips)));
+    if (d.more) w.appendChild(note(fmtNum(d.more) + ' more are in the download only.'));
   }

@@ -30,6 +30,8 @@ export interface RoleInfo {
   membershipType?: string;
   criteria?: Criteria | null;
   criteriaText: string;
+  /** The criteria exactly as ISC returned them, for the "as ISC returned it" view. */
+  rawCriteria?: unknown;
   accessProfiles: { id: string; name: string }[];
   entitlements: { id: string; name: string }[];
 }
@@ -69,7 +71,41 @@ export function criteriaProblems(c: unknown, path = 'criteria', depth = 1): stri
   return p;
 }
 
+const NEGATIVE = new Set(['NOT_EQUALS', 'DOES_NOT_CONTAIN']);
 const attrName = (property: string) => property.replace(/^attribute\./, '');
+
+const texts = (v: unknown): string[] => (typeof v === 'string' ? [v] : typeof v === 'number' || typeof v === 'boolean' ? [String(v)] : Array.isArray(v) ? v.filter((x) => typeof x === 'string' || typeof x === 'number').map(String) : []);
+
+/**
+ * The value or values a comparison tests against. ISC documents "stringValue"; some tenants return
+ * the value under another name, so the usual alternatives are tried, and then any other text field
+ * of the comparison.
+ */
+export function leafValues(c: Record<string, unknown>): string[] {
+  for (const name of ['stringValue', 'value', 'values', 'stringValues']) {
+    const found = texts(c[name]).filter((x) => x !== '');
+    if (found.length) return found;
+  }
+  for (const [name, v] of Object.entries(c)) {
+    if (name === 'operation' || name === 'key' || name === 'children') continue;
+    const found = texts(v).filter((x) => x !== '');
+    if (found.length) return found;
+  }
+  return [];
+}
+
+/**
+ * Criteria as the rest of the tool expects them: every comparison has its value in stringValue.
+ * A comparison with several values becomes a group: any of them for "is", none of them for "is not".
+ */
+export function normalizeCriteria(c: Criteria | null | undefined): Criteria | null {
+  if (!c) return null;
+  if (GROUP_OPS.has(c.operation)) return { operation: c.operation, children: (c.children ?? []).map((x) => normalizeCriteria(x)).filter((x): x is Criteria => x !== null) };
+  const values = leafValues(c as unknown as Record<string, unknown>);
+  const leaf = (v: string): Criteria => ({ operation: c.operation, key: c.key ?? null, stringValue: v });
+  if (values.length > 1) return { operation: NEGATIVE.has(c.operation) ? 'AND' : 'OR', children: values.map(leaf) };
+  return leaf(values[0] ?? '');
+}
 
 /** A readable sentence, e.g. (department is "Finance" AND location is "NYC") OR has entitlement ... */
 export function describeCriteria(c: Criteria | null | undefined, sourceNames: Map<string, string> = new Map(), top = true): string {
@@ -81,7 +117,7 @@ export function describeCriteria(c: Criteria | null | undefined, sourceNames: Ma
   }
   const k = c.key;
   const op = OP_TEXT[c.operation] ?? c.operation;
-  const v = JSON.stringify(c.stringValue ?? '');
+  const v = c.stringValue ? JSON.stringify(c.stringValue) : '(no value)';
   if (!k) return `? ${op} ${v}`;
   const src = k.sourceId ? sourceNames.get(k.sourceId) ?? k.sourceId : '';
   if (k.type === 'IDENTITY') return `${attrName(k.property)} ${op} ${v}`;
@@ -116,7 +152,6 @@ function compare(op: string, actual: unknown, wanted: string): boolean {
     }
   }
 }
-const NEGATIVE = new Set(['NOT_EQUALS', 'DOES_NOT_CONTAIN']);
 
 /** Accounts by identity ID, then by source ID, for ACCOUNT criteria. */
 export type AccountIndex = Map<string, Map<string, Record<string, unknown>[]>>;
@@ -204,8 +239,9 @@ export async function getRole(t: Transport, id: string, sourceNames?: Map<string
     enabled: r['enabled'] as boolean | undefined,
     requestable: r['requestable'] as boolean | undefined,
     membershipType: membership?.type ?? undefined,
-    criteria: membership?.type === 'STANDARD' ? membership.criteria ?? null : null,
-    criteriaText: membership?.type === 'IDENTITY_LIST' ? 'A fixed list of identities' : describeCriteria(membership?.criteria, sourceNames),
+    criteria: membership?.type === 'STANDARD' ? normalizeCriteria(membership.criteria) : null,
+    criteriaText: membership?.type === 'IDENTITY_LIST' ? 'A fixed list of identities' : describeCriteria(normalizeCriteria(membership?.criteria), sourceNames),
+    rawCriteria: membership?.type === 'STANDARD' ? membership.criteria ?? null : null,
     accessProfiles: ref(r['accessProfiles']),
     entitlements: ref(r['entitlements']),
   };

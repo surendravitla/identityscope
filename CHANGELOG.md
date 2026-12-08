@@ -4,10 +4,10 @@ IdentityScope is read-only: no version can create, change or delete anything in 
 
 ## 0.30.0
 
-Four new pages, a 50th report, a signed way to run on Windows, a tour of the demo tenant, and
+Five new pages, a 50th report, a signed way to run on Windows, a tour of the demo tenant, and
 twelve improvements from the first weeks of use on real tenants. Still read-only. The new pages add
 three read calls to the allow-list, and the Event triggers tab needs one more read scope (see the
-README). The four new pages and the new report have run on the demo tenant and in the tests, not
+README). The five new pages and the new report have run on the demo tenant and in the tests, not
 yet against a real tenant.
 
 - **Last sign-in for service accounts found by name.** On a tenant without Machine Identity
@@ -44,6 +44,22 @@ yet against a real tenant.
 - **Adding a tenant no longer needs a customer name.** Left empty, the tenant's own name from its
   address is used.
 
+- **Uncorrelated account diagnosis** (Warnings > Accounts), asked for by a user. For one source:
+  each uncorrelated account, the value ISC tried to match on, and the reason it found nobody
+  (nothing to match on, no identity has the value, close but not equal, more than one identity,
+  matches now). It reads the source's correlation settings, which were already on the allow-list,
+  so there is no new call. It cannot run a correlation rule written in code. Not yet run against a
+  real tenant.
+- **Member counts are links.** In the two member count reports a click on a count opens the
+  identities behind it, with a download.
+- **Clearer downloads behind numbers.** The accounts-per-source report now says that every number
+  opens a list with its own download, and those lists label their download with the number of rows.
+- **Reports page: Hide list / Show list.** The list of reports can be hidden so an open report uses
+  the full width. The choice is kept in the browser.
+- **Role change preview.** The current criteria now show their values on tenants where ISC returns
+  the value under a name other than `stringValue`; a condition without a value says "(no value)",
+  and "As ISC returned it" shows the criteria unchanged. The builder joins conditions with AND and
+  OR, shown between the conditions, in place of "all" and "any".
 - **Report 50: Roles and access profiles nobody holds.** Roles and access profiles that no identity
   holds, with owner, state, how they are assigned and what is in them; pick sources to add the
   entitlements nobody holds. One search per item, no new call or scope. A report option can now

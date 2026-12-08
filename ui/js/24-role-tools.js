@@ -125,10 +125,14 @@
       el('button', { className: 'btn icon ghost', title: 'Remove', onclick: onRemove }, icon('x')));
   }
   function opSelect(node) {
-    var s = el('select', { className: 'input', style: 'width:auto;display:inline-block', 'aria-label': 'All or any' }, el('option', { value: 'AND', text: 'all' }), el('option', { value: 'OR', text: 'any' }));
+    var s = el('select', { className: 'input', style: 'width:auto;display:inline-block;font-weight:600', 'aria-label': 'AND or OR', title: 'AND: every condition must be true. OR: one true condition is enough.' }, el('option', { value: 'AND', text: 'AND' }), el('option', { value: 'OR', text: 'OR' }));
     s.value = node.operation;
-    s.addEventListener('change', function () { node.operation = s.value; });
+    s.addEventListener('change', function () { node.operation = s.value; renderRoles(); });
     return s;
+  }
+  // The word between two conditions, so the list reads the way ISC shows it.
+  function critJoin(op) {
+    return el('div', { className: 'crit-join', text: op });
   }
   function renderImpact(w) {
     var im = state.imp;
@@ -141,18 +145,22 @@
           if (!v) { im.criteria = normalizeCriteria(null); renderRoles(); return; }
           api('/api/roles/' + v).then(function (r) { im.loaded = r; im.criteria = normalizeCriteria(r.criteria); renderRoles(); }).catch(function (e) { im.error = errorText(e); renderRoles(); });
         } })),
-      im.loaded ? el('div', { className: 'field' }, el('span', { className: 'lbl', text: 'Current criteria' }), el('div', { className: 'crit', style: 'font:12.5px/1.5 ui-monospace,Consolas,monospace;background:var(--sunken);border-radius:8px;padding:9px 11px', text: im.loaded.criteriaText })) : el('div')));
+      im.loaded ? el('div', { className: 'field' }, el('span', { className: 'lbl', text: 'Current criteria' }), el('div', { className: 'crit', style: 'font:12.5px/1.5 ui-monospace,Consolas,monospace;background:var(--sunken);border-radius:8px;padding:9px 11px', text: im.loaded.criteriaText }),
+        im.loaded.rawCriteria ? el('div', { className: 'bar', style: 'margin-top:6px;gap:10px' },
+          el('button', { className: 'btn sm ghost', onclick: function () { modal('The criteria as ISC returned them', JSON.stringify(im.loaded.rawCriteria, null, 2)); } }, icon('code'), 'As ISC returned it'),
+          /\(no value\)/.test(im.loaded.criteriaText) ? el('span', { className: 'muted small', text: '"(no value)" means ISC returned no value for that condition.' }) : null) : null) : el('div')));
     if (im.loaded && im.loaded.membershipType === 'IDENTITY_LIST') card.appendChild(note('This role is given to a fixed list of identities today. You can still try criteria to see who they would cover.'));
     w.appendChild(card);
 
     var ed = el('section', { className: 'card' }, el('div', { className: 'card-h' }, el('h3', { text: 'New criteria' }), el('span', { className: 'muted small', text: 'compared without case, like ISC' })));
     var root = im.criteria;
-    ed.appendChild(el('div', { className: 'joiner' }, 'Give the role to identities who match', opSelect(root), 'of:'));
+    ed.appendChild(el('div', { className: 'joiner' }, 'Give the role to identities who meet the conditions below, joined with', opSelect(root), el('span', { className: 'muted small', text: root.operation === 'AND' ? 'every condition must be true' : 'one true condition is enough' })));
     (root.children || []).forEach(function (ch, i) {
       var removeMe = function () { root.children.splice(i, 1); renderRoles(); };
+      if (i > 0) ed.appendChild(critJoin(root.operation));
       if (ch.operation === 'AND' || ch.operation === 'OR') {
-        var g = el('div', { className: 'crit-group' }, el('div', { className: 'joiner', style: 'justify-content:space-between' }, el('span', {}, 'A group matching ', opSelect(ch), ' of:'), el('button', { className: 'btn icon ghost', title: 'Remove group', onclick: removeMe }, icon('x'))));
-        (ch.children || []).forEach(function (leaf, j) { g.appendChild(critRow(leaf, function () { ch.children.splice(j, 1); if (!ch.children.length) root.children.splice(i, 1); renderRoles(); })); });
+        var g = el('div', { className: 'crit-group' }, el('div', { className: 'joiner', style: 'justify-content:space-between' }, el('span', {}, 'A group of conditions joined with ', opSelect(ch)), el('button', { className: 'btn icon ghost', title: 'Remove group', onclick: removeMe }, icon('x'))));
+        (ch.children || []).forEach(function (leaf, j) { if (j > 0) g.appendChild(critJoin(ch.operation)); g.appendChild(critRow(leaf, function () { ch.children.splice(j, 1); if (!ch.children.length) root.children.splice(i, 1); renderRoles(); })); });
         g.appendChild(el('button', { className: 'btn sm', onclick: function () { ch.children.push(newLeaf()); renderRoles(); } }, icon('plus'), 'Condition in this group'));
         ed.appendChild(g);
       } else ed.appendChild(critRow(ch, removeMe));

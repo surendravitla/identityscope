@@ -33,7 +33,7 @@
   var SEC_ICON = { health: 'pulse', investigate: 'search', reports: 'file', audit: 'cert', model: 'layers', ready: 'tick', developer: 'code', tenant: 'db' };
   var XPAGES = {};
   // Pages reached from a link, not listed in the panel on the left: page -> the section they belong to.
-  var UNLISTED = { acctlist: 'reports' };
+  var UNLISTED = { acctlist: 'reports', members: 'reports' };
   function sectionOf(page) {
     for (var i = 0; i < SECTIONS.length; i++) for (var j = 0; j < SECTIONS[i][3].length; j++) if (SECTIONS[i][3][j][0] === page) return SECTIONS[i];
     for (var k = 0; k < SECTIONS.length; k++) if (SECTIONS[k][0] === UNLISTED[page]) return SECTIONS[k];

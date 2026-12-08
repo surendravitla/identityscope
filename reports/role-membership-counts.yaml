@@ -2,7 +2,8 @@ id: role-membership-counts
 name: Number of members per role
 description: >-
   How many identities hold each role. Roles nobody holds do not appear here; compare with the full
-  role list to find them.
+  role list to find them. On screen, click a number to open the identities behind it; that list has
+  its own Excel and CSV download.
 category: Access model
 tags: [roles, overview]
 from:

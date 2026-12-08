@@ -37,6 +37,7 @@ const AT = {
   'wn-pwfail': ['Warnings > Provisioning > Password failures', 'Find failed password changes', '“ann · Password Change Failed · Salesforce · password does not meet policy”.'],
   'wn-ending': ['Warnings > Requests and reviews > Access ending', 'Find access ending', 'Access with a remove date in the next 30 days, per identity and item.'],
   'wn-stuck': ['Warnings > Requests and reviews > Waiting on leavers', 'Find stuck work', 'Approvals and reviews assigned to identities who have left.'],
+  'wn-corr': ['Warnings > Accounts > Uncorrelated account diagnosis', 'Diagnose accounts', '“ALICE.NG · Email = Alice@Example.com · close, but not equal · Alice Ng · the difference is upper and lower case”.'],
   'wn-tasks': ['Warnings > Requests and reviews > Manual tasks', 'Read tasks', '“Create account on HR Extract · for Eve Ward · waiting on Alice Ng · open 41 days”.'],
   'wn-groupappr': ['Warnings > Requests and reviews > Group approvals', 'Check group approvers', '“VPN for Eve · waiting 9 days on Ops · 0 of 2 members active: nobody can approve”.'],
   'wn-reminders': ['Warnings > Requests and reviews > Review deadlines', 'Find deadlines', 'Certifications due in the next days with decisions still open, per reviewer.'],
@@ -120,7 +121,7 @@ const ORDER = [
   ['Instant check and All tenants', ['checks', 'partner']],
   ['Investigate', ['lookup-person', 'x-identity', 'lookup-source', 'ownership', 'wn-stuckreq', 'trail', 'chain', 'x-amap', 'x-nonhuman', 'wn-svc']],
   ['Warnings: joiners, movers, leavers', ['wn-upcoming', 'wn-joiners', 'movers', 'wn-leavers', 'wn-mgrleft', 'wn-people', 'wn-expiry']],
-  ['Warnings: accounts', ['wn-outside', 'wn-syncdrift', 'wn-multi', 'wn-admins']],
+  ['Warnings: accounts', ['wn-outside', 'wn-corr', 'wn-syncdrift', 'wn-multi', 'wn-admins']],
   ['Warnings: provisioning', ['wn-massch', 'wn-loops', 'wn-aggsafe', 'wn-pwfail']],
   ['Warnings: requests and reviews', ['wn-ending', 'wn-stuck', 'wn-groupappr', 'wn-tasks', 'wn-reminders', 'wn-revokes']],
   ['Warnings: threat signals', ['wn-risk', 'wn-privgain', 'wn-outacct', 'wn-signins', 'wn-selfappr', 'wn-spikes']],
@@ -152,6 +153,7 @@ const PICTURES = {
   'Developer toolkit': [['workflow-run', 'A real workflow run, step by step']],
   Tenant: [['governance-groups', 'Governance groups: where each one is used'], ['event-triggers', 'Event triggers: deliveries per day and the errors ISC recorded']],
   'Warnings: requests and reviews': [['manual-tasks', 'Open manual tasks']],
+  'Warnings: accounts': [['account-diagnosis', 'Uncorrelated account diagnosis']],
   'Access Model': [['access-profiles', 'What is in every access profile']],
 };
 

@@ -4,10 +4,44 @@
   function openAccounts(sourceId, sourceName, which, label) {
     var A = X.acct;
     leaving('Number of accounts per source');
-    A.sourceName = sourceName; A.label = label; A.data = null; A.q = '';
+    A.sourceName = sourceName; A.sourceId = sourceId; A.uncorrelated = which.uncorrelated === true; A.label = label; A.data = null; A.q = '';
     showPage('acctlist');
     xRun(A, '/api/x/accounts/run', { sourceId: sourceId, uncorrelated: which.uncorrelated, disabled: which.disabled });
   }
+  // ---------- The identities behind a number of the member count reports ----------
+  state.x.members = {};
+  function openMembers(kind, name, source) {
+    var M = X.members;
+    leaving(kind === 'ROLE' ? 'Number of members per role' : 'Number of members per access profile');
+    M.kind = kind; M.name = name; M.data = null; M.q = '';
+    showPage('members');
+    xRun(M, '/api/x/members/run', { kind: kind, name: name, source: source || '' });
+  }
+  XPAGES.members = function (w) {
+    var M = X.members;
+    xHead(w, 'people', M.name ? 'Members of ' + M.name : 'Members of a role or access profile', 'The identities behind a number in the member count reports, with a download. Read from ISC now.');
+    if (!M.name) { w.appendChild(el('div', { className: 'empty', text: 'Run the report "Number of members per role" and click a number in it.' })); return; }
+    if (xWait(w, M)) return;
+    var d = M.data;
+    w.appendChild(xStats([[d.total, d.total === 1 ? 'identity holds this ' + d.kind.toLowerCase() : 'identities hold this ' + d.kind.toLowerCase()]]));
+    var f = el('input', { className: 'input', placeholder: 'Filter by name, email, state or department', value: M.q || '', style: 'max-width:320px' });
+    var box = el('div');
+    var draw = function () {
+      var q = (M.q || '').toLowerCase();
+      var rows = d.rows.filter(function (r) { return !q || [r.identity, r.username, r.email, r.state, r.department, r.manager].join(' ').toLowerCase().indexOf(q) >= 0; });
+      box.textContent = '';
+      box.appendChild(rows.length ? simpleTable(['Identity', 'Username', 'Email', 'Lifecycle state', 'Department', 'Manager'], rows.slice(0, 500).map(function (r) {
+        return [el('b', { text: r.identity }), r.username || null, r.email || null, r.state || null, r.department || null, r.manager || null];
+      }), 'Members') : el('p', { className: 'muted', style: 'padding:14px', text: 'Nothing matches.' }));
+      if (rows.length > 500) box.appendChild(el('p', { className: 'muted small', text: 'The first 500 of ' + fmtNum(rows.length) + ' are shown; the download has all.' }));
+    };
+    f.addEventListener('input', function () { M.q = f.value; draw(); });
+    w.appendChild(el('section', { className: 'card' }, el('div', { className: 'bar', style: 'gap:10px' }, f, el('span', { style: 'flex:1' }), el('b', { className: 'small', text: 'Download this list (' + fmtNum(d.total) + (d.total === 1 ? ' identity):' : ' identities):') }), downloads(M.job))));
+    w.appendChild(el('section', { className: 'card', style: 'padding:0;overflow:auto' }, box));
+    draw();
+    if (d.more) w.appendChild(note(fmtNum(d.more) + ' more are in the download only.'));
+    xNotes(w, d);
+  };
   XPAGES.acctlist = function (w) {
     var A = X.acct;
     xHead(w, 'people', A.sourceName ? A.sourceName + ': ' + A.label : 'Accounts of a source', 'The accounts behind a number in the report "Number of accounts per source". Read from ISC now, so it can differ slightly from a report that ran earlier.');
@@ -15,6 +49,8 @@
     if (xWait(w, A)) return;
     var d = A.data;
     w.appendChild(xStats([[d.rows.length + (d.more || 0), d.what], [d.read, 'accounts read on the source']]));
+    if (A.uncorrelated && d.rows.length) w.appendChild(el('div', { className: 'bar', style: 'margin-bottom:12px;gap:10px' }, el('span', { className: 'small', text: 'Want to know why these accounts are not linked to an identity?' }),
+      el('button', { className: 'btn sm', onclick: function () { var H = ptState().corr; H.sourceIds = [A.sourceId]; H.data = null; H.error = null; wnState().tab = 'corr'; leaving(A.sourceName + ': ' + A.label); showPage('warnings'); } }, icon('search'), 'Diagnose these accounts')));
     var f = el('input', { className: 'input', placeholder: 'Filter by account or identity', value: A.q || '', style: 'max-width:300px' });
     var box = el('div');
     var draw = function () {
@@ -27,7 +63,7 @@
       if (rows.length > 500) box.appendChild(el('p', { className: 'muted small', text: 'The first 500 of ' + fmtNum(rows.length) + ' are shown; the download has all.' }));
     };
     f.addEventListener('input', function () { A.q = f.value; draw(); });
-    w.appendChild(el('section', { className: 'card' }, el('div', { className: 'bar', style: 'gap:10px' }, f, el('span', { style: 'flex:1' }), downloads(A.job))));
+    w.appendChild(el('section', { className: 'card' }, el('div', { className: 'bar', style: 'gap:10px' }, f, el('span', { style: 'flex:1' }), el('b', { className: 'small', text: 'Download this list (' + fmtNum(d.rows.length + (d.more || 0)) + (d.rows.length + (d.more || 0) === 1 ? ' account):' : ' accounts):') }), downloads(A.job))));
     w.appendChild(el('section', { className: 'card', style: 'padding:0;overflow:auto' }, box));
     draw();
     if (d.more) w.appendChild(note(fmtNum(d.more) + ' more are in the download only.'));

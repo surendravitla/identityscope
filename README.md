@@ -540,6 +540,15 @@ this computer or only reads ISC: nothing is created, changed, tested or started 
   holds today, with owner, state, how they are assigned and what is in them. Pick sources to also
   list the entitlements of those sources that nobody holds. ISC has no query for this, so each item
   is counted with one search.
+- **Uncorrelated account diagnosis** (Health > Warnings > Accounts): for one source, every account
+  ISC could not link to an identity, with the value it tried to match on and one reason: nothing to
+  match on, no identity has the value, close but not equal (upper and lower case, spaces at the
+  ends, leading zeros), more than one identity, or matches now. The box at the top shows how the
+  source matches, read from its correlation settings in ISC. A correlation rule written in code
+  cannot be run here; the page says when a source has one. The list of uncorrelated accounts
+  behind a number of the accounts-per-source report has a button that opens it for that source.
+- **Member counts open the members.** In "Number of members per role" and "Number of members per
+  access profile", a click on a count opens the identities behind it, with its own download.
 - **What is in every access profile** (Access Model): one row per access profile and entitlement,
   with the source, the owner and how many identities hold the profile. A second view lists the
   entitlements that sit in more than one access profile; empty access profiles and ones nobody

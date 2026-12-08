@@ -165,10 +165,15 @@
       state.splitView = state.splitView || 'now';
       card.appendChild(el('div', { className: 'bar', style: 'margin-top:12px' }, el('div', { className: 'sgs' }, [['now', 'This run'], ['time', 'Over time']].map(function (k) {
         return el('button', { className: 'sg' + (state.splitView === k[0] ? ' on' : ''), onclick: function () { state.splitView = k[0]; if (k[0] === 'time' && state.trend) state.trend.loaded = false; renderResult(); } }, k[1]);
-      })), state.splitView === 'now' ? el('span', { className: 'muted small', text: 'Click a number in the table to see the accounts behind it.' }) : null));
+      })), state.splitView === 'now' ? el('span', { className: 'small' }, el('b', { text: 'Click any number in the table' }), ' to open the accounts behind it. That list has its own Excel and CSV download.') : null));
       if (state.splitView === 'time') { card.appendChild(sourceTrend(state, renderResult)); return; }
       card.appendChild(chart);
     }
+    // Member counts per role or access profile: the number opens the identities behind it.
+    var labels = r.columns.map(function (c) { return c.label; });
+    var memberCol = labels.indexOf('Members');
+    var memberKind = memberCol < 0 ? null : labels[0] === 'Role' ? 'ROLE' : labels[0] === 'Access profile' ? 'ACCESS_PROFILE' : null;
+    if (memberKind) card.appendChild(el('div', { className: 'small', style: 'margin-top:12px' }, el('b', { text: 'Click any number in the table' }), ' to open the identities behind it. That list has its own Excel and CSV download.'));
     var tableBox = el('div', { className: 'table-wrap' });
     card.appendChild(tableBox);
     // Which accounts stand behind each number of the accounts-per-source report.
@@ -197,6 +202,7 @@
           return el('tr', {}, row.map(function (v, ci) {
             var behind = chart && typeof v === 'number' && v > 0 ? BEHIND[r.columns[ci].label] : null;
             if (behind && srcIdCol >= 0) return el('td', { className: 'num' }, el('button', { className: 'btn link', style: 'padding:0', title: 'Show these accounts', text: fmtNum(v), onclick: function () { openAccounts(String(row[srcIdCol]), String(row[srcNameCol]), behind, r.columns[ci].label.toLowerCase() + (r.columns[ci].label === 'Accounts' ? '' : ' accounts')); } }));
+            if (memberKind && ci === memberCol && typeof v === 'number' && v > 0) return el('td', { className: 'num' }, el('button', { className: 'btn link', style: 'padding:0', title: 'Show these identities', text: fmtNum(v), onclick: function () { openMembers(memberKind, String(row[0]), memberKind === 'ACCESS_PROFILE' ? String(row[labels.indexOf('Source')] || '') : ''); } }));
             if (typeof v === 'boolean') return el('td', {}, el('span', { className: v ? 'yes' : 'no', text: v ? 'Yes' : 'No' }));
             return el('td', { className: typeof v === 'number' ? 'num' : v === null || v === '' ? 'empty-cell' : '', text: v === null || v === '' ? '—' : cellText(v) });
           }));

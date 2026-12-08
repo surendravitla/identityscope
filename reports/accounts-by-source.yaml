@@ -5,7 +5,8 @@ description: >-
   not, how many are active or disabled, and how many of the unlinked ones are still active. Totals
   and uncorrelated come from ISC's own counts. Active and disabled do too where ISC gives them;
   otherwise the accounts of that source are read, which takes longer on large sources. Pick one or
-  more sources to count only those.
+  more sources to count only those. On screen, click any number to open the accounts behind it;
+  that list has its own Excel and CSV download.
 category: Hygiene
 tags: [orphan, inventory, data-quality]
 params:

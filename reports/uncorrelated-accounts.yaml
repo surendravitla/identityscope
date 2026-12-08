@@ -3,7 +3,8 @@ name: Uncorrelated accounts (not linked to an identity)
 description: >-
   Accounts that ISC could not correlate to an identity. They are not covered by certifications
   or leaver processing until someone links or removes them. Pick one or more sources to read only
-  those (much faster on large tenants).
+  those (much faster on large tenants). For the reason an account did not link, open Warnings >
+  Accounts > Uncorrelated account diagnosis.
 category: Hygiene
 tags: [audit, orphan]
 params:
