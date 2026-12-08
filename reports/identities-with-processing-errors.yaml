@@ -5,9 +5,19 @@ description: >-
   attributes, roles and access may be out of date until the cause is fixed.
 category: Identities
 tags: [operations, data quality]
+params:
+  states:
+    type: list
+    pick: lifecycleStates
+    description: Lifecycle states (leave empty for all)
 from:
   dataset: identities
-where: { field: identity.processingState, op: exists }
+  query:
+    - "attributes.cloudLifecycleState:${states|or}"
+where:
+  all:
+    - { field: identity.processingState, op: exists }
+    - { field: identity.attributes.cloudLifecycleState, op: in, value: "${states}" }
 columns:
   - { field: identity.displayName, label: Identity }
   - { field: identity.name, label: Username }

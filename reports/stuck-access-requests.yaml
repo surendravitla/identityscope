@@ -10,12 +10,20 @@ params:
     type: number
     description: Only requests older than this many days
     default: 3
+  requestedFor:
+    type: string
+    description: Requested for (a name or part of one; leave empty for everyone)
+  access:
+    type: string
+    description: Access requested (a name or part of one; leave empty for all)
 from:
   dataset: accessRequests
 where:
   all:
     - { field: request.state, op: in, value: [EXECUTING, PROVISIONING_VERIFICATION_PENDING] }
     - { field: request.created, op: olderThanDays, value: "${olderThanDays}" }
+    - { field: request.requestedFor.name, op: contains, value: "${requestedFor}" }
+    - { field: request.name, op: contains, value: "${access}" }
 columns:
   - { field: request.requestedFor.name, label: Requested for }
   - { field: request.requester.name, label: Requested by }

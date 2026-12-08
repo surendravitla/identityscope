@@ -10,6 +10,11 @@ params:
     type: number
     description: In the last how many days
     default: 7
+  sources:
+    type: list
+    pick: sources
+    pickValue: name
+    description: Sources (leave empty for all)
 from:
   dataset: events
   query: "operation:AGGREGATE AND created:>=${daysAgo:days}"
@@ -17,6 +22,7 @@ where:
   all:
     - { field: event.created, op: newerThanDays, value: "${days}" }
     - { field: event.technicalName, op: contains, value: _AGGREGATE_ }
+    - { field: event.attributes.sourceName, op: in, value: "${sources}" }
 group:
   by: [event.attributes.sourceName, event.name, event.status]
   countLabel: Times

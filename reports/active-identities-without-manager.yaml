@@ -5,12 +5,20 @@ description: >-
   to go to for them.
 category: Hygiene
 tags: [governance, data-quality]
+params:
+  states:
+    type: list
+    pick: lifecycleStates
+    description: Lifecycle states (leave empty for all)
 from:
   dataset: identities
+  query:
+    - "attributes.cloudLifecycleState:${states|or}"
 where:
   all:
     - { field: identity.inactive, op: isFalse }
     - { field: identity.manager, op: missing }
+    - { field: identity.attributes.cloudLifecycleState, op: in, value: "${states}" }
 columns:
   - { field: identity.displayName, label: Identity }
   - { field: identity.name, label: Username }

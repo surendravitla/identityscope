@@ -3,9 +3,19 @@ name: Identities with the most access
 description: The 100 identities with the most access items, a starting point for least-privilege clean-up.
 category: Identities
 tags: [least-privilege, review]
+params:
+  states:
+    type: list
+    pick: lifecycleStates
+    description: Lifecycle states (leave empty for all)
 from:
   dataset: identities
-where: { field: identity.inactive, op: isFalse }
+  query:
+    - "attributes.cloudLifecycleState:${states|or}"
+where:
+  all:
+    - { field: identity.inactive, op: isFalse }
+    - { field: identity.attributes.cloudLifecycleState, op: in, value: "${states}" }
 columns:
   - { field: identity.displayName, label: Identity }
   - { field: identity.email, label: Email }

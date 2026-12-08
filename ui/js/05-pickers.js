@@ -135,7 +135,7 @@
   }
   /** The input for one report parameter. */
   function paramInput(p, value, onChange, suggestions) {
-    if (p.pick) return picker({ options: loadPick(p.pick), allowCustom: p.pick === 'lifecycleStates', multiple: p.type === 'list', value: value, onChange: onChange, placeholder: p.placeholder || (p.type === 'list' ? (p.required ? 'Pick one or more' : 'All (pick to narrow)') : 'Choose...') });
+    if (p.pick) return picker({ valueKey: p.pickValue === 'name' ? 'label' : undefined, options: loadPick(p.pick), allowCustom: p.pick === 'lifecycleStates', multiple: p.type === 'list', value: value, onChange: onChange, placeholder: p.placeholder || (p.type === 'list' ? (p.required ? 'Pick one or more' : 'All (pick to narrow)') : 'Choose...') });
     if (p.options) {
       if (p.type === 'list') return picker({ options: p.options.map(function (o) { return { value: o, label: o }; }), multiple: true, value: value, onChange: onChange });
       var s = el('select', { className: 'input' }, el('option', { value: '', text: p.required ? 'Choose...' : '(any)' }), p.options.map(function (o) { return el('option', { value: o, text: o }); }));

@@ -5,12 +5,21 @@ description: >-
   campaign owners before the deadline. Needs a certification admin's token.
 category: Certifications
 tags: [certification, reminder]
+params:
+  campaign:
+    type: string
+    description: Campaign (a name or part of one; leave empty for all)
+  reviewer:
+    type: string
+    description: Reviewer (a name or part of one; leave empty for all)
 from:
   dataset: certificationItems
 where:
   all:
     - { field: item.completed, op: isFalse }
     - { field: item.campaign.status, op: eq, value: ACTIVE }
+    - { field: item.campaign.name, op: contains, value: "${campaign}" }
+    - { field: item.certification.reviewer.name, op: contains, value: "${reviewer}" }
 group:
   by: [item.campaign.name, item.certification.reviewer.name, item.certification.due]
   countLabel: Open decisions

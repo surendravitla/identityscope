@@ -5,12 +5,21 @@ description: >-
   reports to whom. Filter by manager on the screen, or use Count by Manager for team sizes.
 category: Identities
 tags: [manager, organisation]
+params:
+  manager:
+    type: string
+    description: Manager (username or display name; leave empty for all)
 from:
   dataset: identities
+  query:
+    - "manager.name:${manager|q} OR manager.displayName:${manager|q}"
 where:
   all:
     - { field: identity.inactive, op: isFalse }
     - { field: identity.manager, op: exists }
+    - any:
+        - { field: identity.manager.name, op: eq, value: "${manager}" }
+        - { field: identity.manager.displayName, op: eq, value: "${manager}" }
 columns:
   - { field: identity.manager.displayName, label: Manager }
   - { field: identity.manager.name, label: Manager username }

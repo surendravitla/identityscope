@@ -627,9 +627,10 @@ export async function* fetchDataset(spec: SourceSpec, ctx: FetchContext): AsyncG
   if (name === 'unusedAccess') {
     const q = asText(spec.filter) ?? '';
     const what = (/what\)?\s*eq\s*\(?"?(roles and access profiles|roles|access profiles)/i.exec(q)?.[1]?.toLowerCase() ?? 'roles and access profiles') as UnusedWhat;
-    const inSources = /source\s+in\s*\(([^)]*)\)/i.exec(q)?.[1] ?? '';
+    const inSources = /(?<![a-z])source\s+in\s*\(([^)]*)\)/i.exec(q)?.[1] ?? '';
+    const profileSources = [...(/profilesource\s+in\s*\(([^)]*)\)/i.exec(q)?.[1] ?? '').matchAll(/[A-Za-z0-9-]{2,64}/g)].map((m) => m[0]);
     const ids = [...inSources.matchAll(/[A-Za-z0-9-]{2,64}/g)].map((m) => m[0]);
-    const r = await unusedAccess(ctx.transport, { what, entitlementSourceIds: ids, onWarning: ctx.onWarning });
+    const r = await unusedAccess(ctx.transport, { what, entitlementSourceIds: ids, accessProfileSourceIds: profileSources, onWarning: ctx.onWarning });
     for (const row of r.rows) {
       count++;
       tick();

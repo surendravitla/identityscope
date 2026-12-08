@@ -38,7 +38,7 @@ async function holders(t: Transport, id: string): Promise<number | null> {
 
 export async function unusedAccess(
   t: Transport,
-  o: { what?: UnusedWhat; entitlementSourceIds?: string[]; max?: number; maxEntitlements?: number; onProgress?: (m: string) => void; onWarning?: (m: string) => void } = {},
+  o: { what?: UnusedWhat; entitlementSourceIds?: string[]; accessProfileSourceIds?: string[]; max?: number; maxEntitlements?: number; onProgress?: (m: string) => void; onWarning?: (m: string) => void } = {},
 ): Promise<UnusedAccessResult> {
   const notes: string[] = [];
   const say = (m: string) => {
@@ -77,7 +77,9 @@ export async function unusedAccess(
   if (what !== 'roles') {
     o.onProgress?.('Reading access profiles...');
     try {
+      const only = new Set(o.accessProfileSourceIds ?? []);
       for await (const a of pageList(t, '/access-profiles/v1', {}, { max })) {
+        if (only.size && !only.has(String(obj(a['source'])['id'] ?? ''))) continue;
         const ents = arr(a['entitlements']).length;
         items.push({
           id: String(a['id']),

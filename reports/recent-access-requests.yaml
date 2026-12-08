@@ -8,9 +8,19 @@ params:
     type: number
     description: Submitted in the last how many days
     default: 7
+  requestedFor:
+    type: string
+    description: Requested for (a name or part of one; leave empty for everyone)
+  access:
+    type: string
+    description: Access requested (a name or part of one; leave empty for all)
 from:
   dataset: accessRequests
-where: { field: request.created, op: newerThanDays, value: "${days}" }
+where:
+  all:
+    - { field: request.created, op: newerThanDays, value: "${days}" }
+    - { field: request.requestedFor.name, op: contains, value: "${requestedFor}" }
+    - { field: request.name, op: contains, value: "${access}" }
 columns:
   - { field: request.created, label: Submitted, format: date }
   - { field: request.requestedFor.name, label: Requested for }

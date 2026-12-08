@@ -13,6 +13,10 @@ params:
     description: What to check
     default: roles and access profiles
     options: [roles and access profiles, roles, access profiles]
+  accessProfileSources:
+    type: list
+    pick: sources
+    description: Only access profiles of these sources (leave empty for all)
   entitlementSources:
     type: list
     pick: sources
@@ -23,6 +27,7 @@ from:
   filter:
     - "what eq ${what}"
     - "source in ${entitlementSources|list}"
+    - "profilesource in ${accessProfileSources|list}"
 columns:
   - { field: item.kind, label: Kind }
   - { field: item.name, label: Name }

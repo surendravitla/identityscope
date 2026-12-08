@@ -6,11 +6,19 @@ description: >-
   HR data problem.
 category: Identities
 tags: [data quality, mapping]
+params:
+  states:
+    type: list
+    pick: lifecycleStates
+    description: Lifecycle states (leave empty for all)
 from:
   dataset: identities
+  query:
+    - "attributes.cloudLifecycleState:${states|or}"
 where:
   all:
     - { field: identity.inactive, op: isFalse }
+    - { field: identity.attributes.cloudLifecycleState, op: in, value: "${states}" }
     - any:
         - { field: identity.email, op: missing }
         - { field: identity.manager, op: missing }

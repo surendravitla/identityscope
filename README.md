@@ -547,6 +547,8 @@ this computer or only reads ISC: nothing is created, changed, tested or started 
   source matches, read from its correlation settings in ISC. A correlation rule written in code
   cannot be run here; the page says when a source has one. The list of uncorrelated accounts
   behind a number of the accounts-per-source report has a button that opens it for that source.
+- **Options on most reports.** 45 of the 50 reports can be narrowed: by source, role, access
+  profile, lifecycle state, manager, days, or part of a name. An option left empty means all.
 - **Member counts open the members.** In "Number of members per role" and "Number of members per
   access profile", a click on a count opens the identities behind it, with its own download.
 - **What is in every access profile** (Access Model): one row per access profile and entitlement,

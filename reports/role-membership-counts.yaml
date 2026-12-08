@@ -6,12 +6,22 @@ description: >-
   its own Excel and CSV download.
 category: Access model
 tags: [roles, overview]
+params:
+  roles:
+    type: list
+    pick: roles
+    description: Roles (leave empty for all)
 from:
   dataset: identities
+  query:
+    - "@access(id:${roles|or})"
 expand:
   path: identity.access
   as: access
-  where: { field: access.type, op: eq, value: ROLE }
+  where:
+    all:
+      - { field: access.type, op: eq, value: ROLE }
+      - { field: access.id, op: in, value: "${roles}" }
 group:
   by: [access.displayName]
   countLabel: Members

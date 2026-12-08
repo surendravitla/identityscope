@@ -3,12 +3,28 @@ name: Number of members per access profile
 description: How many identities hold each access profile, by source. Access profiles nobody holds do not appear here. On screen, click a number to open the identities behind it; that list has its own download.
 category: Access model
 tags: [overview]
+params:
+  accessProfiles:
+    type: list
+    pick: accessProfiles
+    description: Access profiles (leave empty for all)
+  sources:
+    type: list
+    pick: sources
+    description: Sources (leave empty for all)
 from:
   dataset: identities
+  query:
+    - "@access(id:${accessProfiles|or})"
+    - "@access(source.id:${sources|or})"
 expand:
   path: identity.access
   as: access
-  where: { field: access.type, op: eq, value: ACCESS_PROFILE }
+  where:
+    all:
+      - { field: access.type, op: eq, value: ACCESS_PROFILE }
+      - { field: access.id, op: in, value: "${accessProfiles}" }
+      - { field: access.source.id, op: in, value: "${sources}" }
 group:
   by: [access.displayName, access.source.name]
   countLabel: Members

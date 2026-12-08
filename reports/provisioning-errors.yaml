@@ -18,11 +18,17 @@ params:
     description: What to list
     default: not yet succeeded
     options: [not yet succeeded, everything]
+  sources:
+    type: list
+    pick: sources
+    pickValue: name
+    description: Sources (leave empty for all)
 from:
   dataset: provisioningRetries
   filter:
     - "created ge ${daysAgo:days}"
     - "show eq ${show}"
+where: { field: change.source, op: in, value: "${sources}" }
 columns:
   - { field: change.first, label: First failed, format: datetime }
   - { field: change.action, label: Action }

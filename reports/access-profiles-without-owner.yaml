@@ -3,9 +3,17 @@ name: Access profiles without an owner
 description: Access profiles with no owner, so approvals and reviews have nobody to go to.
 category: Access model
 tags: [ownership, governance]
+params:
+  sources:
+    type: list
+    pick: sources
+    description: Sources (leave empty for all)
 from:
   dataset: accessProfiles
-where: { field: accessProfile.owner, op: missing }
+where:
+  all:
+    - { field: accessProfile.owner, op: missing }
+    - { field: accessProfile.source.id, op: in, value: "${sources}" }
 columns:
   - { field: accessProfile.source.name, label: Source }
   - { field: accessProfile.name, label: Access profile }

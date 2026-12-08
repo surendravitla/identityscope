@@ -50,6 +50,16 @@ yet against a real tenant.
   matches now). It reads the source's correlation settings, which were already on the allow-list,
   so there is no new call. It cannot run a correlation rule written in code. Not yet run against a
   real tenant.
+- **More options on 17 reports,** so a large tenant does not have to be read whole. Roles on the
+  member count per role; access profiles and sources on the count per access profile; sources on
+  access profiles without an owner, on the access profiles of "nobody holds", on failed
+  aggregations, aggregation runs and provisioning errors; "requested for" and "access requested" on
+  the three access request reports; campaign and reviewer on open certification items; lifecycle
+  states on four identity reports; a manager on the two direct-report reports. Every option is
+  empty by default, which means all, so the reports behave as before until something is picked.
+  Where ISC's search can take the choice (roles, access profiles, sources of access, lifecycle
+  state, manager) less is read; the others are filtered after reading. A pick list can now keep
+  names in place of IDs (`pickValue: name`), for data that only carries the name.
 - **Member counts are links.** In the two member count reports a click on a count opens the
   identities behind it, with a download.
 - **Clearer downloads behind numbers.** The accounts-per-source report now says that every number

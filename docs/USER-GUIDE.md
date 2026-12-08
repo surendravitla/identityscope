@@ -1648,15 +1648,15 @@ NERM users who can still sign in although their ISC identity has left.
 
 | Report | What it lists | Options |
 |---|---|---|
-| Access profiles without an owner | Access profiles with no owner, so approvals and reviews have nobody to go to. | none |
+| Access profiles without an owner | Access profiles with no owner, so approvals and reviews have nobody to go to. | Sources (leave empty for all) |
 | Entitlements without an owner | Entitlements with no owner. Approvals and certifications that route to the entitlement owner have nobody to go to for these. | Sources (leave empty for all) |
 | Identities that hold an entitlement | Everyone holding an entitlement whose name contains the text you give, optionally only on some sources, and whether it was assigned directly or through a role or access profile. | Entitlement name contains; Sources (leave empty for all) |
 | Identities with privileged access | Everyone who holds privileged access, one row per privileged item. | Sources (leave empty for all) |
 | Members of a role | Everyone who holds the roles you pick, one row per identity and role. | Roles |
 | Members of an access profile | Everyone who holds the access profiles you pick, one row per identity and access profile. | Access profiles |
-| Number of members per access profile | How many identities hold each access profile, by source. Access profiles nobody holds do not appear here. On screen, click a number to open the identities behind it; that list has its own download. | none |
-| Number of members per role | How many identities hold each role. Roles nobody holds do not appear here; compare with the full role list to find them. On screen, click a number to open the identities behind it; that list has its own Excel and CSV download. | none |
-| Roles and access profiles nobody holds | Roles and access profiles that no identity holds today: clean-up candidates, or criteria that match nobody. Pick sources to also list the entitlements of those sources that nobody holds. ISC has no query for this, so every role, access profile and entitlement is counted with one search; on a large tenant this takes a while. | What to check (default roles and access profiles); Also check the entitlements of these sources (leave empty for none) |
+| Number of members per access profile | How many identities hold each access profile, by source. Access profiles nobody holds do not appear here. On screen, click a number to open the identities behind it; that list has its own download. | Access profiles (leave empty for all); Sources (leave empty for all) |
+| Number of members per role | How many identities hold each role. Roles nobody holds do not appear here; compare with the full role list to find them. On screen, click a number to open the identities behind it; that list has its own Excel and CSV download. | Roles (leave empty for all) |
+| Roles and access profiles nobody holds | Roles and access profiles that no identity holds today: clean-up candidates, or criteria that match nobody. Pick sources to also list the entitlements of those sources that nobody holds. ISC has no query for this, so every role, access profile and entitlement is counted with one search; on a large tenant this takes a while. | What to check (default roles and access profiles); Only access profiles of these sources (leave empty for all); Also check the entitlements of these sources (leave empty for none) |
 | Roles without an owner | Roles with no owner, so role approvals and reviews have nobody to go to. | none |
 
 ### Application owners
@@ -1672,7 +1672,7 @@ NERM users who can still sign in although their ISC identity has left.
 |---|---|---|
 | Certification campaign progress | Open campaigns with their deadline and how many certifications are done. | Campaign statuses to include (default ACTIVE,STAGED) |
 | Certification decisions | Every decision in the selected campaigns: who reviewed what, the decision and the comment. ISC only returns certifications the credential may review, so run it with a certification admin's token. | Campaigns to include, as an API filter (default status eq "COMPLETED"); Only campaigns whose name contains this text (leave empty for all) |
-| Open certification items per reviewer | How many certification decisions each reviewer still has to make, per campaign. Send it to campaign owners before the deadline. Needs a certification admin's token. | none |
+| Open certification items per reviewer | How many certification decisions each reviewer still has to make, per campaign. Send it to campaign owners before the deadline. Needs a certification admin's token. | Campaign (a name or part of one; leave empty for all); Reviewer (a name or part of one; leave empty for all) |
 
 ### Configuration
 
@@ -1685,7 +1685,7 @@ NERM users who can still sign in although their ISC identity has left.
 | Report | What it lists | Options |
 |---|---|---|
 | Accounts with an old password | Accounts of active identities whose password was last set more than the given number of days ago, on the sources you pick. Only sources that report a password date can appear. | Password older than how many days (default 90); Sources (leave empty for all) |
-| Active identities without a manager | Active identities with no manager. Manager approvals and manager certifications have no one to go to for them. | none |
+| Active identities without a manager | Active identities with no manager. Manager approvals and manager certifications have no one to go to for them. | Lifecycle states (leave empty for all) |
 | All sources (ID, connector, owner, status) | Every source with its ID, connector, owner and health status. Use the IDs to narrow other reports. | none |
 | Disabled accounts of active identities | Accounts that are disabled although the identity is active. Often a missed re-hire, a leave of absence that ended, or a manual change in the application. | Sources (leave empty for all) |
 | Last logon of accounts on a source | Every account on the sources you pick with the date it last signed in, how many days ago that was, and the lifecycle state of its identity. The date comes from the account attribute lastLogonTimestamp, which Active Directory sources send when it is in the source's account schema; Active Directory itself only updates it about every two weeks, so read it as "around that date". Accounts without a date never signed in, or the source does not send the attribute. Pick lifecycle states (for example disabled or terminated) and a number of days to see who in those states signed in recently. | Sources (for example your Active Directory sources); Lifecycle states of the identity (leave empty for all); Only accounts that signed in within the last how many days (leave empty for all) |
@@ -1699,15 +1699,15 @@ NERM users who can still sign in although their ISC identity has left.
 | Report | What it lists | Options |
 |---|---|---|
 | Access of a manager's team | The access of everyone who reports to a manager, one row per identity and access item. Give the manager's username or display name. | Manager (username or display name) |
-| Active identities missing key attributes | Active identities with no email, manager, department or lifecycle state. These break notifications, approvals, role criteria and leaver processing, and usually point to a mapping or HR data problem. | none |
+| Active identities missing key attributes | Active identities with no email, manager, department or lifecycle state. These break notifications, approvals, role criteria and leaver processing, and usually point to a mapping or HR data problem. | Lifecycle states (leave empty for all) |
 | All access of an identity | All roles, access profiles and entitlements of the identities you name (username or email), with how each was granted. Useful for investigations and access reviews. | Usernames or emails |
 | Email addresses used by more than one identity | Email addresses shared by two or more identities: often duplicates created by a second authoritative source or a re-hire. Duplicates confuse correlation, notifications and reviews. | none |
-| Identities with processing errors | Identities that ISC could not process (refresh) cleanly, with the error it recorded. Their attributes, roles and access may be out of date until the cause is fixed. | none |
-| Identities with the most access | The 100 identities with the most access items, a starting point for least-privilege clean-up. | none |
+| Identities with processing errors | Identities that ISC could not process (refresh) cleanly, with the error it recorded. Their attributes, roles and access may be out of date until the cause is fixed. | Lifecycle states (leave empty for all) |
+| Identities with the most access | The 100 identities with the most access items, a starting point for least-privilege clean-up. | Lifecycle states (leave empty for all) |
 | Last logon of a manager's team | For everyone who reports to a manager: their accounts on the sources you pick, when each last signed in, and the identity's lifecycle state. A manager can see at a glance an account that signed in while its owner is on leave or has left. The date comes from the account attribute lastLogonTimestamp (Active Directory), accurate to about two weeks. Give the manager's username or display name. For a team of up to 60 only their accounts are read; for a larger team every account on the source is read, which takes longer. | Manager (username or display name); Sources (for example your Active Directory sources); Lifecycle states of the identity (leave empty for all); Only accounts that signed in within the last how many days (leave empty for all) |
-| Managers and the identities reporting to them | Every manager with the identities who report to them, one row per identity. No access, just who reports to whom. Filter by manager on the screen, or use Count by Manager for team sizes. | none |
+| Managers and the identities reporting to them | Every manager with the identities who report to them, one row per identity. No access, just who reports to whom. Filter by manager on the screen, or use Count by Manager for team sizes. | Manager (username or display name; leave empty for all) |
 | New identities (joiners) | Identities created in the last few days, with their manager and how many accounts they already have. | Created in the last how many days (default 30) |
-| Number of direct reports per manager | How many active identities report to each manager, largest teams first. Managers with very large teams are slow reviewers in manager certifications. | none |
+| Number of direct reports per manager | How many active identities report to each manager, largest teams first. Managers with very large teams are slow reviewers in manager certifications. | Manager (username or display name; leave empty for all) |
 | Number of identities per lifecycle state | How many identities are in each lifecycle state, per identity profile. A quick picture of joiners, movers and leavers, and of identities with no lifecycle state at all. | none |
 
 ### Lifecycle
@@ -1723,21 +1723,21 @@ NERM users who can still sign in although their ISC identity has left.
 
 | Report | What it lists | Options |
 |---|---|---|
-| Aggregation runs per source (passed and failed) | How many aggregations ran per source in the last days and how many passed or failed. Sources that are missing from the list did not aggregate at all in that time. | In the last how many days (default 7) |
+| Aggregation runs per source (passed and failed) | How many aggregations ran per source in the last days and how many passed or failed. Sources that are missing from the list did not aggregate at all in that time. | In the last how many days (default 7); Sources (leave empty for all) |
 | All audit events in the last days | Everything ISC recorded in the last few days. Use "Count by" to see the busiest event types, or narrow it to identities or event names. | In the last how many days (default 1); Only events about this identity or object (name, optional) |
-| Failed aggregations (daily) | Account and entitlement aggregations that failed in the last days, by source, with the details ISC recorded. A failed aggregation means ISC is working with old data for that source. | In the last how many days (default 1) |
+| Failed aggregations (daily) | Account and entitlement aggregations that failed in the last days, by source, with the details ISC recorded. A failed aggregation means ISC is working with old data for that source. | In the last how many days (default 1); Sources (leave empty for all) |
 | Failed audit events in the last days | Audit events that failed in the last few days (provisioning, access, source operations), with who or what they were about. A daily look at this catches stuck joiners and leavers early. | In the last how many days (default 1) |
 | Failed workflow runs (daily) | Runs of enabled workflows that failed in the last days, with the step that failed. A failed run is left out when a later run of the same workflow for the same identity (or the same input) completed; choose "everything" to list those too. "No later run" means nothing has retried it. ISC does not mark retries, so the match is IdentityScope's own. | In the last how many days (default 1); What to list (default not yet succeeded) |
-| Provisioning errors (daily) | Account changes ISC tried to make in the last days that ended with an error, one row per item (an attribute change, or the account itself), with the error text. A failure is left out when the same change for the same identity, source and item went through on a later try; choose "everything" to list those too. ISC does not mark retries, so the match is IdentityScope's own. Run it every morning or schedule it. | In the last how many days (default 1); What to list (default not yet succeeded) |
+| Provisioning errors (daily) | Account changes ISC tried to make in the last days that ended with an error, one row per item (an attribute change, or the account itself), with the error text. A failure is left out when the same change for the same identity, source and item went through on a later try; choose "everything" to list those too. ISC does not mark retries, so the match is IdentityScope's own. Run it every morning or schedule it. | In the last how many days (default 1); What to list (default not yet succeeded); Sources (leave empty for all) |
 | Provisioning errors grouped by cause | The provisioning errors of the last days collapsed into their causes: names, emails, IDs and numbers are removed from each message, so 200 errors about 200 identities show as the few problems behind them. Fix the top line first. | In the last how many days (default 1) |
 
 ### Requests
 
 | Report | What it lists | Options |
 |---|---|---|
-| Access request audit trail | Every access request of the last days with each approval step: who decided, the decision, the approver's comment and when, and how the request ended. One row per approval step, so it can go to auditors as approval evidence. Needs an org admin's token. | Submitted in the last how many days (default 30) |
-| Access requests in the last days | All access requests submitted in the last few days and where each one stands. Needs an org admin's token. | Submitted in the last how many days (default 7) |
-| Access requests stuck in progress | Access requests that are still running after the given number of days, with who they are waiting on. Needs an org admin's token. | Only requests older than this many days (default 3) |
+| Access request audit trail | Every access request of the last days with each approval step: who decided, the decision, the approver's comment and when, and how the request ended. One row per approval step, so it can go to auditors as approval evidence. Needs an org admin's token. | Submitted in the last how many days (default 30); Requested for (a name or part of one; leave empty for everyone); Access requested (a name or part of one; leave empty for all) |
+| Access requests in the last days | All access requests submitted in the last few days and where each one stands. Needs an org admin's token. | Submitted in the last how many days (default 7); Requested for (a name or part of one; leave empty for everyone); Access requested (a name or part of one; leave empty for all) |
+| Access requests stuck in progress | Access requests that are still running after the given number of days, with who they are waiting on. Needs an org admin's token. | Only requests older than this many days (default 3); Requested for (a name or part of one; leave empty for everyone); Access requested (a name or part of one; leave empty for all) |
 
 ## If something shows nothing
 

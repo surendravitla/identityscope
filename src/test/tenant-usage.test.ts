@@ -16,6 +16,8 @@ import { runChecks } from '../core/checks.js';
 import { History } from '../node/history.js';
 import { HttpTransport } from '../core/http-transport.js';
 import { DEMO_DIAGNOSIS_ACCOUNTS } from '../demo/tenant.js';
+import { runReport } from '../core/engine.js';
+import { findBuiltin } from '../reports/library.js';
 import { startMockIsc, type MockIsc } from './mock-isc.js';
 
 const transportFor = (m: MockIsc) => new HttpTransport({ baseUrl: m.url, clientId: 'test-client', clientSecret: 'test-secret' });
@@ -339,5 +341,48 @@ describe('role criteria values', () => {
     assert.equal(c.children![0]!.operation, 'OR');
     assert.equal(c.children![1]!.operation, 'AND');
     assert.equal(describeCriteria(c), '(cloudLifecycleState is "active" OR cloudLifecycleState is "terminated") AND (cloudLifecycleState is not "a" AND cloudLifecycleState is not "b") AND cloudLifecycleState is (no value)');
+  });
+});
+
+describe('report options that narrow what is read', () => {
+  let isc: MockIsc;
+  before(async () => {
+    isc = await startMockIsc({ tenantExtras: true });
+  });
+  after(() => isc.close());
+  const rows = async (id: string, params: Record<string, unknown> = {}) => (await runReport(findBuiltin(id)!, { transport: transportFor(isc), params })).rows;
+
+  it('member counts can be limited to chosen roles, access profiles and sources', async () => {
+    assert.deepEqual(await rows('role-membership-counts', { roles: ['r-fin'] }), [['Finance', 1]]);
+    assert.deepEqual(await rows('role-membership-counts', { roles: ['no-such-role'] }), []);
+    assert.deepEqual(await rows('role-membership-counts'), [['Finance', 1]]);
+    assert.deepEqual((await rows('access-profile-membership-counts', { sources: ['src-sf'] })).map((r) => r[1]), ['Salesforce']);
+    assert.deepEqual((await rows('access-profile-membership-counts', { accessProfiles: ['ap-vpn'] })).map((r) => r[0]), ['VPN']);
+  });
+
+  it('operations reports take sources by name, because the events only carry the name', async () => {
+    const all = await rows('provisioning-errors', { days: 30, show: 'everything' });
+    const ad = await rows('provisioning-errors', { days: 30, show: 'everything', sources: ['Active Directory'] });
+    assert.ok(ad.length > 0 && ad.length < all.length);
+    assert.ok(ad.every((r) => r[3] === 'Active Directory'));
+    assert.equal((await rows('aggregation-failures', { days: 30 })).length, 1);
+    assert.equal((await rows('aggregation-failures', { days: 30, sources: ['Active Directory'] })).length, 0);
+    assert.equal(findBuiltin('aggregation-failures')!.params!['sources']!.pickValue, 'name');
+  });
+
+  it('request and certification reports filter by part of a name', async () => {
+    assert.equal((await rows('recent-access-requests', { days: 90, requestedFor: 'alice' })).length, 1);
+    assert.equal((await rows('recent-access-requests', { days: 90, access: 'vpn' })).length, 2);
+    assert.equal((await rows('stuck-access-requests', { olderThanDays: 0, access: 'no such access' })).length, 0);
+    assert.equal((await rows('pending-reviews-by-reviewer', { campaign: 'sox' })).length, 1);
+    assert.equal((await rows('pending-reviews-by-reviewer', { reviewer: 'nobody' })).length, 0);
+  });
+
+  it('identity reports take lifecycle states and a manager, and still give everything when left empty', async () => {
+    assert.equal((await rows('identities-with-processing-errors')).length, 1);
+    assert.equal((await rows('identities-with-processing-errors', { states: ['active'] })).length, 0);
+    assert.equal((await rows('direct-reports-per-manager', { manager: 'Bob Stone' })).length, 1);
+    assert.equal((await rows('direct-reports-per-manager', { manager: 'Nobody Here' })).length, 0);
+    assert.equal((await rows('access-nobody-holds', { accessProfileSources: ['src-sf'] })).filter((r) => r[0] === 'Access profile').every((r) => r[2] === 'Salesforce'), true);
   });
 });

@@ -134,6 +134,8 @@ export interface ParamSpec {
   pick?: PickKind;
   /** Offer a fixed drop-down of these values. */
   options?: string[];
+  /** With a pick list: keep the names of what is picked in place of the IDs, for data that only has names. */
+  pickValue?: 'name';
   /** What an empty pick list says. Default: "All (pick to narrow)". */
   placeholder?: string;
 }
