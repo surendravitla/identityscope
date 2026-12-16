@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
-import { entitlementReach, findEntitlements, reachCells, reachRoleCells } from '../core/entitlement-reach.js';
+import { entitlementReach, findEntitlements, reachCells, reachProfileCells, reachRoleCells } from '../core/entitlement-reach.js';
 import { HttpTransport } from '../core/http-transport.js';
 import type { Transport } from '../core/transport.js';
 import { startMockIsc, type MockIsc } from './mock-isc.js';
@@ -26,7 +26,7 @@ function tinyTenant(extra: { identities?: Record<string, unknown>[] } = {}): { t
   ];
   const answers: Record<string, (q: string) => Record<string, unknown>[]> = {
     entitlements: () => [{ id: 'e1', name: 'VPN Users', attribute: 'memberOf', value: 'CN=VPN Users', source: { id: 's1', name: 'Active Directory' } }],
-    accessprofiles: () => [{ id: 'ap-vpn', name: 'VPN' }],
+    accessprofiles: () => [{ id: 'ap-vpn', name: 'VPN' }, { id: 'ap-old', name: 'Old VPN' }],
     roles: (q) =>
       q.startsWith('@entitlements')
         ? [{ id: 'r-remote', name: 'Remote staff', enabled: true, owner: { name: 'Alice Ng' } }]
@@ -59,9 +59,10 @@ describe('who has an entitlement, and through which role', () => {
       ['Field engineers', 'through access profile VPN', null, 'disabled', 1],
       ['Remote staff', 'directly in the role', 'Alice Ng', 'enabled', 1],
     ]);
+    assert.deepEqual(reachProfileCells(r), [['Old VPN', 'in no role', 0], ['VPN', 'Field engineers; Sales', 1]], 'each access profile, the roles it is in, and who holds it itself');
     assert.ok(asked.includes('accessprofiles: @entitlements(id:"e1")'));
     assert.ok(asked.includes('roles: @entitlements(id:"e1")'));
-    assert.ok(asked.includes('roles: accessProfiles.id:("ap-vpn")'));
+    assert.ok(asked.includes('roles: accessProfiles.id:("ap-vpn" OR "ap-old")'));
     assert.ok(!asked.some((q) => q.includes('@accessProfiles')), 'access profiles are not nested in the roles index');
     assert.ok(asked.includes('identities: @access(id:"e1")'));
   });
@@ -117,6 +118,7 @@ describe('who has an entitlement, and through which role', () => {
     it('reads the roles and the holders with searches only', async () => {
       const r = await entitlementReach(transportFor(isc), { entitlementId: 'e-vpn' });
       assert.deepEqual(r.roles.map((x) => [x.role, x.how]), [['Finance', 'directly in the role'], ['Operations', 'through access profile VPN']]);
+      assert.deepEqual(r.profiles.map((x) => [x.accessProfile, x.roles]), [['VPN', ['Operations']]]);
       assert.equal(r.rows.find((x) => x.identity === 'Carl Diaz')!.through[0], 'Access profile VPN, held without a role');
       assert.ok(isc.log.every((c) => c.method === 'GET' || c.path === '/search/v1' || c.path === '/oauth/token'));
     });

@@ -560,7 +560,7 @@ this computer or only reads ISC: nothing is created, changed, tested or started 
   switched off.
 - **Who has an entitlement** (Access Model > What is in every role): pick a source, type three letters
   of an entitlement and choose it. The page lists the roles that contain it, directly or through an
-  access profile, and every identity that holds it with the role it comes through. Filters show the
+  access profile, the access profiles that contain it even when no role does, and every identity that holds it with the role it comes through. Filters show the
   identities with two or more roles that grant it, those it was assigned to directly, and those with
   no role for it. ISC does not record which role delivered an entitlement, so a role is named only
   when the identity holds it and it contains the entitlement; otherwise the page says no role was

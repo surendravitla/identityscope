@@ -64,6 +64,14 @@ export interface RoleUse {
   holders: number;
 }
 
+export interface ProfileUse {
+  accessProfile: string;
+  /** Roles that contain this access profile. Empty when it is in no role. */
+  roles: string[];
+  /** Identities that hold this access profile and the entitlement. */
+  holders: number;
+}
+
 export type ReachKind = 'role' | 'roles' | 'direct' | 'profile' | 'unknown';
 
 export interface ReachRow {
@@ -83,6 +91,8 @@ export interface EntitlementReach {
   source: string;
   attribute: string;
   roles: RoleUse[];
+  /** Access profiles that contain the entitlement, whether or not a role contains them. */
+  profiles: ProfileUse[];
   rows: ReachRow[];
   totals: { roles: number; holders: number; oneRole: number; severalRoles: number; direct: number; noRole: number };
   notes: string[];
@@ -106,6 +116,8 @@ export async function entitlementReach(t: Transport, o: { entitlementId: string;
 
   o.onProgress?.('Finding the access profiles and roles that contain it...');
   const profiles = new Map<string, string>();
+  const profileRoles = new Map<string, Set<string>>();
+  const profileHolders = new Map<string, number>();
   for await (const d of pageSearch(t, ['accessprofiles'], byId, { includeNested: false, fields: ['id', 'name'] })) {
     profiles.set(String(d['id']), str(d['name']) ?? String(d['id']));
   }
@@ -133,7 +145,10 @@ export async function entitlementReach(t: Transport, o: { entitlementId: string;
       // of the access profiles, or when the answer came without that list.
       if (inRole.length && !named.length) continue;
       const f = keep(d);
-      for (const p of named.length ? named : chunk.length === 1 ? chunk : []) f.via.add(profiles.get(p)!);
+      for (const p of named.length ? named : chunk.length === 1 ? chunk : []) {
+        f.via.add(profiles.get(p)!);
+        profileRoles.set(p, (profileRoles.get(p) ?? new Set<string>()).add(f.name));
+      }
     }
   }
 
@@ -152,6 +167,10 @@ export async function entitlementReach(t: Transport, o: { entitlementId: string;
     const access = arr(d['access']).map(obj);
     const held = access.filter((a) => String(a['type'] ?? '').toUpperCase() === 'ROLE' && roles.has(String(a['id']))).map((a) => roles.get(String(a['id']))!);
     for (const r of held) r.holders++;
+    for (const a of access) {
+      const k = String(a['id']);
+      if (String(a['type'] ?? '').toUpperCase() === 'ACCESS_PROFILE' && profiles.has(k)) profileHolders.set(k, (profileHolders.get(k) ?? 0) + 1);
+    }
     const lifecycle = str(obj(d['attributes'])['cloudLifecycleState']) ?? '';
     const left = d['inactive'] === true || LEFT.test(lifecycle);
     const account = arr(d['accounts']).map(obj).filter((a) => String(obj(a['source'])['id'] ?? '') === sourceId).map((a) => str(a['name']) ?? '').filter(Boolean).join(', ');
@@ -193,6 +212,9 @@ export async function entitlementReach(t: Transport, o: { entitlementId: string;
     source: str(obj(ent['source'])['name']) ?? '',
     attribute: str(ent['attribute']) ?? '',
     roles: uses,
+    profiles: [...profiles.entries()]
+      .map(([k, name]): ProfileUse => ({ accessProfile: name, roles: [...(profileRoles.get(k) ?? [])].sort((a, b) => a.localeCompare(b)), holders: profileHolders.get(k) ?? 0 }))
+      .sort((a, b) => a.accessProfile.localeCompare(b.accessProfile)),
     rows,
     totals,
     notes,
@@ -203,3 +225,5 @@ export const REACH_COLUMNS = ['Identity', 'Email', 'Lifecycle state', 'Account',
 export const reachCells = (r: EntitlementReach): (string | null)[][] => r.rows.map((x) => [x.identity, x.email || null, x.lifecycle || null, x.account || null, x.through.join('; ') || null, x.findings.join('; ') || null]);
 export const REACH_ROLE_COLUMNS = ['Role', 'How the role grants it', 'Role owner', 'State', 'Identities with this role and the entitlement'];
 export const reachRoleCells = (r: EntitlementReach): (string | number | null)[][] => r.roles.map((x) => [x.role, x.how, x.owner || null, x.enabled ? 'enabled' : 'disabled', x.holders]);
+export const REACH_PROFILE_COLUMNS = ['Access profile', 'Roles that contain it', 'Identities with this access profile and the entitlement'];
+export const reachProfileCells = (r: EntitlementReach): (string | number | null)[][] => r.profiles.map((x) => [x.accessProfile, x.roles.join('; ') || 'in no role', x.holders]);
