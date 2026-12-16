@@ -36,6 +36,7 @@
     else if (state.au.tab === 'outmodel') renderOutsideModel(w);
     else if (state.au.tab === 'composition') renderComposition(w);
     else if (state.au.tab === 'apcontents') renderProfileContents(w);
+    else if (state.au.tab === 'entreach') renderEntitlementReach(w);
     else if (state.au.tab === 'reassigned') renderReassigned(w);
     else certsTab(w);
   }

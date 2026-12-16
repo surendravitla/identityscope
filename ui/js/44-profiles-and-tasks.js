@@ -39,6 +39,84 @@
     }, 'What is in every access profile', chips)));
   }
 
+  // ---------- Access Model > Who has an entitlement ----------
+  // The entitlement box stays closed until a source is chosen: a large source has tens of thousands
+  // of entitlements, so they are searched by typing and never listed whole.
+  function entitlementFinder(H, rerender) {
+    var sourceId = H.sourceIds[0] || '';
+    if (H.ent) {
+      return el('div', { className: 'bar', style: 'gap:6px' }, el('span', { className: 'chip active', text: H.ent.name }),
+        el('button', { className: 'btn sm', onclick: function () { H.ent = null; H.find = { q: '' }; H.data = null; H.error = null; rerender(); } }, 'Change'));
+    }
+    var input = el('input', { className: 'input', value: H.find.q || '', disabled: !sourceId, style: 'min-width:320px',
+      placeholder: sourceId ? 'Type 3 letters of the entitlement name' : 'Select a source first', 'aria-label': 'Entitlement' });
+    var list = el('div');
+    var timer;
+    var show = function (r) {
+      list.textContent = '';
+      if (!r.matches.length) { list.appendChild(el('div', { className: 'muted', style: 'padding:8px', text: 'No entitlement on this source matches.' })); return; }
+      list.appendChild(el('div', { className: 'matches' }, r.matches.map(function (m) {
+        return el('button', { className: 'match', onclick: function () { H.ent = { id: m.id, name: m.name }; H.data = null; H.error = null; rerender(); } },
+          el('b', { text: m.name }), el('span', { className: 'muted', text: [m.attribute, m.value !== m.name ? m.value : ''].filter(Boolean).join(' · ') }));
+      })));
+      if (r.more) list.appendChild(el('div', { className: 'muted small', style: 'padding:6px 2px', text: 'More than 20 match. Type more letters to narrow it down.' }));
+    };
+    input.addEventListener('input', function () {
+      H.find.q = input.value;
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        if (H.find.q.trim().length < 3) { list.textContent = ''; return; }
+        var asked = H.find.q;
+        api('/api/entitlements/find?source=' + encodeURIComponent(sourceId) + '&q=' + encodeURIComponent(asked)).then(function (r) {
+          if (asked === H.find.q) show(r);
+        }).catch(function (e) { list.textContent = ''; list.appendChild(el('div', { className: 'error', text: errorText(e) })); });
+      }, 300);
+    });
+    return el('div', {}, input, list);
+  }
+  function reachPills(r) {
+    return el('div', {}, r.findings.map(function (f) { return el('span', { style: 'margin-right:4px' }, pill(f, /^Has left|^No role|^Not through/.test(f) ? 'lose' : 'off')); }));
+  }
+  function renderEntitlementReach(w) {
+    var S = ptState();
+    if (!S.reach) S.reach = { sourceIds: [], ent: null, find: { q: '' }, show: 'all' };
+    var H = S.reach;
+    H.onSources = function () { H.ent = null; H.find = { q: '' }; H.data = null; H.error = null; renderAudit(); };
+    var extras = el('div', { className: 'bar', style: 'gap:12px;align-items:flex-start' }, sourcePick(H, false, renderAudit, 'Source'),
+      el('label', { className: 'field', style: 'margin:0;min-width:320px' }, el('span', { className: 'lbl', text: 'Entitlement' }), entitlementFinder(H, renderAudit)));
+    w.appendChild(el('div', { className: 'bar', style: 'margin-bottom:14px;align-items:flex-end' },
+      el('span', { className: 'muted', style: 'flex:1;min-width:260px', text: 'Pick a source, then an entitlement, to see the roles that contain it and every identity that holds it, with the role it comes through.' }), extras,
+      el('button', { className: 'btn primary', disabled: !!H.busy || !H.ent, onclick: function () { runJobInto(H, '/api/watch/entitlement-reach/run', { entitlementId: H.ent.id }, renderAudit); } }, icon('play'), H.data ? 'Read again' : 'Show who has it')));
+    if (H.busy) { w.appendChild(busyBox(H.busy)); return; }
+    if (H.error) { w.appendChild(el('div', { className: 'error', text: H.error })); return; }
+    if (!H.data) return;
+    var d = H.data, T = d.totals;
+    w.appendChild(el('div', { className: 'bigstats' }, stat(T.roles, 'roles contain it'), stat(T.holders, 'identities hold it'), stat(T.oneRole, 'through one role'), stat(T.severalRoles, 'through two or more roles'), stat(T.direct, 'assigned directly', 'lose'), stat(T.noRole, 'no role found for it', 'lose')));
+    w.appendChild(section('Roles that contain ' + d.entitlement, d.roles.length, d.roles.length
+      ? simpleTable(['Role', 'How the role grants it', 'Role owner', 'Identities with this role and the entitlement'], d.roles.map(function (r) {
+        return [el('span', {}, el('b', { text: r.role }), r.enabled ? null : el('span', { className: 'muted small', text: ' (disabled)' })), r.how, r.owner || el('span', { className: 'muted', text: 'no owner' }), r.holders];
+      }), 'Roles that contain ' + d.entitlement)
+      : el('p', { className: 'muted', text: 'No role contains this entitlement, directly or through an access profile.' })));
+    if (!d.rows.length) { w.appendChild(el('p', { className: 'muted', text: 'Nobody holds this entitlement.' })); (d.notes || []).forEach(function (n) { w.appendChild(note(n)); }); return; }
+    var sets = {
+      all: d.rows,
+      several: d.rows.filter(function (r) { return r.kind === 'roles'; }),
+      direct: d.rows.filter(function (r) { return r.kind === 'direct'; }),
+      norole: d.rows.filter(function (r) { return r.kind === 'profile' || r.kind === 'unknown'; }),
+      left: d.rows.filter(function (r) { return r.left; })
+    };
+    var chips = el('div', { className: 'bar', style: 'gap:6px' }, [['all', 'All', T.holders], ['several', 'Through two or more roles', T.severalRoles], ['direct', 'Assigned directly', T.direct], ['norole', 'No role found', T.noRole], ['left', 'Has left', sets.left.length]].map(function (o) {
+      return el('button', { className: 'chip' + (H.show === o[0] ? ' active' : ''), 'aria-pressed': H.show === o[0] ? 'true' : 'false', onclick: function () { H.show = o[0]; H.q = ''; renderAudit(); } }, o[1] + ' (' + fmtNum(o[2]) + ')');
+    }));
+    w.appendChild(section('Identities that hold ' + d.entitlement, sets[H.show].length, filteredTable(H, sets[H.show], ['Identity', 'Lifecycle state', 'Account', 'Through', 'What stands out'], function (r) {
+      return [el('div', {}, el('a', { href: '#', onclick: function (e) { e.preventDefault(); openIdentity(r.id, 'rmcomp'); } }, el('b', { text: r.identity })), el('div', { className: 'muted small', text: r.email })),
+        r.lifecycle, r.account,
+        r.through.length ? el('div', {}, r.through.map(function (x) { return el('span', { style: 'margin-right:4px' }, pill(x, r.kind === 'role' || r.kind === 'roles' ? 'keep' : 'off')); })) : el('span', { className: 'muted', text: 'not known' }),
+        reachPills(r)];
+    }, 'Identities that hold ' + d.entitlement, chips)));
+    (d.notes || []).forEach(function (n) { w.appendChild(note(n)); });
+  }
+
   // ---------- Warnings > Manual tasks ----------
   function wnManualTasks(w, _H, desc) {
     var H = ptState().tasks;

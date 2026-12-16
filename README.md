@@ -558,6 +558,14 @@ this computer or only reads ISC: nothing is created, changed, tested or started 
   entitlements that sit in more than one access profile; empty access profiles and ones nobody
   holds are flagged. Counting who holds each profile is one search per access profile and can be
   switched off.
+- **Who has an entitlement** (Access Model > What is in every role): pick a source, type three letters
+  of an entitlement and choose it. The page lists the roles that contain it, directly or through an
+  access profile, and every identity that holds it with the role it comes through. Filters show the
+  identities with two or more roles that grant it, those it was assigned to directly, and those with
+  no role for it. ISC does not record which role delivered an entitlement, so a role is named only
+  when the identity holds it and it contains the entitlement; otherwise the page says no role was
+  found. Entitlements are searched as you type and never listed whole, so a source with tens of
+  thousands of them stays quick. Reads up to 50,000 holders.
 - **Manual tasks** (Health > Warnings): manual tasks that are still open, with who each is for, who
   holds it and for how long. ISC has no list of all open tasks in a tenant, only the tasks of one
   holder at a time, so the page asks for source owners, governance group members and any identity

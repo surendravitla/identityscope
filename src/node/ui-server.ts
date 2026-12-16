@@ -10,6 +10,7 @@ import { OPERATORS } from '../core/conditions.js';
 import { DATASETS } from '../core/datasets.js';
 import { correlationDiagnosis, DIAGNOSIS_COLUMNS, diagnosisCells, REASON_TEXT } from '../core/correlation-diagnosis.js';
 import { accessProfileContents, PROFILE_COLUMNS, profileCells } from '../core/access-profile-contents.js';
+import { entitlementReach, findEntitlements, REACH_COLUMNS, reachCells } from '../core/entitlement-reach.js';
 import { manualTasks, TASK_COLUMNS, taskCells } from '../core/manual-tasks.js';
 import { sourceNamesById } from '../core/operations-watch.js';
 import { GROUP_USAGE_COLUMNS, groupUsage, groupUsageCells } from '../core/group-usage.js';
@@ -1354,7 +1355,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     }
 
     // ---------- 0.23.0: drift, incidents and cleanup ----------
-    const ow = /^POST \/api\/watch\/(mass-change|loops|outside|leaver-times|rules|sync-drift|group-approvals|owners|manager-left|attr-history|lifecycle-settings|gov-groups|group-usage|trigger-deliveries|ap-contents|manual-tasks|correlation-diagnosis|signins|self-approvals|admin-activity|access-spikes|outside-model|composition|agg-safety|service-accounts|multi-accounts|password-failures|reassigned|priv-gained|outside-accounts|sensitive|risk|jml-preview|stuck-requests|source-log)\/run$/.exec(route);
+    const ow = /^POST \/api\/watch\/(mass-change|loops|outside|leaver-times|rules|sync-drift|group-approvals|owners|manager-left|attr-history|lifecycle-settings|gov-groups|group-usage|trigger-deliveries|ap-contents|entitlement-reach|manual-tasks|correlation-diagnosis|signins|self-approvals|admin-activity|access-spikes|outside-model|composition|agg-safety|service-accounts|multi-accounts|password-failures|reassigned|priv-gained|outside-accounts|sensitive|risk|jml-preview|stuck-requests|source-log)\/run$/.exec(route);
     if (ow) {
       const t = need();
       const b = await readJson(req);
@@ -1506,6 +1507,12 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
           case 'ap-contents': {
             const o = await accessProfileContents(t, { sourceIds: ids, countHolders: b['countHolders'] !== false, onProgress: progress });
             return { extra: { ...o, rows: o.rows.slice(0, 5000), overlaps: o.overlaps.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult('What is in every access profile', PROFILE_COLUMNS, profileCells(o) as Cell[][], Date.now(), o.notes) };
+          }
+          case 'entitlement-reach': {
+            const entitlementId = typeof b['entitlementId'] === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(b['entitlementId']) ? b['entitlementId'] : '';
+            if (!entitlementId) throw Object.assign(new Error('Pick a source, then an entitlement.'), { status: 400 });
+            const o = await entitlementReach(t, { entitlementId, onProgress: progress });
+            return { extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000) }, table: tableResult(`Who has ${o.entitlement} (${o.source})`, REACH_COLUMNS, reachCells(o) as Cell[][], Date.now(), o.notes) };
           }
           case 'manual-tasks': {
             const people = (Array.isArray(b['identityIds']) ? (b['identityIds'] as unknown[]) : []).map(String).filter((x) => /^[A-Za-z0-9-]{1,64}$/.test(x)).slice(0, 200);
@@ -2215,6 +2222,12 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     if (route === 'GET /api/people') {
       const t = need();
       return send(res, 200, { people: await findPeople(t, url.searchParams.get('q') ?? '') });
+    }
+    if (route === 'GET /api/entitlements/find') {
+      const t = need();
+      const source = url.searchParams.get('source') ?? '';
+      if (!/^[A-Za-z0-9-]{1,64}$/.test(source)) return send(res, 400, { error: 'Pick a source first.' });
+      return send(res, 200, await findEntitlements(t, source, (url.searchParams.get('q') ?? '').slice(0, 100)));
     }
     const personRoute = /^GET \/api\/people\/([A-Za-z0-9-]+)$/.exec(route);
     if (personRoute) {

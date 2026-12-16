@@ -6,9 +6,15 @@ IdentityScope is read-only: no version can create, change or delete anything in 
 
 SailPoint now changes ISC limits and switches features off per tenant, sometimes before it says so.
 These changes make IdentityScope say what happened instead of failing with a bare status code. All
-of it is read-only, there is no new report and no new kind of call: the health check makes a few
-more one-item reads. None of it has run against a real refusal on a real tenant yet.
+of it is read-only and there is no new kind of call: the health check makes a few more one-item
+reads, and one new page reads through the search. None of it has run against a real refusal on a real tenant yet.
 
+- New: Access Model > What is in every role > Who has an entitlement. Pick a source, type three
+  letters and choose an entitlement. The page shows the roles that contain it, directly or through
+  an access profile, and every identity that holds it with the role it comes through, with filters
+  for two or more roles, assigned directly, and no role found. ISC does not record which role
+  delivered an entitlement, so the page names a role only when the identity holds it and it contains
+  the entitlement. Uses the search only. Not yet run on a real tenant.
 - When ISC refuses a read, the message says why as far as ISC tells: limited, switched off for the
   tenant, no permission, moved or removed, request no longer accepted, or a problem at ISC. ISC's
   own message is kept.

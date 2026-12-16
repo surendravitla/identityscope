@@ -56,13 +56,13 @@ describe('warnings', () => {
 
   it('catalog gaps per source with a score', async () => {
     const c = await catalogQuality(t);
-    assert.equal(c.totals.items, 605);
+    assert.equal(c.totals.items, 606);
     assert.equal(c.totals.complete, 0);
     assert.equal(c.totals.score, 0);
     assert.equal(c.totals.noOwner, 3, 'SF Admin, SF User and the VPN access profile');
     assert.equal(c.totals.ownerLeft, 600, 'Frank is no longer in ISC');
     assert.deepEqual(c.rows.find((r) => r.name === 'VPN')?.issues, ['No description', 'No owner']);
-    assert.ok(c.bySource.some((s) => s.source === 'Active Directory' && s.items === 601), '600 groups and the VPN access profile');
+    assert.ok(c.bySource.some((s) => s.source === 'Active Directory' && s.items === 602), '600 groups, VPN Users and the VPN access profile');
     assert.deepEqual(c.unused, [{ type: 'Role', name: 'Operations', requestable: false, enabled: true }], 'roles and access profiles nobody holds');
     assert.equal(c.totals.unusedChecked, 4);
   });
@@ -149,7 +149,7 @@ describe('warnings', () => {
         stuck: (x) => assert.deepEqual(x['totals'], { reviews: 1, approvals: 1 }),
         reminders: (x) => assert.equal((x['rows'] as unknown[]).length, 1),
         admins: (x) => assert.deepEqual([(x['rows'] as { isNew: boolean }[])[0]!.isNew, x['since']], [false, null]),
-        catalog: (x) => assert.equal((x['totals'] as { items: number }).items, 605),
+        catalog: (x) => assert.equal((x['totals'] as { items: number }).items, 606),
         people: (x) => assert.equal(x['attribute'], 'endDate'),
         growth: (x) => assert.deepEqual([(x['history'] as unknown[]).length, x['licensed'], x['basis']], [1, 5000, 'active']),
       };

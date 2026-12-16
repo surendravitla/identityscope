@@ -208,6 +208,7 @@ export const ENTITLEMENTS = [
   { id: 'ent-x1', name: 'Domain Admins', value: 'CN=Domain Admins', attribute: 'memberOf', source: src('src-ad'), owner: null, requestable: false, privileged: true, created: daysAgo(900) },
   { id: 'ent-x2', name: 'SF Admin', value: 'System Administrator', attribute: 'profile', source: src('src-sf'), owner: null, requestable: true, privileged: true, created: daysAgo(100) },
   { id: 'ent-x3', name: 'SF User', value: 'Standard User', attribute: 'profile', source: src('src-sf'), requestable: true, privileged: false, created: daysAgo(100) },
+  { id: 'e-vpn', name: 'VPN Users', value: 'CN=VPN Users', attribute: 'memberOf', source: src('src-ad'), owner: { id: 'id-alice', name: 'Alice Ng' }, requestable: true, privileged: false, created: daysAgo(400) },
 ];
 
 export const CAMPAIGNS = [
@@ -655,7 +656,7 @@ export const SEARCH_INDEXES: Record<string, Record<string, unknown>[]> = {
   identities: IDENTITIES,
   entitlements: [],
   roles: [
-    { id: 'r-fin', name: 'Finance', enabled: true, requestable: true, owner: { name: 'Bob Stone' }, accessProfileCount: 1, entitlementCount: 2, accessProfiles: [{ id: 'ap-fin', name: 'Finance Apps' }] },
+    { id: 'r-fin', name: 'Finance', enabled: true, requestable: true, owner: { name: 'Bob Stone' }, accessProfileCount: 1, entitlementCount: 2, accessProfiles: [{ id: 'ap-fin', name: 'Finance Apps' }], entitlements: [{ id: 'e-vpn', name: 'VPN Users' }] },
     { id: 'r-ops', name: 'Operations', enabled: true, requestable: false, owner: null, accessProfileCount: 0, entitlementCount: 1, modified: daysAgo(50), accessProfiles: [{ id: 'ap-vpn', name: 'VPN' }] },
   ],
   accessprofiles: [
