@@ -75,7 +75,7 @@
     return el('div', {}, input, list);
   }
   function reachPills(r) {
-    return el('div', {}, r.findings.map(function (f) { return el('span', { style: 'margin-right:4px' }, pill(f, /^Has left|^No role|^Not through/.test(f) ? 'lose' : 'off')); }));
+    return el('div', {}, r.findings.map(function (f) { return el('span', { style: 'margin-right:4px' }, pill(f, /^Not active|^No role|^Not through/.test(f) ? 'lose' : 'off')); }));
   }
   function renderEntitlementReach(w) {
     var S = ptState();
@@ -105,7 +105,7 @@
       norole: d.rows.filter(function (r) { return r.kind === 'profile' || r.kind === 'unknown'; }),
       left: d.rows.filter(function (r) { return r.left; })
     };
-    var chips = el('div', { className: 'bar', style: 'gap:6px' }, [['all', 'All', T.holders], ['several', 'Through two or more roles', T.severalRoles], ['direct', 'Assigned directly', T.direct], ['norole', 'No role found', T.noRole], ['left', 'Has left', sets.left.length]].map(function (o) {
+    var chips = el('div', { className: 'bar', style: 'gap:6px' }, [['all', 'All', T.holders], ['several', 'Through two or more roles', T.severalRoles], ['direct', 'Assigned directly', T.direct], ['norole', 'No role found', T.noRole], ['left', 'Not active', sets.left.length]].map(function (o) {
       return el('button', { className: 'chip' + (H.show === o[0] ? ' active' : ''), 'aria-pressed': H.show === o[0] ? 'true' : 'false', onclick: function () { H.show = o[0]; H.q = ''; renderAudit(); } }, o[1] + ' (' + fmtNum(o[2]) + ')');
     }));
     w.appendChild(section('Identities that hold ' + d.entitlement, sets[H.show].length, filteredTable(H, sets[H.show], ['Identity', 'Lifecycle state', 'Account', 'Through', 'What stands out'], function (r) {

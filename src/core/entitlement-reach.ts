@@ -156,7 +156,8 @@ export async function entitlementReach(t: Transport, o: { entitlementId: string;
     const left = d['inactive'] === true || LEFT.test(lifecycle);
     const account = arr(d['accounts']).map(obj).filter((a) => String(obj(a['source'])['id'] ?? '') === sourceId).map((a) => str(a['name']) ?? '').filter(Boolean).join(', ');
     const base = { id: String(d['id']), identity: str(d['displayName']) ?? str(d['name']) ?? String(d['id']), email: str(d['email']) ?? '', lifecycle, left, account };
-    const gone = left ? ['Has left'] : [];
+    // The state is shown as ISC has it. Whether a disabled identity has left is for the reader to say.
+    const gone = left ? [lifecycle ? `Not active: ${lifecycle}` : 'Not active'] : [];
     totals.holders++;
     if (held.length > 1) {
       totals.severalRoles++;

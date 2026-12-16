@@ -71,7 +71,7 @@ describe('who has an entitlement, and through which role', () => {
     assert.deepEqual(reachCells(r), [
       ['Bob', 'bob@example.com', 'active', 'bob.ad', 'Assigned directly', 'Not through any role'],
       ['Carl', 'carl@example.com', 'active', 'carl.ad', 'Remote staff; Sales', '2 roles grant it'],
-      ['Dana', 'dana@example.com', 'inactive', 'dana.ad', 'Field engineers', 'Has left'],
+      ['Dana', 'dana@example.com', 'inactive', 'dana.ad', 'Field engineers', 'Not active: inactive'],
       ['Eve', 'eve@example.com', 'active', 'eve.ad', 'Sales', null],
       ['Ina', 'ina@example.com', 'active', 'ina.ad', 'Access profile VPN, held without a role', 'No role found for it'],
       ['Omar', 'omar@example.com', 'active', 'omar.ad', null, 'No role found for it'],
