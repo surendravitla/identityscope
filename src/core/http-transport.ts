@@ -194,7 +194,7 @@ export class HttpTransport implements Transport {
     } catch (e) {
       const cause = (e as { cause?: { code?: string } }).cause?.code;
       throw new Error(
-        `Cannot reach ${this.label}${cause ? ` (${cause})` : ''}. Check the tenant address, for example https://yourtenant.api.identitynow.com (demo and partner tenants: https://yourtenant.api.identitynow-demo.com; you can also paste the address of the ISC screen from your browser), and your network or proxy.`,
+        `Cannot reach ${this.label}${cause ? ` (${cause})` : ''}. Check the tenant address, for example https://yourtenant.api.identitynow.com (demo and partner tenants: https://yourtenant.api.identitynow-demo.com; you can also paste the address of the ISC screen from your browser), and your network or proxy. Behind a company proxy, start the program with NODE_USE_ENV_PROXY=1 and HTTPS_PROXY set; if the proxy inspects traffic, also set NODE_EXTRA_CA_CERTS to your company's certificate file.`,
       );
     }
     if (!res.ok) {

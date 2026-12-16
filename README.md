@@ -1077,8 +1077,44 @@ See [SECURITY.md](SECURITY.md).
 - List APIs are read 250 records per call. Where ISC reports a total (accounts, access requests),
   progress shows "N of total". Paging stops at the total, and stops with an error if ISC ever sends
   the same page twice, so a run can never loop forever. Press Ctrl+C to stop a run.
+- When ISC rejects a list page at the usual size, the page is asked for again 50 at a time and the rest
+  of that list is read at that size, with a warning. This covers SailPoint lowering a page size.
 - Filters can be given as a list; parts that use an optional parameter without a value are left out.
 - Data is as current as ISC's search index, which can trail changes by a few minutes.
+
+### What can change under a working setup
+
+A report can change without any change to IdentityScope. These are the usual causes and where each
+one shows.
+
+- **The sign-in.** Use a token made for IdentityScope alone, not one shared with scripts or other
+  tools. ISC counts requests per sign-in client, so a shared token is limited sooner. A token also
+  stops working when its owner leaves or loses the user level. The health check shows the days left
+  on the token and the owner's user level.
+- **The user level.** Below Org admin, ISC returns part of some lists and gives no error. The health
+  check compares how many roles and access profiles the list returns with what search counts, and
+  warns when they are apart. Segments can have the same effect.
+- **The search index.** Search can trail a change by a few minutes, and by longer after a large
+  aggregation. Run a report again later before acting on a difference.
+- **Limits and features.** SailPoint sets limits per tenant and can switch a feature off for one
+  tenant. The health check names every refused read and the reason ISC gave.
+- **The network.** A company proxy, a firewall rule or an expired certificate stops every read, and
+  the error then names the network and not ISC.
+
+### Behind a proxy
+
+IdentityScope uses the proxy support that comes with Node.js. Set these before starting it:
+
+```
+set NODE_USE_ENV_PROXY=1
+set HTTPS_PROXY=http://proxy.example.com:8080
+```
+
+This needs Node.js 22.21 or later; the Windows downloads carry a newer one. When the proxy inspects
+traffic and replaces certificates, also set `NODE_EXTRA_CA_CERTS` to the file with your company's
+root certificate. Do not switch certificate checking off. A proxy that asks for a Windows sign-in
+(NTLM or Kerberos) is not supported. When `HTTPS_PROXY` is set but `NODE_USE_ENV_PROXY` is not, the
+health check says that the proxy is not being used.
 
 ### Large tenants
 

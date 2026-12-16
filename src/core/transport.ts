@@ -165,6 +165,9 @@ const SPLIT: Record<string, { upper: 'lt' | 'le'; byId: boolean }> = {
 /** Where warnings go when the caller gave no onWarning (the local server points this at the running job). */
 export const listWarnings: { sink?: (message: string) => void } = {};
 
+/** The page size tried when ISC rejects a list page at the usual size. */
+const SMALL_PAGE = 50;
+
 /** Said when ISC answers a list call with something that is not a list, so an empty result is not taken at face value. */
 export const unexpectedForm = (call: string): string =>
   `ISC answered ${call} in a form this program does not know (not a list). SailPoint may have changed the call; the result may be incomplete.`;
@@ -315,18 +318,30 @@ async function* pageOffset(
   let seen = 0;
   let total: number | undefined = opts.knownTotal;
   let previousIds = new Set<string>();
-  const pageSize = PAGE_LIMITS[path] ?? PAGE_SIZE;
+  let pageSize = PAGE_LIMITS[path] ?? PAGE_SIZE;
+  let shrunk = false;
   for (;;) {
     const first = offset === 0;
     if (offset >= LIST_CAP) {
       (opts.onWarning ?? listWarnings.sink)?.(`ISC lists stop at ${LIST_CAP.toLocaleString('en-US')} items; only the first ${LIST_CAP.toLocaleString('en-US')} of ${path} were read.`);
       return;
     }
-    const res = await t.request({
-      method: 'GET',
-      path,
-      query: { ...query, limit: Math.min(pageSize, LIST_CAP - offset), offset, ...(first && opts.withCount ? { count: true } : {}) },
-    });
+    let res;
+    try {
+      res = await t.request({
+        method: 'GET',
+        path,
+        query: { ...query, limit: Math.min(pageSize, LIST_CAP - offset), offset, ...(first && opts.withCount ? { count: true } : {}) },
+      });
+    } catch (e) {
+      // ISC rejects a page that is larger than the list allows. If SailPoint lowers that size, the
+      // page is asked for once more at SMALL_PAGE, and that size is kept for the rest of the list.
+      if ((e as { status?: number }).status !== 400 || shrunk || pageSize <= SMALL_PAGE) throw e;
+      shrunk = true;
+      pageSize = SMALL_PAGE;
+      (opts.onWarning ?? listWarnings.sink)?.(`ISC did not accept a page of ${path} at the usual size, so it was read ${SMALL_PAGE} at a time. SailPoint may have lowered the page size of this list.`);
+      continue;
+    }
     if (first && opts.withCount) {
       const header = Number(res.headers['x-total-count']);
       if (Number.isFinite(header) && header >= 0) {

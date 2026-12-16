@@ -239,6 +239,51 @@ describe('what ISC says when it refuses', () => {
     }
   });
 
+  it('reads a list in smaller pages when ISC rejects the usual size', async () => {
+    const limits: string[] = [];
+    const srv = await server((_n, q, res) => {
+      const u = new URL(q.url ?? '', 'http://x');
+      const limit = Number(u.searchParams.get('limit'));
+      const offset = Number(u.searchParams.get('offset'));
+      limits.push(`${limit}@${offset}`);
+      if (limit > 50) {
+        res.writeHead(400, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ detailCode: '400.1.0 Limit must be 50 or less' }));
+        return;
+      }
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(Array.from({ length: offset < 100 ? 50 : 20 }, (_x, i) => ({ id: `w${offset + i}` }))));
+    });
+    const warnings: string[] = [];
+    try {
+      const t = new HttpTransport({ baseUrl: srv.url, clientId: 'c', clientSecret: 's' });
+      const got = [];
+      for await (const x of pageList(t, '/workflows/v1', {}, { onWarning: (w) => warnings.push(w) })) got.push(x);
+      assert.equal(got.length, 120);
+      assert.deepEqual(limits, ['250@0', '50@0', '50@50', '50@100']);
+      assert.match(warnings[0]!, /read 50 at a time/);
+    } finally {
+      await srv.close();
+    }
+  });
+
+  it('does not hide a request ISC rejects for another reason', async () => {
+    const srv = await server((_n, _q, res) => {
+      res.writeHead(400, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ detailCode: '400.1 Bad filter' }));
+    });
+    try {
+      const t = new HttpTransport({ baseUrl: srv.url, clientId: 'c', clientSecret: 's' });
+      const read = async () => {
+        for await (const x of pageList(t, '/workflows/v1', { filters: 'nonsense' }, { onWarning: () => undefined })) void x;
+      };
+      await assert.rejects(read(), /Bad filter/);
+      assert.equal(srv.calls(), 2, 'tried once more at the smaller size, then gave up');
+    } finally {
+      await srv.close();
+    }
+  });
+
   it('warns when a list call answers with something that is not a list', async () => {
     const srv = await server((_n, _q, res) => {
       res.writeHead(200, { 'content-type': 'application/json' });

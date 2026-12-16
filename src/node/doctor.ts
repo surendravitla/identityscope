@@ -85,9 +85,11 @@ export async function runDoctor(t: Transport, version: string, clientId?: string
   if (!signedIn) return render(lines, version, t.label);
 
   // When the token in use expires (needs sp:my-personal-access-tokens:read; skipped quietly otherwise).
+  let ownerId: string | undefined;
   if (clientId) {
     try {
       const mine = await ownTokenExpiry(t, clientId);
+      ownerId = mine?.ownerId;
       if (mine) {
         const d = mine.daysToExpiry;
         if (mine.expires === null) add('info', 'Token in use: never expires.');
@@ -116,6 +118,55 @@ export async function runDoctor(t: Transport, version: string, clientId?: string
     } catch (e) {
       add('warn', `${name}: ${describe(e)}`);
     }
+  }
+
+  // What the sign-in can see. A list can come back shorter without any error when the sign-in's
+  // user level is too low or segments hide objects, and a report built on it would look complete.
+  if (ownerId && /^[A-Za-z0-9-]+$/.test(ownerId)) {
+    try {
+      const res = await t.request({
+        method: 'POST',
+        path: '/search/v1',
+        query: { limit: 1 },
+        body: { indices: ['identities'], query: { query: `id:"${ownerId}"` }, includeNested: true, queryResultFilter: { includes: ['id', 'access.type', 'access.value', 'access.name', 'access.source.name'] } },
+      });
+      const doc = Array.isArray(res.data) ? (res.data[0] as Record<string, unknown> | undefined) : undefined;
+      const access = doc && Array.isArray(doc['access']) ? (doc['access'] as Record<string, unknown>[]) : [];
+      const levels = [
+        ...new Set(
+          access
+            .filter((a) => String(a['type'] ?? '').toUpperCase() === 'ENTITLEMENT' && (a['source'] as Record<string, unknown> | undefined)?.['name'] === 'IdentityNow')
+            .map((a) => String(a['value'] ?? a['name'] ?? '?')),
+        ),
+      ].sort();
+      if (!doc) add('info', 'User level of the token owner: not known (the owner was not found by search).');
+      else if (levels.includes('ORG_ADMIN')) add('ok', 'User level of the token owner: org admin. Lists are not cut short by the user level.');
+      else add('warn', `User level of the token owner: ${levels.join(', ') || 'none'}, not org admin. ISC may return only part of some lists to this sign-in, without an error, so reports can be incomplete.`);
+    } catch (e) {
+      add('info', `User level of the token owner: not known (${describe(e)}).`);
+    }
+  } else add('info', 'User level of the sign-in: not known (an API client, or a sign-in session). If it is not an org admin, some lists can come back incomplete.');
+  for (const [name, path, index] of [
+    ['Roles', '/roles/v1', 'roles'],
+    ['Access profiles', '/access-profiles/v1', 'accessprofiles'],
+  ] as const) {
+    try {
+      // Only the count headers are compared: without one there is nothing to compare.
+      const counted = (h: Record<string, string>) => (h['x-total-count'] === undefined || !Number.isFinite(Number(h['x-total-count'])) ? null : Number(h['x-total-count']));
+      const listed = counted((await t.request({ method: 'GET', path, query: { limit: 1, count: true } })).headers);
+      const searched = counted((await t.request({ method: 'POST', path: '/search/v1', query: { limit: 1, count: true }, body: { indices: [index], query: { query: '*' }, includeNested: false } })).headers);
+      if (listed === null || searched === null) continue;
+      const apart = Math.abs(listed - searched);
+      if (apart > Math.max(2, Math.round(Math.max(listed, searched) * 0.01))) {
+        add('warn', `What the sign-in sees: the ${name.toLowerCase()} list has ${fmt(listed)} and search counts ${fmt(searched)}. The sign-in may not see every one (user level or segments), or the search index is behind. Reports on ${name.toLowerCase()} may be incomplete.`);
+      } else add('ok', `What the sign-in sees: the ${name.toLowerCase()} list and search agree (${fmt(listed)}).`);
+    } catch {
+      /* already reported under Access above */
+    }
+  }
+  const proxy = process.env['HTTPS_PROXY'] ?? process.env['https_proxy'];
+  if (proxy && process.env['NODE_USE_ENV_PROXY'] !== '1') {
+    add('warn', 'A proxy is set for this computer (HTTPS_PROXY) but this program was started without NODE_USE_ENV_PROXY=1, so it does not use it. See "Behind a proxy" in the README.');
   }
 
   // 3. Sources: health status and owners.

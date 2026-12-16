@@ -6,8 +6,8 @@ IdentityScope is read-only: no version can create, change or delete anything in 
 
 SailPoint now changes ISC limits and switches features off per tenant, sometimes before it says so.
 These changes make IdentityScope say what happened instead of failing with a bare status code. All
-of it is read-only, there is no new report and no new call beyond six one-item reads in the health
-check. None of it has run against a real refusal on a real tenant yet.
+of it is read-only, there is no new report and no new kind of call: the health check makes a few
+more one-item reads. None of it has run against a real refusal on a real tenant yet.
 
 - When ISC refuses a read, the message says why as far as ISC tells: limited, switched off for the
   tenant, no permission, moved or removed, request no longer accepted, or a problem at ISC. ISC's
@@ -23,6 +23,14 @@ check. None of it has run against a real refusal on a real tenant yet.
   as deprecated since the program started, with the end date when ISC gives one.
 - A list call that answers with something that is not a list now gives a warning. Before, the
   result was silently empty.
+- The health check shows the user level of the token's owner and compares how many roles and access
+  profiles the list returns with what search counts. Below org admin, or when the two are apart, it
+  warns that reports can be incomplete. ISC gives no error in that case. This uses calls the program
+  already makes (search, the two lists with a count, and the token list); no personal data is shown.
+- When ISC rejects a list page at the usual size, the page is read again 50 at a time, with a
+  warning. A request ISC rejects for another reason still fails with ISC's message.
+- A company proxy can be used through Node's own settings (`NODE_USE_ENV_PROXY=1` and `HTTPS_PROXY`).
+  The health check warns when a proxy is set but not used. See "Behind a proxy" in the README.
 - Tenant > Workflows shows which workflows have an HTTP Request step and where those steps call,
   with a box to show only those. SailPoint paused creating and editing these steps in December 2026.
 

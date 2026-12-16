@@ -75,13 +75,14 @@ function daysBetween(a: Date, b: Date) {
 }
 
 /** When this connection's own token expires: needs only the right to read one's own tokens. */
-export async function ownTokenExpiry(t: Transport, clientId: string | undefined, now = new Date()): Promise<{ name: string; expires: string | null; daysToExpiry: number | null } | undefined> {
+export async function ownTokenExpiry(t: Transport, clientId: string | undefined, now = new Date()): Promise<{ name: string; expires: string | null; daysToExpiry: number | null; ownerId?: string } | undefined> {
   if (!clientId) return undefined;
   for (const raw of await readAll(t, '/personal-access-tokens/v1', { 'owner-id': 'me' })) {
     const p = withoutSecrets(raw);
     if (p['id'] !== clientId) continue;
     const exp = str(p['expirationDate']) ?? null;
-    return { name: String(p['name'] ?? clientId), expires: exp, daysToExpiry: exp ? daysBetween(now, new Date(exp)) : null };
+    const owner = (p['owner'] ?? {}) as Record<string, unknown>;
+    return { name: String(p['name'] ?? clientId), expires: exp, daysToExpiry: exp ? daysBetween(now, new Date(exp)) : null, ownerId: typeof owner['id'] === 'string' ? owner['id'] : undefined };
   }
   return undefined;
 }

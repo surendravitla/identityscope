@@ -394,6 +394,32 @@ describe('doctor', () => {
     }
   });
 
+  it('warns when the sign-in sees fewer roles than search counts, or is not an org admin', async () => {
+    const { runDoctor } = await import('../node/doctor.js');
+    const partial = {
+      label: transport.label,
+      request: async (r: Parameters<typeof transport.request>[0]) => {
+        if (r.path === '/roles/v1' && r.query?.['count']) return { data: [{ id: 'r1' }], headers: { 'x-total-count': '40' } };
+        if (r.path === '/access-profiles/v1' && r.query?.['count']) return { data: [], headers: { 'x-total-count': '12' } };
+        if (r.path === '/personal-access-tokens/v1') return { data: [{ id: 'test-client', name: 'reports', owner: { id: 'owner-1', name: 'Someone' } }], headers: {} };
+        if (r.path === '/search/v1') {
+          const q = String(((r.body as Record<string, unknown>)['query'] as Record<string, unknown>)['query']);
+          const index = ((r.body as Record<string, unknown>)['indices'] as string[])[0];
+          if (q === 'id:"owner-1"') return { data: [{ id: 'owner-1', access: [{ type: 'ENTITLEMENT', value: 'ROLE_SUBADMIN', source: { name: 'IdentityNow' } }, { type: 'ENTITLEMENT', value: 'Sales', source: { name: 'Active Directory' } }] }], headers: {} };
+          if (r.query?.['count'] && index === 'roles') return { data: [], headers: { 'x-total-count': '312' } };
+          if (r.query?.['count'] && index === 'accessprofiles') return { data: [], headers: { 'x-total-count': '12' } };
+        }
+        return transport.request(r);
+      },
+    };
+    const text = await runDoctor(partial, '9.9.9', 'test-client');
+    assert.match(text, /WARN User level of the token owner: ROLE_SUBADMIN, not org admin\./);
+    assert.match(text, /WARN What the sign-in sees: the roles list has 40 and search counts 312\./);
+    assert.match(text, /OK {3}What the sign-in sees: the access profiles list and search agree \(12\)\./);
+    assert.ok(!text.includes('Someone'), 'no names');
+    assert.ok(!text.includes('Sales'), 'only ISC user levels');
+  });
+
   it('reports a failed sign-in clearly', async () => {
     const { runDoctor } = await import('../node/doctor.js');
     const bad = new HttpTransport({ baseUrl: mock.url, clientId: 'test-client', clientSecret: 'nope' });
