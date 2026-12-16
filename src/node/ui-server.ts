@@ -2016,8 +2016,8 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
             if (x.result === 'Succeeded later') w.later++;
           }
           (o as typeof o & { retry?: unknown }).retry = { ...tried.totals, days: 7, perWorkflow };
-          const rows = o.workflows.map((w) => [w.name, w.enabled ? 'yes' : 'no', w.trigger ?? null, w.owner ?? null, w.failedOnly ? null : w.runs, w.failed, w.rate, w.weeks.map((x) => `${x.failed}/${x.runs}`).join(' '), w.lastRun ?? null, w.flags.join('; ') || null, w.topCause ?? null] as Cell[]);
-          return { extra: o, table: tableResult(`Workflow health, last ${o.days} days`, ['Workflow', 'Enabled', 'Trigger', 'Owner', 'Runs', 'Failed', 'Failure %', 'Failed/runs per week', 'Last run', 'Flags', 'Most common cause'], rows, Date.now(), o.notes) };
+          const rows = o.workflows.map((w) => [w.name, w.enabled ? 'yes' : 'no', w.trigger ?? null, w.owner ?? null, w.failedOnly ? null : w.runs, w.failed, w.rate, w.weeks.map((x) => `${x.failed}/${x.runs}`).join(' '), w.lastRun ?? null, w.flags.join('; ') || null, w.topCause ?? null, w.httpSteps || null, w.httpTargets.join(', ') || null] as Cell[]);
+          return { extra: o, table: tableResult(`Workflow health, last ${o.days} days`, ['Workflow', 'Enabled', 'Trigger', 'Owner', 'Runs', 'Failed', 'Failure %', 'Failed/runs per week', 'Last run', 'Flags', 'Most common cause', 'HTTP steps', 'HTTP steps call'], rows, Date.now(), o.notes) };
         }),
       });
     }

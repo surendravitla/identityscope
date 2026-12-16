@@ -26,6 +26,39 @@ export interface WorkflowTrend {
   failedOnly?: boolean;
   /** The run list stopped at the limit, so older runs are not counted. */
   capped: boolean;
+  /** How many HTTP Request steps the workflow has. */
+  httpSteps: number;
+  /** The hosts those steps call, without paths or anything else from the address. */
+  httpTargets: string[];
+}
+
+const hostOfUrl = (u: string): string => {
+  try {
+    return new URL(u).host.toLowerCase();
+  } catch {
+    return /^\s*\{\{|\$\./.test(u) ? '(set at run time)' : '(not an address)';
+  }
+};
+
+/** The HTTP Request steps of a workflow definition, including steps inside loops and branches. */
+export function httpStepsOf(workflow: Record<string, unknown>): { steps: number; targets: string[] } {
+  const targets = new Set<string>();
+  let steps = 0;
+  const walk = (list: unknown): void => {
+    if (!list || typeof list !== 'object') return;
+    for (const step of Object.values(list as Record<string, unknown>)) {
+      if (!step || typeof step !== 'object') continue;
+      const s = step as Record<string, unknown>;
+      const attrs = (s['attributes'] ?? {}) as Record<string, unknown>;
+      walk(attrs['steps']);
+      if (!/^sp:http/.test(String(s['actionId'] ?? ''))) continue;
+      steps++;
+      const url = attrs['url'] ?? attrs['url.$'];
+      targets.add(typeof url === 'string' && url.trim() !== '' ? hostOfUrl(url) : '(no address)');
+    }
+  };
+  walk((workflow['definition'] as Record<string, unknown> | undefined)?.['steps']);
+  return { steps, targets: [...targets].sort() };
 }
 
 export interface FailureCause {
@@ -40,7 +73,7 @@ export interface WorkflowHealth {
   days: number;
   workflows: WorkflowTrend[];
   causes: FailureCause[];
-  totals: { workflows: number; runs: number; failed: number; failingEveryRun: number; worse: number; quiet: number; historiesRead: number; historiesMissing: number };
+  totals: { workflows: number; runs: number; failed: number; failingEveryRun: number; worse: number; quiet: number; historiesRead: number; historiesMissing: number; withHttp: number; withHttpEnabled: number };
   notes: string[];
 }
 
@@ -144,7 +177,8 @@ export async function workflowHealth(
     o.onProgress?.(`Reading runs... ${i + 1} of ${wfs.length} workflows`);
     const id = String(w['id'] ?? '');
     const trig = (w['trigger'] ?? {}) as Record<string, unknown>;
-    const tr: WorkflowTrend = { id, name: String(w['name'] ?? id), enabled: w['enabled'] === true, trigger: String((trig['attributes'] as Record<string, unknown> | undefined)?.['id'] ?? trig['type'] ?? '') || undefined, owner: ((w['owner'] ?? {}) as Record<string, unknown>)['name'] as string | undefined, runs: 0, failed: 0, rate: null, weeks: Array.from({ length: weeks }, () => ({ runs: 0, failed: 0 })), flags: [], capped: false };
+    const http = httpStepsOf(w);
+    const tr: WorkflowTrend = { id, name: String(w['name'] ?? id), enabled: w['enabled'] === true, trigger: String((trig['attributes'] as Record<string, unknown> | undefined)?.['id'] ?? trig['type'] ?? '') || undefined, owner: ((w['owner'] ?? {}) as Record<string, unknown>)['name'] as string | undefined, runs: 0, failed: 0, rate: null, weeks: Array.from({ length: weeks }, () => ({ runs: 0, failed: 0 })), flags: [], capped: false, httpSteps: http.steps, httpTargets: http.targets };
     trends.push(tr);
     if (!/^[A-Za-z0-9-]+$/.test(id)) continue;
     let newest = -Infinity;
@@ -231,6 +265,12 @@ export async function workflowHealth(
   if (historiesMissing) notes.push(`${historiesMissing} failed run${historiesMissing === 1 ? ' has' : 's have'} no history any more (ISC keeps it 90 days) or it could not be read.`);
   notes.push(...notesOnce);
   if (trends.some((x) => x.capped)) notes.push(`For workflows with more than ${maxRuns} runs, only the newest ${maxRuns} were read.`);
+  const withHttp = trends.filter((x) => x.httpSteps > 0);
+  if (withHttp.length) {
+    notes.push(
+      `${withHttp.length} of ${trends.length} workflows have an HTTP Request step. In December 2026 SailPoint paused creating and editing these steps and re-enables it per tenant through support. Workflows that have one keep running. If ISC refuses to save a change to one of them, that is the likely reason.`,
+    );
+  }
   trends.sort((a, b) => (b.rate ?? -1) - (a.rate ?? -1) || b.failed - a.failed || a.name.localeCompare(b.name));
   return {
     days,
@@ -245,6 +285,8 @@ export async function workflowHealth(
       quiet: trends.filter((x) => x.flags.some((f) => f.startsWith('Enabled, no runs'))).length,
       historiesRead,
       historiesMissing,
+      withHttp: withHttp.length,
+      withHttpEnabled: withHttp.filter((x) => x.enabled).length,
     },
     notes,
   };

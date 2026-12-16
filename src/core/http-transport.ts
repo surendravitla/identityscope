@@ -1,7 +1,15 @@
+import { refusalAdvice, refusalKind, type RefusalKind } from './refusal.js';
 import { assertReadOnly, type Request, type Response, type Transport } from './transport.js';
 
-/** Calls this program made that ISC answered with the header `X-Deprecated: true`. */
+/** Calls this program made that ISC marked as deprecated (`X-Deprecated: true` or a `Deprecation` header). */
 export const deprecatedSeen = new Set<string>();
+/** For deprecated calls that came with a `Sunset` header: the date ISC gave. */
+export const sunsetSeen = new Map<string, string>();
+/** Calls ISC answered with "too many requests" since the program started, and how often. Kept in memory only. */
+export const limitedSeen = new Map<string, number>();
+
+/** The call without the IDs in its path, so the same call on different objects counts as one. */
+const callName = (req: Request): string => `${req.method} ${req.path.replace(/\/[A-Za-z0-9-]{20,}(?=\/|$)/g, '/{id}')}`;
 
 export interface HttpTransportOptions {
   /**
@@ -21,6 +29,13 @@ export interface HttpTransportOptions {
   maxRetries?: number;
   /** Requests running at the same time. Default 4. */
   concurrency?: number;
+  /**
+   * Once ISC has limited a request, later requests are spaced out so that no more than this
+   * many start within `windowMs`. Default 80 in 10 seconds, a little under ISC's published
+   * default of 100 per sign-in client.
+   */
+  perWindow?: number;
+  windowMs?: number;
   fetch?: typeof fetch;
   /** Called before waiting, for progress output. */
   onWait?: (ms: number, reason: string) => void;
@@ -59,12 +74,23 @@ export function normalizeBaseUrl(input: string): string {
 }
 
 export class HttpError extends Error {
+  /** Why ISC refused, as far as the status and its message tell. */
+  readonly kind: RefusalKind;
+  /** ISC's own message, when it sent one. */
+  readonly detail: string;
+  /** How long ISC asked to wait, when it said. */
+  readonly retryAfterSeconds?: number;
+
   constructor(
     readonly status: number,
     message: string,
+    info: { detail?: string; retryAfterSeconds?: number } = {},
   ) {
     super(message);
     this.name = 'HttpError';
+    this.detail = info.detail ?? '';
+    this.kind = refusalKind(status, this.detail);
+    this.retryAfterSeconds = info.retryAfterSeconds;
   }
 }
 
@@ -79,6 +105,9 @@ export class HttpTransport implements Transport {
   private token: { value: string; expires: number } | undefined;
   private tokenPromise: Promise<string> | undefined;
   private active = 0;
+  /** Set once ISC has limited a request; later requests are then spaced out. */
+  private paced = false;
+  private recent: number[] = [];
   private readonly queue: (() => void)[] = [];
   private readonly f: typeof fetch;
   private readonly sleep: (ms: number) => Promise<void>;
@@ -96,6 +125,7 @@ export class HttpTransport implements Transport {
     if (req.signal?.aborted) throw cancelled();
     await this.acquire();
     try {
+      await this.turn(req.signal);
       return await this.send(req);
     } finally {
       this.release();
@@ -110,6 +140,22 @@ export class HttpTransport implements Transport {
     }
     await new Promise<void>((r) => this.queue.push(r));
     this.active++;
+  }
+
+  /**
+   * Spaces requests out once ISC has limited one. Until then requests go as fast as the
+   * tenant answers, because many tenants allow more than the default.
+   */
+  private async turn(signal?: AbortSignal): Promise<void> {
+    const span = this.opts.windowMs ?? 10_000;
+    const now = Date.now();
+    while (this.recent.length && now - this.recent[0]! >= span) this.recent.shift();
+    // Requests are counted from the start, so the count is right at the moment ISC first limits one.
+    if (this.paced && this.recent.length >= (this.opts.perWindow ?? 80)) {
+      const oldest = this.recent.shift()!;
+      await this.wait(Math.max(0, oldest + span - now), "keeping under ISC's request limit", signal);
+    }
+    this.recent.push(Date.now());
   }
 
   private release(): void {
@@ -209,24 +255,35 @@ export class HttpTransport implements Transport {
         await this.getToken(true);
         continue;
       }
-      if ((res.status === 429 || res.status >= 500) && attempt < maxRetries) {
-        const retryAfter = Number(res.headers.get('retry-after'));
-        // Waits are capped at two minutes, whatever the server asks for.
-        const ms = res.status === 429 && retryAfter > 0 ? Math.min(retryAfter * 1000, MAX_WAIT) : backoff(attempt);
-        await this.wait(ms, res.status === 429 ? 'rate limit' : `HTTP ${res.status}`, req.signal);
+      const retryAfter = Number(res.headers.get('retry-after'));
+      if (res.status === 429) {
+        limitedSeen.set(callName(req), (limitedSeen.get(callName(req)) ?? 0) + 1);
+        this.paced = true;
+      }
+      // A wait longer than this is not sat out: asking again early only uses up the allowance.
+      const tooLong = res.status === 429 && retryAfter > LONG_WAIT / 1000;
+      if ((res.status === 429 || res.status >= 500) && attempt < maxRetries && !tooLong) {
+        if (res.status === 429 && retryAfter > 0) {
+          // The whole time ISC asked for, in pieces of two minutes at most so that progress shows and Stop works.
+          for (let left = retryAfter * 1000; left > 0; left -= MAX_WAIT) await this.wait(Math.min(left, MAX_WAIT), 'ISC is limiting requests', req.signal);
+        } else {
+          await this.wait(backoff(attempt), res.status === 429 ? 'ISC is limiting requests' : `HTTP ${res.status}`, req.signal);
+        }
         continue;
       }
       if (!res.ok) {
         const detail = extractMessage(text);
-        const hint =
-          res.status === 403
-            ? ' The credential lacks permission for this data; see the permissions table in the README.'
-            : '';
-        throw new HttpError(res.status, `${req.method} ${req.path} failed with HTTP ${res.status}${detail ? `: ${detail}` : ''}.${hint}`);
+        const info = { detail, ...(retryAfter > 0 ? { retryAfterSeconds: retryAfter } : {}) };
+        const advice = refusalAdvice(refusalKind(res.status, detail), info.retryAfterSeconds);
+        throw new HttpError(res.status, `${req.method} ${req.path} failed with HTTP ${res.status}${detail ? `: ${detail}` : ''}.${advice ? ` ${advice}` : ''}`, info);
       }
       const headers: Record<string, string> = {};
       res.headers.forEach((v, k) => (headers[k.toLowerCase()] = v));
-      if (/^true$/i.test(headers['x-deprecated'] ?? '')) deprecatedSeen.add(`${req.method} ${req.path.replace(/\/[A-Za-z0-9-]{20,}(?=\/|$)/g, '/{id}')}`);
+      const deprecation = headers['deprecation'];
+      if (/^true$/i.test(headers['x-deprecated'] ?? '') || (deprecation !== undefined && !/^false$/i.test(deprecation))) {
+        deprecatedSeen.add(callName(req));
+        if (headers['sunset']) sunsetSeen.set(callName(req), headers['sunset']);
+      }
       return { data: text === '' ? null : JSON.parse(text), headers, bytes: text.length };
     }
   }
@@ -248,6 +305,8 @@ export class HttpTransport implements Transport {
 }
 
 const MAX_WAIT = 120_000;
+/** ISC asking to wait longer than this ends the read with a message that says how long. */
+const LONG_WAIT = 600_000;
 
 /** Thrown when a request is cancelled (the Stop button). */
 function cancelled(): Error {

@@ -356,6 +356,44 @@ describe('doctor', () => {
     for (const secret of ['Alice', 'alice@example.com', 'Carl', 'id-alice', 'test-secret']) assert.ok(!text.includes(secret), `leaked ${secret}`);
   });
 
+  it('checks the other reads the reports rely on and says that nothing was limited', async () => {
+    const { runDoctor } = await import('../node/doctor.js');
+    const text = await runDoctor(transport, '9.9.9');
+    for (const s of ['Access: Roles', 'Access: Access profiles', 'Access: Identity profiles', 'Access: Workflows', 'Access: Transforms', 'Access: Connector rules']) {
+      assert.ok(text.includes(s), `missing "${s}" in:\n${text}`);
+    }
+    assert.match(text, /OK {3}ISC has not limited any request since the program started\./);
+  });
+
+  it('names the reason when a read is refused, and lists limited and deprecated calls', async () => {
+    const { runDoctor } = await import('../node/doctor.js');
+    const { HttpError, deprecatedSeen, limitedSeen, sunsetSeen } = await import('../core/http-transport.js');
+    const refusing = {
+      label: transport.label,
+      request: (r: Parameters<typeof transport.request>[0]) => {
+        if (r.path === '/workflows/v1') return Promise.reject(new HttpError(403, 'x', { detail: 'Usage of this feature is disabled for your tenant. Contact support to re-enable' }));
+        if (r.path === '/connector-rules/v1') return Promise.reject(new HttpError(404, 'x'));
+        if (r.path === '/transforms/v1') return Promise.reject(new HttpError(403, 'x', { detail: 'Forbidden' }));
+        return transport.request(r);
+      },
+    };
+    limitedSeen.set('GET /workflow-executions/v1/{id}', 3);
+    deprecatedSeen.add('GET /old-things/v1');
+    sunsetSeen.set('GET /old-things/v1', '2027-06-30');
+    try {
+      const text = await runDoctor(refusing, '9.9.9');
+      assert.match(text, /WARN Access: Workflows: switched off for the tenant \(HTTP 403\), ISC says: Usage of this feature is disabled/);
+      assert.match(text, /WARN Access: Connector rules: not offered \(HTTP 404\)/);
+      assert.match(text, /WARN Access: Transforms: no permission, or switched off for the tenant \(HTTP 403\)/);
+      assert.match(text, /WARN ISC limited requests since the program started: GET \/workflow-executions\/v1\/\{id\} \(3\)/);
+      assert.match(text, /WARN ISC marks these calls as deprecated: GET \/old-things\/v1 \(ends 2027-06-30\)/);
+    } finally {
+      limitedSeen.clear();
+      deprecatedSeen.delete('GET /old-things/v1');
+      sunsetSeen.delete('GET /old-things/v1');
+    }
+  });
+
   it('reports a failed sign-in clearly', async () => {
     const { runDoctor } = await import('../node/doctor.js');
     const bad = new HttpTransport({ baseUrl: mock.url, clientId: 'test-client', clientSecret: 'nope' });

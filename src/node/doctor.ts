@@ -1,4 +1,5 @@
-import { HttpError } from '../core/http-transport.js';
+import { HttpError, deprecatedSeen, limitedSeen, sunsetSeen } from '../core/http-transport.js';
+import { refusalLabel } from '../core/refusal.js';
 import { ownTokenExpiry } from '../core/credentials.js';
 import type { Transport } from '../core/transport.js';
 
@@ -24,7 +25,7 @@ const searchCount = (t: Transport, index: string, query: string) =>
   total(t, { method: 'POST', path: '/search/v1', query: { limit: 1, count: true }, body: { indices: [index], query: { query }, includeNested: false } });
 
 function describe(e: unknown): string {
-  if (e instanceof HttpError) return e.status === 403 ? 'no permission (HTTP 403)' : `HTTP ${e.status}`;
+  if (e instanceof HttpError) return `${refusalLabel(e.kind, e.status)}${e.detail ? `, ISC says: ${e.detail.slice(0, 160)}` : ''}`;
   return (e as Error).message;
 }
 
@@ -56,6 +57,12 @@ export async function runDoctor(t: Transport, version: string, clientId?: string
     ['Entitlements', { method: 'GET', path: '/entitlements/v1', query: { limit: 1 } }],
     ['Certification campaigns', { method: 'GET', path: '/campaigns/v1', query: { limit: 1 } }],
     ['Access request status', { method: 'GET', path: '/access-request-status/v1', query: { limit: 1 } }],
+    ['Roles', { method: 'GET', path: '/roles/v1', query: { limit: 1 } }],
+    ['Access profiles', { method: 'GET', path: '/access-profiles/v1', query: { limit: 1 } }],
+    ['Identity profiles', { method: 'GET', path: '/identity-profiles/v1', query: { limit: 1 } }],
+    ['Workflows', { method: 'GET', path: '/workflows/v1', query: { limit: 1 } }],
+    ['Transforms', { method: 'GET', path: '/transforms/v1', query: { limit: 1 } }],
+    ['Connector rules', { method: 'GET', path: '/connector-rules/v1', query: { limit: 1 } }],
   ];
   let signedIn = false;
   for (const [name, req] of probes) {
@@ -146,6 +153,15 @@ export async function runDoctor(t: Transport, version: string, clientId?: string
     add('info', `Identity attribute names: ${[...new Set(docs.flatMap((d) => Object.keys((d['attributes'] as object) ?? {})))].sort().join(', ')}`);
   } catch (e) {
     add('warn', `Identity sample: ${describe(e)}`);
+  }
+
+  // 5. What ISC said about the calls made since the program started. Nothing is kept between starts.
+  if (limitedSeen.size) {
+    const calls = [...limitedSeen.entries()].sort((a, b) => b[1] - a[1]);
+    add('warn', `ISC limited requests since the program started: ${calls.map(([c, n]) => `${c} (${n})`).join(', ')}. Reports wait and carry on; they take longer.`);
+  } else add('ok', 'ISC has not limited any request since the program started.');
+  if (deprecatedSeen.size) {
+    add('warn', `ISC marks these calls as deprecated: ${[...deprecatedSeen].sort().map((c) => (sunsetSeen.has(c) ? `${c} (ends ${sunsetSeen.get(c)})` : c)).join(', ')}. They still work; a later IdentityScope version has to move off them.`);
   }
   return render(lines, version, t.label);
 }

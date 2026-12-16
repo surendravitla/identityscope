@@ -2,6 +2,30 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## Unreleased
+
+SailPoint now changes ISC limits and switches features off per tenant, sometimes before it says so.
+These changes make IdentityScope say what happened instead of failing with a bare status code. All
+of it is read-only, there is no new report and no new call beyond six one-item reads in the health
+check. None of it has run against a real refusal on a real tenant yet.
+
+- When ISC refuses a read, the message says why as far as ISC tells: limited, switched off for the
+  tenant, no permission, moved or removed, request no longer accepted, or a problem at ISC. ISC's
+  own message is kept.
+- A rate limit is waited out for the whole time ISC asks for, two minutes at a time so that progress
+  shows and Stop works. When ISC asks for more than ten minutes the read ends at once and says how
+  long. Before, a long wait was cut to two minutes and the read was tried again too early.
+- Once ISC has limited a request, later requests are spaced out to stay under its published default
+  of 100 per sign-in client in 10 seconds. A tenant that never limits anything is read at full speed.
+  Nothing about limits is saved; it starts again with the program.
+- The health check also reads roles, access profiles, identity profiles, workflows, transforms and
+  connector rules, names the reason for each refused read, and lists the calls ISC limited or marked
+  as deprecated since the program started, with the end date when ISC gives one.
+- A list call that answers with something that is not a list now gives a warning. Before, the
+  result was silently empty.
+- Tenant > Workflows shows which workflows have an HTTP Request step and where those steps call,
+  with a box to show only those. SailPoint paused creating and editing these steps in December 2026.
+
 ## 0.30.0
 
 Five new pages, a 50th report, a signed way to run on Windows, a tour of the demo tenant, and

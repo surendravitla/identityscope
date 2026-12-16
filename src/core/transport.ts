@@ -165,6 +165,10 @@ const SPLIT: Record<string, { upper: 'lt' | 'le'; byId: boolean }> = {
 /** Where warnings go when the caller gave no onWarning (the local server points this at the running job). */
 export const listWarnings: { sink?: (message: string) => void } = {};
 
+/** Said when ISC answers a list call with something that is not a list, so an empty result is not taken at face value. */
+export const unexpectedForm = (call: string): string =>
+  `ISC answered ${call} in a form this program does not know (not a list). SailPoint may have changed the call; the result may be incomplete.`;
+
 const isoSecond = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z');
 
 function withRange(filters: string | undefined, from: number, to: number, upper: 'lt' | 'le' = 'lt'): string {
@@ -333,6 +337,9 @@ async function* pageOffset(
     // Most lists are arrays; a few (form definitions) wrap them in { results: [...] }.
     const body = res.data as Record<string, unknown> | unknown[] | undefined;
     const page = (Array.isArray(body) ? body : body && Array.isArray((body as Record<string, unknown>)['results']) ? (body as Record<string, unknown>)['results'] : []) as Record<string, unknown>[];
+    if (first && body !== null && body !== undefined && !Array.isArray(body) && !Array.isArray((body as Record<string, unknown>)['results'])) {
+      (opts.onWarning ?? listWarnings.sink)?.(unexpectedForm(`GET ${path}`));
+    }
     const ids = new Set(page.map((d) => d['id']).filter((id): id is string => typeof id === 'string'));
     if (!first && ids.size > 0 && [...ids].every((id) => previousIds.has(id))) {
       throw new PagingError(`ISC returned the same page twice for ${path} at offset ${offset}; stopped to avoid reading forever.`);
@@ -400,6 +407,7 @@ export async function* pageSearch(
     else if (res.bytes > PAGE_BIG && pageSize > 1) pageSize = Math.max(1, Math.floor((pageSize * PAGE_AIM) / res.bytes));
     else if (res.bytes * 2 <= PAGE_AIM && pageSize < most) pageSize = Math.min(most, pageSize * 2);
     const page = Array.isArray(res.data) ? (res.data as Record<string, unknown>[]) : [];
+    if (res.data !== null && res.data !== undefined && !Array.isArray(res.data)) listWarnings.sink?.(unexpectedForm('POST /search/v1'));
     for (const doc of page) {
       yield doc;
       if (++seen >= max) return;

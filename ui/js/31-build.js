@@ -128,14 +128,20 @@
     var d = H.data, T = d.totals;
     (d.notes || []).forEach(function (n) { w.appendChild(note(n)); });
     var rate = T.runs ? Math.round(1000 * T.failed / T.runs) / 10 : null;
-    w.appendChild(el('div', { className: 'bigstats' }, stat(T.runs, 'runs'), stat(T.failed, 'failed', T.failed ? 'lose' : undefined), stat(rate, 'failure rate (%)'), stat(T.failingEveryRun, 'fail every run', T.failingEveryRun ? 'lose' : undefined), stat(T.worse, 'failing more this week', T.worse ? 'lose' : undefined), stat(T.quiet, 'enabled, never ran')));
+    w.appendChild(el('div', { className: 'bigstats' }, stat(T.runs, 'runs'), stat(T.failed, 'failed', T.failed ? 'lose' : undefined), stat(rate, 'failure rate (%)'), stat(T.failingEveryRun, 'fail every run', T.failingEveryRun ? 'lose' : undefined), stat(T.worse, 'failing more this week', T.worse ? 'lose' : undefined), stat(T.quiet, 'enabled, never ran'), stat(T.withHttp, 'have an HTTP Request step')));
     var rt = d.retry;
     if (rt && rt.failed) w.appendChild(el('p', { className: 'muted', style: 'margin:0 0 12px' }, 'In the last ' + rt.days + ' days: ', el('b', { text: fmtNum(rt.failed) + ' failed' }), ', ', el('b', { text: fmtNum(rt.later) + ' of them succeeded on a later run' }), ' for the same identity or input, ', el('b', { className: rt.failed - rt.later ? 'neg' : '', text: fmtNum(rt.failed - rt.later) + ' have not' }), rt.unchecked ? ' (' + fmtNum(rt.unchecked) + ' could not be checked)' : '', '. The Instant check lists them one by one.'));
     var per = (rt && rt.perWorkflow) || {};
-    w.appendChild(section('Workflows', d.workflows.length, filteredTable(H, d.workflows, ['Workflow', 'Runs', 'Failed', 'Failure rate', 'Not yet succeeded, 7 days', 'Per week (grey: runs, red: failed)', 'Last run', 'Flags', 'Most common cause'], function (x) {
-      return [el('span', {}, x.name, el('div', { className: 'muted small', text: [x.enabled ? null : 'disabled', x.trigger, x.owner ? 'owner ' + x.owner : null].filter(Boolean).join(' · ') })), x.failedOnly ? '—' : x.runs, x.failed, x.rate === null ? null : x.rate + '%', per[x.name] ? (per[x.name].failed - per[x.name].later) + ' of ' + per[x.name].failed : '—', weekBars(x.weeks), x.lastRun ? x.lastRun.slice(0, 16).replace('T', ' ') + (x.lastStatus ? ' · ' + x.lastStatus : '') : null,
+    var withHttp = d.workflows.filter(function (x) { return x.httpSteps > 0; });
+    var shown = H.onlyHttp ? withHttp : d.workflows;
+    var onlyHttp = withHttp.length ? el('label', { className: 'muted', style: 'display:flex;align-items:center;gap:6px' },
+      el('input', { type: 'checkbox', checked: !!H.onlyHttp, onchange: function () { H.onlyHttp = !H.onlyHttp; rerenderHost(); } }),
+      'Only workflows with an HTTP Request step (' + withHttp.length + ')') : null;
+    w.appendChild(section('Workflows', shown.length, filteredTable(H, shown, ['Workflow', 'Runs', 'Failed', 'Failure rate', 'Not yet succeeded, 7 days', 'Per week (grey: runs, red: failed)', 'Last run', 'Flags', 'Most common cause'], function (x) {
+      return [el('span', {}, x.name, el('div', { className: 'muted small', text: [x.enabled ? null : 'disabled', x.trigger, x.owner ? 'owner ' + x.owner : null].filter(Boolean).join(' · ') }),
+        x.httpSteps ? el('div', { className: 'muted small', text: x.httpSteps + ' HTTP Request step' + (x.httpSteps === 1 ? '' : 's') + ': ' + (x.httpTargets || []).join(', ') }) : null), x.failedOnly ? '—' : x.runs, x.failed, x.rate === null ? null : x.rate + '%', per[x.name] ? (per[x.name].failed - per[x.name].later) + ' of ' + per[x.name].failed : '—', weekBars(x.weeks), x.lastRun ? x.lastRun.slice(0, 16).replace('T', ' ') + (x.lastStatus ? ' · ' + x.lastStatus : '') : null,
         x.flags.length ? el('span', {}, x.flags.map(function (f) { return el('div', {}, pill(f, /Enabled/.test(f) ? 'keep-other' : 'lose')); })) : null, x.topCause || null];
-    }, 'Workflow health')));
+    }, 'Workflow health', onlyHttp)));
     if (d.causes.length) w.appendChild(section('Why runs failed', d.causes.length, simpleTable(['Workflow', 'Step', 'Cause', 'Runs', 'Last'], d.causes.map(function (c) {
       return [c.workflow, c.step || null, el('code', { className: 'small', style: 'white-space:pre-wrap;word-break:break-word', text: c.cause }), c.runs, c.last.slice(0, 16).replace('T', ' ')];
     }), 'Failure causes')));

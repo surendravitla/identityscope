@@ -6,7 +6,7 @@ import { after, before, describe, it } from 'node:test';
 import { HttpTransport } from '../core/http-transport.js';
 import { policyPreview, previewFields } from '../core/lab/policy-preview.js';
 import { impactFrom, referencesIn, transformImpact } from '../core/lab/transform-impact.js';
-import { failureOf, normalizeError, workflowHealth } from '../core/lab/workflow-health.js';
+import { failureOf, httpStepsOf, normalizeError, workflowHealth } from '../core/lab/workflow-health.js';
 import { startUiServer } from '../node/ui-server.js';
 import { startMockIsc, type MockIsc } from './mock-isc.js';
 
@@ -100,6 +100,20 @@ describe('build tools against the simulated tenant', () => {
     const none = await policyPreview(t, { sourceId: 'src-ad', person: 'nobody-here', now: NOW });
     assert.equal(none.person, null);
   });
+  it('counts the HTTP Request steps of a workflow and where they call, without the rest of the address', () => {
+    const wf = {
+      definition: {
+        steps: {
+          'Get Identity': { actionId: 'sp:get-identity', attributes: {} },
+          'Open ticket': { actionId: 'sp:http', attributes: { url: 'https://acme.service-now.com/api/now/table/task?token=abc' } },
+          Loop: { actionId: 'sp:loop:iterator', attributes: { steps: { Notify: { actionId: 'sp:http', attributes: { 'url.$': '$.trigger.callback' } }, Again: { actionId: 'sp:http', attributes: { url: 'https://acme.service-now.com/other' } } } } },
+        },
+      },
+    };
+    assert.deepEqual(httpStepsOf(wf), { steps: 3, targets: ['(set at run time)', 'acme.service-now.com'] });
+    assert.deepEqual(httpStepsOf({ definition: { steps: { A: { actionId: 'sp:send-email', attributes: {} } } } }), { steps: 0, targets: [] });
+    assert.deepEqual(httpStepsOf({}), { steps: 0, targets: [] });
+  });
   it('shows workflow failure trends and groups causes', async () => {
     const o = await workflowHealth(t, { days: 30, now: NOW });
     const wf2 = o.workflows.find((w) => w.id === 'wf-2')!;
@@ -110,6 +124,9 @@ describe('build tools against the simulated tenant', () => {
     assert.equal(c.runs, 3);
     assert.equal(c.step, 'Call ISC');
     assert.equal(o.totals.historiesMissing, 1);
+    const http = o.workflows.filter((w) => w.httpSteps > 0);
+    assert.equal(o.totals.withHttp, http.length);
+    assert.equal(o.notes.some((n) => /have an HTTP Request step/.test(n)), http.length > 0);
   });
 
   it('serves drift, impact, preview and health through the local screen with reads only', async () => {

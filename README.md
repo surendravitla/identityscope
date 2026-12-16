@@ -1068,7 +1068,12 @@ See [SECURITY.md](SECURITY.md).
 
 - ISC search returns at most 10,000 results per window; identityscope pages past that with `searchAfter`,
   so there is no row limit, but very large tenants take a few minutes per report.
-- Rate limits (HTTP 429) are handled by waiting as long as ISC's `Retry-After` says.
+- Rate limits (HTTP 429) are handled by waiting as long as ISC's `Retry-After` says, up to ten minutes.
+  A longer wait ends the read with a message that says how long ISC asked for. After the first limit,
+  requests are spaced out to stay under ISC's default of 100 per sign-in client in 10 seconds.
+- SailPoint sets limits per tenant and can switch a feature off for a tenant. When ISC refuses a read,
+  the message says which of these it was, as far as ISC tells, and the health check lists the calls ISC
+  limited or marked as deprecated since the program started.
 - List APIs are read 250 records per call. Where ISC reports a total (accounts, access requests),
   progress shows "N of total". Paging stops at the total, and stops with an error if ISC ever sends
   the same page twice, so a run can never loop forever. Press Ctrl+C to stop a run.

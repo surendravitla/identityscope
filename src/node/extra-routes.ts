@@ -11,7 +11,7 @@ import { auditSample, campaignPreview, goLiveChecklist, POPULATIONS, sampleTable
 import { collectArchitecture, type Architecture } from '../core/architecture.js';
 import { checkRule, explain, reviewSource, RULE_STARTERS, trySearch, workflowLibrary } from '../core/devkit.js';
 import { DEPRECATED_AS_OF, deprecatedStatus, scanWorkflows, type ApiFinding } from '../core/deprecated.js';
-import { deprecatedSeen } from '../core/http-transport.js';
+import { deprecatedSeen, limitedSeen, sunsetSeen } from '../core/http-transport.js';
 import { incidentPack, leaverProof, whatBreaks, whyInRole } from '../core/investigate.js';
 import { MEMBER_COLUMNS, memberCells, membersOf } from '../core/members.js';
 import { ownershipOverview, type OwnershipOverview } from '../core/ownership.js';
@@ -64,7 +64,7 @@ export async function extraRoutes(c: ExtraCtx): Promise<boolean> {
   if (!route.includes(' /api/x/')) return false;
 
   if (route === 'GET /api/x/meta') {
-    c.send(200, { populations: POPULATIONS, deprecatedAsOf: DEPRECATED_AS_OF, deprecatedSeen: [...deprecatedSeen].sort() });
+    c.send(200, { populations: POPULATIONS, deprecatedAsOf: DEPRECATED_AS_OF, deprecatedSeen: [...deprecatedSeen].sort(), sunsetSeen: Object.fromEntries(sunsetSeen), limitedSeen: Object.fromEntries(limitedSeen) });
     return true;
   }
 
@@ -259,7 +259,7 @@ export async function extraRoutes(c: ExtraCtx): Promise<boolean> {
       }
       for (const s of deprecatedSeen) {
         const [method, path] = s.split(' ');
-        findings.push({ where: 'IdentityScope itself', kind: 'IdentityScope', path: path!, method, status: 'deprecated', note: 'ISC answered this call with X-Deprecated: true' });
+        findings.push({ where: 'IdentityScope itself', kind: 'IdentityScope', path: path!, method, status: 'deprecated', note: sunsetSeen.has(s) ? `ISC marks this call as deprecated; it ends ${sunsetSeen.get(s)}` : 'ISC marks this call as deprecated' });
       }
       notes.push('This finds API addresses written in workflow steps and in the files you point to. It cannot see calls that other programs make to the tenant.');
       const rank = { deprecated: 0, legacy: 1, current: 2 };
