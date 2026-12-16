@@ -94,12 +94,12 @@
     w.appendChild(el('div', { className: 'bigstats' }, stat(T.roles, 'roles contain it'), stat((d.profiles || []).length, 'access profiles contain it'), stat(T.holders, 'identities hold it'), stat(T.oneRole, 'through one role'), stat(T.severalRoles, 'through two or more roles'), stat(T.direct, 'assigned directly', 'lose'), stat(T.noRole, 'no role found for it', 'lose')));
     w.appendChild(section('Roles that contain ' + d.entitlement, d.roles.length, d.roles.length
       ? simpleTable(['Role', 'How the role grants it', 'Role owner', 'Identities with this role and the entitlement'], d.roles.map(function (r) {
-        return [el('span', {}, el('b', { text: r.role }), r.enabled ? null : el('span', { className: 'muted small', text: ' (disabled)' })), r.how, r.owner || el('span', { className: 'muted', text: 'no owner' }), r.holders];
+        return [el('span', {}, el('b', { text: r.role }), r.enabled ? null : el('span', { className: 'muted small', text: ' (disabled)' })), r.how, r.owner || el('span', { className: 'muted', text: 'no owner' }), fmtNum(r.holders)];
       }), 'Roles that contain ' + d.entitlement)
       : el('p', { className: 'muted', text: 'No role contains this entitlement, directly or through an access profile.' })));
     if ((d.profiles || []).length) w.appendChild(section('Access profiles that contain ' + d.entitlement, d.profiles.length,
       simpleTable(['Access profile', 'Roles that contain it', 'Identities with this access profile and the entitlement'], d.profiles.map(function (p) {
-        return [el('b', { text: p.accessProfile }), p.roles.length ? p.roles.join(', ') : el('span', { className: 'muted', text: 'in no role' }), p.holders];
+        return [el('b', { text: p.accessProfile }), p.roles.length ? p.roles.join(', ') : el('span', { className: 'muted', text: 'in no role' }), fmtNum(p.holders)];
       }), 'Access profiles that contain ' + d.entitlement)));
     if (!d.rows.length) { w.appendChild(el('p', { className: 'muted', text: 'Nobody holds this entitlement.' })); (d.notes || []).forEach(function (n) { w.appendChild(note(n)); }); return; }
     var sets = {

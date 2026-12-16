@@ -1,6 +1,6 @@
 # IdentityScope user guide
 
-Version 0.30.0. This guide lists every screen and report, where to find it, how to run it, an
+Version 0.31.0. This guide lists every screen and report, where to find it, how to run it, an
 example of what you get, how to read it and what to do next. It is built from the same help text
 the tool shows under **? Help**, so it matches what you see.
 
@@ -1403,6 +1403,10 @@ Try a regular expression, a date pattern or a search query before you use it.
 
 *What is in every access profile (demo tenant, made-up data)*
 
+![Who has an entitlement, and through which role](images/who-has-entitlement.jpg)
+
+*Who has an entitlement, and through which role (demo tenant, made-up data)*
+
 ### Role tools
 
 Compare roles side by side, and preview who would gain or lose a role before you change its membership criteria in ISC.
@@ -1465,6 +1469,23 @@ One row per access profile and entitlement, and a second view of the entitlement
   - Remove or fill empty access profiles; give the ones without an owner an owner.
   - Where the same entitlement sits in several access profiles, decide which one should grant it.
 - **Needs:** Read access to access profiles and identities (search).
+
+### Who has an entitlement
+
+For one entitlement: the roles that contain it, every identity that holds it, and through which role.
+
+- **Where:** Access Model > What is in every role > Who has an entitlement
+- **Run it:** press **Pick a source and an entitlement, then Show who has it**
+- **Example:** "VPN Users: 2 roles contain it, 1 access profile contains it"; "Dana Fox · Operations"; "Eve Park · Assigned directly".
+- **How to read it:**
+  - ISC records whether an entitlement was assigned directly. It does not record which role delivered it.
+  - A role is named when the identity holds that role and the role contains the entitlement, directly or through an access profile.
+  - "No role found for it" means the identity holds no role that contains it. It can come from an access profile held on its own, from a request, or from the source itself.
+- **What to do next:**
+  - Where two or more roles grant the same entitlement, taking one role away does not take the entitlement away.
+  - Look at "Assigned directly" and "No role found" first when the entitlement is meant to come from roles only.
+  - Download the list to review it with the entitlement owner.
+- **Needs:** Read access to entitlements, roles, access profiles and identities (search).
 
 ### Outside roles
 

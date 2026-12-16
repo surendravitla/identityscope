@@ -2,19 +2,26 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
-## Unreleased
+## 0.31.0
 
-SailPoint now changes ISC limits and switches features off per tenant, sometimes before it says so.
-These changes make IdentityScope say what happened instead of failing with a bare status code. All
-of it is read-only and there is no new kind of call: the health check makes a few more one-item
-reads, and one new page reads through the search. None of it has run against a real refusal on a real tenant yet.
+One new page and a set of changes that keep the tool clear when SailPoint changes ISC under it.
+SailPoint now changes limits and switches features off per tenant, sometimes before it says so, and
+IdentityScope now says what happened instead of failing with a bare status code. All of it is
+read-only and there is no new kind of call: the health check makes a few more one-item reads, and
+the new page reads through the search.
+
+Run on a real tenant: the new page, the wider health check and the HTTP steps on Workflows. Covered
+by tests only: the waits and messages after a refusal, the smaller-page retry and proxy use, because
+they need ISC to refuse a request.
 
 - New: Access Model > What is in every role > Who has an entitlement. Pick a source, type three
   letters and choose an entitlement. The page shows the roles that contain it, directly or through
   an access profile, and every identity that holds it with the role it comes through, with filters
   for two or more roles, assigned directly, and no role found. ISC does not record which role
   delivered an entitlement, so the page names a role only when the identity holds it and it contains
-  the entitlement. Uses the search only. Not yet run on a real tenant.
+  the entitlement. It also lists the access profiles that contain it, with the roles each one is
+  in, even when no role contains them. Holders who are not active show their lifecycle state.
+  Uses the search only.
 - Fixed: "What depends on this" for an access profile did not find the roles that contain it,
   because ISC rejects the search it used. It now uses a search ISC accepts.
 - When ISC refuses a read, the message says why as far as ISC tells: limited, switched off for the

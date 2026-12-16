@@ -66,6 +66,7 @@ const AT = {
   exceptions: ['Audit > Certifications > Exceptions', 'Add an exception', 'A register of accepted findings with owner, reason and expiry, kept on this computer.'],
   outliers: ['Audit > Who has what > Access outliers', 'Find outliers', 'Identities holding far more access than others with the same department and title.'],
   outmodel: ['Access Model > Access outside roles', 'Find direct access', '“Domain Admins · 6 holders · 5 directly (83%)”, then the identities behind it.'],
+  entreach: ['Access Model > What is in every role > Who has an entitlement', 'Pick a source and an entitlement, then Show who has it', '"VPN Users: 2 roles contain it, 1 access profile contains it"; "Dana Fox · Operations"; "Eve Park · Assigned directly".'],
   apcontents: ['Access Model > What is in every access profile', 'Read access profiles', '“VPN · Active Directory · Domain Users · also in Standard employee”; “Old sales portal · empty: grants nothing”.'],
   composition: ['Access Model > What is in every role', 'Read every role', '“Sales · Olga · by criteria · VPN · vpn-users · Active Directory”.'],
   adminaccts: ['Audit > Who has what > Admin accounts', 'Find admin accounts', 'Privileged accounts per source, with owner and last sign-in.'],
@@ -136,7 +137,7 @@ const ORDER = [
   ['Go-Live Readiness', ['x-golive', 'x-signoff', 'x-campaign', 'x-apis']],
   ['Tenant', ['x-docs', 'tenant', 'build-health', 'build-impact', 'build-cmap', 'rules', 'groupuse', 'triggers']],
   ['Developer toolkit', ['build-tlab', 'build-policy', 'build-wlab', 'x-devmake', 'x-devws', 'x-devsource', 'x-devexplain', 'x-devtry']],
-  ['Access Model', ['roles', 'x-rolelook', 'composition', 'apcontents', 'outmodel', 'build-roles', 'mining']],
+  ['Access Model', ['roles', 'x-rolelook', 'composition', 'apcontents', 'entreach', 'outmodel', 'build-roles', 'mining']],
   ['Insights and owner statements', ['monthly', 'reclaim', 'requests', 'x-statements']],
   ['Non-employees (NERM)', ['nerm-overview', 'nerm-sync', 'nerm-sessions', 'nerm-risk', 'nerm-users']],
 ];
@@ -154,7 +155,7 @@ const PICTURES = {
   Tenant: [['governance-groups', 'Governance groups: where each one is used'], ['event-triggers', 'Event triggers: deliveries per day and the errors ISC recorded']],
   'Warnings: requests and reviews': [['manual-tasks', 'Open manual tasks']],
   'Warnings: accounts': [['account-diagnosis', 'Uncorrelated account diagnosis']],
-  'Access Model': [['access-profiles', 'What is in every access profile']],
+  'Access Model': [['access-profiles', 'What is in every access profile'], ['who-has-entitlement', 'Who has an entitlement, and through which role']],
 };
 
 let out = `# IdentityScope user guide

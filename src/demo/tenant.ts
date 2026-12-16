@@ -689,6 +689,24 @@ export const SEARCH_INDEXES: Record<string, Record<string, unknown>[]> = {
 
 SEARCH_INDEXES['entitlements'] = ENTITLEMENTS as Record<string, unknown>[];
 
+/**
+ * The identities as the screen's demo shows them for Who has an entitlement: of ten holders of
+ * VPN Users, seven have it through the Operations role, one through two roles, one was given it
+ * directly and one has no role for it. The simulated tenant used by the tests is left as it is.
+ */
+function reachShowcase(docs: Record<string, unknown>[]): Record<string, unknown>[] {
+  const role = (id: string, name: string) => ({ id, name, displayName: name, type: 'ROLE', privileged: false });
+  let n = 0;
+  return docs.map((d) => {
+    const access = Array.isArray(d['access']) ? (d['access'] as Record<string, unknown>[]) : [];
+    if (!access.some((a) => a['id'] === 'e-vpn' && a['type'] === 'ENTITLEMENT')) return d;
+    const k = n++ % 10;
+    if (k === 9) return d;
+    if (k === 8) return { ...d, access: access.map((a) => (a['id'] === 'e-vpn' ? { ...a, standalone: true } : a)) };
+    return { ...d, access: [...access, role('r-ops', 'Operations'), ...(k === 7 ? [role('r-fin', 'Finance')] : [])] };
+  });
+}
+
 export interface MockOptions {
   clientId?: string;
   clientSecret?: string;
@@ -704,6 +722,8 @@ export interface MockOptions {
   discovery?: boolean;
   /** More governance groups with members and connections, and event trigger subscriptions with delivery results. */
   tenantExtras?: boolean;
+  /** Give the demo identities roles that grant VPN Users, so Who has an entitlement has every case to show. */
+  reachShowcase?: boolean;
   /** More accounts than the usual ones (the demo adds a few named like service accounts). */
   extraAccounts?: Record<string, unknown>[];
   /** The tenant has no Machine Identity Security: the machine account list answers 404. */
@@ -910,6 +930,7 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
   const hits = new Map<string, number>();
   let expired = !opts.expireTokenOnce;
   const state = { tokensIssued: 0 };
+  const showcase = opts.reachShowcase ? reachShowcase(SEARCH_INDEXES['identities'] as Record<string, unknown>[]) : undefined;
 
   const send = (res: ServerResponse, status: number, data: unknown, headers: Record<string, string> = {}) => {
     res.writeHead(status, { 'content-type': 'application/json', ...headers });
@@ -1043,7 +1064,8 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
         entry.body = body;
         if (limit > 10_000) return reply(400, { messages: [{ text: 'limit must be at most 10000' }] });
         const index = body.indices?.[0] ?? '';
-        const docs = (SEARCH_INDEXES[index] ?? []).filter((d) => matchQuery(d, body.query?.query ?? '*'));
+        const all = index === 'identities' && showcase ? showcase : (SEARCH_INDEXES[index] ?? []);
+        const docs = all.filter((d) => matchQuery(d, body.query?.query ?? '*'));
         const sorted = [...docs].sort((a, b) => String(a['id']).localeCompare(String(b['id'])));
         let start = 0;
         if (body.searchAfter?.[0] !== undefined) start = sorted.findIndex((d) => String(d['id']) > body.searchAfter![0]!);

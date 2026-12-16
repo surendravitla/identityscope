@@ -450,7 +450,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     // The made-up data is dated relative to this moment (see demo/tenant.ts).
     if (!process.env['IDENTITYSCOPE_DEMO_NOW']) process.env['IDENTITYSCOPE_DEMO_NOW'] = new Date().toISOString();
     const { startMockIsc, DEMO_EXTRA_ACCOUNTS, DEMO_DIAGNOSIS_ACCOUNTS } = await import('../demo/tenant.js');
-    const d = await startMockIsc({ keepLog: false, discovery: true, tenantExtras: true, extraAccounts: [...DEMO_EXTRA_ACCOUNTS, ...DEMO_DIAGNOSIS_ACCOUNTS] });
+    const d = await startMockIsc({ keepLog: false, discovery: true, tenantExtras: true, reachShowcase: true, extraAccounts: [...DEMO_EXTRA_ACCOUNTS, ...DEMO_DIAGNOSIS_ACCOUNTS] });
     try {
       await connect({ baseUrl: d.url, clientId: 'test-client', clientSecret: 'test-secret' }, true);
     } catch (e) {

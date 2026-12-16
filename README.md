@@ -155,6 +155,7 @@ Pictures from the built-in demo tenant (every name and number in them is made up
 | ![Non-human identities](docs/images/non-human.jpg) Non-human identities | ![Accounts per source](docs/images/accounts-per-source.jpg) Accounts per source |
 | ![A real workflow run](docs/images/workflow-run.jpg) A real workflow run, step by step | ![Event triggers](docs/images/event-triggers.jpg) Event trigger deliveries |
 | ![Manual tasks](docs/images/manual-tasks.jpg) Open manual tasks | ![Access profiles](docs/images/access-profiles.jpg) What is in every access profile |
+| ![Who has an entitlement](docs/images/who-has-entitlement.jpg) Who has an entitlement, and through which role | |
 
 **All tenants** and a search box (**Ctrl+K**, Cmd+K on a Mac) stay at the top of every page. The
 search finds every page, tab and report by name or by what you need ("rotate secret", "drift", "joiner").
