@@ -152,7 +152,8 @@ export async function whatBreaks(t: Transport, kind: 'role' | 'accessProfile', i
   if (kind === 'accessProfile') {
     await tryStep('Looking for roles that contain it...', async () => {
       const roles: string[] = [];
-      for await (const d of pageSearch(t, ['roles'], `@accessProfiles(id:${quote(id)})`, { fields: ['id', 'name'], includeNested: false, max: 500 })) roles.push(str(d['name']) ?? String(d['id']));
+      // Access profiles are plain fields in the roles index: @accessProfiles(...) is rejected by ISC there.
+      for await (const d of pageSearch(t, ['roles'], `accessProfiles.id:${quote(id)}`, { fields: ['id', 'name'], includeNested: false, max: 500 })) roles.push(str(d['name']) ?? String(d['id']));
       deps.push({ what: 'Roles that contain it', count: roles.length, detail: roles.length ? `${roles.length} roles give this access profile and would give less` : 'No role contains it', serious: roles.length > 0, items: roles.slice(0, 50) });
     });
     await tryStep('Looking for lifecycle states that grant it...', async () => {

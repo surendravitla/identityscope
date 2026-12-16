@@ -61,7 +61,8 @@ describe('who has an entitlement, and through which role', () => {
     ]);
     assert.ok(asked.includes('accessprofiles: @entitlements(id:"e1")'));
     assert.ok(asked.includes('roles: @entitlements(id:"e1")'));
-    assert.ok(asked.includes('roles: @accessProfiles(id:("ap-vpn"))'));
+    assert.ok(asked.includes('roles: accessProfiles.id:("ap-vpn")'));
+    assert.ok(!asked.some((q) => q.includes('@accessProfiles')), 'access profiles are not nested in the roles index');
     assert.ok(asked.includes('identities: @access(id:"e1")'));
   });
 

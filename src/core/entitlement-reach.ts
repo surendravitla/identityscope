@@ -123,12 +123,16 @@ export async function entitlementReach(t: Transport, o: { entitlementId: string;
   const profileIds = [...profiles.keys()];
   for (let i = 0; i < profileIds.length; i += IDS_PER_SEARCH) {
     const chunk = profileIds.slice(i, i + IDS_PER_SEARCH);
-    const q = `@accessProfiles(id:(${chunk.map(quoted).join(' OR ')}))`;
+    // In the roles index the access profiles are plain fields, not nested documents, so they are
+    // matched as accessProfiles.id and not with @accessProfiles(...), which ISC rejects there.
+    const q = `accessProfiles.id:(${chunk.map(quoted).join(' OR ')})`;
     for await (const d of pageSearch(t, ['roles'], q, { includeNested: true, fields: [...roleFields, 'accessProfiles.id'] })) {
-      const f = keep(d);
       const inRole = arr(d['accessProfiles']).map((a) => String(obj(a)['id'] ?? ''));
       const named = chunk.filter((p) => inRole.includes(p));
-      // Without the nested list in the answer, the role still came from this batch.
+      // A search on an ID can also return a near match. A role is kept when its own list names one
+      // of the access profiles, or when the answer came without that list.
+      if (inRole.length && !named.length) continue;
+      const f = keep(d);
       for (const p of named.length ? named : chunk.length === 1 ? chunk : []) f.via.add(profiles.get(p)!);
     }
   }

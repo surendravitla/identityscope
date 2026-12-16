@@ -15,6 +15,8 @@ reads, and one new page reads through the search. None of it has run against a r
   for two or more roles, assigned directly, and no role found. ISC does not record which role
   delivered an entitlement, so the page names a role only when the identity holds it and it contains
   the entitlement. Uses the search only. Not yet run on a real tenant.
+- Fixed: "What depends on this" for an access profile did not find the roles that contain it,
+  because ISC rejects the search it used. It now uses a search ISC accepts.
 - When ISC refuses a read, the message says why as far as ISC tells: limited, switched off for the
   tenant, no permission, moved or removed, request no longer accepted, or a problem at ISC. ISC's
   own message is kept.
