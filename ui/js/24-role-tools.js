@@ -1,14 +1,19 @@
   // ---------- role tools ----------
-  function pollJob(id, onProgress, onDone, onError, misses) {
+  function pollJob(id, onProgress, onDone, onError, misses, tenantNo) {
+    // A job started on one tenant is not followed once another tenant is open.
+    var no = tenantNo === undefined ? state.tenantNo : tenantNo;
+    if (no !== state.tenantNo) return;
     state.activeJob = id;
     api('/api/jobs/' + id).then(function (s) {
-      if (s.state === 'running') { onProgress(s.progress + ' · ' + s.seconds + 's', s); setTimeout(function () { pollJob(id, onProgress, onDone, onError); }, 800); }
+      if (no !== state.tenantNo) return;
+      if (s.state === 'running') { onProgress(s.progress + ' · ' + s.seconds + 's', s); setTimeout(function () { pollJob(id, onProgress, onDone, onError, 0, no); }, 800); }
       else if (s.state === 'error') onError(s.error);
       else onDone(s);
     }).catch(function (e) {
+      if (no !== state.tenantNo) return;
       // The local program may be busy for a moment: try again for about a minute before giving up.
       var n = (misses || 0) + 1;
-      if (e && e.name === 'TypeError' && n <= 20) { onProgress('Waiting for IdentityScope to answer...'); setTimeout(function () { pollJob(id, onProgress, onDone, onError, n); }, 3000); }
+      if (e && e.name === 'TypeError' && n <= 20) { onProgress('Waiting for IdentityScope to answer...'); setTimeout(function () { pollJob(id, onProgress, onDone, onError, n, no); }, 3000); }
       else onError(errorText(e));
     });
   }

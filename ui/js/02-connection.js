@@ -18,7 +18,40 @@
       $('saved-url').textContent = st.saved.baseUrl;
     } else $('saved-box').classList.add('hidden');
   }
+  // Pages keep what they last read and chose. On another tenant that is the wrong tenant's data
+  // (and the wrong tenant's source ids), so every page goes back to how it was when the screen opened.
+  var NOT_PAGE_DATA = { pt: 1, ptRun: 1, chk: 1, reports: 1, catalog: 1, fresh: 1 };
+  function plainObject(v) { return v !== null && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype; }
+  function copyOf(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
+  // In place, because pages hold on to these objects.
+  function putBack(target, fresh) {
+    Object.keys(target).forEach(function (k) { if (!(k in fresh)) delete target[k]; });
+    Object.keys(fresh).forEach(function (k) {
+      if (plainObject(target[k]) && plainObject(fresh[k])) putBack(target[k], fresh[k]);
+      else target[k] = copyOf(fresh[k]);
+    });
+  }
+  // Pages that make their data the first time they are opened. Emptied, they make it again.
+  var MADE_ON_FIRST_USE = ['md', 'aptk', 'ar', 'lc', 'lab', 'gv', 'tl', 'wt', 'nm', 'tw', 'trend', 'tu', 'wn', 'lg'];
+  function startClean() {
+    // A read still running for the last tenant must not land on this one.
+    state.tenantNo = (state.tenantNo || 0) + 1;
+    if (!state.fresh) {
+      state.fresh = {};
+      Object.keys(state).forEach(function (k) { if (!NOT_PAGE_DATA[k] && plainObject(state[k])) state.fresh[k] = copyOf(state[k]); });
+      return;
+    }
+    Object.keys(state.fresh).forEach(function (k) {
+      if (plainObject(state[k])) putBack(state[k], state.fresh[k]);
+      else state[k] = copyOf(state.fresh[k]);
+    });    MADE_ON_FIRST_USE.forEach(function (k) { state[k] = null; });
+    // The report that was open, its result and the way back belong to the tenant before as well.
+    state.current = null; state.result = null; state.job = null; state.activeJob = null; state.running = false; state.runError = null;
+    state.progress = ''; state.quick = ''; state.dirty = false; state.paramValues = {}; state.editing = null;
+    state.back = null; state.keepBack = null; state.pendingBack = null;
+  }
   function showApp(tenant, user) {
+    startClean();
     // All tenants is one click away from every page, whether or not tenants were added yet.
     $('btn-partner-nav').classList.remove('hidden');
     $('connect').classList.add('hidden');
@@ -26,7 +59,6 @@
     api('/api/state').then(function (st) { state.consoleUrl = st.consoleUrl; state.diagnostics = st.diagnostics; state.demo = !!st.demo; $('demo-bar').classList.toggle('hidden', !st.demo); fitSectionBar(); });
     state.tn.data = {};
     state.ins = null; state.sd = {}; state.ch = {}; state.rc = {}; state.rq = { days: 90 }; state.mn.data = null; state.ev = { days: 365 };
-    state.wn = null;
     state.ct.data = null; state.ow.data = null; state.cp.info = null; state.cp.data = null; state.mr.data = null;
     // The chip shows the short tenant name; the full address is in its tooltip.
     var shortName = String(tenant || '').replace(/^https?:\/\//, '').replace(/\.api\.[a-z0-9.-]+$/i, '');

@@ -2,17 +2,22 @@
   state.ct = { days: 90, items: true };
   function runJobInto(holder, path, body, rerender) {
     holder.busy = 'Starting...'; holder.error = null; holder.data = null; rerender();
+    // If another tenant is opened while this runs, the answer belongs to the tenant before and is dropped.
+    var tenantNo = state.tenantNo;
+    var stale = function () { return tenantNo !== state.tenantNo; };
     api(path, 'POST', body || {}).then(function (r) {
+      if (stale()) return;
       holder.job = r.job;
-      pollJob(r.job, function (m) { holder.busy = m; var p = document.querySelector('[data-progress]'); if (p) p.textContent = m; },
+      pollJob(r.job, function (m) { if (stale()) return; holder.busy = m; var p = document.querySelector('[data-progress]'); if (p) p.textContent = m; },
         function (s) {
+          if (stale()) return;
           holder.busy = null; holder.data = s.extra;
           // Anything ISC cut short is shown as a note on the result.
           if (s.warnings && s.warnings.length && holder.data && typeof holder.data === 'object') holder.data.notes = (holder.data.notes || []).concat(s.warnings);
           rerender();
         },
-        function (e) { holder.busy = null; holder.error = e; rerender(); });
-    }).catch(function (e) { holder.busy = null; holder.error = errorText(e); rerender(); });
+        function (e) { if (stale()) return; holder.busy = null; holder.error = e; rerender(); });
+    }).catch(function (e) { if (stale()) return; holder.busy = null; holder.error = errorText(e); rerender(); });
   }
   function stopButton() {
     var b = el('button', { className: 'btn sm ghost', title: 'Stop this job. Nothing is changed in ISC; a partly done check is not saved.', onclick: function () {
