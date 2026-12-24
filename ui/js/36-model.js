@@ -140,8 +140,8 @@
       return [el('span', { className: 'tagc mis', text: 'Classified in ISC' }), el('span', {}, r.account, r.subtype ? el('div', { className: 'small muted', text: r.subtype }) : null), r.source, r.owner || el('span', { className: 'muted', text: 'none' }), r.enabled ? 'enabled' : 'disabled', r.lastUsed ? String(r.lastUsed).slice(0, 10) : '—', r.findings.length ? el('div', {}, r.findings.map(function (f) { return el('div', {}, pill(f, 'lose')); })) : ''];
     }, 'Service and machine accounts')));
     if (found.length) {
-      w.appendChild(section('Not classified in ISC', found.length, el('div', {}, simpleTable(['How it was found', 'Account', 'Source', 'Identity', 'State', 'Why'], found.slice(0, 2000).map(function (r) {
-        return [el('span', { className: 'tagc ' + (r.how === 'Suggested by ISC' ? 'sug' : 'add'), text: r.how }), r.account, r.source, r.identity, r.disabled ? 'disabled' : 'enabled', r.why + (r.hasAccess ? ' · has access' : '')];
+      w.appendChild(section('Not classified in ISC', found.length, el('div', {}, simpleTable(['How it was found', 'Account', 'Source', 'Identity', 'State', 'Holds entitlements', 'Why'], found.slice(0, 2000).map(function (r) {
+        return [el('span', {}, r.suggested ? el('span', { className: 'tagc sug', text: 'Suggested by ISC' }) : null, r.suggested && r.named ? ' ' : null, r.named ? el('span', { className: 'tagc add', text: 'Named like one' }) : null), r.account, r.source, r.identity, r.disabled ? 'disabled' : 'enabled', r.hasAccess === true ? 'yes' : r.hasAccess === false ? 'no' : el('span'), r.why];
       }), 'Accounts not classified in ISC'), el('p', { className: 'muted small', text: 'The download on "All in one list" has these rows.' }))));
     }
   }

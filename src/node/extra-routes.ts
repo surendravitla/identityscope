@@ -111,11 +111,13 @@ export async function extraRoutes(c: ExtraCtx): Promise<boolean> {
         }
         more = await unclassifiedAccounts(t, { sourceIds, words: set.words, mode: set.mode, askLimit: set.askLimit, signIn: set.signIn, unusedDays: set.unusedDays, now: c.now(), machineBySource: bySource, onProgress: progress });
         addFlagged(o, more);
+        // The card counts what the list shows, so accounts found on the sources are in it too.
+        o.totals.attention += more.found.filter((f) => f.attention).length;
         // Sources were chosen, so the advice to choose some no longer applies.
         o.notes = o.notes.map((x) => x.replace(' Choose sources on "All in one list" to look for service accounts on them.', ''));
       }
       const tb = nonHumanTable(o);
-      if (more) for (const r of unclassifiedTable(more).rows) tb.rows.push([r[0]!, r[1]!, r[2]!, null, r[3]!, r[7] ?? null, r[4] === 'active', [r[6], r[8]].filter(Boolean).join('; ')]);
+      if (more) for (const r of unclassifiedTable(more).rows) tb.rows.push([r[0]!, r[1]!, r[2]!, null, r[3]!, r[7] ?? null, r[4] === 'active', r[5] ?? null, [r[6], r[8]].filter(Boolean).join('; ')]);
       return {
         extra: { ...o, rows: o.rows.slice(0, 5000), more: Math.max(0, o.rows.length - 5000), unclassified: more ? { ...more, found: more.found.slice(0, 5000), moreFound: Math.max(0, more.found.length - 5000) } : undefined },
         table: tableResult('Non-human identities', tb.columns, tb.rows, Date.now(), [...o.notes, ...(more?.notes ?? [])]),

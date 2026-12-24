@@ -1186,6 +1186,14 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
         if (url.pathname === '/workgroups/v1') return list(DEMO_GROUPS as Record<string, unknown>[]);
         if (url.pathname === '/trigger-subscriptions/v1') return list(DEMO_SUBSCRIPTIONS as Record<string, unknown>[]);
         if (url.pathname === '/access-profiles/v1') return list(DEMO_ACCESS_PROFILES as Record<string, unknown>[]);
+      }
+      // The demo screen lists the same two roles the search and the role pages know, so every role
+      // page agrees. The approval setting of the short list is kept on Finance.
+      if (opts.reachShowcase && url.pathname === '/roles/v1') {
+        const short = (CONFIG_LISTS['/roles/v1'] ?? [])[0] ?? {};
+        return list(Object.values(ROLE_DEFINITIONS).map((r) => (r['id'] === 'r-fin' ? { ...r, accessRequestConfig: short['accessRequestConfig'] } : r)));
+      }
+      if (opts.tenantExtras) {
 
         if (url.pathname === '/work-items/v1') return url.searchParams.get('ownerId') ? list(demoWorkItems(url.searchParams.get('ownerId')!), { ignoreFilters: true }) : reply(400, { messages: [{ text: 'ownerId is required for another identity' }] });
         if (url.pathname === '/trigger-invocations/v1/status') return list(demoInvocations());
@@ -1195,12 +1203,12 @@ export async function startMockIsc(opts: MockOptions = {}): Promise<MockIsc> {
       if (CONFIG_LISTS[url.pathname]) return list(CONFIG_LISTS[url.pathname]!);
       // Machine account discovery: 404 on a tenant without it, as ISC documents.
       if (url.pathname === '/ai-recommendations/v1/reasons/machine-account-discovery')
-        return opts.discovery ? reply(200, [{ id: 'NO_INTERACTIVE_LOGON', message: 'Never used to sign in interactively' }, { id: 'NAME_PATTERN', message: 'Named like other machine accounts' }]) : reply(404, { messages: [{ text: 'not found' }] });
+        return opts.discovery ? reply(200, [{ id: 'NO_INTERACTIVE_LOGON', message: 'Never used to sign in interactively' }, { id: 'NAME_PATTERN', message: 'Named like other machine accounts.' }]) : reply(404, { messages: [{ text: 'not found' }] });
       const rec = /^\/accounts\/v1\/([^/]+)\/recommendation$/.exec(url.pathname);
       if (rec) {
         if (!opts.discovery) return reply(404, { messages: [{ text: 'not found' }] });
         const acc = [...UNCORRELATED, ...(opts.extraAccounts ?? [])].find((a) => a['id'] === rec[1]) as Record<string, unknown> | undefined;
-        return acc?.['suggestMachine'] ? reply(200, { id: `rec-${rec[1]}`, accountId: rec[1], sourceId: acc['sourceId'], isMachine: true, explanation: [{ id: 'NO_INTERACTIVE_LOGON' }, { id: 'NAME_PATTERN' }] }) : reply(200, '');
+        return acc?.['suggestMachine'] ? reply(200, { id: `rec-${rec[1]}`, accountId: rec[1], sourceId: acc['sourceId'], isMachine: true, explanation: [{ feature: 'NO_INTERACTIVE_LOGON' }, { feature: 'NAME_PATTERN' }, ...(acc['id'] === 'g2' ? [{ feature: 'high-privilege-grant' }] : [])] }) : reply(200, '');
       }
       const runs = /^\/workflows\/v1\/([^/]+)\/executions$/.exec(url.pathname);
       // Like ISC: pages above a size are refused as "too much data" (EXECUTIONS.maxPage), and with

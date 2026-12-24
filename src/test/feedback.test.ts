@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { HttpTransport } from '../core/http-transport.js';
 import { recordedSteps } from '../core/lab/workflows.js';
-import { addFlagged, nameMatcher, nonHumanIdentities, unclassifiedAccounts } from '../core/non-human.js';
+import { addFlagged, nameMatcher, howText, nonHumanIdentities, unclassifiedAccounts, unclassifiedTable } from '../core/non-human.js';
 import { provisioningRetries, subjectOf, workflowRetries } from '../core/retries.js';
 import type { Request, Response, Transport } from '../core/transport.js';
 import { forgetSaved, whatIsSaved } from '../node/forget.js';
@@ -103,12 +103,14 @@ describe('accounts ISC has not classified', () => {
       ['Salesforce', 0, 0, 0, 0, 2],
     ]);
     assert.deepEqual(u.found.filter((f) => f.how === 'Suggested by ISC').map((f) => [f.account, f.why]), [
+      ['svc_sql', 'Never used to sign in interactively; Named like other machine accounts; name contains "svc"'],
       ['sql_agent', 'Never used to sign in interactively; Named like other machine accounts'],
-      ['svc_sql', 'Never used to sign in interactively; Named like other machine accounts'],
     ]);
-    assert.deepEqual(u.found.filter((f) => f.how === 'Named like one').map((f) => [f.account, f.identity, f.disabled]), [
-      ['batch-payroll', 'not linked', true],
+    assert.equal(u.found.filter((f) => f.account === 'svc_sql').length, 1, 'an account found both ways is one row');
+    assert.deepEqual(u.found.filter((f) => f.suggested && f.named).map((f) => [f.account, howText(f)]), [['svc_sql', 'Suggested by ISC and named like one']]);
+    assert.deepEqual(u.found.filter((f) => f.named).map((f) => [f.account, f.identity, f.disabled]), [
       ['svc_sql', 'not linked', false],
+      ['batch-payroll', 'not linked', true],
       ['api.reports', 'linked to Bob Stone', false],
       ['bot-ticketing', 'not linked', false],
     ]);
@@ -201,6 +203,48 @@ describe('identityscope forget', () => {
     assert.ok(!existsSync(join(home, 'secrets.json')) && !existsSync(join(home, 'secrets.key')) && !existsSync(join(home, 'tenants.json')));
     assert.deepEqual(JSON.parse(readFileSync(join(home, 'settings.json'), 'utf8')), { checks: { 'stale-sources': { days: 3 } } });
     assert.deepEqual(whatIsSaved(home), { home, secrets: false, tenants: 0, signIn: false });
+  });
+});
+
+describe('accounts ISC suggests get the same last sign-in as accounts found by name', () => {
+  const day = (n: number) => new Date(NOW.getTime() - n * 86_400_000).toISOString();
+  const accounts = [
+    { id: 'g1', name: 'svc_both', sourceId: 'src-x', sourceName: 'App', uncorrelated: true, disabled: false, suggestMachine: true, attributes: { lastLogonTimestamp: day(200) } },
+    { id: 'g2', name: 'reporting', sourceId: 'src-x', sourceName: 'App', uncorrelated: true, disabled: false, suggestMachine: true, attributes: { lastLogonTimestamp: day(3) } },
+    { id: 'g3', name: 'scanner', sourceId: 'src-x', sourceName: 'App', uncorrelated: true, disabled: false, suggestMachine: true, attributes: {} },
+    { id: 'g4', name: 'archive', sourceId: 'src-x', sourceName: 'App', uncorrelated: true, disabled: true, suggestMachine: true, attributes: {} },
+  ];
+  it('dates and flags them by the same rule, and lists an account once', async () => {
+    const mock = await startMockIsc({ discovery: true, extraAccounts: accounts });
+    try {
+      const tx = new HttpTransport({ baseUrl: mock.url, clientId: 'test-client', clientSecret: 'test-secret' });
+      const u = await unclassifiedAccounts(tx, { sourceIds: ['src-x'], now: NOW, unusedDays: 90 });
+      assert.deepEqual(u.found.map((f) => [f.account, f.named, f.suggested, f.lastSignIn === null ? 'never' : f.lastSignIn ? 'date' : 'unknown', f.unused ?? '', f.attention]), [
+        ['svc_both', true, true, 'date', 'not used for 200 days', true],
+        ['archive', false, true, 'never', '', false],
+        ['reporting', false, true, 'date', '', false],
+        ['scanner', false, true, 'never', 'never signed in', true],
+      ]);
+      assert.equal(u.compare[0]!.suggested, 4);
+      assert.equal(u.found.find((f) => f.account === 'reporting')!.why, 'Never used to sign in interactively; Named like other machine accounts; high privilege grant', 'a reason the catalog does not explain is shown by its name');
+      assert.equal(u.compare[0]!.named, 1);
+      const table = unclassifiedTable(u);
+      assert.equal(table.rows.length, 4, 'the download has one row per account too');
+      assert.equal(table.rows[0]![0], 'Suggested by ISC and named like one');
+    } finally {
+      mock.close();
+    }
+  });
+  it('flags nothing when the source sends no sign-in date', async () => {
+    const mock = await startMockIsc({ discovery: true, extraAccounts: accounts });
+    try {
+      const tx = new HttpTransport({ baseUrl: mock.url, clientId: 'test-client', clientSecret: 'test-secret' });
+      const u = await unclassifiedAccounts(tx, { sourceIds: ['src-x'], now: NOW, signIn: { 'src-x': '' } });
+      assert.ok(u.found.length === 4 && u.found.every((f) => f.lastSignIn === undefined && !f.unused && !f.attention));
+      assert.ok(unclassifiedTable(u).rows.every((r) => r[7] === 'not known'));
+    } finally {
+      mock.close();
+    }
   });
 });
 

@@ -1,6 +1,6 @@
   // ---------- Investigate: access map and non-human identities ----------
   state.x.map = { start: 'identity', id: '', open: {}, onlyPriv: false, sel: null };
-  state.x.nh = { kind: 'all', view: 'attention', filter: '', sourceIds: [], words: ['svc', 'service', 'bot', 'app', 'api', 'batch', 'sa', 'sys', 'shared', 'generic'], askLimit: 300, mode: 'edge', unusedDays: 90, signIn: {}, showDiffer: {} };
+  state.x.nh = { kind: 'all', view: 'all', filter: '', sourceIds: [], words: ['svc', 'service', 'bot', 'app', 'api', 'batch', 'sa', 'sys', 'shared', 'generic'], askLimit: 300, mode: 'edge', unusedDays: 90, signIn: {}, showDiffer: {} };
   var MAP_START = [['identity', 'Start from an identity'], ['entitlement', 'Start from an entitlement'], ['source', 'Start from a source']];
   function openMap(start, id, from, name) { var M = X.map; if (state.page === 'amap' && M.data) M.prev = { start: M.start, id: M.id, title: M.data.title, q: M.q }; else { M.prev = null; if (from) leaving(from); } M.start = start; M.id = id; M.q = name || ''; M.open = {}; M.sel = null; M.data = null; showPage('amap'); xRun(M, '/api/x/map/run', { start: start, id: id, name: name }); }
 
@@ -195,11 +195,13 @@
     if (xWait(w, N)) return;
     var d = N.data, t = d.totals, u = d.unclassified;
     var found = u ? u.found : [];
-    var nSuggested = found.filter(function (r) { return r.how === 'Suggested by ISC'; }).length, nNamed = found.filter(function (r) { return r.how === 'Named like one'; }).length;
+    var nSuggested = found.filter(function (r) { return r.suggested; }).length, nNamed = found.filter(function (r) { return r.named; }).length, nBoth = found.filter(function (r) { return r.suggested && r.named; }).length;
+    var foundTotal = found.length + (u && u.moreFound ? u.moreFound : 0);
     var nUnused = found.filter(function (r) { return r.unused && r.unused !== 'never signed in'; }).length, nNever = found.filter(function (r) { return r.unused === 'never signed in'; }).length;
     var stats = [[t.accounts + t.machine, 'classified in ISC']];
-    if (u) stats.push([u.discovery === 'on' ? nSuggested : '—', 'suggested by ISC, not classified'], [nNamed, 'named like one, not classified']);
-    if (u && u.compare.some(function (c) { return c.signIn && c.signIn.attribute; })) stats.push([nUnused, 'named, enabled, not used for ' + u.unusedDays + ' days', nUnused ? 'lose' : ''], [nNever, 'named, enabled, never signed in', nNever ? 'lose' : '']);
+    // One account can be found both ways, so the total is given first and the two ways under it.
+    if (u) stats.push([foundTotal, 'found, not classified: ' + (u.discovery === 'on' ? nSuggested + ' suggested by ISC, ' : '') + nNamed + ' named like one' + (nBoth ? ', ' + nBoth + ' both' : '')]);
+    if (u && u.compare.some(function (c) { return c.signIn && c.signIn.attribute; })) stats.push([nUnused, 'found, enabled, not used for ' + u.unusedDays + ' days', nUnused ? 'lose' : ''], [nNever, 'found, enabled, never signed in', nNever ? 'lose' : '']);
     stats.push([t.credentials, 'API clients and tokens'], [t.ownerProblem, 'no owner or owner left', t.ownerProblem ? 'lose' : ''], [t.attention, 'need attention', t.attention ? 'lose' : 'gain']);
     w.appendChild(xStats(stats));
     if (u && u.compare.length) {
@@ -214,7 +216,7 @@
       w.appendChild(cmp);
       // Without Machine Identity Security, the last sign-in is read from an attribute of the account itself.
       w.appendChild(el('section', { className: 'card' }, el('h3', { style: 'margin-top:0', text: 'Where the last sign-in comes from' }),
-        el('p', { className: 'muted small', style: 'margin-top:0', text: 'One account attribute per source, for the accounts found by name. The one most accounts have a date in is proposed; choose another and read again if your source uses a different one.' }),
+        el('p', { className: 'muted small', style: 'margin-top:0', text: 'One account attribute per source, used for every account found on it. The one most accounts have a date in is proposed; choose another and read again if your source uses a different one.' }),
         simpleTable(['Source', 'Account attribute with the last sign-in', 'Accounts with a date'], u.compare.map(function (c) {
           var si = c.signIn || { attribute: '', candidates: [], withValue: 0 };
           var names = si.candidates.map(function (x) { return x.name; });
@@ -244,41 +246,52 @@
         if (N.kind === 'cred' && isAccount(r)) return;
         if (N.view === 'attention' && !r.attention) return;
         if (!hit(r.name + ' ' + (r.owner || '') + ' ' + r.where)) return;
-        out.push([el('span', { className: 'tagc mis', text: isAccount(r) ? 'Classified in ISC' : r.kind }), el('b', { text: r.name }), r.where, r.owner || '—', el('span', { className: 'chg ' + (r.ownerStatus === 'active' ? 'gain' : r.ownerStatus === 'unknown' ? '' : 'lose'), text: r.ownerStatus }), r.enabled === false ? 'disabled' : r.enabled === true ? 'active' : '—', r.lastUsed ? ago(r.lastUsed) : '—',
+        out.push([el('span', { className: 'tagc mis', text: isAccount(r) ? 'Classified in ISC' : r.kind }), el('b', { text: r.name }), r.where, r.owner || '—', el('span', { className: 'chg ' + (r.ownerStatus === 'active' ? 'gain' : r.ownerStatus === 'unknown' ? '' : 'lose'), text: r.ownerStatus }), r.enabled === false ? 'disabled' : r.enabled === true ? 'active' : '—', r.lastUsed ? ago(r.lastUsed) : '—', el('span'),
           r.standsOut.length ? el('span', { className: r.attention ? 'neg' : 'muted', text: r.standsOut.join('; ') }) : '',
-          r.ownerId ? el('button', { className: 'btn link', style: 'padding:0;white-space:nowrap', text: "Owner's access map →", onclick: function () { openMap('identity', r.ownerId, 'Non-human identities'); } }) : '']);
+          r.ownerId ? el('button', { className: 'btn link', style: 'padding:0;white-space:nowrap', text: "Owner's access map →", onclick: function () { openMap('identity', r.ownerId, 'Non-human identities'); } }) : el('span')]);
       });
-      // An unclassified account needs attention when it is enabled and unused, or when nothing is known about its use.
+      // An unclassified account needs attention when it is enabled and unused or never signed in. With no sign-in date from the source, nothing is known, so nothing is flagged.
       if (N.kind === 'all' || N.kind === 'Suggested by ISC' || N.kind === 'Named like one') found.forEach(function (r) {
-        if (N.kind !== 'all' && r.how !== N.kind) return;
-        if (N.view === 'attention' && !(r.unused || (r.lastSignIn === undefined && !r.disabled))) return;
+        if (N.kind === 'Suggested by ISC' && !r.suggested) return;
+        if (N.kind === 'Named like one' && !r.named) return;
+        if (N.view === 'attention' && !r.attention) return;
         if (!hit(r.account + ' ' + r.source + ' ' + r.identity)) return;
-        out.push([el('span', { className: 'tagc ' + (r.how === 'Suggested by ISC' ? 'sug' : 'add'), text: r.how }), el('b', { text: r.account }), r.source, r.identity, el('span', { className: 'muted', text: 'not classified' }), r.disabled ? 'disabled' : 'active', r.lastSignIn ? ago(r.lastSignIn) : r.lastSignIn === null ? 'never' : '—',
-          el('span', {}, r.unused ? el('span', { className: 'neg', text: r.unused + '; ' }) : null, el('span', { className: 'muted', text: r.why + (r.hasAccess ? ' · has access' : '') })), '']);
+        out.push([el('span', {}, r.suggested ? el('span', { className: 'tagc sug', text: 'Suggested by ISC' }) : null, r.suggested && r.named ? ' ' : null, r.named ? el('span', { className: 'tagc add', text: 'Named like one' }) : null), el('b', { text: r.account }), r.source, r.identity, el('span', { className: 'muted', text: 'not classified' }), r.disabled ? 'disabled' : 'active', r.lastSignIn ? ago(r.lastSignIn) : r.lastSignIn === null ? 'never' : el('span', { className: 'muted', text: 'not known' }), r.hasAccess === true ? 'yes' : r.hasAccess === false ? 'no' : el('span'),
+          el('span', {}, r.unused ? el('span', { className: 'neg', text: r.unused + '; ' }) : null, el('span', { className: 'muted', text: r.why })), el('span')]);
       });
       box.textContent = '';
       if (!out.length) {
         var read = u ? u.compare.reduce(function (n, c) { return n + c.read; }, 0) : 0;
-        var none = N.kind === 'Named like one' && !q ? 'None of the ' + fmtNum(read) + ' accounts read on the chosen sources has one of these words in its name. Add a word, or loosen how a word has to sit in a name, and read again.'
-          : N.kind === 'Suggested by ISC' && !q ? (u && u.discovery === 'on' ? 'ISC suggests none of the accounts it was asked about.' : 'This tenant has no machine account discovery, so ISC makes no suggestions.')
+        // Accounts of this kind were found but none is marked: say so, and offer the full list.
+        var ofKind = N.kind === 'Named like one' ? nNamed : N.kind === 'Suggested by ISC' ? nSuggested : N.kind === 'all' ? found.length : 0;
+        if (N.view === 'attention' && !q && ofKind) {
+          var noDate = u && u.compare.some(function (c) { return !(c.signIn && c.signIn.attribute); });
+          box.appendChild(el('p', { className: 'muted', style: 'padding:14px' },
+            fmtNum(ofKind) + (ofKind === 1 ? ' account was found here, and it is not marked as needing attention. ' : ' accounts were found here, and none is marked as needing attention. ')
+            + (noDate ? 'A chosen source sends no sign-in date, so its accounts cannot be checked for use. ' : ''),
+            el('button', { className: 'btn link', style: 'padding:0', text: 'Show ' + (ofKind === 1 ? 'it' : 'all ' + fmtNum(ofKind)), onclick: function () { N.view = 'all'; renderXPage(); } })));
+          return;
+        }
+        var none = N.kind === 'Named like one' && !q && !nNamed ? 'None of the ' + fmtNum(read) + ' accounts read on the chosen sources has one of these words in its name. Add a word, or loosen how a word has to sit in a name, and read again.'
+          : N.kind === 'Suggested by ISC' && !q && !nSuggested ? (u && u.discovery === 'on' ? 'ISC suggests none of the accounts it was asked about.' : 'This tenant has no machine account discovery, so ISC makes no suggestions.')
           : N.view === 'attention' ? 'Nothing needs attention with this filter.' : 'Nothing matches.';
         box.appendChild(el('p', { className: 'muted', style: 'padding:14px', text: none }));
         return;
       }
-      box.appendChild(simpleTable(['How it was found', 'Name', 'Where', 'Owner or identity', 'Owner status', 'State', 'Last used', 'What stands out', ''], out.slice(0, 500)));
+      box.appendChild(simpleTable(['How it was found', 'Name', 'Where', 'Owner or identity', 'Owner status', 'State', 'Last used', 'Holds entitlements', 'What stands out', ''], out.slice(0, 500)));
       if (out.length > 500) box.appendChild(el('p', { className: 'muted small', style: 'padding:0 14px', text: 'The first 500 of ' + fmtNum(out.length) + ' are shown; the download has all.' }));
     };
     f.addEventListener('input', function () { N.filter = f.value; draw(); });
     w.appendChild(el('section', { className: 'card' }, el('div', { className: 'bar', style: 'gap:10px' },
       el('div', { className: 'sgs' }, kinds.map(function (k) { return el('button', { className: 'sg' + (N.kind === k[0] ? ' on' : ''), onclick: function () { N.kind = k[0]; renderXPage(); } }, k[1]); })),
-      el('div', { className: 'sgs' }, [['attention', 'Needs attention'], ['all', 'Everything']].map(function (k) { return el('button', { className: 'sg' + (N.view === k[0] ? ' on' : ''), onclick: function () { N.view = k[0]; renderXPage(); } }, k[1]); })),
+      el('div', { className: 'sgs' }, [['all', 'Everything'], ['attention', 'Needs attention']].map(function (k) { return el('button', { className: 'sg' + (N.view === k[0] ? ' on' : ''), onclick: function () { N.view = k[0]; renderXPage(); } }, k[1]); })),
       f, el('span', { style: 'flex:1' }), downloads(N.job))));
     w.appendChild(el('section', { className: 'card', style: 'padding:0;overflow:auto' }, box));
     draw();
     if (d.more) w.appendChild(note(fmtNum(d.more) + ' more are in the download only.'));
     // Quiet lines, not warnings: none of this is a problem to fix.
     var lines = (d.notes || []).concat(u ? u.notes : []);
-    if (u && found.some(function (r) { return r.how === 'Named like one'; })) lines.push('A name match is a guess: it can catch a person’s initials and it misses a service account with an ordinary name.');
+    if (u && found.some(function (r) { return r.named; })) lines.push('A name match is a guess: it can catch a person’s initials and it misses a service account with an ordinary name.');
     if (lines.length) w.appendChild(el('div', { className: 'muted small', style: 'margin-top:12px' }, lines.map(function (x) { return el('p', { style: 'margin:0 0 4px', text: x }); })));
   };
 
