@@ -1,6 +1,6 @@
 # IdentityScope user guide
 
-Version 0.31.0. This guide lists every screen and report, where to find it, how to run it, an
+Version 0.31.1. This guide lists every screen and report, where to find it, how to run it, an
 example of what you get, how to read it and what to do next. It is built from the same help text
 the tool shows under **? Help**, so it matches what you see.
 
@@ -272,15 +272,18 @@ Service accounts, machine accounts, API clients and personal access tokens in on
 
 - **Where:** Investigate > Non-human identities
 - **Run it:** press **Read them (choose sources first to also find unclassified accounts)**
-- **Example:** "2 classified in ISC, 2 suggested by ISC, 4 named like a service account".
+- **Example:** "2 classified in ISC, 3 found and not classified: 2 suggested by ISC, 2 named like one, 1 both".
 - **How to read it:**
-  - "Needs attention" shows only entries with a finding: no owner, an owner who left, not used, never expires, or able to change things.
+  - The list opens on "Everything". "Needs attention" shows only entries with a finding: no owner, an owner who left, not used, never signed in, never expires, or able to change things. The card counts the same entries.
   - Last-used dates and owners of machine accounts come from ISC where the tenant has them.
   - Choose sources to add two groups ISC has not classified: accounts named like a service account (the word must be a separate part of the name) and accounts ISC's machine account discovery suggests.
   - "Compared with ISC" shows, per source, ISC's machine account list beside the accounts ISC flags as machine. They should be the same.
   - Only the accounts of the sources you choose are read.
   - "A word counts when it is" sets how strict the name match is: a separate part (svc_backup, svcBackup), also the start or end (svcbackup), or anywhere.
-  - For accounts found by name, the last sign-in comes from an attribute of the account (per source, under "Where the last sign-in comes from"). Active Directory updates it only every 9 to 14 days.
+  - For every account found on a chosen source, the last sign-in comes from an attribute of the account (per source, under "Where the last sign-in comes from"). Active Directory updates it only every 9 to 14 days.
+  - When a source sends no sign-in date, last used reads "not known" and its accounts are not marked.
+  - An account ISC suggests that also has one of the words in its name is one row with both labels.
+  - "Holds entitlements" says whether an account found on a chosen source holds at least one entitlement there.
   - Your words and settings are remembered on this computer, per tenant.
   - A name match is a guess; treat that group as a list to review.
 - **What to do next:**

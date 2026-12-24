@@ -102,7 +102,7 @@ const AT = {
   'nerm-users': ['Non-employees > Portal users who left', 'Check portal users', '“Carl Diaz · active in NERM · terminated in ISC”.'],
   'x-identity': ['Investigate > Identity or source', 'find an identity, then Incident pack or Leaver proof', '“1 account is still enabled: carl on Active Directory”.'],
   'x-amap': ['Investigate > Access map', 'search for an identity, an entitlement or pick a source', '“Carl Diaz: 3 entitlements, 1 privileged, 2 direct”.'],
-  'x-nonhuman': ['Investigate > Non-human identities', 'Read them (choose sources first to also find unclassified accounts)', '“2 classified in ISC, 2 suggested by ISC, 4 named like a service account”.'],
+  'x-nonhuman': ['Investigate > Non-human identities', 'Read them (choose sources first to also find unclassified accounts)', '“2 classified in ISC, 3 found and not classified: 2 suggested by ISC, 2 named like one, 1 both”.'],
   'x-rolelook': ['Access Model > Role or access lookup', 'pick a role, then a question', '“Dana does not meet the rules: lifecycle state is inactive”.'],
   'x-sample': ['Audit > Sample workbench', 'Draw sample', '“Sample 877118: 25 of 412 leavers, 23 passed, 2 need explaining”.'],
   'x-campaign': ['Go-Live Readiness > Campaign preview', 'Preview', '“2,604 identities, 41,200 access items, 180 reviewers, 12 identities without a manager”.'],

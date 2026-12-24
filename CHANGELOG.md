@@ -2,6 +2,62 @@
 
 IdentityScope is read-only: no version can create, change or delete anything in ISC.
 
+## 0.31.1
+
+A release of corrections. Two matter most: opening another tenant from All tenants could leave the
+tenant before on screen, and Non-human identities listed some accounts twice and counted them
+differently on the card and in the list. Nothing new is read from ISC and there is no new kind of
+call.
+
+Run on two real tenants, one with machine account discovery and one without: everything under
+"Non-human identities" and "Opening another tenant" below. Run on the demo tenant only: the two
+small changes at the end.
+
+### Opening another tenant
+
+- **Every page starts empty on the tenant just opened.** The newer pages (Investigate, Access
+  Model, Developer and others) kept the results and the chosen sources of the tenant before, so a
+  page could show the last tenant's data under the new tenant's name. This also holds after
+  Disconnect and a new connection.
+- **The report that was open is closed**, so Reports opens on the list.
+- **A read still running for the tenant before is dropped** instead of landing on the new one.
+- Filters and chosen tabs go back to their defaults on a switch. Words and limits saved for a page
+  are kept per tenant and load again.
+- A test now fails when a page keeps data that this clearing does not know about.
+
+### Non-human identities
+
+- **An account found two ways is one row.** An account that ISC suggests and that also has one of
+  the words in its name was listed twice. It is now one row with both labels, on the page and in
+  the download. It still shows on both the "Suggested by ISC" and "Named like one" tabs.
+- **Suggested accounts get a last sign-in.** Only accounts found by name were given the date, so a
+  suggested account always showed a dash and was never marked unused. Every found account is now
+  dated from the same attribute.
+- **The "need attention" number matches the list.** The card counted classified accounts, API
+  clients and tokens only, while the list also showed found accounts. Both now use one rule: a
+  found account needs attention when it is enabled and unused or never signed in.
+- **Nothing is flagged without a sign-in date.** On a source that sends no sign-in date, last used
+  reads "not known" and the account is not marked. Before, every enabled suggested account was
+  marked.
+- **ISC's reasons for a suggestion are read.** ISC names each reason in a field called "feature",
+  which the page did not read, so every suggestion said "ISC gives no reason". A reason ISC's own
+  list does not explain is shown by its name.
+- **"Holds entitlements" is its own column.** It was the words "has access" at the end of "What
+  stands out", which read as part of the reason. The download has the same column.
+- **The list opens on "Everything".** "Needs attention" is one click away, as before.
+- **An empty "Needs attention" list no longer says no account was found.** When accounts were
+  found but none is marked, the page says how many, says why when a source sends no sign-in date,
+  and offers to show them all.
+- The first card gives the number of found accounts once, with how many were suggested, named or
+  both under it.
+
+### Smaller changes
+
+- **Workflows** (Tenant): the count of workflows with an HTTP Request step also says how many
+  of them are enabled.
+- **Demo tenant:** "What is in every role" lists the same two roles as the other role pages. It
+  showed one role with nothing in it.
+
 ## 0.31.0
 
 One new page and a set of changes that keep the tool clear when SailPoint changes ISC under it.
